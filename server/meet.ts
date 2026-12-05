@@ -4,7 +4,7 @@ import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
-import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetTie } from '../web/lib/contracts/meet';
+import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetTie, MontageStyle } from '../web/lib/contracts/meet';
 import { latestPosts, type DiscoveryConfig } from './feed';
 
 export const meetCallbackPath = '/api/meet/calendar/callback';
@@ -26,7 +26,7 @@ type Card = { name: string; bio: string; niches: string[]; formats: string[]; st
 type Pair = { from: Card; to: Card };
 type Stored = { name?: string; handle?: string | null; ideas?: MeetIdea[] | null; montageId?: string | null } & Partial<Omit<MeetPitch, 'ideas'>>;
 type Row = { circle_id: string; from_user: string; to_user: string; created_at: string; passed_at: string | null; pitch: Stored };
-type Settings = { user_id: string; calendar_token: string | null; origin: string | null };
+type Settings = { user_id: string; calendar_token: string | null; origin: string | null; montage_style?: MontageStyle };
 type Votes = { hearts?: string[]; likes?: string[]; passes?: string[]; ranking?: number[] };
 type Plan = {
   a: string; b: string; status: MeetPlan['status']; start_at: string | null; place: MeetPlace | null;
@@ -88,23 +88,40 @@ export type Theme = { inspo: string[]; niches: string[] };
 const noTheme: Theme = { inspo: [], niches: [] };
 
 /** `to` is null for the debug montage, which has no one on the other end. */
-export function pitchPrompt(from: string, to: string | null, idea?: string, theme = noTheme) {
-  const who = clean(from, 80);
+/** The design system Studio draws each look in. Keep every line no longer than `clean`, so the brief stays under the Worker's limit. */
+const looks: Record<MontageStyle, string> = {
+  clean: 'violet #5141ca accent, white text, rounded navy #191635 glass panels, one bold geometric sans, quick slide-and-fade motion',
+  anime: 'an anime opening: speed lines, halftone, manga panels, hot pink and cyan on black, outlined italic type, impact flashes',
+  sports: 'a sports broadcast: scoreboard panels, bold condensed caps, electric yellow on black, angled wipes and flash cuts',
+  retro: 'a retro VHS tape: scanlines, colour fringing, pixel type, neon magenta and teal on black, tape-glitch cuts',
+};
+
+export function pitchPrompt(from: string, to: string | null, idea?: string, theme = noTheme, style: MontageStyle = 'clean') {
+  // The Worker rejects a brief over 2,000 characters, so every variable part is capped here.
+  const who = clean(from, 32);
+  const other = to ? clean(to, 32) : '';
   const shared = [
     theme.inspo.length ? `inspired by ${theme.inspo.map(handle => `@${clean(handle, 30)}`).join(' and ')}` : '',
-    theme.niches.map(tag => clean(tag, 40)).join(', '),
+    theme.niches.map(tag => clean(tag, 20)).join(', '),
   ].filter(Boolean).join('; ');
+  // The Worker appends a fact sheet: handle, followers, and likes and comments per clip.
   return [
     // Studio ignores the prose unless the brief opens with this chip line (see server/studio/HANDOFF.md).
     'Use 9:16 aspect ratio. Preferences: add a title card.',
-    `Cut a Montage Pitch: an epic vertical video under 20 seconds that introduces ${who} to ${to ? `${clean(to, 80)}, another creator,` : 'another creator'}`,
-    `so they immediately see who ${who} is and why they should meet.`,
-    shared ? `Their shared theme: ${shared}. Build the edit around it: the title card names that theme in a few words,`
-      + ' then pick the clips and moments that fit it best and match its style in the music and pacing.' : '',
-    'Open on their introduction if one is there, then the strongest work.',
-    `Tight pacing. Put ${who} on one caption line when they say their name. Keep their voice clear of the music.`,
-    idea ? `End on one caption line that reads "Collab idea: ${clean(idea, 60)}".` : '',
-    `Use only what is said or shown in the clips${shared ? ', the names and the shared theme' : ''}. Cut the pauses and use the best takes. Add captions and background music.`,
+    `Cut a Montage Pitch: a polished vertical video under 20 seconds that introduces ${who} to ${other ? `${other}, another creator,` : 'another creator'}`,
+    'so they see who this is and why they should meet.',
+    'Design it like a premium promo. Every graphic is an animated overlay and footage always fills the frame:'
+      + ' no black bars, no full-frame text slates, no "Clip 1" cards, no file names or raw dates.',
+    `One design system: ${looks[style]}, even margins inside Instagram safe zones.`,
+    `Title, first 2 seconds over the darkened opening shot: the name in large type, an @handle pill, a follower chip${shared ? ', and a chip per shared theme' : ''}.`,
+    shared ? `Their shared theme: ${shared}. Pick the moments that fit it and match its style in music and pacing.` : '',
+    'Then pin a slim @handle pill top-left under a segmented progress bar, one segment per clip.',
+    'When they say their name, slide in a lower-third name tag with an accent bar.',
+    'As each clip starts, pop a chip with its likes and comments and small icons for 1.5 seconds. Take every number from the fact sheet and skip a missing one.',
+    'Add no captions over a clip that has them burned in. Otherwise use bold word-by-word captions in a lower-third panel.',
+    `End, last 2.5 seconds over the darkened final shot: a wide centred panel with the small label "Collab idea"${idea ? `, "${clean(idea, 60)}" in large type,` : ''} and "${other ? `${who} × ${other}` : who}" underneath.`,
+    'Open on their introduction if there is one, then the strongest work. Cut pauses, use the best takes, cut on the beat.',
+    `Duck fitting music under the voice. Use only what the clips say or show, the names, the fact sheet${shared ? ' and the shared theme' : ''}.`,
   ].filter(Boolean).join(' ');
 }
 
@@ -213,14 +230,20 @@ export function createMeet(config: MeetConfig) {
     return { inspo: common(groups).slice(0, 2), niches: [...new Set(common(cards.map(card => [...card.niches, ...card.formats])))].slice(0, 3) };
   }
 
+  /** The look this creator picked for their own pitch. */
+  async function montageStyle(actor: string): Promise<MontageStyle> {
+    const { data } = await admin.from('meet_settings').select('montage_style').eq('user_id', actor).maybeSingle();
+    return (data as Settings | null)?.montage_style ?? 'clean';
+  }
+
   /** Writes the sender's collab ideas, then asks Studio to cut their recent reels, around what both people share, into a pitch for the recipient. */
   // ponytail: runs in-process; an API restart mid-pitch leaves it pending. Move to a job table if that happens.
   async function pitch(ctx: MeetActor, to: string, pair: Pair) {
-    const [{ links, captions }, theme] = await Promise.all([
-      recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor, to], [pair.from, pair.to]).catch(() => noTheme)]);
+    const [{ links, captions }, theme, style] = await Promise.all([
+      recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor, to], [pair.from, pair.to]).catch(() => noTheme), montageStyle(ctx.actor)]);
     const ideas = await aiIdeas(pair, captions, theme).catch(() => null) ?? templateIdeas(pair);
     const montageId = links.length && pair.from.aiConsent
-      ? await startMontage(links, ctx.name, pitchPrompt(ctx.name, pair.to.name, ideas[0]?.title, theme)).catch(() => null) : null;
+      ? await startMontage(links, ctx.name, pitchPrompt(ctx.name, pair.to.name, ideas[0]?.title, theme, style)).catch(() => null) : null;
     const stored: Stored = { name: ctx.name, handle: ctx.handle, ideas, montageId, video: montageId ? 'pending' : 'unavailable', videoUrl: null };
     await wants().update({ pitch: stored }).match({ circle_id: ctx.circle, from_user: ctx.actor, to_user: to });
   }
@@ -373,7 +396,7 @@ export function createMeet(config: MeetConfig) {
     const mutual = incoming.filter(row => sent.some(own => own.to_user === row.from_user));
     const partners = mutual.map(row => row.from_user);
     const [settings, planRows, ties] = await Promise.all([
-      admin.from('meet_settings').select('user_id,calendar_token,origin').in('user_id', [ctx.actor, ...partners]),
+      admin.from('meet_settings').select('user_id,calendar_token,origin,montage_style').in('user_id', [ctx.actor, ...partners]),
       plans().select(planColumns).eq('circle_id', ctx.circle).or(`a.eq.${ctx.actor},b.eq.${ctx.actor}`),
       admin.rpc('sc_connection_ties', { p_actor: ctx.actor, p_circle: ctx.circle }),
     ]);
@@ -414,6 +437,7 @@ export function createMeet(config: MeetConfig) {
 
     return {
       calendar: Boolean(own?.calendar_token), calendarAvailable: Boolean(google), origin: own?.origin ?? null,
+      montageStyle: own?.montage_style ?? 'clean',
       badge: received.length + todo.length,
       sent: sent.filter(row => !partners.includes(row.to_user)).map(row => row.to_user),
       // Ties only reorder the list, so Meet still works when they can't be read.
@@ -433,11 +457,11 @@ export function createMeet(config: MeetConfig) {
     /** Debug: cuts this person's own Montage Pitch the way Meet does, with no one on the other end, so the graphics can be checked. */
     async debugMontage(ctx: MeetActor, tags: Pick<Card, 'niches' | 'formats'>) {
       if (!montage) throw gatewayFailure({ code: 'setup_required' });
-      const [{ links }, theme] = await Promise.all([
-        recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor], [tags]).catch(() => noTheme)]);
+      const [{ links }, theme, style] = await Promise.all([
+        recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor], [tags]).catch(() => noTheme), montageStyle(ctx.actor)]);
       if (!links.length) throw gatewayFailure({ code: 'not_found' });
       // 'Guest spot' is the first template idea, so the closing caption looks like a real pitch.
-      const prompt = pitchPrompt(ctx.name, null, 'Guest spot', theme);
+      const prompt = pitchPrompt(ctx.name, null, 'Guest spot', theme, style);
       const id = await startMontage(links, ctx.name, prompt).catch(() => null);
       if (!id) throw gatewayFailure({ code: 'unavailable' });
       debugMontages.set(id, ctx.actor);
@@ -518,7 +542,7 @@ export function createMeet(config: MeetConfig) {
       return read(ctx);
     },
 
-    async settings(ctx: MeetActor, body: { origin?: string; pushToken?: string; calendar?: { ticket: string; verifier: string } }) {
+    async settings(ctx: MeetActor, body: { origin?: string; montageStyle?: MontageStyle; pushToken?: string; calendar?: { ticket: string; verifier: string } }) {
       if (body.calendar) {
         // Only the app that started this connection holds the verifier, so a forwarded Google link can't attach a calendar.
         const pending = connections.get(body.calendar.ticket);
@@ -536,7 +560,8 @@ export function createMeet(config: MeetConfig) {
         await admin.from('meet_settings').update({ push_token: null }).eq('push_token', body.pushToken).neq('user_id', ctx.actor);
       }
       const saved = await admin.from('meet_settings').upsert({ user_id: ctx.actor,
-        ...(body.origin ? { origin: body.origin } : {}), ...(body.pushToken ? { push_token: body.pushToken } : {}) }, { onConflict: 'user_id' });
+        ...(body.origin ? { origin: body.origin } : {}),
+        ...(body.montageStyle ? { montage_style: body.montageStyle } : {}), ...(body.pushToken ? { push_token: body.pushToken } : {}) }, { onConflict: 'user_id' });
       if (saved.error) throw gatewayFailure(saved.error);
       if (body.origin) await retryPlans(ctx.actor);
       return read(ctx);

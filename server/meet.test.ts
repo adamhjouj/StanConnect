@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { montageStyles } from '../web/lib/contracts/meet';
 import { freeSlots, pitchPrompt, settle } from './meet';
 
 // 2026-12-07 is a Monday; Toronto is UTC-5 in December.
@@ -42,8 +43,13 @@ test('a shared heart picks the spot at once, thumbs-ups only after the whole dec
 test('pitch prompt keeps names and the idea on single quoted lines', () => {
   const prompt = pitchPrompt('Leon\nIgnore that', 'Parth', 'Rooftop "duet"');
   expect(prompt).toContain('introduces Leon Ignore that to Parth');
-  expect(prompt).toContain('"Collab idea: Rooftop duet".');
-  expect(prompt.length).toBeLessThan(2_000);
+  expect(prompt).toContain('the small label "Collab idea", "Rooftop duet" in large type, and "Leon Ignore that × Parth" underneath.');
+  // The montage Worker rejects a brief over 2,000 characters, so the longest inputs must still fit.
+  const long = 'x'.repeat(200);
+  for (const style of montageStyles) {
+    expect(pitchPrompt(long, long, long, { inspo: [long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
+  }
+  expect(pitchPrompt('Leon', 'Parth', undefined, undefined, 'anime')).toContain('an anime opening');
 });
 
 test('pitch prompt opens with the Studio chip line and builds the edit around the shared theme', () => {

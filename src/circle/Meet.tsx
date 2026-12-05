@@ -11,7 +11,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } f
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { tieLabel, tieScore, type Meet, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
+import { montageStyles, tieLabel, tieScore, type Meet, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
@@ -139,6 +139,16 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
       : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to Meet and I’ll send them your intro.'
       : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.'} />
     <Feedback {...action} />
+
+    <Panel title="Your Montage Pitch" description="Pick the look Connectly cuts your intro video in. It applies to pitches you send from now on.">
+      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+        {montageStyles.map(style => <Button key={style} tone={style === data.montageStyle ? 'primary' : 'secondary'}
+          disabled={action.busy} aria-checked={style === data.montageStyle} role="radio"
+          onClick={() => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })}>
+          {style[0].toUpperCase() + style.slice(1)}
+        </Button>)}
+      </View>
+    </Panel>
 
     {data.matches.length > 0 && !ready && <Panel title="Plan your meetups"
       description="Connectly finds hours you’re both free and spots between you. Then you both swipe and rank.">
