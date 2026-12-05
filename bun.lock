@@ -78,6 +78,7 @@
       "version": "0.0.0",
       "bin": {
         "_dev": "./_dev.mjs",
+        "_ios": "./_ios.mjs",
       },
       "dependencies": {
         "mprocs": "0.9.6",

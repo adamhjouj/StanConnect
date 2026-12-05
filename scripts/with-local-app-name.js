@@ -10,7 +10,7 @@ const {
 } = require('expo/config-plugins');
 
 module.exports = function withLocalAppName(config) {
-  const localName = `${config.name} (L)`;
+  const localName = `(L) ${config.name}`;
 
   config = withInfoPlist(config, (config) => {
     config.modResults.CFBundleDisplayName = '$(STANCONNECT_DISPLAY_NAME)';
