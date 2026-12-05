@@ -5,7 +5,7 @@ import AppFrame from './src/ui/AppFrame';
 import { api, ApiError } from './src/api';
 import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, subscribeAuth, verifyOtp } from './src/auth';
 import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
-import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramStatus } from './src/auth/instagramFlow';
+import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
@@ -55,11 +55,11 @@ export default function App({ children, navigation: router }: { children?: React
     return saved;
   }, []);
 
-  const startInstagram = useCallback(async (target: string | null) => {
+  const startInstagram = useCallback(async (target: string | null, purpose: InstagramPurpose = 'login') => {
     if (openingInstagram.current) return;
     openingInstagram.current = true;
     try {
-      const attempt = await flow.begin(target);
+      const attempt = await flow.begin(target, purpose);
       if (!attempt) return;
       try {
         if (!native) {

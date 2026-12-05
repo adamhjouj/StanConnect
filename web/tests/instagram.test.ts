@@ -7,6 +7,7 @@ import { createInstagram, instagramConfig, verifyInstagramAccount } from '../../
 const web = 'https://app.example.test';
 const callback = 'https://oauth.example.test/api/instagram/callback';
 const env = { INSTAGRAM_APP_ID: '1234', INSTAGRAM_APP_SECRET: 'test-secret', INSTAGRAM_REDIRECT_URI: callback };
+const metaEnv = { META_APP_ID: '5678', META_APP_SECRET: 'meta-secret', INSTAGRAM_CONFIG_ID: '12345678' };
 const config = instagramConfig(env, web)!;
 const verifier = '1'.repeat(64);
 const ticket = '2'.repeat(64);
@@ -39,8 +40,47 @@ test('Meta verifies the account selected by the Instagram token and preserves th
     : new Response('{"user_id":17841402599999991,"username":"selected.creator"}'))).rejects.toThrow('Invalid Meta user ID');
 });
 
+test('Meta business login has its own app ID and secret, and older settings still read as Meta business login', () => {
+  expect(() => instagramConfig({ ...env, META_APP_ID: '5678', INSTAGRAM_CONFIG_ID: '12345678' }, web)).toThrow('together');
+  expect(() => instagramConfig({ INSTAGRAM_REDIRECT_URI: callback }, web)).toThrow('INSTAGRAM_CONFIG_ID');
+  expect(instagramConfig(env, web)).toMatchObject({ instagram: { appId: '1234' }, meta: undefined });
+  expect(instagramConfig({ ...env, ...metaEnv }, web)).toMatchObject({ instagram: { appId: '1234' }, meta: { appId: '5678', configId: '12345678' } });
+  expect(instagramConfig({ ...env, INSTAGRAM_CONFIG_ID: '12345678' }, web))
+    .toMatchObject({ instagram: undefined, meta: { appId: '1234', appSecret: 'test-secret', configId: '12345678' } });
+});
+
+test('without an Instagram app, signing in falls back to Meta business login', async () => {
+  const metaOnly = instagramConfig({ ...metaEnv, INSTAGRAM_REDIRECT_URI: callback }, web)!;
+  const admin = { async rpc() { return { data: null }; } } as unknown as SupabaseClient;
+  const login = new URL((await createInstagram(metaOnly, admin).start({ platform: 'native', challenge: hash(verifier) })).authorizeUrl);
+  expect(login.origin + login.pathname).toBe('https://www.facebook.com/dialog/oauth');
+  expect(login.searchParams.get('client_id')).toBe('5678');
+  expect(login.searchParams.get('state')).toMatch(/^meta\.[0-9a-f]{64}$/);
+});
+
+test('signing in always opens Instagram, even when Meta business login is configured for connecting', async () => {
+  const both = instagramConfig({ ...env, ...metaEnv }, web)!;
+  const states: string[] = [];
+  const admin = { async rpc(name: string, args: Record<string, string>) {
+    if (name === 'sc_instagram_start') states.push(args.p_state);
+    return { data: null };
+  } } as unknown as SupabaseClient;
+  const instagram = createInstagram(both, admin);
+  for (const input of [{ platform: 'native', challenge: hash(verifier) }, { platform: 'web', challenge: hash(verifier), purpose: 'login' }]) {
+    const login = new URL((await instagram.start(input)).authorizeUrl);
+    expect(login.origin + login.pathname).toBe('https://www.instagram.com/oauth/authorize');
+    expect(login.searchParams.get('client_id')).toBe('1234');
+    expect(login.searchParams.get('enable_fb_login')).toBe('false');
+    expect(login.searchParams.get('config_id')).toBeNull();
+    expect(login.searchParams.get('state')).toMatch(/^instagram\.[0-9a-f]{64}$/);
+    expect(states.at(-1)).toBe(hash(login.searchParams.get('state')!));
+  }
+  await expect(createInstagram(config, admin).start({ platform: 'web', challenge: hash(verifier), purpose: 'connect' }))
+    .rejects.toMatchObject({ code: 'setup_required' });
+});
+
 test('Unified Login verifies one granted Instagram asset without issuing a personal sign-in ticket', async () => {
-  const unified = instagramConfig({ ...env, INSTAGRAM_CONFIG_ID: '12345678' }, web)!;
+  const unified = instagramConfig({ ...env, ...metaEnv }, web)!;
   const operations: string[] = [];
   let accounts = [{ id: accountId, username: 'Selected.Creator' }];
   const admin = { async rpc(name: string) {
@@ -52,6 +92,8 @@ test('Unified Login verifies one granted Instagram asset without issuing a perso
       expect(url.origin).toBe('https://graph.facebook.com');
       expect(request.redirect).toBe('error');
       if (url.pathname.endsWith('/oauth/access_token')) {
+        expect(url.searchParams.get('client_id')).toBe('5678');
+        expect(url.searchParams.get('client_secret')).toBe('meta-secret');
         expect(url.searchParams.get('redirect_uri')).toBe(callback);
         expect(url.searchParams.get('code')).toBe('signed-code');
         return Response.json({ access_token: 'asset-token' });
@@ -61,8 +103,9 @@ test('Unified Login verifies one granted Instagram asset without issuing a perso
       return Response.json({ data: accounts });
     },
   });
-  const start = new URL((await instagram.start({ platform: 'web', challenge: hash(verifier) })).authorizeUrl);
+  const start = new URL((await instagram.start({ platform: 'web', challenge: hash(verifier), purpose: 'connect' })).authorizeUrl);
   expect(start.origin + start.pathname).toBe('https://www.facebook.com/dialog/oauth');
+  expect(start.searchParams.get('client_id')).toBe('5678');
   expect(start.searchParams.get('prompt')).toBe('login');
   expect(start.searchParams.get('config_id')).toBe('12345678');
   expect(start.searchParams.get('scope')).toBeNull();
@@ -70,6 +113,13 @@ test('Unified Login verifies one granted Instagram asset without issuing a perso
   const successful = await instagram.callback(new Request(responseUrl), responseUrl, new Headers());
   expect(successful.headers.get('Location')).toMatch(/^https:\/\/app\.example\.test\/instagram\/return#ticket=[a-f0-9]{64}$/);
   expect(operations).toEqual(['sc_instagram_start', 'sc_instagram_claim', 'sc_instagram_issue_asset']);
+  // A Meta state relabelled as Instagram's login no longer matches the stored digest.
+  const relabelled = new URL(responseUrl);
+  expect(start.searchParams.get('state')).toMatch(/^meta\./);
+  relabelled.searchParams.set('state', start.searchParams.get('state')!.replace(/^meta\./, 'instagram.'));
+  const claims = operations.length;
+  expect((await instagram.callback(new Request(relabelled), relabelled, new Headers())).headers.get('Location')).toMatch(/#error=failed$/);
+  expect(operations.slice(claims)).toEqual(['sc_instagram_claim']);
   accounts = [...accounts, { id: '23456', username: 'Another.Creator' }];
   const ambiguous = await instagram.callback(new Request(responseUrl), responseUrl, new Headers());
   expect(ambiguous.headers.get('Location')).toBe(web + '/instagram/return#error=account_selection');

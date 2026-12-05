@@ -70,9 +70,27 @@ describe('Instagram returns', () => {
     }
     deps.start = async () => ({ authorizeUrl: providerUrl + '?state=fixture' });
     expect(await flow.begin(null)).toEqual({ authorizeUrl: providerUrl + '?state=fixture', verifier });
+    expect(JSON.parse(state.stored!)).toMatchObject({ purpose: 'login', via: 'instagram' });
+    // Connecting never opens Instagram's own login. Signing in falls back to Meta's business login.
+    expect(await flow.begin(null, 'connect')).toBeUndefined();
+    expect(state.status).toMatchObject({ phase: 'error', returned: false, purpose: 'connect' });
     const unified = 'https://www.facebook.com/dialog/oauth?config_id=123&response_type=code';
     deps.start = async () => ({ authorizeUrl: unified });
     expect(await flow.begin(null)).toEqual({ authorizeUrl: unified, verifier });
+    expect(JSON.parse(state.stored!)).toMatchObject({ purpose: 'login', via: 'meta' });
+    expect(await flow.begin(null, 'connect')).toEqual({ authorizeUrl: unified, verifier });
+  });
+
+  test('a connection started in onboarding keeps its purpose through a relaunch and links the signed-in account', async () => {
+    const { deps, state, calls, create } = fixture();
+    state.session = 'member-session';
+    deps.start = async body => { calls.push(['start', body]); return { authorizeUrl: 'https://www.facebook.com/dialog/oauth?config_id=123&response_type=code' }; };
+    expect(await create().begin('/onboarding', 'connect')).toMatchObject({ verifier });
+    expect(calls).toEqual([['start', { platform: 'native', challenge: await sha256(verifier), purpose: 'connect' }]]);
+    expect(JSON.parse(state.stored!)).toMatchObject({ purpose: 'connect', target: '/onboarding' });
+    await create().receive({ ticket });
+    expect(calls.at(-1)).toEqual(['link', { ticket, verifier }, 'member-session']);
+    expect(state.status).toEqual({ phase: 'complete', target: '/onboarding', handle: 'verified.creator', purpose: 'connect', via: 'meta' });
   });
 
   test('keeps the verifier when Android resumes before it delivers the callback', async () => {
@@ -91,13 +109,13 @@ describe('Instagram returns', () => {
     const fixtureData = fixture();
     const { state, calls, changes, create } = fixtureData;
     expect(await create().begin(invitation)).toEqual({ authorizeUrl: providerUrl, verifier });
-    expect(calls).toEqual([['start', { platform: 'native', challenge: await sha256(verifier) }]]);
+    expect(calls).toEqual([['start', { platform: 'native', challenge: await sha256(verifier), purpose: 'login' }]]);
     const relaunched = create();
     await Promise.all([relaunched.receive({ ticket }), relaunched.receive({ ticket }), relaunched.closed(verifier)]);
     expect(calls.slice(1)).toEqual([['resolve', { ticket, verifier }], ['startDeviceSession'],
       ['link', { ticket, verifier }, 'device-session']]);
     expect(changes.filter(phase => phase === 'complete')).toHaveLength(1);
-    expect(state.status).toEqual({ phase: 'complete', target: invitation, handle: 'verified.creator' });
+    expect(state.status).toEqual({ phase: 'complete', target: invitation, handle: 'verified.creator', purpose: 'login', via: 'instagram' });
     expect(state.stored).toBeNull();
   });
 
@@ -113,7 +131,7 @@ describe('Instagram returns', () => {
     await flow.receive({ ticket }, () => {
       if (state.stored) {
         cleanupSnapshots.push(state.stored);
-        expect(calls.at(-1)).toEqual(['start', { platform: 'web', challenge: createHash('sha256').update(verifier).digest('hex') }]);
+        expect(calls.at(-1)).toEqual(['start', { platform: 'web', challenge: createHash('sha256').update(verifier).digest('hex'), purpose: 'login' }]);
       }
     });
     expect(cleanupSnapshots[0]).toContain(ticket);

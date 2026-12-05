@@ -1,8 +1,14 @@
 import type { Me } from '../../web/lib/contracts/member';
 import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
 
-export function initialOnboarding(me: Me): OnboardingProgress {
-  return { step: me.instagramHandle ? 'stanley' : 'contacts', inspirations: [] };
+// Everyone starts by connecting Instagram through Meta, after signing in with Instagram or email.
+export function initialOnboarding(_me: Me): OnboardingProgress {
+  return { step: 'instagram', inspirations: [] };
+}
+
+// Stanley messages members by their Instagram handle, so his step needs one.
+export function afterInstagram(hasHandle: boolean): OnboardingProgress['step'] {
+  return hasHandle ? 'stanley' : 'contacts';
 }
 
 export function onboardingProgress(me: Me): OnboardingProgress {

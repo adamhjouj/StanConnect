@@ -131,7 +131,7 @@ export function InstagramReturn({ me }: { me?: Me }) {
 
   // Skip goes home: on to their account for someone signed in, back to Welcome for anyone else.
   if (instagram.phase === 'error') return <ConnectInstagram title="Connect your Instagram." error={leaving.error || instagram.message}
-    onContinue={instagram.retry ? () => void resumeInstagram() : () => startInstagramFor(destination)}
+    onContinue={instagram.retry ? () => void resumeInstagram() : () => startInstagramFor(destination, instagram.purpose)}
     onSkip={() => navigate('/', true)} onLogOut={onLogOut} />;
   if (loadError) return <ConnectInstagram title="Connect your Instagram." error={leaving.error} onLogOut={onLogOut}>
     <ReadError error={loadError} retry={() => { setLoadError(undefined); setAttempt(value => value + 1); }} />

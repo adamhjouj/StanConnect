@@ -8,18 +8,25 @@ const handlePattern = /^[A-Za-z0-9_.]{1,30}$/;
 
 type InstagramCallback = { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' } | { empty: true };
 type Credential = { ticket: string; verifier: string };
+/** login signs in from Welcome. connect links a professional account through Meta's business login, in onboarding. */
+export type InstagramPurpose = 'login' | 'connect';
+/** Which login the server opened: Instagram's own, or Meta's business login, which signing in falls back to. */
+export type InstagramVia = 'instagram' | 'meta';
 type Pending = {
   verifier: string;
   target: string | null;
+  purpose: InstagramPurpose;
+  via?: InstagramVia;
   expiresAt: number;
   ticket?: string;
 };
 
 export type InstagramStatus =
-  | { phase: 'idle' | 'starting' }
-  | { phase: 'returning'; target: string | null }
-  | { phase: 'complete'; target: string | null; handle: string }
-  | { phase: 'error'; target: string | null; returned: boolean; retry: boolean; message: string };
+  | { phase: 'idle' }
+  | { phase: 'starting'; purpose: InstagramPurpose }
+  | { phase: 'returning'; target: string | null; purpose: InstagramPurpose }
+  | { phase: 'complete'; target: string | null; handle: string; purpose: InstagramPurpose; via?: InstagramVia }
+  | { phase: 'error'; target: string | null; returned: boolean; retry: boolean; message: string; purpose: InstagramPurpose };
 
 type Dependencies = {
   platform: 'web' | 'native';
@@ -29,7 +36,7 @@ type Dependencies = {
   sha256: (value: string) => Promise<string>;
   session: () => Promise<string | null>;
   startDeviceSession: () => Promise<string>;
-  start: (body: { platform: 'web' | 'native'; challenge: string }) => Promise<{ authorizeUrl: string }>;
+  start: (body: { platform: 'web' | 'native'; challenge: string; purpose: InstagramPurpose }) => Promise<{ authorizeUrl: string }>;
   resolve: (body: Credential) => Promise<{ handle: string; tokenHash: string | null }>;
   link: (body: Credential, session: string) => Promise<{ handle: string }>;
   verifyMagicLink: (tokenHash: string) => Promise<void>;
@@ -47,17 +54,18 @@ function safeTarget(value: unknown): string | null {
     && value !== instagramReturnPath && value !== '/sign-in' ? value : null;
 }
 
-function instagramAuthorizeUrl(value: string) {
+// Connecting always goes through Meta. Signing in uses Instagram's own login when the server has it.
+function instagramAuthorizeUrl(value: string, purpose: InstagramPurpose): { url: string; via: InstagramVia } {
   const url = new URL(value);
   const endpoint = url.origin + url.pathname;
-  const instagram = endpoint === 'https://www.instagram.com/oauth/authorize';
+  const instagram = purpose === 'login' && endpoint === 'https://www.instagram.com/oauth/authorize';
   const unified = endpoint === 'https://www.facebook.com/dialog/oauth' &&
     /^\d{1,32}$/.test(url.searchParams.get('config_id') ?? '') &&
     url.searchParams.get('response_type') === 'code';
   if ((!instagram && !unified) || url.username || url.password || url.href.includes('#')) {
     throw new Error('Invalid Instagram authorization URL.');
   }
-  return url.href;
+  return { url: url.href, via: instagram ? 'instagram' : 'meta' };
 }
 
 export function instagramCallback(value: string, webOrigin?: string): InstagramCallback | null {
@@ -114,17 +122,19 @@ export function createInstagramFlow(deps: Dependencies) {
     }
     return {
       verifier: parsed.verifier, target: safeTarget(parsed.target), expiresAt: parsed.expiresAt,
+      purpose: parsed.purpose === 'connect' ? 'connect' : 'login',
+      via: parsed.via === 'instagram' || parsed.via === 'meta' ? parsed.via : undefined,
       ticket: typeof parsed.ticket === 'string' && secretPattern.test(parsed.ticket) ? parsed.ticket : undefined,
     };
   }
 
-  function errorStatus(error: unknown, target: string | null, returned: boolean, retry: boolean) {
-    deps.update({ phase: 'error', message: displayError(error), target, returned, retry });
+  function errorStatus(error: unknown, target: string | null, returned: boolean, retry: boolean, purpose: InstagramPurpose = 'login') {
+    deps.update({ phase: 'error', message: displayError(error), target, returned, retry, purpose });
   }
 
   async function complete(current: Pending & { ticket: string }) {
-    const { verifier, ticket, target } = current;
-    deps.update({ phase: 'returning', target });
+    const { verifier, ticket, target, purpose, via } = current;
+    deps.update({ phase: 'returning', target, purpose });
     try {
       const credential = { verifier, ticket };
       const session = await deps.session();
@@ -142,11 +152,11 @@ export function createInstagramFlow(deps: Dependencies) {
       }
       if (!handlePattern.test(handle)) throw new Error('Invalid Instagram response.');
       await deps.write(null);
-      deps.update({ phase: 'complete', target, handle });
+      deps.update({ phase: 'complete', target, handle, purpose, via });
     } catch (error) {
       const retry = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
       if (!retry) await deps.write(null);
-      errorStatus(error, target, true, retry);
+      errorStatus(error, target, true, retry, purpose);
     }
   }
 
@@ -158,29 +168,32 @@ export function createInstagramFlow(deps: Dependencies) {
     }
     else if (showExpired) {
       if (current) await deps.write(null);
-      deps.update({ phase: 'error', target: current?.target ?? null, returned: true, message: expired, retry: false });
+      deps.update({ phase: 'error', target: current?.target ?? null, returned: true, message: expired, retry: false,
+        purpose: current?.purpose ?? 'login' });
     }
     else if (current && cancelUnreturned) {
       await deps.write(null);
-      deps.update({ phase: 'error', target: current.target, returned: false, message: cancelled, retry: false });
+      deps.update({ phase: 'error', target: current.target, returned: false, message: cancelled, retry: false, purpose: current.purpose });
     }
   }
 
   return {
-    begin: (destination: string | null) => serialize(async () => {
+    begin: (destination: string | null, purpose: InstagramPurpose = 'login') => serialize(async () => {
       const target = safeTarget(destination);
       let verifier: string | undefined;
       try {
-        deps.update({ phase: 'starting' });
+        deps.update({ phase: 'starting', purpose });
         lastDenial = undefined;
         verifier = await deps.verifier();
         const challenge = await deps.sha256(verifier);
-        await deps.write(JSON.stringify({ verifier, target, expiresAt: Date.now() + lifetime }));
-        const { authorizeUrl } = await deps.start({ platform: deps.platform, challenge });
-        return { authorizeUrl: instagramAuthorizeUrl(authorizeUrl), verifier };
+        const expiresAt = Date.now() + lifetime;
+        await deps.write(JSON.stringify({ verifier, target, purpose, expiresAt }));
+        const opened = instagramAuthorizeUrl((await deps.start({ platform: deps.platform, challenge, purpose })).authorizeUrl, purpose);
+        await deps.write(JSON.stringify({ verifier, target, purpose, via: opened.via, expiresAt }));
+        return { authorizeUrl: opened.url, verifier };
       } catch (error) {
         if (verifier) await deps.write(null).catch(() => {});
-        errorStatus(error, target, false, false);
+        errorStatus(error, target, false, false, purpose);
       }
     }),
 
@@ -207,7 +220,7 @@ export function createInstagramFlow(deps: Dependencies) {
           await deps.write(null);
           deps.update({ phase: 'error', target: current?.target ?? null, returned: true,
             message: callback.error === 'account_selection' ? selectAccount : callback.error === 'cancelled' ? cancelled : failed,
-            retry: false });
+            retry: false, purpose: current?.purpose ?? 'login' });
           return;
         }
         const fingerprint = await deps.sha256(callback.ticket);
@@ -216,7 +229,7 @@ export function createInstagramFlow(deps: Dependencies) {
         if (current?.ticket && current.ticket !== callback.ticket) return;
         if (!current) {
           lastTicket = fingerprint;
-          deps.update({ phase: 'error', target: null, returned: true, message: expired, retry: false });
+          deps.update({ phase: 'error', target: null, returned: true, message: expired, retry: false, purpose: 'login' });
           return;
         }
         const claimed = { ...current, ticket: callback.ticket, expiresAt: current.ticket ? current.expiresAt : Date.now() + lifetime };
@@ -226,7 +239,7 @@ export function createInstagramFlow(deps: Dependencies) {
         scrub();
         await complete(claimed);
       } catch (error) {
-        errorStatus(error, current?.target ?? null, true, saved);
+        errorStatus(error, current?.target ?? null, true, saved, current?.purpose);
       } finally {
         scrub();
       }
@@ -243,7 +256,7 @@ export function createInstagramFlow(deps: Dependencies) {
         if (!current || current.verifier !== verifier || current.ticket) return;
         if (outcome !== 'interrupted') await deps.write(null);
         const message = outcome === 'failed' ? failed : outcome === 'interrupted' ? interrupted : cancelled;
-        deps.update({ phase: 'error', target: current.target, returned: false, message, retry: false });
+        deps.update({ phase: 'error', target: current.target, returned: false, message, retry: false, purpose: current.purpose });
       } catch (cause) {
         errorStatus(cause, null, false, false);
       }

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { randomUUID } from 'expo-crypto';
 import type { FormValues } from '../ui/primitives.types';
-import type { InstagramStatus } from '../auth/instagramFlow';
+import type { InstagramPurpose, InstagramStatus } from '../auth/instagramFlow';
 
 export type Reply = { data: unknown } | { error: { code: string; message: string; status?: number } };
 export type Gateway = (path: string, method: string, body?: unknown, requestId?: string) => Promise<Reply>;
@@ -34,7 +34,8 @@ type Runtime = {
   revision: number;
   signInFor: (path: string) => void;
   instagram: InstagramStatus;
-  startInstagramFor: (path?: string | null) => void;
+  /** Opens Instagram's login, or Meta's business login for connect, and comes back to path. */
+  startInstagramFor: (path?: string | null, purpose?: InstagramPurpose) => void;
   resumeInstagram: () => Promise<void>;
   returnPath: () => string | null;
   rememberReturnPath: (path: string) => void;

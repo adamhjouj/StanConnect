@@ -13,8 +13,9 @@ import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
 import { Button, Feedback, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
+import { ConnectInstagram } from './ConnectInstagram';
 import { ProfilePage } from './Member';
-import { onboardingProgress } from './onboardingProgress';
+import { afterInstagram, onboardingProgress } from './onboardingProgress';
 import { InspoPicker, PlacementPage } from './Placement';
 import { useAction, useRuntime } from './runtime';
 import { StepMenu } from './StepMenu';
@@ -36,7 +37,7 @@ export function OnboardingPage({ me }: { me: Me }) {
 }
 
 function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }) {
-  const { request, navigate, refresh, invitation, clearReturnPath } = useRuntime();
+  const { request, navigate, refresh, invitation, clearReturnPath, instagram, startInstagramFor, resumeInstagram } = useRuntime();
   const action = useAction();
   const { action: leaving, logOut } = useLogOut(me);
   const [progress, setProgress] = useState(initial);
@@ -80,6 +81,34 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   useEffect(() => {
     if (step === 'complete') navigate('/web', true);
   }, [navigate, step]);
+
+  // Meta's business login, started from the Connect your Instagram step. Signing in on Welcome went through it
+  // too when the server has no Instagram login of its own, and then this step has nothing left to do.
+  const connect = instagram.phase !== 'idle' && instagram.purpose === 'connect' ? instagram : undefined;
+  const connected = step === 'instagram' && instagram.phase === 'complete' && (instagram.purpose === 'connect' || instagram.via === 'meta');
+  const { userId } = me;
+  useEffect(() => {
+    if (!connected) return;
+    refresh();
+    const saved = { step: afterInstagram(true), inspirations: inspirations.current };
+    saveOnboarding(userId, saved).then(() => setProgress(saved),
+      () => setDraftError('Your progress couldn’t be saved. Skip to try again.'));
+  }, [connected, refresh, userId]);
+
+  if (step === 'instagram') {
+    if (connected && !draftError && connect?.phase !== 'complete') return <Loading />;
+    const returning = connect?.phase === 'returning' || (connected && !draftError);
+    const retry = connect?.phase === 'error' && connect.retry;
+    return <ConnectInstagram title={returning ? 'Connecting Instagram…' : 'Connect your Instagram.'}
+      description={returning ? undefined : 'In Meta, choose the business portfolio that manages your Creator or Business account.'}
+      error={action.error || leaving.error || draftError || (connect?.phase === 'error' ? connect.message : undefined)}
+      busy={action.busy || connect?.phase === 'starting'}
+      onContinue={returning ? undefined : retry ? () => void resumeInstagram() : () => startInstagramFor('/onboarding', 'connect')}
+      onSkip={returning ? undefined : () => void action.run(() => advance(afterInstagram(Boolean(me.instagramHandle))))}
+      onLogOut={() => void logOut()}>
+      {returning && <Loading />}
+    </ConnectInstagram>;
+  }
 
   let content;
   // What Skip in the menu does: the same as the step's own way past it. Unset on a step that has to be finished.

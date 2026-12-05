@@ -5,7 +5,10 @@ import { Button, Feedback, PageHeading, Panel } from '../ui/Kit';
 
 export type ConnectInstagramProps = {
   title: string;
+  description?: string;
   error?: string;
+  /** Disables Continue with Instagram while Instagram opens. */
+  busy?: boolean;
   /** Shows Continue with Instagram and Skip. Without it the page only reports progress, in `children`. */
   onContinue?: () => void;
   onSkip?: () => void;
@@ -15,14 +18,14 @@ export type ConnectInstagramProps = {
 };
 
 /** The page Instagram comes back to. On a phone it is a full screen of its own. */
-export function ConnectInstagram({ title, error, onContinue, onSkip, children }: ConnectInstagramProps) {
+export function ConnectInstagram({ title, description, error, busy, onContinue, onSkip, children }: ConnectInstagramProps) {
   return <Block className="auth-layout">
-    <PageHeading eyebrow="Your account" title={title} />
+    <PageHeading eyebrow="Your account" title={title} description={description} />
     {onContinue && <Panel className="auth-panel">
       <Feedback error={error} />
       <Block className="actions">
-        <Button onClick={onContinue}>Continue with Instagram <ArrowRight size={17} color="#fff" aria-hidden /></Button>
-        <Button tone="secondary" onClick={onSkip}>Skip</Button>
+        <Button disabled={busy} onClick={onContinue}>Continue with Instagram <ArrowRight size={17} color="#fff" aria-hidden /></Button>
+        <Button tone="secondary" disabled={busy} onClick={onSkip}>Skip</Button>
       </Block>
     </Panel>}
     {children}

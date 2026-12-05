@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { instagramHandleInput } from './placement';
 
 export const onboardingSchema = z.object({
-  step: z.enum(['stanley', 'contacts', 'profile', 'email', 'inspirations', 'placement', 'complete']),
+  step: z.enum(['instagram', 'stanley', 'contacts', 'profile', 'email', 'inspirations', 'placement', 'complete']),
   inspirations: z.array(instagramHandleInput).max(12),
 });
 

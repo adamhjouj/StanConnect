@@ -7,14 +7,25 @@ import { gatewayFailure } from '../web/lib/contracts/gateway';
 const callbackPath = '/api/instagram/callback';
 const hex = z.string().regex(/^[0-9a-f]{64}$/);
 const platform = z.enum(['web', 'native']);
-const startInput = z.strictObject({ platform, challenge: hex });
+// login: signing in from Welcome. connect: linking a professional account through Meta in onboarding.
+const purpose = z.enum(['login', 'connect']);
+const startInput = z.strictObject({ platform, challenge: hex, purpose: purpose.default('login') });
+// Which login Meta ran rides in the state, whose digest is stored, so it can't be changed on the way back.
+// instagram: Instagram's own login, which proves the person and signs a returning member in.
+// meta: Meta's business login (Unified login), which proves access to an account a business portfolio manages.
+const statePattern = /^(instagram|meta)\.[0-9a-f]{64}$/;
 const ticketInput = z.strictObject({ ticket: hex, verifier: hex });
 const handleSchema = z.string().regex(/^[A-Za-z0-9._]{1,30}$/);
 const scope = 'instagram_business_basic';
 const nativeReturn = 'stanconnect://instagram/return';
 
 type Platform = z.infer<typeof platform>;
-type Config = { appId: string; appSecret: string; redirectUri: string; webReturn: string; graphVersion: string; configId?: string };
+type OAuthApp = { appId: string; appSecret: string };
+/**
+ * instagram is an app with API setup with Instagram login. Meta no longer offers it to new apps.
+ * meta is a Meta app and its Facebook Login for Business configuration. Signing in uses it when instagram is unset.
+ */
+type Config = { redirectUri: string; webReturn: string; graphVersion: string; instagram?: OAuthApp; meta?: OAuthApp & { configId: string } };
 type MetaFetch = (url: URL, init: RequestInit) => Promise<Response>;
 type Json = Record<string, unknown>;
 
@@ -28,12 +39,24 @@ export function instagramCdnUrl(value: unknown) {
 }
 
 export function instagramConfig(env: Record<string, string | undefined>, appOrigin: string): Config | null {
-  const { INSTAGRAM_APP_ID: appId, INSTAGRAM_APP_SECRET: appSecret, INSTAGRAM_REDIRECT_URI: redirectUri } = env;
+  const redirectUri = env.INSTAGRAM_REDIRECT_URI;
   const configId = env.INSTAGRAM_CONFIG_ID || undefined;
   const graphVersion = env.INSTAGRAM_GRAPH_VERSION || 'v27.0';
-  if (!appId && !appSecret && !redirectUri && !configId && !env.INSTAGRAM_GRAPH_VERSION) return null;
-  if (!appId || !/^\d{1,32}$/.test(appId) || !appSecret || !redirectUri) {
-    throw new Error('Set INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET and INSTAGRAM_REDIRECT_URI together.');
+  // Before META_APP_ID, INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET held the Meta app used with INSTAGRAM_CONFIG_ID.
+  const legacy = Boolean(configId) && !env.META_APP_ID && !env.META_APP_SECRET;
+  const instagramId = legacy ? undefined : env.INSTAGRAM_APP_ID || undefined;
+  const instagramSecret = legacy ? undefined : env.INSTAGRAM_APP_SECRET || undefined;
+  const metaId = (legacy ? env.INSTAGRAM_APP_ID : env.META_APP_ID) || undefined;
+  const metaSecret = (legacy ? env.INSTAGRAM_APP_SECRET : env.META_APP_SECRET) || undefined;
+  if (!instagramId && !instagramSecret && !redirectUri && !configId && !metaId && !metaSecret && !env.INSTAGRAM_GRAPH_VERSION) return null;
+  if ((instagramId || instagramSecret) && (!instagramId || !/^\d{1,32}$/.test(instagramId) || !instagramSecret)) {
+    throw new Error('Set INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET together to the Instagram app ID and secret.');
+  }
+  if ((metaId || metaSecret || configId) && (!metaId || !/^\d{1,32}$/.test(metaId) || !metaSecret || !configId)) {
+    throw new Error('Set META_APP_ID, META_APP_SECRET and INSTAGRAM_CONFIG_ID together for Meta business login.');
+  }
+  if (!redirectUri || (!instagramId && !configId)) {
+    throw new Error('Set INSTAGRAM_REDIRECT_URI with an Instagram app (INSTAGRAM_APP_ID) or Meta business login (INSTAGRAM_CONFIG_ID).');
   }
   const callback = URL.parse(redirectUri);
   if (!callback || callback.protocol !== 'https:' || redirectUri !== callback.origin + callbackPath) {
@@ -45,7 +68,9 @@ export function instagramConfig(env: Record<string, string | undefined>, appOrig
   }
   if (!/^v[1-9]\d{0,2}\.\d{1,2}$/.test(graphVersion)) throw new Error('INSTAGRAM_GRAPH_VERSION must be a Graph API version such as v27.0.');
   if (configId && !/^\d{1,32}$/.test(configId)) throw new Error('INSTAGRAM_CONFIG_ID must be a Meta configuration ID.');
-  return { appId, appSecret, redirectUri, webReturn: web.origin + '/instagram/return', graphVersion, configId };
+  return { redirectUri, webReturn: web.origin + '/instagram/return', graphVersion,
+    instagram: instagramId && instagramSecret ? { appId: instagramId, appSecret: instagramSecret } : undefined,
+    meta: metaId && metaSecret && configId ? { appId: metaId, appSecret: metaSecret, configId } : undefined };
 }
 
 export function instagramRoute(method: string, url: URL) {
@@ -79,10 +104,11 @@ function providerAccount(idValue: unknown, username: unknown) {
 
 class InstagramAccountSelection extends Error {}
 
-async function verifyUnifiedAccount(config: Config, code: string, fetchMeta: MetaFetch) {
+export async function verifyConnectedAccount(config: Config, code: string, fetchMeta: MetaFetch = fetch) {
+  if (!config.meta) throw new Error('Meta business login is not configured.');
   const exchange = new URL(`https://graph.facebook.com/${config.graphVersion}/oauth/access_token`);
   exchange.search = new URLSearchParams({
-    client_id: config.appId, client_secret: config.appSecret, code, redirect_uri: config.redirectUri,
+    client_id: config.meta.appId, client_secret: config.meta.appSecret, code, redirect_uri: config.redirectUri,
   }).toString();
   const tokenResponse = await fetchMeta(exchange, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(8_000) });
   if (!tokenResponse.ok) throw new Error('Meta rejected the exchange.');
@@ -105,10 +131,10 @@ async function verifyUnifiedAccount(config: Config, code: string, fetchMeta: Met
 // Meta's /me field user_id is the professional account ID. The exchange may
 // also return an app-scoped ID, which is a different field and is never stored.
 export async function verifyInstagramAccount(config: Config, code: string, fetchMeta: MetaFetch = fetch) {
-  if (config.configId) return verifyUnifiedAccount(config, code, fetchMeta);
+  if (!config.instagram) throw new Error('Instagram login is not configured.');
   const form = new FormData();
-  form.set('client_id', config.appId);
-  form.set('client_secret', config.appSecret);
+  form.set('client_id', config.instagram.appId);
+  form.set('client_secret', config.instagram.appSecret);
   form.set('grant_type', 'authorization_code');
   form.set('redirect_uri', config.redirectUri);
   form.set('code', code);
@@ -160,13 +186,17 @@ export function createInstagram(config: Config, admin: SupabaseClient,
   return {
     async start(input: unknown) {
       const body = readInput(startInput, input);
-      const state = secret();
+      // Instagram's login never offers Facebook, so signing in uses it whenever it's set up.
+      const instagram = body.purpose === 'login' ? config.instagram : undefined;
+      const meta = instagram ? undefined : config.meta;
+      if (!instagram && !meta) throw gatewayFailure({ code: 'setup_required' });
+      const state = `${instagram ? 'instagram' : 'meta'}.${secret()}`;
       await rpc('sc_instagram_start', { p_state: hash(state), p_platform: body.platform, p_challenge: body.challenge });
-      const authorizeUrl = new URL(config.configId ? 'https://www.facebook.com/dialog/oauth' : 'https://www.instagram.com/oauth/authorize');
-      const params = { client_id: config.appId, redirect_uri: config.redirectUri, response_type: 'code', state };
-      authorizeUrl.search = new URLSearchParams(config.configId
-        ? { ...params, config_id: config.configId, display: 'popup', prompt: 'login', override_default_response_type: 'true' }
-        : { ...params, scope, enable_fb_login: 'false', force_reauth: 'true' }).toString();
+      const params = { redirect_uri: config.redirectUri, response_type: 'code', state };
+      const authorizeUrl = new URL(instagram ? 'https://www.instagram.com/oauth/authorize' : 'https://www.facebook.com/dialog/oauth');
+      authorizeUrl.search = new URLSearchParams(instagram
+        ? { client_id: instagram.appId, ...params, scope, enable_fb_login: 'false', force_reauth: 'true' }
+        : { client_id: meta!.appId, ...params, config_id: meta!.configId, display: 'popup', prompt: 'login', override_default_response_type: 'true' }).toString();
       return { authorizeUrl: authorizeUrl.toString() };
     },
 
@@ -180,9 +210,9 @@ export function createInstagram(config: Config, admin: SupabaseClient,
       let target: Platform = 'web';
       try {
         const states = url.searchParams.getAll('state');
-        if (url.search.length > 8192 || states.length !== 1 || !hex.safeParse(states[0]).success) {
-          return handoff(target, { error: 'failed' }, headers);
-        }
+        const state = url.search.length <= 8192 && states.length === 1 ? statePattern.exec(states[0]) : null;
+        if (!state) return handoff(target, { error: 'failed' }, headers);
+        const meta = state[1] === 'meta';
         const stateHash = hash(states[0]);
         const claimed = await rpc<Platform | null>('sc_instagram_claim', { p_state: stateHash });
         if (claimed !== 'native' && claimed !== 'web') return handoff(target, { error: 'failed' }, headers);
@@ -196,9 +226,10 @@ export function createInstagram(config: Config, admin: SupabaseClient,
         if (errors.length || codes.length !== 1 || !/^[\x21-\x7e]{1,4096}$/.test(codes[0])) {
           return handoff(target, { error: 'failed' }, headers);
         }
-        const { id, handle } = await verifyInstagramAccount(config, codes[0], dependencies.fetchMeta);
+        const { id, handle } = meta ? await verifyConnectedAccount(config, codes[0], dependencies.fetchMeta)
+          : await verifyInstagramAccount(config, codes[0], dependencies.fetchMeta);
         const ticket = secret();
-        const issued = await rpc<boolean>(config.configId ? 'sc_instagram_issue_asset' : 'sc_instagram_issue',
+        const issued = await rpc<boolean>(meta ? 'sc_instagram_issue_asset' : 'sc_instagram_issue',
           { p_state: stateHash, p_ticket: hash(ticket), p_instagram: id, p_handle: handle });
         if (!issued) return handoff(target, { error: 'failed' }, headers);
         return handoff(target, { ticket }, headers);

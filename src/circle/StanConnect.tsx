@@ -1,6 +1,6 @@
 import { Component, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
-import { instagramReturnPath, type InstagramStatus } from '../auth/instagramFlow';
+import { instagramReturnPath, type InstagramPurpose, type InstagramStatus } from '../auth/instagramFlow';
 import { ApplicationPage, ConnectStanley, InstagramReturn, Invitation, SignIn } from './Admission';
 import { PlacementPage } from './Placement';
 import { OnboardingPage } from './Onboarding';
@@ -58,7 +58,7 @@ type Props = {
   authenticate: AuthGateway;
   openExternal: (url: string) => Promise<void>;
   instagram: InstagramStatus;
-  startInstagram: (target: string | null) => Promise<void>;
+  startInstagram: (target: string | null, purpose?: InstagramPurpose) => Promise<void>;
   resumeInstagram: () => Promise<void>;
   saveNativeInvite: (path: string | null) => Promise<void>;
 };
@@ -116,12 +116,14 @@ export default function StanConnect({
   }, [native, saveNativeInvite]);
 
   useEffect(() => {
+    // Connecting through Meta starts in onboarding, which shows its own progress and errors.
+    if (instagram.phase !== 'idle' && instagram.purpose === 'connect' && native) return;
     if (instagram.phase === 'returning' || instagram.phase === 'complete' ||
       (instagram.phase === 'error' && instagram.returned)) {
       if (instagram.target && isInvitePath(instagram.target)) rememberInvite(instagram.target);
       navigate(instagramReturnPath, true);
     }
-  }, [instagram, navigate, rememberInvite]);
+  }, [instagram, native, navigate, rememberInvite]);
 
   const accountPath = useCallback((destination: string) => native && destination === '/circle' ? '/web' : destination, [native]);
   const rememberReturnPath = useCallback((path: string) => {
@@ -143,10 +145,10 @@ export default function StanConnect({
       accountPath,
       auth: authenticate,
       instagram,
-      startInstagramFor: (next?: string | null) => {
+      startInstagramFor: (next?: string | null, purpose?: InstagramPurpose) => {
         const target = safePath(next) ?? returnPath() ?? invitation();
         if (target && isInvitePath(target)) rememberInvite(target);
-        void startInstagram(target);
+        void startInstagram(target, purpose);
       },
       resumeInstagram,
       openExternal: native ? openExternal : undefined,
