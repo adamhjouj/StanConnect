@@ -39,19 +39,19 @@ export function Welcome({ me }: { me?: Me }) {
           <View style={styles.tagRow}>
             <Text style={[styles.tagSoft, { fontSize: tagSize }]}>Find</Text>
             <View style={styles.marker}>
-              <Text style={[styles.markerText, { fontSize: tagSize, lineHeight: tagSize * 1.45 }]}>new creator friends</Text>
+              <Text style={[styles.markerText, { fontSize: tagSize, lineHeight: tagSize * 1.35 }]}>new creator friends</Text>
               <Svg width={14} height={14} viewBox="0 0 24 24" style={styles.sparkle}>
                 <Path d="M12 1C12.8 7.5 16.5 11.2 23 12C16.5 12.8 12.8 16.5 12 23C11.2 16.5 7.5 12.8 1 12C7.5 11.2 11.2 7.5 12 1Z"
                   fill="none" stroke="#191635" strokeWidth={2} strokeLinejoin="round" />
               </Svg>
             </View>
           </View>
-          <Text style={[styles.tagSoft, { fontSize: tagSize, lineHeight: tagSize * 1.55 }]}>
+          <Text style={[styles.tagSoft, { fontSize: tagSize, lineHeight: tagSize * 1.45 }]}>
             <Text style={[styles.tagSerif, { fontSize: tagSize * 1.45 }]}>through</Text>{' '}
             <Text style={styles.tagBold}>the creators</Text> that
           </Text>
           <View>
-            <Text style={[styles.tagPop, { fontSize: tagSize * 1.2, lineHeight: tagSize * 1.45 }]}>inspire you both.</Text>
+            <Text style={[styles.tagPop, { fontSize: tagSize * 1.2, lineHeight: tagSize * 1.3 }]}>inspire you both.</Text>
             <Svg width="110%" height={14} viewBox="0 0 220 14" preserveAspectRatio="none" style={styles.scribble}>
               <Path d="M3 10C40 7 100 6 150 7C166 7.5 176 10 172 12.5C168 14 160 11 168 8C180 4 200 5 217 3"
                 fill="none" stroke="#5141ca" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   intro: { alignSelf: 'stretch', alignItems: 'center', gap: 11 },
   title: { ...brandTypeface, color: '#191635', letterSpacing: -2.5, textAlign: 'center' },
   titleAccent: { color: '#5141ca' },
-  tagline: { alignItems: 'center', gap: 2 },
+  tagline: { alignItems: 'center' },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tagSoft: { color: '#625d72', fontWeight: '500', textAlign: 'center' },
   // A marker swipe: tilted, with uneven corners so it reads as drawn rather than a chip.

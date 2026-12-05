@@ -1,4 +1,4 @@
 import { registerRootComponent } from 'expo';
-import App from '../tagline-preview';
+import App from '../../App';
 
 registerRootComponent(App);
