@@ -15,7 +15,7 @@ const configured = authConfigured && Boolean(process.env.EXPO_PUBLIC_STANCONNECT
 function failure(error: unknown): Reply {
   return { error: error instanceof ApiError
     ? { code: error.code, message: error.message, status: error.status }
-    : { code: 'unavailable', message: 'Stan Connect could not be reached. Try again.', status: 503 } };
+    : { code: 'unavailable', message: 'Stan CONNECT could not be reached. Try again.', status: 503 } };
 }
 
 const request: Gateway = async (path, method, body, requestId) => {

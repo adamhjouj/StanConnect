@@ -10,7 +10,7 @@ export const authConfigured = Boolean(url && key);
 let client: SupabaseClient | undefined;
 
 function auth() {
-  if (!url || !key) throw new ApiError(503, 'setup_required', 'Stan Connect authentication is not configured.');
+  if (!url || !key) throw new ApiError(503, 'setup_required', 'Stan CONNECT authentication is not configured.');
   if (!client) {
     const native = Platform.OS !== 'web';
     const supabase = createClient(url, key, { auth: {

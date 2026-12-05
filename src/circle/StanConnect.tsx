@@ -99,7 +99,7 @@ export default function StanConnect({
     if (native) return;
     window.scrollTo(0, 0);
     document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
-    document.title = 'Stan Connect';
+    document.title = 'Stan CONNECT';
   }, [native, path]);
 
   const rememberInvite = useCallback((invite: string | null) => {
@@ -230,7 +230,7 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   else if (path === '/sign-in') screen = <SignIn configured={configured} />;
   else if (invite) screen = awaitingSession ? <Loading /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} showAppLink={!native} />;
   else if (!configured) screen = <Empty title="The circle is getting ready"
-    description="Supabase Auth and the API must be configured before applications or member pages can open."><Link to="/">Back to Stan Connect</Link></Empty>;
+    description="Supabase Auth and the API must be configured before applications or member pages can open."><Link to="/">Back to Stan CONNECT</Link></Empty>;
   else if (awaitingSession || anon) screen = <Loading />;
   else if (read.error) screen = <ReadError error={read.error} retry={read.refresh} />;
   else if (!me) screen = <NotFound />;

@@ -65,7 +65,7 @@ export function ReadError({ error, retry, publicMissing = false }: { error: unkn
 
 export function NotFound() {
   return <Empty title="We couldn’t find that page" description="The page may have moved or access may have changed." icon={AlertCircle}>
-    <LinkButton to="/">Go to Stan Connect</LinkButton>
+    <LinkButton to="/">Go to Stan CONNECT</LinkButton>
   </Empty>;
 }
 

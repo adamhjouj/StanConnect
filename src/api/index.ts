@@ -9,7 +9,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
     throw new ApiError(422, 'invalid_input', 'Check the API path.');
   }
   const base = process.env.EXPO_PUBLIC_STANCONNECT_API_URL?.replace(/\/+$/, '');
-  if (!base) throw new ApiError(503, 'setup_required', 'The Stan Connect API is not configured.');
+  if (!base) throw new ApiError(503, 'setup_required', 'The Stan CONNECT API is not configured.');
   const session = await getSession();
   if (!session) throw new ApiError(401, 'unauthenticated', 'Sign in to continue.');
 
@@ -32,7 +32,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
     });
     payload = await response.json();
   } catch {
-    throw new ApiError(503, 'unavailable', 'Stan Connect could not be reached. Try again.');
+    throw new ApiError(503, 'unavailable', 'Stan CONNECT could not be reached. Try again.');
   }
   if (!response.ok || !payload || !Object.hasOwn(payload, 'data')) {
     throw new ApiError(response.status, payload?.error?.code ?? 'unavailable', payload?.error?.message ?? 'The request could not be completed.');

@@ -83,7 +83,7 @@ export function SignIn({ configured }: { configured: boolean }) {
         }} />}
     </Panel>
     <Copy className="auth-note"><Mail size={16} aria-hidden /> Use the address your invitation was sent to if you have one.</Copy>
-    <Link to="/">Back to Stan Connect</Link>
+    <Link to="/">Back to Stan CONNECT</Link>
   </Block>;
 }
 

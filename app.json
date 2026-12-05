@@ -29,7 +29,7 @@
       "expo-router",
       "expo-video",
       ["expo-contacts", {
-        "contactsPermission": "Allow Stan Connect to add the contacts you choose to your creator map."
+        "contactsPermission": "Allow Stan CONNECT to add the contacts you choose to your creator map."
       }],
       "./scripts/with-local-app-name.js"
     ],
