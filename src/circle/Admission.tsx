@@ -1,7 +1,7 @@
 import { ArrowRight, KeyRound, Mail } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { Image, Platform } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import type { Me, Membership } from '../../web/lib/contracts/member';
 import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
@@ -145,23 +145,16 @@ export function InstagramReturn() {
   </Block>;
 }
 
+// Stanley's waving loop from the Stanley app (app.getstanley.ai/stanley/animations/stanley-waving.gif), cropped and scaled down.
+const stanleyWaving = require('../../assets/stanley-waving.gif');
 // The 3D render from getstanley.ai (app.getstanley.ai/landing-v2/stanley-character.avif), trimmed and saved as WebP.
-const stanleyCharacter = require('../../assets/stanley-character.webp');
+const stanleyStill = require('../../assets/stanley-character.webp');
 
-/** Stanley, bobbing with the idle float his own site uses (stanley-start-float: 4.8s there and back). */
+/** Stanley waving hello. People who ask for less motion get the still render. */
 export function StanleyCharacter() {
   const reduceMotion = useReducedMotion();
-  const float = useSharedValue(0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    float.set(withRepeat(withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }), -1, true));
-    return () => cancelAnimation(float);
-  }, [float, reduceMotion]);
-  const style = useAnimatedStyle(() => ({ transform: [
-    { translateX: float.get() * 4 }, { translateY: float.get() * -7 }, { rotate: `${float.get() * 2.5 - 1}deg` },
-  ] }));
-  return <Animated.Image source={stanleyCharacter} accessible={false} resizeMode="contain"
-    style={[{ width: 220, aspectRatio: 1040 / 1077, marginHorizontal: 'auto' }, style]} />;
+  return <Image source={reduceMotion ? stanleyStill : stanleyWaving} accessible={false} resizeMode="contain"
+    style={{ width: 320, maxWidth: '100%', aspectRatio: 640 / 440, marginHorizontal: 'auto' }} />;
 }
 
 // ponytail: assumes Beeper is installed; check the Beeper account before this step once members bring their own.
