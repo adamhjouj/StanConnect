@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 export const meetWantInput = z.strictObject({ want: z.boolean() });
+/** The looks a creator can pick for their own Montage Pitch. */
+export const montageStyles = ['clean', 'anime', 'sports', 'retro'] as const;
+export type MontageStyle = typeof montageStyles[number];
 export const meetSettingsInput = z.strictObject({
+  montageStyle: z.enum(montageStyles).optional(),
   origin: z.string().trim().min(2).max(120).optional(),
   pushToken: z.string().regex(/^ExponentPushToken\[[\w-]{10,180}\]$/).optional(),
   calendar: z.strictObject({ ticket: z.uuid(), verifier: z.string().min(43).max(128) }).optional(),
@@ -68,6 +72,7 @@ export type Meet = {
   calendar: boolean;
   calendarAvailable: boolean;
   origin: string | null;
+  montageStyle: MontageStyle;
   badge: number;
   sent: string[];
   /** Members you're tied to through contacts or shared inspiration. */

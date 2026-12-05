@@ -21,6 +21,7 @@ import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } f
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
 import { ArrowRight, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { Ellipsis } from '../ui/icons';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -32,7 +33,7 @@ const styles = StyleSheet.create({
   groupRowPressed: { backgroundColor: '#f1f1f3' },
   matchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f1f3' },
   rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 72, backgroundColor: '#e6e6e9' },
-  page: { flex: 1, backgroundColor: '#f7f7f8' },
+  page: { flex: 1, backgroundColor: '#fff' },
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
   topSide: { flexDirection: 'row', gap: 8 },
@@ -46,13 +47,14 @@ const styles = StyleSheet.create({
     boxShadow: '0 1px 3px rgba(20, 38, 88, 0.1)' },
   roundPressed: { backgroundColor: '#f1f1f3' },
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d', borderWidth: 2, borderColor: '#f7f7f8' },
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d', borderWidth: 2, borderColor: '#fff' },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   bubble: { maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   ownBubble: { alignSelf: 'flex-end', backgroundColor: '#5141ca', borderBottomRightRadius: 6 },
   theirBubble: { alignSelf: 'flex-start', backgroundColor: '#f1f1f3', borderBottomLeftRadius: 6 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 8,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e6e6e9' },
+  pill: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
 });
 
@@ -108,6 +110,18 @@ function postedAt(value: string) {
 function listTime(value: string) {
   const time = Date.parse(value);
   return dayKey.format(time) === dayKey.format(Date.now()) ? clock.format(time) : shortDate.format(time);
+}
+
+/** How long ago, as short as a glance needs: now, 5m, 2h, 3d, then the date. */
+function ago(value: string) {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return '';
+  const minutes = Math.floor((Date.now() - time) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 60 * 24 * 7) return `${Math.floor(minutes / (60 * 24))}d`;
+  return shortDate.format(time);
 }
 
 /** The caption's first line, without trailing hashtags, is the activity title. */
@@ -236,40 +250,53 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         </RoundButton>
       </View>
     </View>
-    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
-      contentContainerClassName="mx-auto w-full max-w-2xl gap-[18px] px-5 pb-8 pt-5"
+    {/* Like Strava's feed: white full-width sections on a gray page, so the gaps read as thick dividers. */}
+    <ScrollView className="flex-1 bg-surface-secondary" contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
+      contentContainerClassName="mx-auto w-full max-w-2xl gap-2 pb-8"
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => { read.refresh(); notices.refresh(); }} />}>
-      {!!me.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
-      {!!me.instagramHandle && <StanleyButton />}
-      {canFollow && <Link to="/rounds" className="panel">
-        <View className="flex-row items-center gap-3">
-          <View style={styles.matchIcon}><Coffee size={20} color="#5141ca" aria-hidden /></View>
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Typography weight="semibold">Find a match</Typography>
-            <Typography type="body-sm" color="muted">See this week’s matching round.</Typography>
+      <View className="gap-[18px] bg-surface px-5 pb-6 pt-4">
+        {!!me.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
+        {canFollow && <View className="gap-5">
+          <View className="flex-row items-center justify-between">
+            <Typography weight="bold">Your week</Typography>
+            <Pressable accessibilityRole="link" hitSlop={12} onPress={() => navigate('/rounds')}>
+              <Typography type="body-sm" weight="bold" className="text-accent">View round</Typography>
+            </Pressable>
           </View>
-        </View>
-      </Link>}
-      {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
-      {!read.error && !read.data && <Loading />}
-      {filling.length > 0 && <View className="gap-1 overflow-hidden rounded-2xl border border-border bg-surface px-4 pb-2 pt-2">
-        <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
-        {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
-          onPress={() => inspo.open(group.handle)} className="min-h-14 flex-row items-center gap-3 active:opacity-70">
-          <CreatorAvatar group={group} />
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
-            <Typography type="body-sm" color="muted" numberOfLines={1}>{populatingStatus(group)}…</Typography>
+          <View className="flex-row items-center gap-4">
+            <View className="items-center gap-1" aria-hidden>
+              <View style={styles.matchIcon}><Coffee size={22} color="#5141ca" /></View>
+              <Typography type="body-sm" weight="semibold" color="muted">Coffee</Typography>
+            </View>
+            <Typography color="muted" className="min-w-0 flex-1">Meet a creator for coffee this week.</Typography>
+            <Pressable accessibilityRole="button" onPress={() => navigate('/rounds')}
+              style={({ pressed }) => [styles.pill, pressed && { opacity: 0.8 }]}>
+              <Typography type="body-sm" weight="bold" className="text-accent-foreground">Find a match</Typography>
+            </Pressable>
           </View>
-        </Pressable>)}
-      </View>}
-      {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
-        description={canFollow ? 'Join a creator’s Inspo Group to see their new videos here.' : undefined}>
-        {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
-      </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
-        description="When creators in your Inspo Groups post a video, it shows up here." /> :
-        <View className="gap-3">{activities.map(activity => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`}
-          activity={activity} inspo={inspo} onOpenGroup={() => inspo.open(activity.group.handle)} />)}</View>)}
+        </View>}
+        {!!me.instagramHandle && <StanleyButton />}
+        {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
+        {!read.error && !read.data && <Loading />}
+        {filling.length > 0 && <View className="gap-1 overflow-hidden rounded-2xl border border-border bg-surface px-4 pb-2 pt-2">
+          <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
+          {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
+            onPress={() => inspo.open(group.handle)} className="min-h-14 flex-row items-center gap-3 active:opacity-70">
+            <CreatorAvatar group={group} />
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
+              <Typography type="body-sm" color="muted" numberOfLines={1}>{populatingStatus(group)}…</Typography>
+            </View>
+          </Pressable>)}
+        </View>}
+        {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
+          description={canFollow ? 'Join a creator’s Inspo Group to see their new videos here.' : undefined}>
+          {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
+        </Empty> : activities.length === 0 && filling.length === 0 && <Empty icon={Clapperboard} title="No new videos yet"
+          description="When creators in your Inspo Groups post a video, it shows up here." />)}
+      </View>
+      {activities.map(activity => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`}
+        activity={activity} inspo={inspo} onOpenGroup={() => inspo.open(activity.group.handle)} />)}
     </ScrollView>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
   </SafeAreaView>;
@@ -601,24 +628,37 @@ function GroupRow({ group, home, separated, onOpen }: { group: CreatorGroup; hom
   </>;
 }
 
+const postedThisWeek = (videos: CreatorPost[]) =>
+  videos.filter(video => Date.now() - Date.parse(video.publishedAt) < 7 * 86_400_000).length;
+
 function ActivityCard({ activity, inspo, onOpenGroup }: { activity: Activity; inspo: Inspo; onOpenGroup?: () => void }) {
   const { group, post } = activity;
   const key = `${group.handle}:${post.id}`;
-  return <View className="overflow-hidden rounded-2xl border border-border bg-surface">
-    <View className="gap-3 px-4 pb-4 pt-4">
+  const videos = groupVideos(group);
+  // Full-width in the Home feed; a bordered card inside a group's sheet.
+  return <View className={onOpenGroup ? 'bg-surface pt-5' : 'overflow-hidden rounded-2xl border border-border bg-surface pt-4'}>
+    <View className="gap-4 px-5 pb-5">
       <Pressable disabled={!onOpenGroup} onPress={onOpenGroup} accessibilityRole={onOpenGroup ? 'button' : undefined}
-        accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} className="flex-row items-center gap-3 active:opacity-70">
+        accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} className="flex-row items-start gap-3 active:opacity-70">
         <CreatorAvatar group={group} />
         <View className="min-w-0 flex-1 gap-0.5">
-          <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
+          <Typography weight="bold" numberOfLines={1}>@{group.handle}</Typography>
           <Typography type="body-sm" color="muted" numberOfLines={1}>{postedAt(post.publishedAt)} · Instagram</Typography>
           {group.knownFor && <View className="flex-row items-center gap-1.5">
             <Clapperboard size={14} color="#625d72" aria-hidden />
             <Typography type="body-sm" color="muted" numberOfLines={1} className="min-w-0 flex-1">{group.knownFor}</Typography>
           </View>}
         </View>
+        {onOpenGroup && <Ellipsis size={22} color="#625d72" aria-hidden />}
       </Pressable>
-      <Typography type="h4" weight="bold" numberOfLines={3}>{activityTitle(activity)}</Typography>
+      <Typography weight="bold" numberOfLines={3} className="text-[23px] leading-7">{activityTitle(activity)}</Typography>
+      <View className="flex-row gap-9">
+        {[['Posted', ago(post.publishedAt)], ['This week', String(postedThisWeek(videos))], ['Videos', String(videos.length)]].map(([label, value]) =>
+          <View key={label} className="gap-0.5">
+            <Typography type="body-sm" color="muted">{label}</Typography>
+            <Typography weight="bold" className="text-[20px] leading-6">{value}</Typography>
+          </View>)}
+      </View>
       <StanleyDescription preview={post.preview} />
     </View>
     <InstagramVideo post={post} poster={group.avatar} playing={inspo.playing === key}
@@ -628,17 +668,20 @@ function ActivityCard({ activity, inspo, onOpenGroup }: { activity: Activity; in
 
 function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
   const [expanded, setExpanded] = useState(false);
-  if (preview?.status === 'pending') return <Typography type="body-sm" color="muted">Stanley is writing a description…</Typography>;
-  if (preview?.status !== 'ready') return null;
+  if (preview?.status !== 'pending' && preview?.status !== 'ready') return null;
   // ponytail: length heuristic for "Read more"; measure rendered lines if short texts get clipped.
-  const long = preview.text.length > 120;
-  return <View className="items-start gap-1">
-    <Typography color="muted" numberOfLines={long && !expanded ? 2 : undefined}>
-      <Typography weight="semibold" color="muted">Stanley · </Typography>{preview.text}
-    </Typography>
-    {long && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setExpanded(value => !value)}>
-      <Typography type="body-sm" weight="semibold" className="text-accent">{expanded ? 'Show less' : 'Read more'}</Typography>
-    </Pressable>}
+  const long = preview.status === 'ready' && preview.text.length > 120;
+  return <View className="flex-row items-center gap-3 rounded-xl bg-surface-secondary p-3.5">
+    <StanleyFace />
+    <View className="min-w-0 flex-1 items-start gap-1">
+      <Typography weight="bold">Stanley’s take</Typography>
+      <Typography type="body-sm" color="muted" numberOfLines={long && !expanded ? 2 : undefined}>
+        {preview.status === 'ready' ? preview.text : 'Stanley is writing a description…'}
+      </Typography>
+      {long && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setExpanded(value => !value)}>
+        <Typography type="body-sm" weight="semibold" className="text-accent">{expanded ? 'Show less' : 'Read more'}</Typography>
+      </Pressable>}
+    </View>
   </View>;
 }
 
