@@ -20,7 +20,7 @@ const PREVIEW_ROUTES = 9;
 const FIELD_OF_VIEW = 35;
 const CAMERA_DISTANCE = 4.74;
 const TAU = Math.PI * 2;
-// The mark goes first so land drawn over it hides it. Land writes its depth so far-side lines stay hidden behind it.
+// The mark goes first so land drawn over it hides it. The mark and land write their depth so far-side lines behind them stay hidden.
 // The see-through globe draws its lines next, then writes the near hemisphere's depth so routes behind it stay hidden.
 const MARK_ORDER = -2;
 const LAND_ORDER = -1;
@@ -182,7 +182,6 @@ function rim() {
 function markMaterial() {
   return new ShaderMaterial({
     transparent: true,
-    depthWrite: false,
     uniforms: {
       shade: { value: new Color('#5242b5') },
       highlight: { value: new Color('#aaa0ea') },
@@ -517,6 +516,8 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
       camera.updateProjectionMatrix();
       for (const line of lines) line.material.uniforms.thinning.value = 1 / shown.zoom;
       mark.material.uniforms.fade.value = MathUtils.clamp(2 - shown.zoom, 0, 1);
+      // A faded mark would still cut its shape out of the lines behind it.
+      mark.visible = mark.material.uniforms.fade.value > 0;
       search.advance(delta, elapsed, searching && !!aim);
 
       // Routes and the hub would loom over the avatars up close, so they only show from afar.
