@@ -230,7 +230,7 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   let fullScreen = false;
   if (path === '/') screen = !holdWelcome ? <Landing me={me} /> : read.error ? <ReadError error={read.error} retry={read.refresh} /> : <Loading />;
   else if (path === instagramReturnPath) screen = <InstagramReturn />;
-  else if (path === '/sign-in') screen = <SignIn configured={configured} />;
+  else if (path === '/sign-in') screen = <SignIn configured={configured} compact={native} />;
   else if (invite) screen = awaitingSession ? <Loading /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} showAppLink={!native} />;
   else if (!configured) screen = <Empty title="The circle is getting ready"
     description="Supabase Auth and the API must be configured before applications or member pages can open."><Link to="/">Back to Stan CONNECT</Link></Empty>;

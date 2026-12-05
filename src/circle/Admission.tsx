@@ -69,11 +69,12 @@ function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; o
   </Form>;
 }
 
-export function SignIn({ configured }: { configured: boolean }) {
+export function SignIn({ configured, compact = false }: { configured: boolean; compact?: boolean }) {
   const { request, returnPath, invitation, clearReturnPath, navigate, accountPath, refresh } = useRuntime();
+  const Container = compact ? Block : Panel;
   return <Block className="auth-layout">
     <PageHeading eyebrow="Your account" title="Welcome to the circle." description="Sign in with your email to pick up where you left off." />
-    <Panel className="auth-panel">
+    <Container className="auth-panel">
       {!configured ? <Block role="alert" className="feedback danger"><KeyRound size={19} aria-hidden /> Email sign-in is unavailable until Supabase Auth and the API are configured.</Block> :
         <EmailCodeForm onVerified={async () => {
           const me = await request<Me>('/me');
@@ -82,9 +83,9 @@ export function SignIn({ configured }: { configured: boolean }) {
           clearReturnPath();
           navigate(next, true);
         }} />}
-    </Panel>
+    </Container>
     <Copy className="auth-note"><Mail size={16} aria-hidden /> Use the address your invitation was sent to if you have one.</Copy>
-    <Link to="/">Back to Stan CONNECT</Link>
+    {!compact && <Link to="/">Back to Stan CONNECT</Link>}
   </Block>;
 }
 

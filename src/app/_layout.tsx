@@ -10,6 +10,8 @@ const navigate = (path: string, replace: boolean) => {
 export default function RootLayout() {
   const path = usePathname();
   return <App navigation={{ path, navigate }}>
-    <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#f7f7f8' } }} />
+    <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#f7f7f8' } }}>
+      <Stack.Screen name="sign-in" options={{ animation: 'none' }} />
+    </Stack>
   </App>;
 }

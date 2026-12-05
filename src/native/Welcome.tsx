@@ -1,13 +1,38 @@
 import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useRuntime } from '../circle/runtime';
 import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast.native';
 import { ConnectionGlobe } from './ConnectionGlobe';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+function InspireUnderline({ width }: { width: number }) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+  // Slightly longer than the curve, so the rounded cap starts fully off the page.
+  const length = width + 12;
+  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - progress.value) }));
+
+  useEffect(() => {
+    progress.value = reduceMotion ? 1 : 0;
+    if (!reduceMotion) progress.value = withDelay(300, withTiming(1, {
+      duration: 850, easing: Easing.bezier(0.22, 1, 0.36, 1),
+    }));
+    return () => cancelAnimation(progress);
+  }, [progress, reduceMotion, width]);
+
+  return <Svg width={width + 8} height={10} viewBox={`0 0 ${width + 8} 10`} style={styles.underline} aria-hidden>
+    <AnimatedPath d={`M2 7.5C${width * 0.3} 4 ${width * 0.7} 3.5 ${width + 6} 5`}
+      fill="none" stroke="#5141ca" strokeWidth={2.25} strokeLinecap="round"
+      strokeDasharray={[length, length]} animatedProps={animatedProps} />
+  </Svg>;
+}
 
 // Only people who are signed out see Welcome. CircleScreen sends everyone else to their account.
 export function Welcome() {
@@ -54,10 +79,7 @@ export function Welcome() {
           </Text>
           <View style={styles.pop} onLayout={({ nativeEvent: { layout } }) => setPopWidth(Math.round(layout.width))}>
             <Text style={[styles.tagPop, line]}>inspire you both.</Text>
-            {popWidth > 0 && <Svg width={popWidth + 8} height={10} viewBox={`0 0 ${popWidth + 8} 10`} style={styles.underline}>
-              <Path d={`M2 7.5C${popWidth * 0.3} 4 ${popWidth * 0.7} 3.5 ${popWidth + 6} 5`}
-                fill="none" stroke="#5141ca" strokeWidth={2.25} strokeLinecap="round" />
-            </Svg>}
+            {popWidth > 0 && <InspireUnderline width={popWidth} />}
           </View>
         </View>
       </View>

@@ -1,11 +1,13 @@
+import { BottomSheet, RNHostView } from '@expo/ui';
 import { Button } from 'heroui-native/button';
 import { Typography } from 'heroui-native/text';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRuntime } from '../circle/runtime';
 import { Welcome } from '../native/Welcome';
 import { BrandLockup } from './BrandLockup';
-import { ChevronLeft } from './icons';
+import { ChevronLeft, X } from './icons';
 import { buttonFeedback } from './nativeMotion';
 import type { ShellProps } from './Shell';
 
@@ -29,6 +31,10 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
     { label: 'Profile', path: '/profile' },
   ];
   if (path === '/') return <SafeAreaView style={styles.home}>{children}</SafeAreaView>;
+  if (path === '/sign-in') return <SafeAreaView style={styles.home}>
+    <Welcome />
+    <EmailSignInSheet onClose={() => navigate('/', true)}>{children}</EmailSignInSheet>
+  </SafeAreaView>;
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
   return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
@@ -64,6 +70,25 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;
+}
+
+function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return <BottomSheet isPresented onDismiss={onClose} containerColor="#f7f7f8"
+    contentPadding={{ top: 8, left: 24, right: 24, bottom: 0 }} testID="email-sign-in-sheet">
+    <RNHostView matchContents={{ vertical: true }}>
+      <ScrollView style={{ maxHeight: height * 0.72 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: Math.max(24, insets.bottom) }}
+        accessibilityViewIsModal>
+        <View className="mb-1 items-end">
+          <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
+            accessibilityLabel="Close sign in" onPress={onClose}><X size={22} color="#625d72" aria-hidden /></Button>
+        </View>
+        {children}
+      </ScrollView>
+    </RNHostView>
+  </BottomSheet>;
 }
 
 const styles = StyleSheet.create({
