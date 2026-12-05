@@ -1,20 +1,54 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { isDemo, useStanConnect } from './src/useStanConnect';
+import StanConnect from './src/web/StanConnect';
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <StanConnectWebView />
+    </SafeAreaProvider>
+  );
+}
+
+function StanConnectWebView() {
+  const { network, savedIds, ready, refreshing, error, refresh, saveProfile, toggleSaved, submitMeetup, updateMeetup } = useStanConnect();
+  if (!ready && Platform.OS !== 'web') {
+    return (
+      <SafeAreaView style={[styles.root, styles.loading]}>
+        <ActivityIndicator accessibilityLabel="Loading StanConnect" color="#5733AD" />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.root}>
+      <StanConnect
+        dom={Platform.OS === 'web' ? undefined : {
+          style: styles.root,
+          contentInsetAdjustmentBehavior: 'never',
+          allowsLinkPreview: false,
+          bounces: false,
+        }}
+        network={network}
+        savedIds={savedIds}
+        ready={ready}
+        refreshing={refreshing}
+        demo={isDemo}
+        error={error}
+        refresh={refresh}
+        saveProfile={saveProfile}
+        toggleSaved={toggleSaved}
+        submitMeetup={submitMeetup}
+        updateMeetup={updateMeetup}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  root: { flex: 1, backgroundColor: '#FAF9F5' },
+  loading: { alignItems: 'center', justifyContent: 'center' },
 });
