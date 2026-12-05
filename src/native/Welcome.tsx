@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
 import { useEffect, useState } from 'react';
@@ -90,7 +91,11 @@ export function Welcome() {
     </View>
 
     <View style={styles.actions}>
-      <Button size="lg" className="h-auto min-h-14 py-2" isDisabled={busy} animation={buttonFeedback}
+      <Button size="lg" className="h-auto min-h-14 overflow-hidden py-2" style={styles.instagramButton} isDisabled={busy}
+        animation={{ ...buttonFeedback, highlight: { backgroundColor: { value: '#65134f' }, opacity: { value: [0, 0.18] } } }}
+        // Instagram's own gradient. The orange stays in the corner so the white label sits on pink and purple.
+        background={<LinearGradient colors={['#f58529', '#dd2a7b', '#8134af', '#515bd4']} locations={[0, 0.28, 0.72, 1]}
+          start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} pointerEvents="none" />}
         accessibilityState={{ busy, disabled: busy }}
         accessibilityLabel={busy ? 'Opening Instagram' : 'Continue with Instagram'} onPress={() => startInstagramFor()}>
         {busy ? <Spinner color="white" size="sm" /> : <InstagramMark />}
@@ -111,11 +116,11 @@ function InstagramMark() {
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 560, alignSelf: 'center', flex: 1, paddingHorizontal: 24, paddingBottom: 8, gap: 18 },
-  header: { minHeight: 36, marginBottom: 6, alignItems: 'center', justifyContent: 'center' },
+  page: { width: '100%', maxWidth: 560, alignSelf: 'center', flex: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12, gap: 20 },
+  header: { minHeight: 36, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
   hero: { flex: 1, minHeight: 0, alignItems: 'center', gap: 8 },
   globeSpace: { flex: 1, minHeight: 0, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  intro: { alignSelf: 'stretch', alignItems: 'center', gap: 14 },
+  intro: { alignSelf: 'stretch', alignItems: 'center', gap: 16 },
   title: { ...brandTypeface, color: '#191635', letterSpacing: -2.5, textAlign: 'center' },
   titleAccent: { color: '#5141ca' },
   tagline: { alignItems: 'center' },
@@ -133,5 +138,6 @@ const styles = StyleSheet.create({
   pop: { paddingBottom: 4 },
   tagPop: { ...brandTypeface, color: '#191635', letterSpacing: -0.3, textAlign: 'center' },
   underline: { position: 'absolute', left: -4, bottom: -2 },
-  actions: { gap: 5 },
+  actions: { gap: 8 },
+  instagramButton: { backgroundColor: '#dd2a7b' },
 });

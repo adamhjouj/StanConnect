@@ -115,7 +115,8 @@
   padding: 13px 16px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--welcome-accent);
+  /* Instagram's own gradient. The orange stays in the corner so the white label sits on pink and purple. */
+  background: linear-gradient(45deg, #f58529, #dd2a7b 28%, #8134af 72%, #515bd4);
   color: #fff;
   font: inherit;
   font-size: 15px;
