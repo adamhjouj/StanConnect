@@ -1,0 +1,18 @@
+{
+  "name": "stanley-api",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stanleyapi.leonsilicon.com", "custom_domain": true }],
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "secrets": { "required": ["STANLEY_API_KEY", "STANLEY_CHAT_ID", "STANLEY_PEER_ID"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "REQUESTS", "class_name": "StanleyRequests" },
+      { "name": "JAWS", "class_name": "JawsAccount", "script_name": "jaws" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StanleyRequests"] }]
+}

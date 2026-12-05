@@ -2,13 +2,17 @@
   "expo": {
     "name": "StanConnect",
     "slug": "stanconnect",
+    "scheme": "stanconnect",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.leonsilicon.stanconnect"
+      "bundleIdentifier": "com.leonsilicon.stanconnect",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {

@@ -1,0 +1,91 @@
+name: Stan Connect TestFlight
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stanconnect-testflight
+  cancel-in-progress: true
+
+jobs:
+  testflight:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Check signing and upload credentials
+        env:
+          CERTIFICATE: ${{ secrets.STANCONNECT_IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.STANCONNECT_IOS_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.STANCONNECT_IOS_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.STANCONNECT_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.STANCONNECT_ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.STANCONNECT_ASC_PRIVATE_KEY }}
+        run: |
+          for name in CERTIFICATE CERTIFICATE_PASSWORD PROFILE ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing $name. See the TestFlight setup in README.md."
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - name: Install App Store signing assets
+        env:
+          CERTIFICATE: ${{ secrets.STANCONNECT_IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.STANCONNECT_IOS_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.STANCONNECT_IOS_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          certificate="$RUNNER_TEMP/stanconnect.p12"
+          trap 'rm -f "$certificate"' EXIT
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$certificate"
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/stanconnect.mobileprovision"
+          keychain="$RUNNER_TEMP/stanconnect.keychain-db"
+          keychain_password="$(openssl rand -hex 32)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+
+      - name: Archive the staging commit
+        env:
+          EXPO_PUBLIC_STANCONNECT_API_URL: ${{ vars.EXPO_PUBLIC_STANCONNECT_API_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          bash scripts/build-testflight-ios.sh "$RUNNER_TEMP/stanconnect.mobileprovision" \
+            "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/stanconnect-build"
+
+      - name: Upload to TestFlight and wait for Apple to process the build
+        env:
+          ASC_KEY_ID: ${{ secrets.STANCONNECT_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.STANCONNECT_ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.STANCONNECT_ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_file="$(mktemp "$RUNNER_TEMP/stanconnect-key.XXXXXX")"
+          trap 'rm -f "$key_file"' EXIT
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_file"
+          xcrun altool --upload-package "$RUNNER_TEMP/stanconnect-build/ipa/StanConnect.ipa" \
+            --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --p8-file-path "$key_file" --wait
