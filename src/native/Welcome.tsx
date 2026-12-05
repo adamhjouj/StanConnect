@@ -31,7 +31,7 @@ export function Welcome({ me }: { me?: Me }) {
     <View style={styles.hero}>
       <View style={styles.intro}>
         <Text accessibilityRole="header" style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.03 }]}>
-          Meet your{'\n'}<Text style={styles.titleAccent}>Content Twin.</Text>
+          Meet your{'\n'}<Text style={styles.titleAccent}>Creator Twin.</Text>
         </Text>
         <Text style={styles.description}>
           Find <Text style={styles.descriptionBold}>new creator friends</Text> <Text style={styles.descriptionItalic}>through</Text>{' '}
@@ -78,8 +78,8 @@ function InstagramMark() {
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 560, alignSelf: 'center', flex: 1, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 8, gap: 22 },
-  header: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  page: { width: '100%', maxWidth: 560, alignSelf: 'center', flex: 1, paddingHorizontal: 24, paddingTop: 0, paddingBottom: 8, gap: 22 },
+  header: { minHeight: 36, marginBottom: 10, alignItems: 'center', justifyContent: 'center' },
   hero: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 22 },
   globeSpace: { flex: 1, minHeight: 0, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   intro: { alignSelf: 'stretch', alignItems: 'center', gap: 11 },
