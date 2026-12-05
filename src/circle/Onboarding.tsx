@@ -98,7 +98,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
     const next = (target: OnboardingProgress['step'], channel?: 'telegram' | 'whatsapp') =>
       void action.run(() => advance(target, channel));
     const afterContacts = me.settings?.profileComplete || member ? afterProfile : 'profile';
-    content = <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled">
+    // Keyed by step so each one opens at its top, as a pushed screen would.
+    content = <ScrollView key={step} contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets>
       {step === 'stanley' && <>
         <PageHeading eyebrow="Onboarding" title="Connect Stanley"
           description="Choose where Stanley can message you." />

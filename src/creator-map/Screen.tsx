@@ -1,14 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
+import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View,
   useWindowDimensions, type ScrollViewProps } from 'react-native';
-import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Reanimated, { ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { RoundButton } from '../circle/MemberTabs';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { ArrowRight, ArrowUpRight, Ellipsis, Focus, MapPin, Sparkles, X } from '../ui/icons';
+import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
@@ -81,7 +83,6 @@ export function CreatorMapScreen({
 
   // With a feed, the globe sits under the top bar and shrinks once the feed is scrolled.
   const { height: windowHeight } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
   const [small, setSmall] = useState(false);
   const [asking, setAsking] = useState(false);
   const shrink = useSharedValue(0);
@@ -93,8 +94,8 @@ export function CreatorMapScreen({
   const showUpdates = asking && research.length > 0 && ask.status === 'idle';
   const working = research.some(update => update.state === 'working');
   useEffect(() => {
-    hide.value = withTiming(showUpdates ? 1 : 0, { duration: reduceMotion ? 0 : 260 });
-  }, [hide, reduceMotion, showUpdates]);
+    hide.value = withTiming(showUpdates ? 1 : 0, { duration: 260, easing: easeInOut, reduceMotion: ReduceMotion.System });
+  }, [hide, showUpdates]);
   // The GL surface keeps its size and is scaled, so shrinking or hiding it never rebuilds it.
   const stageStyle = useAnimatedStyle(() => {
     const open = globeHeight - (globeHeight - SMALL) * shrink.value;
@@ -105,10 +106,11 @@ export function CreatorMapScreen({
   const fade = useAnimatedStyle(() => ({ opacity: 1 - shrink.value }));
   const resize = (next: boolean) => {
     setSmall(next);
-    shrink.value = withTiming(next ? 1 : 0, { duration: reduceMotion ? 0 : 260 });
+    shrink.value = withTiming(next ? 1 : 0, { duration: 260, easing: easeInOut, reduceMotion: ReduceMotion.System });
   };
   const scroll: ScrollViewProps = {
     scrollEventThrottle: 16,
+    keyboardDismissMode: 'on-drag',
     onScrollBeginDrag: event => { dragFrom.value = event.nativeEvent.contentOffset.y; },
     onScroll: event => { if (!small && event.nativeEvent.contentOffset.y > 24) resize(true); },
     // ponytail: the globe comes back on a pull down from the top (or a tap on it), not on reaching the top, so a short
@@ -206,10 +208,9 @@ export function CreatorMapScreen({
           </IconButton>
         </View>}
       </View>
-      {onContinue && <Pressable accessibilityRole="button" onPress={onContinue}
-        style={({ pressed }) => [styles.continue, pressed && styles.mutedPress]}>
+      {onContinue && <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={onContinue} style={styles.continue}>
         <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#ffffff" />
-      </Pressable>}
+      </PressableFeedback>}
     </View> : null}
     </>}
     {selection && <Sheet onClose={() => select()} header={<View style={styles.identity}>
@@ -245,12 +246,12 @@ export function CreatorMapScreen({
       {near.length > 0 && !!place && <View style={styles.near}>
         <Text style={styles.nearTitle}>Also in {place.name} <Text style={styles.nearCount}>{near.length}</Text></Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nearList}>
-          {near.slice(0, 20).map(person => <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={personLabel(person)}
-            accessibilityHint="Shows their details" onPress={() => select(person)}
-            style={({ pressed }) => [styles.nearPerson, pressed && styles.mutedPress]}>
+          {near.slice(0, 20).map(person => <PressableFeedback key={person.id} animation={buttonFeedback} accessibilityRole="button"
+            accessibilityLabel={personLabel(person)} accessibilityHint="Shows their details" onPress={() => select(person)}
+            style={styles.nearPerson}>
             <MapAvatar person={person} size={44} />
             <Text numberOfLines={1} style={styles.nearName}>{personLabel(person)}</Text>
-          </Pressable>)}
+          </PressableFeedback>)}
         </ScrollView>
       </View>}
       {selection.kind === 'you' && result?.lane && <ScrollView style={styles.detailScroll}>
@@ -273,19 +274,25 @@ function Sheet({ onClose, header, children }: { onClose: () => void; header: Rea
   const reduceMotion = useReducedMotion();
   const [drag] = useState(() => new Animated.Value(0));
   // Only the grabber and header drag, so the sheet's own lists still scroll.
-  const [pan] = useState(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx),
-    onPanResponderMove: (_, { dy }) => drag.setValue(Math.max(dy, 0)),
-    onPanResponderRelease: (_, { dy, vy }) => {
-      if (dy > 80 || vy > 1) onClose();
-      else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
-    },
-  }));
+  const [pan] = useState(() => {
+    // It settles back without a bounce, as system sheets do, carrying the speed it was let go at and stopping at rest.
+    const settle = (velocity = 0) => Animated.spring(drag, { toValue: 0, velocity, overshootClamping: true, bounciness: 0, speed: 14,
+      useNativeDriver: true }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx),
+      onPanResponderMove: (_, { dy }) => drag.setValue(Math.max(dy, 0)),
+      // A flick closes it however short the drag.
+      // The gesture reports points per millisecond and the spring wants them per second.
+      onPanResponderRelease: (_, { dy, vy }) => { if (dy > 80 || vy > 0.5) onClose(); else settle(vy * 1000); },
+      // A drag the system takes over ends here, not in release.
+      onPanResponderTerminate: () => settle(),
+    });
+  });
   return <Modal transparent visible statusBarTranslucent navigationBarTranslucent
     animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={onClose}>
     <View style={styles.sheetFrame}>
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-      <Animated.View accessibilityViewIsModal style={[styles.sheet, { transform: [{ translateY: drag }] }]}>
+      <Animated.View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.sheet, { transform: [{ translateY: drag }] }]}>
         <SafeAreaView edges={['bottom']} style={styles.sheetBody}>
           <View {...pan.panHandlers} style={styles.handle}>
             <View style={styles.grabber} />
@@ -346,8 +353,8 @@ function SocialRow({ profile, action, onToggle, disabled }: {
 }
 
 function IconButton({ label, children, onPress }: { label: string; children: ReactNode; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-    style={({ pressed }) => [styles.icon, pressed && styles.pressed]}>{children}</Pressable>;
+  return <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={styles.icon}>{children}</PressableFeedback>;
 }
 
 function linkStyle({ pressed }: { pressed: boolean }) {
@@ -363,13 +370,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#5141ca' },
   globe: { position: 'absolute', left: 0, right: 0 },
   topBar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#ffffff',
+  feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff',
     borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e6e6e9' },
   near: { gap: 8 },
   nearTitle: { color: '#191635', fontSize: 13, fontWeight: '600' },
   nearCount: { color: '#625d72', fontWeight: '400', fontVariant: ['tabular-nums'] },
   nearList: { gap: 12 },
-  nearPerson: { width: 64, alignItems: 'center', gap: 4 },
+  nearPerson: { width: 64, alignItems: 'center', gap: 4, overflow: 'visible' },
   nearName: { maxWidth: 64, color: '#3f3d4a', fontSize: 11 },
   header: { position: 'absolute', gap: 10 },
   legendItem: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
@@ -379,15 +386,14 @@ const styles = StyleSheet.create({
   bottom: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   mapNotice: { flexShrink: 1 },
-  controls: { marginLeft: 'auto', flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderColor: '#e6e6e9', backgroundColor: '#ffffff' },
+  controls: { marginLeft: 'auto', flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderCurve: 'continuous', borderColor: '#e6e6e9', backgroundColor: '#ffffff' },
   icon: { justifyContent: 'center', alignItems: 'center', width: 44, height: 44, borderRadius: 13 },
-  pressed: { backgroundColor: '#f1f1f3' },
   mutedPress: { opacity: 0.72 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,
-    minHeight: 44, borderWidth: 1, borderColor: '#e6e6e9', borderRadius: 14, backgroundColor: '#ffffff' },
+    minHeight: 44, borderWidth: 1, borderColor: '#e6e6e9', borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#ffffff' },
   noticeBody: { flexShrink: 1, color: '#3f3d4a', fontSize: 12, lineHeight: 17 },
   sheetFrame: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { width: '100%', maxWidth: 560, maxHeight: '80%', alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '80%', alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous',
     backgroundColor: '#ffffff', boxShadow: '0 -6px 24px rgba(25, 22, 53, 0.14)' },
   sheetBody: { flexShrink: 1, paddingHorizontal: 18, paddingBottom: 12, gap: 10 },
   handle: { gap: 10, paddingTop: 8 },
@@ -409,6 +415,6 @@ const styles = StyleSheet.create({
   connect: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5 },
   link: { color: '#5141ca', fontWeight: '700', fontSize: 13 },
   continue: { width: '100%', maxWidth: 560, alignSelf: 'center', minHeight: 49, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 14, backgroundColor: '#5141ca', paddingHorizontal: 12, paddingVertical: 8 },
+    gap: 8, borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#5141ca', paddingHorizontal: 12, paddingVertical: 8 },
   continueText: { color: '#ffffff', fontWeight: '800', fontSize: 14, flexShrink: 1, textAlign: 'center' },
 });

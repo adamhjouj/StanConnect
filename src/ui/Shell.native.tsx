@@ -1,4 +1,5 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
+import { router } from 'expo-router';
 import { Button } from 'heroui-native/button';
 import { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -32,14 +33,15 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
   if (path === '/') return <SafeAreaView style={styles.home}>{children}</SafeAreaView>;
   if (path === '/sign-in') return <SafeAreaView style={styles.home}>
     <Welcome />
-    <EmailSignInSheet onClose={() => navigate('/', true)}>{children}</EmailSignInSheet>
+    {/* Closing pops back to the Welcome underneath. A replace would slide a second copy of it in. */}
+    <EmailSignInSheet onClose={() => router.dismissTo('/')}>{children}</EmailSignInSheet>
   </SafeAreaView>;
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
   return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
     {/* Every tab opens under the CONNECT title. Feed and Network are full screen and draw it between their own buttons. */}
     {tab && !showHeader && <TitleBar />}
-    {(!tab || showHeader) && <View className="border-b border-border bg-background">
+    {(!tab || showHeader) && <View style={styles.header} className="border-border bg-background">
       <View className="min-h-14 flex-row items-center gap-1 px-3">
         {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
           onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color="#5141ca" aria-hidden /></Button>}
@@ -93,6 +95,7 @@ function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose:
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  header: { borderBottomWidth: StyleSheet.hairlineWidth },
   // Welcome fills the screen; the spinner shown while a signed-in person is sent on sits in the middle.
   home: { flex: 1, justifyContent: 'center' },
   page: { flex: 1, backgroundColor: '#f7f7f8' },

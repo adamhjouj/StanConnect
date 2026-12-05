@@ -1,13 +1,14 @@
 import { Host, Picker } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Button } from 'heroui-native/button';
-import { Checkbox } from 'heroui-native/checkbox';
+import { ControlField } from 'heroui-native/control-field';
 import { Input as HeroInput } from 'heroui-native/input';
 import { TextArea } from 'heroui-native/text-area';
 import { Typography } from 'heroui-native/text';
 import { Children, createContext, isValidElement, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { textChildren } from './Content.native';
+import { buttonFeedback } from './nativeMotion';
 import { showError } from './toast.native';
 import type { FieldProps, FormProps, InputProps, OptionProps, SelectProps, ToggleProps } from './primitives.types';
 
@@ -98,10 +99,10 @@ export function Input(props: InputProps) {
     dateOnly={type === 'date'} min={min} max={max} minuteInterval={step === 900 ? 15 : undefined} />;
 
   const keyboard = inputMode === 'numeric' || type === 'number' ? 'number-pad' : type === 'email' ? 'email-address' : type === 'url' ? 'url' : 'default';
+  const literal = props.autoCapitalize === 'none' || keyboard !== 'default' || type === 'password';
   const nativeProps = { value: current, onChangeText: update, placeholder, autoComplete, maxLength, editable: !readOnly,
     selectTextOnFocus: selectOnFocus, accessibilityLabel: label, accessibilityHint: hint, keyboardType: keyboard,
-    autoCapitalize: keyboard === 'default' && type !== 'password' ? 'sentences' as const : 'none' as const,
-    autoCorrect: keyboard === 'default' && type !== 'password', secureTextEntry: type === 'password' } as const;
+    autoCapitalize: literal ? 'none' as const : 'sentences' as const, autoCorrect: !literal, secureTextEntry: type === 'password' } as const;
   return rows ? <TextArea {...nativeProps} variant="primary" className="focus:border-accent" numberOfLines={rows} />
     : <HeroInput {...nativeProps} variant="primary" className="focus:border-accent" />;
 }
@@ -128,7 +129,7 @@ function DateField({ label, value, onChange, dateOnly, min, max, minuteInterval 
   const shown = value ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: dateOnly ? undefined : 'short' }) :
     dateOnly ? 'Choose date' : 'Choose date and time';
   return <View className="gap-2">
-    <Button variant="secondary" accessibilityLabel={`${label ?? 'Date'}, ${shown}`}
+    <Button variant="secondary" animation={buttonFeedback} accessibilityLabel={`${label ?? 'Date'}, ${shown}`}
       onPress={() => mode ? close() : setMode(ios && !dateOnly ? 'datetime' : 'date')}><Button.Label>{shown}</Button.Label></Button>
     {mode && <DateTimePicker key={mode} mode={mode} value={date} display={ios ? 'compact' : 'default'}
       minimumDate={min === undefined ? undefined : new Date(`${min}T00:00`)}
@@ -138,7 +139,7 @@ function DateField({ label, value, onChange, dateOnly, min, max, minuteInterval 
         else if (mode === 'date' && !dateOnly) { setDraft(selected); setMode('time'); }
         else complete(selected);
       }} />}
-    {ios && mode && <Button onPress={() => complete(date)}><Button.Label>Done</Button.Label></Button>}
+    {ios && mode && <Button animation={buttonFeedback} onPress={() => complete(date)}><Button.Label>Done</Button.Label></Button>}
   </View>;
 }
 
@@ -164,11 +165,12 @@ export function Toggle({ name, checked, defaultChecked = false, disabled, requir
   const selected = checked ?? internal;
   useFieldValue(disabled ? undefined : name, selected ? value : null, required && !selected
     ? typeof children === 'string' ? `Confirm “${children}” to continue.` : 'Confirm the required choice to continue.' : undefined);
-  return <Checkbox isSelected={selected} isDisabled={disabled} className="min-h-11 flex-row gap-3 py-2"
-    onSelectedChange={next => { setInternal(next); onValueChange?.(next); }}>
-    <Checkbox.Indicator />
+  // A ControlField lays the box and its label out in a row. A bare Checkbox is only the 24pt box and would clip the label.
+  return <ControlField isSelected={selected} isDisabled={disabled} className="min-h-11 py-2" accessibilityRole="checkbox"
+    accessibilityState={{ checked: selected, disabled }} onSelectedChange={next => { setInternal(next); onValueChange?.(next); }}>
+    <ControlField.Indicator variant="checkbox" />
     <View className="flex-1">{textChildren(children)}</View>
-  </Checkbox>;
+  </ControlField>;
 }
 
 export function RadioOptions({ name, options }: { name: string; options: readonly OptionProps[] }) {

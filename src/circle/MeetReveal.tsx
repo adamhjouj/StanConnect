@@ -1,4 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
+import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -10,11 +11,11 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import { brandTypeface } from '../ui/BrandLockup';
 import { Button, Loading, NotFound, ReadError } from '../ui/Kit';
+import { buttonFeedback, easeOut } from '../ui/nativeMotion';
 import { useRead } from './runtime';
 
 const STAR = 'M12 1C12.8 7.5 16.5 11.2 23 12C16.5 12.8 12.8 16.5 12 23C11.2 16.5 7.5 12.8 1 12C7.5 11.2 11.2 7.5 12 1Z';
 const motion = { reduceMotion: ReduceMotion.System };
-const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
 const INK = '#110d24';
 const GLOW = 560;
 const LILAC = '#c9c1ff';
@@ -55,11 +56,13 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
   const text = useSharedValue(0);
 
   useEffect(() => {
-    fade.value = withTiming(1, { duration: 260, ...motion });
-    // Your spark and theirs speed into each other, then the collision lights up the spot.
+    // A fade is not movement, so Reduce Motion keeps it.
+    fade.value = withTiming(1, { duration: 260, easing: easeOut, reduceMotion: ReduceMotion.Never });
+    // Your spark and theirs speed into each other, then the collision lights up the spot. The one curve here that
+    // starts slow: the sparks have to gather speed for the burst to read as an impact.
     meet.value = withDelay(150, withTiming(1, { duration: 650, easing: Easing.bezier(0.55, 0, 0.75, 0.2), ...motion }));
     burst.value = withDelay(800, withTiming(1, { duration: 1300, easing: easeOut, ...motion }));
-    text.value = withDelay(850, withTiming(1, { duration: 1200, ...motion }));
+    text.value = withDelay(850, withTiming(1, { duration: 1200, easing: Easing.out(Easing.quad), ...motion }));
   }, [burst, fade, meet, text]);
 
   const backdrop = useAnimatedStyle(() => ({ opacity: fade.value }));
@@ -89,7 +92,7 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
   return <View style={styles.screen}>
     <StatusBar style="light" />
     <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
+      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
     </Animated.View>
     <SafeAreaView style={styles.content} edges={['top', 'bottom']} pointerEvents="box-none">
       <Rise progress={text} at={0.14}><Text style={styles.set}>It’s set.</Text></Rise>
@@ -138,13 +141,13 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
       </Rise>
       <Rise progress={text} at={0.55}>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(place.mapsUrl)}
-            style={({ pressed }) => [styles.maps, pressed && styles.pressed]}>
+          <PressableFeedback animation={buttonFeedback} accessibilityRole="link" style={styles.maps}
+            onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})}>
             <Text style={styles.mapsText}>Open in Maps</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.done, pressed && styles.pressed]}>
+          </PressableFeedback>
+          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={onClose} style={styles.done}>
             <Typography weight="semibold" style={styles.doneText}>Done</Typography>
-          </Pressable>
+          </PressableFeedback>
         </View>
       </Rise>
     </SafeAreaView>
@@ -207,7 +210,7 @@ const styles = StyleSheet.create({
   set: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: LILAC, textAlign: 'center' },
   lead: { fontSize: 17, color: 'rgba(255,255,255,0.72)', textAlign: 'center' },
   stage: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 14, minHeight: 150, zIndex: 0 },
-  photo: { borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
+  photo: { borderRadius: 26, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
   above: { zIndex: 1 },
   anchor: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 },
   point: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
@@ -221,5 +224,4 @@ const styles = StyleSheet.create({
   mapsText: { ...brandTypeface, fontSize: 16, color: '#191635' },
   done: { minHeight: 44, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
   doneText: { color: 'rgba(255,255,255,0.7)' },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
 });

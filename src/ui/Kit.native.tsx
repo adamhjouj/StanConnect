@@ -2,17 +2,23 @@ import { Avatar as HeroAvatar } from 'heroui-native/avatar';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Chip as HeroChip } from 'heroui-native/chip';
+import { useThemeColor } from 'heroui-native/hooks';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
-import { type ReactNode } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, Linking, Pressable, View } from 'react-native';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
 import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content.native';
 import { useSubmit } from './Form.native';
 import { useErrorToast } from './toast.native';
-import { ArrowLeft, ArrowUpRight, ChevronRight, Coffee, type LucideIcon } from './icons';
+import { ArrowUpRight, ChevronRight, Coffee, LucideProvider, type LucideIcon } from './icons';
 import { buttonFeedback } from './nativeMotion';
+
+/** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
+const smooth = { borderCurve: 'continuous' } as const;
+/** A label that counts down keeps its width. */
+const figures = { fontVariant: ['tabular-nums'] } as const;
 
 export function Link({ to, children, replace = false, current, className }: {
   to: string; children: ReactNode; className?: string; replace?: boolean; current?: boolean;
@@ -22,21 +28,31 @@ export function Link({ to, children, replace = false, current, className }: {
   return <Pressable accessibilityRole="link" accessibilityState={current === undefined ? undefined : { selected: current }}
     onPress={() => navigate(to, replace)} className={isPanel ? 'rounded-2xl active:opacity-75' : 'min-h-11 justify-center active:opacity-70'}>
     {isPanel ? <Card className="min-h-11 flex-row items-center gap-3 rounded-2xl border border-border">
-      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={17} color="#625d72" aria-hidden />
+      {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
+      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={16} color="#c4c2cc" strokeWidth={2.5} aria-hidden />
     </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
-      {textChildren(children, (text, key) => <Typography key={key} className="text-accent" weight="medium">{text}</Typography>)}
+      {/* An icon with no colour of its own would draw black, so it takes the link's. */}
+      <LucideProvider color="#5141ca">
+        {textChildren(children, (text, key) => <Typography key={key} className="text-accent" weight="medium">{text}</Typography>)}
+      </LucideProvider>
     </View>}
   </Pressable>;
 }
 
-export function Button({ children, tone = 'primary', type, value, onClick, disabled }: {
+/** The colour HeroUI gives each tone's label, so an icon beside it matches instead of drawing black. */
+const labelColor = { primary: 'accent-foreground', secondary: 'accent-soft-foreground', ghost: 'default-foreground', danger: 'danger-foreground' } as const;
+
+export function Button({ children, tone = 'primary', type, value, onClick, disabled, role, 'aria-label': label, 'aria-checked': checked }: {
   children: ReactNode; tone?: 'primary' | 'secondary' | 'ghost' | 'danger'; type?: 'button' | 'submit';
-  value?: string; onClick?: () => void; disabled?: boolean;
+  value?: string; onClick?: () => void; disabled?: boolean; role?: 'radio'; 'aria-label'?: string; 'aria-checked'?: boolean;
 }) {
   const submit = useSubmit();
+  const iconColor = useThemeColor(labelColor[tone]);
   return <HeroButton variant={tone} isDisabled={disabled} animation={buttonFeedback} className="h-auto py-2" style={{ minHeight: 48 }}
-    onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}>
-    {textChildren(children, (text, key) => <HeroButton.Label key={key} className="shrink text-center">{text}</HeroButton.Label>)}
+    accessibilityLabel={label} role={role} aria-checked={checked} onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}>
+    <LucideProvider color={iconColor}>
+      {textChildren(children, (text, key) => <HeroButton.Label key={key} className="shrink text-center" style={figures}>{text}</HeroButton.Label>)}
+    </LucideProvider>
   </HeroButton>;
 }
 
@@ -45,9 +61,9 @@ export function LinkButton({ to, children, secondary = false }: { to: string; ch
   return <Button tone={secondary ? 'secondary' : 'primary'} onClick={() => navigate(to)}>{children}</Button>;
 }
 
-export function PageHeading({ eyebrow, title, description, back }: { eyebrow?: string; title: string; description?: string; back?: string }) {
+/** `back` is for the web. On a phone the header's chevron and the edge swipe go back; a link here would push a second copy of the page. */
+export function PageHeading({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string; back?: string }) {
   return <View className="min-w-0 shrink gap-2">
-    {back && <Link to={back}><ArrowLeft size={16} aria-hidden /> Go back</Link>}
     {eyebrow && <Typography type="body-sm" weight="semibold" className="text-accent">{eyebrow}</Typography>}
     <Typography.Heading type="h2" accessibilityRole="header" style={{ ...brandTypeface, letterSpacing: -0.9 }}>{title}</Typography.Heading>
     {description && <Typography color="muted">{description}</Typography>}
@@ -95,9 +111,11 @@ export function NotFound() {
 
 export function Feedback({ busy, error, success }: { busy?: boolean; error?: string; success?: string }) {
   useErrorToast(error);
+  // iOS has no live regions, so VoiceOver is told when something succeeds.
+  useEffect(() => { if (success) AccessibilityInfo.announceForAccessibility(success); }, [success]);
   return <>
     {busy && <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Working…</Copy></View>}
-    {success && <View className="rounded-xl bg-[#edf7f2] px-3 py-2.5"><Copy role="status" className="success">{success}</Copy></View>}
+    {success && <View style={smooth} className="rounded-xl bg-[#edf7f2] px-3 py-2.5"><Copy role="status" className="success">{success}</Copy></View>}
   </>;
 }
 
