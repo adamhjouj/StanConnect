@@ -219,7 +219,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
     }), instagramDependencies) : null;
   const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey }) : null;
   const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
-    discovery: config.discovery, montage: config.montage, google: config.google }) : null;
+    discovery: config.discovery, montage: config.montage, google: config.google, braveKey: config.braveKey }) : null;
 
   return async function handle(request: Request): Promise<Response> {
     const headers = new Headers({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
@@ -465,4 +465,5 @@ if (import.meta.main) {
   } });
   console.info(`Stan Connect API listening on ${config.hostname}:${config.port}`);
   if (!config.openAiKey || !config.model || !config.secretKey) console.info('AI provider is unconfigured. Evidence summaries and match briefs use templates.');
+  if (!config.braveKey) console.info('BRAVE_SEARCH_API_KEY is unset. Meet deals no spots, because every spot needs a photo.');
 }

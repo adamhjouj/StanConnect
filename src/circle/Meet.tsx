@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { Typography } from 'heroui-native/text';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -234,6 +234,7 @@ function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: bo
       <Typography className="min-w-0 flex-1">{dateTime(plan.startAt, TORONTO)} · 1 hour</Typography>
     </View>
     {plan.place ? <>
+      {!!plan.place.imageUrl && <Image source={{ uri: plan.place.imageUrl }} accessibilityLabel={`Photo of ${plan.place.name}`} style={styles.photo} />}
       <View className="flex-row items-center gap-2">
         <MapPin size={16} color="#625d72" aria-hidden />
         <Typography className="min-w-0 flex-1">{[plan.place.name, plan.place.address].filter(Boolean).join(', ')}</Typography>
@@ -283,6 +284,7 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
         <Sparkles size={18} color={PURPLE} aria-hidden />
         <Typography weight="semibold" className="min-w-0 flex-1">It’s set. You and {match.name} are meeting at</Typography>
       </View>
+      {!!plan.place.imageUrl && <Image source={{ uri: plan.place.imageUrl }} accessibilityLabel={`Photo of ${plan.place.name}`} style={styles.photo} />}
       <Typography.Heading type="h4">{plan.place.name}</Typography.Heading>
       {plan.place.address ? <Typography type="body-sm" color="muted">{plan.place.address}</Typography> : null}
       <SourceLink url={plan.place.mapsUrl}>Open in Maps</SourceLink>
@@ -307,7 +309,7 @@ const NOPE = '#e8553f';
 const YES = '#2fae66';
 const motion = ReduceMotion.System;
 const fly = { duration: 220, reduceMotion: motion };
-// Each spot gets its own colour, the same on every phone, since there are no photos to show.
+// Each spot gets its own colour, the same on every phone. It shows while the spot's photo loads.
 const tones = [['#7a6cf5', '#2a1f6b'], ['#f2853f', '#5c1d16'], ['#33aec2', '#0f2c3d'], ['#ec5a8f', '#3b1238'], ['#9cc95a', '#1d3a1a']] as const;
 const toneOf = (name: string) => tones[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % tones.length];
 
@@ -359,6 +361,11 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
           accessibilityLabel={[spot.name, spot.address, spot.why].filter(Boolean).join('. ')}>
           <LinearGradient colors={[from, to, '#0c0a18']} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
           <View style={styles.watermark} pointerEvents="none"><MapPin size={180} color="rgba(255,255,255,0.09)" aria-hidden /></View>
+          {!!spot.imageUrl && <>
+            <Image source={{ uri: spot.imageUrl }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+            {/* Darkens the lower half so the name reads on any photo. */}
+            <LinearGradient colors={['rgba(12,10,24,0)', 'rgba(12,10,24,0.9)']} locations={[0.35, 0.85]} style={StyleSheet.absoluteFill} />
+          </>}
           <View style={styles.chip}>
             <Typography type="body-sm" weight="semibold" style={styles.light}>
               {spot.suggestedBy ? `Suggested by ${spot.suggestedBy}` : 'Connectly’s pick'}
@@ -477,6 +484,7 @@ const styles = StyleSheet.create({
   send: { width: 40, height: 40 },
   sendOn: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: PURPLE },
   match: { gap: 6, padding: 16, borderRadius: 16, backgroundColor: '#f3f1fc' },
+  photo: { height: 160, borderRadius: 12, backgroundColor: '#e7e4ef' },
   time: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#e7e4ef' },
   picked: { borderColor: '#5141ca', backgroundColor: '#f3f1fc' },
   rank: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#c9c5d6', alignItems: 'center', justifyContent: 'center' },

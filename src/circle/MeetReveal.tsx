@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { Typography } from 'heroui-native/text';
-import { useEffect, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Image, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, type SharedValue,
 } from 'react-native-reanimated';
@@ -43,7 +43,12 @@ export function MeetRevealPage({ userId, onClose }: { userId: string; onClose: (
 }
 
 function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace; onClose: () => void }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const [failed, setFailed] = useState(false);
+  // Every spot has a photo; the name alone stands in only if it fails to load.
+  const photo = !!place.imageUrl && !failed;
+  const photoWidth = Math.min(width - 56, 340);
+  const photoHeight = Math.min(photoWidth * 0.75, height * 0.28);
   const fade = useSharedValue(0);
   const meet = useSharedValue(0);
   const burst = useSharedValue(0);
@@ -79,7 +84,7 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
     opacity: burst.value > 0 ? 0 : interpolate(meet.value, [0, 0.04], [0, 1], 'clamp'),
     transform: [{ translateX: travel * (1 - meet.value) }, { rotate: `${-meet.value * 360}deg` }, { scale: 0.6 + meet.value * 0.6 }],
   }));
-  const titleSize = Math.min(88, width / 4.4);
+  const titleSize = photo ? Math.min(56, width / 6.7) : Math.min(88, width / 4.4);
 
   return <View style={styles.screen}>
     <StatusBar style="light" />
@@ -92,7 +97,8 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
         <Typography style={styles.lead}>The meetup is at</Typography>
       </Rise>
       <View style={styles.stage} pointerEvents="none">
-        <View style={styles.anchor}>
+        {/* The sparks collide where the photo lands. */}
+        <View style={[styles.anchor, photo && { top: photoHeight / 2 }]}>
           <Animated.View style={[styles.point, centered(GLOW), glow]}>
             <Svg width={GLOW} height={GLOW}>
               <Defs>
@@ -108,12 +114,18 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
           <Animated.View style={[styles.ring, centered(80), ring]} />
           <Animated.View style={[styles.core, centered(44), core]} />
           {sparks.map(spark => <Spark key={spark.angle} burst={burst} {...spark} />)}
-          {twinkles.map(([x, y, size, delay]) => <Twinkle key={`${x},${y}`} x={x * width} y={y} size={size} delay={delay} />)}
+          {twinkles.map(([x, y, size, delay]) => <Twinkle key={`${x},${y}`} x={x * width} size={size} delay={delay}
+            y={photo ? y + Math.sign(y) * photoHeight / 2 : y} />)}
           <Animated.View style={[centered(28), styles.point, left]}><Star size={28} color="#fff" /></Animated.View>
           <Animated.View style={[centered(28), styles.point, right]}><Star size={28} color={LILAC} /></Animated.View>
         </View>
-        <Rise progress={text} at={0} grow>
-          <Text accessibilityRole="header" style={[styles.title, serif, { fontSize: titleSize, lineHeight: titleSize * 1.1 }]}>
+        {photo ? <Rise progress={text} at={0} grow>
+          <Image source={{ uri: place.imageUrl }} onError={() => setFailed(true)} resizeMode="cover"
+            accessibilityLabel={`Photo of ${place.name}`} style={[styles.photo, { width: photoWidth, height: photoHeight }]} />
+        </Rise> : null}
+        <Rise progress={text} at={photo ? 0.1 : 0} grow={!photo}>
+          <Text accessibilityRole="header" numberOfLines={photo ? 2 : undefined} adjustsFontSizeToFit={photo} minimumFontScale={0.6}
+            style={[styles.title, serif, { fontSize: titleSize, lineHeight: titleSize * 1.1 }]}>
             {place.name}
           </Text>
         </Rise>
@@ -194,7 +206,8 @@ const styles = StyleSheet.create({
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 8 },
   set: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: LILAC, textAlign: 'center' },
   lead: { fontSize: 17, color: 'rgba(255,255,255,0.72)', textAlign: 'center' },
-  stage: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: 150, zIndex: 0 },
+  stage: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 14, minHeight: 150, zIndex: 0 },
+  photo: { borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.3)' },
   above: { zIndex: 1 },
   anchor: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 },
   point: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },

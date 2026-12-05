@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { montageStyles } from '../web/lib/contracts/meet';
-import { freeSlots, pitchPrompt, settle } from './meet';
+import { freeSlots, pitchPrompt, placePhoto, settle } from './meet';
 
 // 2026-12-07 is a Monday; Toronto is UTC-5 in December.
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
@@ -16,7 +16,7 @@ test('free slots skip busy blocks, stay inside 10:00–19:30 Toronto time and sp
 });
 
 test('a shared heart picks the spot at once, thumbs-ups only after the whole deck, and a time once both rank theirs', () => {
-  const places = ['Pilot', 'Sam James', 'Dineen'].map(name => ({ name, address: '', why: '', mapsUrl: '' }));
+  const places = ['Pilot', 'Sam James', 'Dineen'].map(name => ({ name, address: '', why: '', mapsUrl: '', imageUrl: '' }));
   const times = ['2026-12-07T15:00:00Z', '2026-12-08T18:00:00Z', '2026-12-09T21:00:00Z'];
   const now = Date.parse('2026-12-07T00:00:00Z');
   expect(settle(places, times, { hearts: ['Pilot'] }, { hearts: ['Dineen'], passes: ['Pilot'] }, now))
@@ -58,4 +58,19 @@ test('pitch prompt opens with the Studio chip line and builds the edit around th
   expect(prompt).toContain('Their shared theme: inspired by @mkbhd and @ali abdaal; tech, vlogs.');
   expect(pitchPrompt('Leon', null)).toContain('introduces Leon to another creator so they');
   expect(pitchPrompt('Leon', null)).not.toContain('shared theme');
+});
+
+test('a spot\'s photo is the first Brave-proxied thumbnail for its name and address, or nothing', async () => {
+  let asked = '';
+  const brave = (results: unknown, status = 200) => (async (url: URL) => {
+    asked = url.searchParams.get('q') ?? '';
+    return Response.json({ results }, { status });
+  }) as unknown as typeof fetch;
+  const photo = 'https://imgs.search.brave.com/abc/rs:fit:500:0:0:0/g:ce/xyz';
+  const results = [{ thumbnail: { src: 'https://evil.example/a.jpg' } }, { properties: {} }, { thumbnail: { src: photo } }];
+  expect(await placePhoto(brave(results), 'key', { name: 'Arvo Coffee', address: '17 Gristmill Ln, Toronto, ON' })).toBe(photo);
+  expect(asked).toBe('Arvo Coffee 17 Gristmill Ln, Toronto, ON');
+  expect(await placePhoto(brave([]), 'key', { name: 'Nowhere', address: '' })).toBeNull();
+  expect(asked).toBe('Nowhere Toronto');
+  expect(await placePhoto(brave(results, 400), 'key', { name: 'Arvo Coffee', address: '' })).toBeNull();
 });

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
+import { ApiError } from '../src/api/errors';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetTie, MontageStyle } from '../web/lib/contracts/meet';
 import { latestPosts, type DiscoveryConfig } from './feed';
@@ -18,6 +19,8 @@ export type MeetConfig = {
   discovery?: DiscoveryConfig;
   montage?: { url: string; key: string };
   google?: { clientId: string; clientSecret: string; redirectUri: string };
+  /** Brave Search key. It finds the photo every spot must have, so without it Meet deals no spots. */
+  braveKey?: string;
   fetch?: typeof fetch;
 };
 export type MeetActor = { actor: string; circle: string; name: string; handle: string | null };
@@ -134,7 +137,9 @@ function templateIdeas({ from, to }: Pair): MeetIdea[] {
   ];
 }
 
-const spot = (name: string, address: string, why: string): MeetPlace =>
+/** A spot whose photo hasn't been found yet. */
+type Spot = Omit<MeetPlace, 'imageUrl'> & { imageUrl?: string };
+const spot = (name: string, address: string, why: string): Spot =>
   ({ name, address, why, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address || 'Toronto, ON'}`)}` });
 // ponytail: demo deck around Stan's office, dealt first to every pair. Delete it after the demo to go back to searching between both people.
 const demoSpots = [
@@ -144,11 +149,36 @@ const demoSpots = [
   spot('Arvo Coffee', '17 Gristmill Ln, Toronto, ON M5A 3C4', 'Bright, minimal and calm on the Distillery cobblestones, easy for a long chat about collabs.'),
 ];
 
+const PHOTO_HOST = 'https://imgs.search.brave.com/';
+
+/** A photo of this spot from Brave's Image Search API, or null when it finds none. */
+// ponytail: Brave's proxied thumbnail, 500px wide, so the app only ever loads photos from one host. Store `properties.url` too if it looks soft.
+export async function placePhoto(request: typeof fetch, key: string, place: Pick<MeetPlace, 'name' | 'address'>) {
+  const url = new URL('https://api.search.brave.com/res/v1/images/search');
+  url.searchParams.set('q', `${place.name} ${place.address || 'Toronto'}`);
+  url.searchParams.set('count', '5');
+  url.searchParams.set('country', 'CA');
+  const ask = () => request(url, { headers: { 'X-Subscription-Token': key, Accept: 'application/json' }, signal: AbortSignal.timeout(4_000) });
+  let response = await ask();
+  // Brave's free plan allows one request a second.
+  if (response.status === 429) {
+    await response.body?.cancel();
+    await new Promise(done => setTimeout(done, 1_100));
+    response = await ask();
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    return null;
+  }
+  const { results = [] } = await response.json() as { results?: { thumbnail?: { src?: string } }[] };
+  return results.map(result => result.thumbnail?.src).find(src => src?.startsWith(PHOTO_HOST) && src.length <= 2_000) ?? null;
+}
+
 const ideasSchema = z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
 const placesSchema = z.object({ places: z.array(z.object({ name: z.string(), address: z.string(), why: z.string() })) });
 
 export function createMeet(config: MeetConfig) {
-  const { admin, google, montage, discovery, model } = config;
+  const { admin, google, montage, discovery, model, braveKey } = config;
   const fetchImpl = config.fetch ?? fetch;
   const openai = config.openAiKey && model ? new OpenAI({ apiKey: config.openAiKey, timeout: 60_000, maxRetries: 0 }) : null;
   const wants = () => admin.from('meet_wants');
@@ -157,6 +187,34 @@ export function createMeet(config: MeetConfig) {
   const connections = new Map<string, { actor: string; challenge: string; expires: number; token?: string }>();
   // ponytail: in-memory like `connections`; a restart forgets debug montages.
   const debugMontages = new Map<string, string>();
+
+  // The demo deck is the same for every pair, so each spot is looked up once.
+  const photos = new Map<string, string>();
+  // ponytail: in-memory; after a restart each plan saved before photos gets one more try.
+  const backfilled = new Set<string>();
+
+  /** Every meetup spot must have a photo: finds one for each spot that lacks it and drops the spots with none. */
+  async function withPhotos(spots: Spot[]): Promise<MeetPlace[]> {
+    const places: MeetPlace[] = [];
+    // One at a time, to stay under Brave's rate limit.
+    for (const item of spots) {
+      const id = `${item.name}\n${item.address}`;
+      const imageUrl = item.imageUrl || photos.get(id) || (braveKey ? await placePhoto(fetchImpl, braveKey, item).catch(() => null) : null);
+      if (!imageUrl) continue;
+      if (photos.size < 500) photos.set(id, imageUrl);
+      places.push({ ...item, imageUrl });
+    }
+    return places;
+  }
+
+  /** Finds photos for a plan saved before every spot had one. A spot it finds none for stays as it is. */
+  async function backfill(circle: string, row: Plan) {
+    const found = await withPhotos([...row.places, ...(row.place ? [row.place] : [])]);
+    const fill = (item: MeetPlace) => found.find(other => other.name === item.name && other.address === item.address) ?? item;
+    // Matching `updated_at` leaves the row alone if someone suggested a spot meanwhile.
+    await plans().update({ places: row.places.map(fill), place: row.place && fill(row.place) })
+      .match({ circle_id: circle, a: row.a, b: row.b, updated_at: row.updated_at });
+  }
 
   async function push(users: string[], title: string, body: string) {
     const { data } = await admin.from('meet_settings').select('push_token').in('user_id', users).not('push_token', 'is', null);
@@ -272,10 +330,10 @@ export function createMeet(config: MeetConfig) {
     return primary.busy ?? [];
   }
 
-  /** The demo deck first; once both swiped it with no shared heart, up to six real spots between both starting points, skipping ones already swiped. */
+  /** The demo deck first; once both swiped it with no shared heart, up to six real spots between both starting points, skipping ones already swiped. Only spots with a photo are dealt. */
   async function findPlaces(origins: string[], skip: string[]): Promise<MeetPlace[]> {
     const demo = demoSpots.filter(place => !skip.includes(place.name));
-    if (demo.length) return demo;
+    if (demo.length) return withPhotos(demo);
     if (!openai || !model) return [];
     const response = await openai.responses.parse({
       model, store: false, max_output_tokens: 3_000, max_tool_calls: 6,
@@ -293,7 +351,7 @@ export function createMeet(config: MeetConfig) {
     const places = (response.output_parsed?.places ?? []).map(place => spot(clean(place.name, 80), clean(place.address, 160), clean(place.why, 240)))
       .filter(place => place.name && place.address && !skip.includes(place.name));
     // Spots are keyed by name in each person's hearts and passes.
-    return places.filter((place, index) => places.findIndex(other => other.name === place.name) === index).slice(0, 6);
+    return withPhotos(places.filter((place, index) => places.findIndex(other => other.name === place.name) === index).slice(0, 6));
   }
 
   /** Both calendars and starting points are in: find free hours and spots between them for both people to choose from. */
@@ -421,6 +479,11 @@ export function createMeet(config: MeetConfig) {
     const names = Object.fromEntries([[ctx.actor, ctx.name], ...mutual.map(row => [row.from_user, row.pitch.name ?? 'A creator'])]);
     const matches = mutual.map(row => {
       const saved = (planRows.data as Plan[]).find(item => item.a === row.from_user || item.b === row.from_user);
+      const planId = `${ctx.circle}:${saved?.a}:${saved?.b}`;
+      if (saved && braveKey && !backfilled.has(planId) && [...saved.places, saved.place].some(item => item && !item.imageUrl)) {
+        backfilled.add(planId);
+        void backfill(ctx.circle, saved).catch(() => {});
+      }
       const bothReady = ready(ctx.actor) && ready(row.from_user);
       // Start over if planning died mid-way or every offered time has passed.
       const stale = saved && ((saved.status === 'scheduling' && Date.parse(saved.updated_at) < Date.now() - 5 * 60_000)
@@ -532,7 +595,9 @@ export function createMeet(config: MeetConfig) {
       // ponytail: caps the deck so one person can't flood it; raise it if people hit it.
       if (row.places.length >= 20) throw gatewayFailure({ code: 'state_conflict' });
       const mine = row[side];
-      const written = await plans().update({ places: [{ ...spot(name, '', ''), suggestedBy: ctx.name }, ...row.places],
+      const [place] = await withPhotos([{ ...spot(name, '', ''), suggestedBy: ctx.name }]);
+      if (!place) throw new ApiError(422, 'invalid_input', 'Connectly couldn’t find a photo of that spot. Check the name or add its neighbourhood.');
+      const written = await plans().update({ places: [place, ...row.places],
         [side]: { ...mine, hearts: [...mine.hearts ?? [], name] }, updated_at: new Date().toISOString() })
         .match({ ...key, status: 'choosing' }).is('place', null).select('a');
       if (written.error) throw gatewayFailure(written.error);

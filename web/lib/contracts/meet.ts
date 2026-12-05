@@ -19,8 +19,8 @@ export const meetTimesInput = z.strictObject({
 });
 
 export type MeetIdea = { title: string; detail: string };
-/** `address` and `why` are empty on a spot someone typed in; `suggestedBy` names them. */
-export type MeetPlace = { name: string; address: string; why: string; mapsUrl: string; suggestedBy?: string };
+/** `address` and `why` are empty on a spot someone typed in; `suggestedBy` names them. Every spot has a photo at `imageUrl`: one without is never offered. */
+export type MeetPlace = { name: string; address: string; why: string; mapsUrl: string; imageUrl: string; suggestedBy?: string };
 
 export type MeetPitch = {
   video: 'pending' | 'ready' | 'unavailable';
