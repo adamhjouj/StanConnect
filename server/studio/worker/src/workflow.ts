@@ -81,15 +81,21 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
         const sessionToken = await studioToken(this.env);
         const resume = await jobs().settled();
         const origin = 'https://montage.leonsilicon.com';
-        return exportMontage(this.env, {
-          editorUrl: project.editorUrl,
-          uploadUrl: `${origin}/v1/montages/${params.jobId}/export`,
-          exportToken: token,
-          sessionToken,
-          videoKey: `jobs/${params.jobId}/montage.mp4`,
-          resume,
-          onSettled: () => jobs().markSettled(),
-        });
+        try {
+          return await exportMontage(this.env, {
+            editorUrl: project.editorUrl,
+            uploadUrl: `${origin}/v1/montages/${params.jobId}/export`,
+            exportToken: token,
+            sessionToken,
+            videoKey: `jobs/${params.jobId}/montage.mp4`,
+            sourceSizes: clips.map(clip => clip.sizeBytes),
+            resume,
+            onSettled: () => jobs().markSettled(),
+          });
+        } catch (error) {
+          if (error instanceof StudioError && !error.retryable) throw new NonRetryableError(safeError(error));
+          throw error;
+        }
       });
       await step.do('mark ready', async () => {
         await jobs().attachVideo(video.key);
