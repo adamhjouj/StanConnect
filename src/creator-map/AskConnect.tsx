@@ -26,8 +26,10 @@ function statusText(state: AskState) {
   return null;
 }
 
-/** The Liquid Glass "Ask Connect" bar, with a status line while it searches. */
-export function AskConnect({ state, onAsk, onDismiss }: { state: AskState; onAsk: (query: string) => void; onDismiss: () => void }) {
+/** Connectly's Liquid Glass question bar, with a status line while it searches. */
+export function AskConnect({ state, autoFocus, onAsk, onDismiss }: {
+  state: AskState; autoFocus?: boolean; onAsk: (query: string) => void; onDismiss: () => void;
+}) {
   const [query, setQuery] = useState('');
   const busy = state.status === 'locating' || state.status === 'searching';
   const ready = query.trim().length >= 2 && !busy;
@@ -37,8 +39,8 @@ export function AskConnect({ state, onAsk, onDismiss }: { state: AskState; onAsk
   return <View pointerEvents="box-none" style={styles.stack}>
     <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={[styles.bar, !liquid && styles.frosted]}>
       <Sparkles size={18} color="#5141ca" aria-hidden />
-      <TextInput value={query} onChangeText={setQuery} onSubmitEditing={submit} editable={!busy} maxLength={200}
-        placeholder="Ask Connect" placeholderTextColor="#77737f" accessibilityLabel="Ask Connect"
+      <TextInput value={query} onChangeText={setQuery} onSubmitEditing={submit} editable={!busy} maxLength={200} autoFocus={autoFocus}
+        placeholder="Ask Connectly" placeholderTextColor="#77737f" accessibilityLabel="Ask Connectly"
         accessibilityHint="For example, find me more content creators in Toronto"
         returnKeyType="search" submitBehavior="blurAndSubmit" style={styles.input} />
       {busy ? <ActivityIndicator color="#5141ca" style={styles.action} />

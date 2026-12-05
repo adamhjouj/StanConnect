@@ -128,7 +128,7 @@ function MarkerView({ marker, positions, selected, onPress }: {
   </Animated.View>;
 }
 
-const source = { you: 'your profile', creator: 'inspired contact', found: 'found by Connect', contact: 'direct contact' };
+const source = { you: 'your profile', creator: 'inspired contact', found: 'found by Connectly', contact: 'direct contact' };
 
 export function MapAvatar({ person, size }: { person: WebPerson; size: number }) {
   const [failed, setFailed] = useState<string[]>([]);

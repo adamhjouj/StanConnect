@@ -36,17 +36,37 @@ export function personPlace(person: WebPerson): LngLat {
   return place ? [place.lng, place.lat] : TORONTO;
 }
 
+/** Degrees between two places, with longitude narrowed by latitude. */
+function apart(a: LngLat, b: LngLat) {
+  const east = ((a[0] - b[0] + 540) % 360 - 180) * Math.cos(a[1] * Math.PI / 180);
+  return Math.hypot(east, a[1] - b[1]);
+}
+
 /** Groups people within `degrees` of the first person in each group, so a busy area becomes one pill. */
 export function clusterPeople(people: WebPerson[], degrees: number): Cluster[] {
   const clusters: Cluster[] = [];
   for (const person of people) {
-    const [lng, lat] = personPlace(person);
-    const near = clusters.find(({ place }) => {
-      const east = ((lng - place[0] + 540) % 360 - 180) * Math.cos(lat * Math.PI / 180);
-      return Math.hypot(east, lat - place[1]) < degrees;
-    });
+    const place = personPlace(person);
+    const near = clusters.find(cluster => apart(place, cluster.place) < degrees);
     if (near) near.people.push(person);
-    else clusters.push({ id: person.id, place: [lng, lat], people: [person] });
+    else clusters.push({ id: person.id, place, people: [person] });
   }
   return clusters;
+}
+
+/** Everyone else on your web within `degrees` of this person. */
+export function nearby(people: WebPerson[], person: WebPerson, degrees: number) {
+  const place = personPlace(person);
+  return people.filter(other => other.id !== person.id && other.kind !== 'you' && apart(personPlace(other), place) < degrees);
+}
+
+/** The person on your web behind a feed item: matched by Instagram handle first, then by name. */
+export function findPerson(people: WebPerson[], { handle, name }: { handle?: string; name?: string }) {
+  const account = handle?.replace(/^@/, '').toLowerCase();
+  const called = name?.trim().toLowerCase();
+  const handles = (person: WebPerson) => person.kind === 'contact'
+    ? (person.contact.profiles ?? []).filter(profile => profile.platform === 'Instagram').map(profile => profile.account.toLowerCase())
+    : [person.profile.handle.toLowerCase()];
+  return people.find(person => person.kind !== 'you' && !!account && handles(person).includes(account))
+    ?? people.find(person => person.kind !== 'you' && !!called && person.profile.name?.trim().toLowerCase() === called);
 }

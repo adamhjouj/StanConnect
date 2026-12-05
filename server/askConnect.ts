@@ -17,7 +17,7 @@ const creator = z.object({ handle, name: text(65).nullable().catch(null), reason
 
 export const askConnectPaths = ['/api/me/ask/place', '/api/me/ask/creators'];
 
-/** Ask Connect: finds where a question points on the globe, then searches the web for creators there. */
+/** Connectly: finds where a question points on the globe, then searches the web for creators there. */
 export function createAskConnect(apiKey: string, model: string, lookup: InstagramAvatarLookup, reasoning: boolean) {
   const openai = new OpenAI({ apiKey, timeout: 55_000, maxRetries: 0 });
   const counts = new Map<string, number>();
