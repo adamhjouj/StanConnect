@@ -1,7 +1,7 @@
 import { ArrowRight, KeyRound, Mail } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Image, Platform } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { Image, Platform, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import type { Me, Membership } from '../../web/lib/contracts/member';
 import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
@@ -146,16 +146,39 @@ export function InstagramReturn() {
   </Block>;
 }
 
-// Stanley's waving loop from the Stanley app (app.getstanley.ai/stanley/animations/stanley-waving.gif), cropped and scaled down.
-const stanleyWaving = require('../../assets/stanley-waving.gif');
+// Stanley's animations from the Stanley app (app.getstanley.ai/stanley/animations/), cropped, scaled to 480px wide and
+// resampled to 20 frames a second. Each stays up for as long as the app shows it.
+const stanleyClips = [
+  { source: require('../../assets/stanley/idle.gif'), ms: 3570 },
+  { source: require('../../assets/stanley/waving.gif'), ms: 3930 },
+  { source: require('../../assets/stanley/sleeping.gif'), ms: 12180 },
+  { source: require('../../assets/stanley/scrolling-phone.gif'), ms: 9270 },
+];
 // The 3D render from getstanley.ai (app.getstanley.ai/landing-v2/stanley-character.avif), trimmed and saved as WebP.
 const stanleyStill = require('../../assets/stanley-character.webp');
+const stanleyBox = { width: 320, maxWidth: '100%', aspectRatio: 480 / 336, marginHorizontal: 'auto' } as const;
 
-/** Stanley waving hello. People who ask for less motion get the still render. */
+/**
+ * Stanley, cycling through his animations as the Stanley app does: idle first, then a different clip each time,
+ * crossfading over half a second. People who ask for less motion get the still render.
+ */
+// ponytail: all four clips stay mounted, as in the Stanley app, so they all decode at once. Mount only the visible one if memory on older phones becomes a problem.
 export function StanleyCharacter() {
   const reduceMotion = useReducedMotion();
-  return <Image source={reduceMotion ? stanleyStill : stanleyWaving} accessible={false} resizeMode="contain"
-    style={{ width: 320, maxWidth: '100%', aspectRatio: 640 / 440, marginHorizontal: 'auto' }} />;
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (reduceMotion) return;
+    // Step forward by one to three places, so the clip always changes.
+    const timer = setTimeout(() => setShown(current =>
+      (current + 1 + Math.floor(Math.random() * (stanleyClips.length - 1))) % stanleyClips.length), stanleyClips[shown].ms);
+    return () => clearTimeout(timer);
+  }, [reduceMotion, shown]);
+  if (reduceMotion) return <Image source={stanleyStill} accessible={false} resizeMode="contain" style={stanleyBox} />;
+  return <View style={stanleyBox}>
+    {stanleyClips.map((clip, index) => <Animated.Image key={index} source={clip.source} accessible={false} resizeMode="contain"
+      style={{ position: 'absolute', width: '100%', height: '100%', opacity: index === shown ? 1 : 0,
+        transitionProperty: 'opacity', transitionDuration: 500, transitionTimingFunction: 'ease-out' }} />)}
+  </View>;
 }
 
 // ponytail: assumes Beeper is installed; check the Beeper account before this step once members bring their own.
