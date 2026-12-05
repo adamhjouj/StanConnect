@@ -3,7 +3,7 @@
   "compilerOptions": {
     "strict": true,
     "types": [
-      "node"
+      "bun"
     ],
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true

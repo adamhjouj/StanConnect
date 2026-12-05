@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'bun:sqlite';
 import {
   activities, cityKey, cleanProfile, interests, meetupLimits, profileError, profileLimits,
   type Activity, type Interest, type Meetup, type MeetupAction, type MeetupDraft,
@@ -11,7 +11,7 @@ import {
 
 const databasePath = process.env.STANCONNECT_DATABASE ?? resolve('server/data/stanconnect.sqlite');
 if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-const db = new DatabaseSync(databasePath);
+const db = new Database(databasePath, { strict: true });
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
@@ -36,6 +36,14 @@ db.exec(`
 `);
 
 type Json = Record<string, unknown>;
+type ProfileRow = { data: string };
+type MeetupRow = {
+  sender: string;
+  recipient: string;
+  status: Meetup['status'];
+  starts_at: string;
+  data: string;
+};
 
 class HttpError extends Error {
   readonly code: number;
@@ -97,13 +105,13 @@ function parseProfile(data: string) {
 }
 
 function profileById(id: string) {
-  const row = db.prepare('SELECT data FROM profiles WHERE id = ?').get(id);
-  return row ? parseProfile(String(row.data)) : null;
+  const row = db.prepare<ProfileRow, [string]>('SELECT data FROM profiles WHERE id = ?').get(id);
+  return row ? parseProfile(row.data) : null;
 }
 
 function profileByCredential(hash: string) {
-  const row = db.prepare('SELECT data FROM profiles WHERE credential = ?').get(hash);
-  return row ? parseProfile(String(row.data)) : null;
+  const row = db.prepare<ProfileRow, [string]>('SELECT data FROM profiles WHERE credential = ?').get(hash);
+  return row ? parseProfile(row.data) : null;
 }
 
 function saveProfile(hash: string, data: Json) {
@@ -133,7 +141,9 @@ function createMeetup(sender: Profile, data: Json) {
     throw new HttpError(400, 'Invalid meetup ID.');
   }
   const recipientId = getText(data, 'recipientId', 36, true);
-  const existing = db.prepare('SELECT sender, recipient FROM meetups WHERE id = ?').get(id);
+  const existing = db.prepare<Pick<MeetupRow, 'sender' | 'recipient'>, [string]>(
+    'SELECT sender, recipient FROM meetups WHERE id = ?',
+  ).get(id);
   if (existing) {
     if (existing.sender === sender.id && existing.recipient === recipientId) return;
     throw new HttpError(409, 'This meetup ID is already in use.');
@@ -166,7 +176,9 @@ function changeMeetup(profile: Profile, id: string, data: Json) {
   if (typeof action !== 'string' || !Object.hasOwn(nextStatus, action)) {
     throw new HttpError(400, 'Choose a valid meetup action.');
   }
-  const meetup = db.prepare('SELECT sender, recipient, status, starts_at FROM meetups WHERE id = ?').get(id);
+  const meetup = db.prepare<Omit<MeetupRow, 'data'>, [string]>(
+    'SELECT sender, recipient, status, starts_at FROM meetups WHERE id = ?',
+  ).get(id);
   if (!meetup || (meetup.sender !== profile.id && meetup.recipient !== profile.id)) {
     throw new HttpError(404, 'This meetup was not found.');
   }
@@ -182,7 +194,7 @@ function changeMeetup(profile: Profile, id: string, data: Json) {
     meetup.status === 'accepted' || (meetup.status === 'pending' && !recipient)
   );
   const canRespond = action !== 'cancel' && meetup.status === 'pending';
-  if (String(meetup.starts_at) <= new Date().toISOString() || (!canCancel && !canRespond)) {
+  if (meetup.starts_at <= new Date().toISOString() || (!canCancel && !canRespond)) {
     throw new HttpError(409, 'This meetup can no longer be updated.');
   }
   db.prepare('UPDATE meetups SET status = ? WHERE id = ?').run(target, id);
@@ -190,12 +202,15 @@ function changeMeetup(profile: Profile, id: string, data: Json) {
 
 function network(profile: Profile | null): Network {
   if (!profile) return { profile: null, creators: [], meetups: [] };
-  const creators = db.prepare('SELECT data FROM profiles WHERE city = ? AND id != ?')
+  const creators = db.prepare<ProfileRow, [string, string]>('SELECT data FROM profiles WHERE city = ? AND id != ?')
     .all(cityKey(profile.city), profile.id)
-    .map((row) => parseProfile(String(row.data)));
+    .map((row) => parseProfile(row.data));
 
   const cutoff = new Date().toISOString();
-  const meetups = db.prepare(`
+  const meetups = db.prepare<
+    Pick<MeetupRow, 'data' | 'sender' | 'status'> & { other: string },
+    [string, string, string, string, string]
+  >(`
     SELECT m.data, m.sender, m.status, p.data AS other
     FROM meetups AS m
     JOIN profiles AS p ON p.id = CASE WHEN m.sender = ? THEN m.recipient ELSE m.sender END
@@ -205,11 +220,11 @@ function network(profile: Profile | null): Network {
       CASE WHEN m.starts_at >= ? THEN m.starts_at END ASC,
       m.starts_at DESC
   `).all(profile.id, profile.id, profile.id, cutoff, cutoff).map((row): Meetup => {
-    const { id, name, role } = parseProfile(String(row.other));
+    const { id, name, role } = parseProfile(row.other);
     return {
-      ...JSON.parse(String(row.data)) as MeetupDraft,
-      senderId: String(row.sender),
-      status: row.status as Meetup['status'],
+      ...JSON.parse(row.data) as MeetupDraft,
+      senderId: row.sender,
+      status: row.status,
       other: { id, name, role },
     };
   });

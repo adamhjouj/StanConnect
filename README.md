@@ -4,14 +4,14 @@ StanConnect helps creators in the same city find each other through shared inter
 
 ## Run the demo
 
-Requires Node.js 24 or newer.
+Use Bun for installing dependencies, running project scripts, and starting the SQLite API. Install a current Node.js LTS for Expo tooling.
 
 ```sh
-npm ci
-npm start
+bun install --frozen-lockfile
+bun run start
 ```
 
-Open the project in Expo Go on an iOS simulator or Android emulator. To preview the same interface in a desktop browser, run `npm run web`.
+Open the project in Expo Go on an iOS simulator or Android emulator. To preview the same interface in a desktop browser, run `bun run web`.
 
 The demo uses fictional Toronto profiles. You can filter matches, bookmark a creator, edit your interests, and save or cancel a practice meetup. Demo data and bookmarks are stored on the current device.
 
@@ -26,7 +26,7 @@ The four portraits in `assets/creators/` are crops from a contact sheet generate
 
 ## Connect two creators
 
-1. Start the SQLite API with `npm run server`.
+1. Start the SQLite API with `bun run server`.
 2. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_STANCONNECT_API_URL`. Use `http://127.0.0.1:4317` for an iOS simulator on the same Mac. Use `http://10.0.2.2:4317` for the standard Android emulator on the same host, or an HTTPS endpoint for networked devices. Restart Metro after changing the URL.
 3. Create a profile on each of two devices running the app against that API. Pick the same city and at least one shared interest.
 4. On one device, find the other creator in **Discover**, open their profile, and propose a public place and time.
@@ -37,6 +37,6 @@ Each installation gets a device-local session. The SQLite database defaults to `
 ## Verify
 
 ```sh
-npm run typecheck
-npx expo install --check
+bun run typecheck
+bun expo install --check
 ```
