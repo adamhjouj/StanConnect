@@ -17,7 +17,8 @@
     "android": {
       "blockedPermissions": ["android.permission.WRITE_CONTACTS"],
       "adaptiveIcon": {
-        "backgroundColor": "#6355FF",
+        "backgroundColor": "#565FFF",
+        "backgroundImage": "./assets/android-icon-background.png",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
