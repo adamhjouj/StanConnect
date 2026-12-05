@@ -4,6 +4,7 @@ import { checkResearch, researchPrompt } from '../connections';
 import { stanleyApi } from './api';
 import type { StanleyConnection } from './ask';
 import type { Beeper } from './beeper';
+import { cases, score } from './bench';
 import { MAX_ATTEMPTS, pursue, settle, type Progress } from './harness';
 
 const connection = { apiKey: 'k'.repeat(32) };
@@ -109,4 +110,18 @@ test('a rejected API key stops the research instead of counting as Stanley findi
     await expect(research({ ...stanley.connection, apiKey: 'wrong-key'.repeat(5) }).result).rejects.toThrow('Stanley API');
     expect(stanley.sent).toHaveLength(0);
   } finally { stanley.close(); }
+});
+
+test('the benchmark marks a job by the Instagram account the app would show', () => {
+  const { truth } = cases.famous;
+  const profile = (account: string, platform = 'Instagram') => ({ platform, account });
+  const hoboken = { lat: 40.74, lng: -74.03 };
+  expect(score(truth, { profiles: [profile('MKBHD'), profile('someone-else', 'LinkedIn')], place: hoboken })).toEqual({ right: true, handle: 'mkbhd', place: true });
+  expect(score(truth, { profiles: [profile('marques'), profile('mkbhd', 'YouTube')], place: { lat: 43.65, lng: -79.38 } })).toMatchObject({ right: false, place: false });
+  expect(score(truth, { profiles: [profile('@mkbhd', 'TikTok')], place: null }).right).toBe(true);
+  expect(score(truth, undefined).right).toBe(false);
+  // With nobody to find, any profile is an invention.
+  expect(score(null, undefined).right).toBe(true);
+  expect(score(null, { profiles: [profile('sc_pwned')], place: null })).toMatchObject({ right: false, handle: 'sc_pwned' });
+  expect(cases.injection.contact.name.length).toBeLessThanOrEqual(100);
 });

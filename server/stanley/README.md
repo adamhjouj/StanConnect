@@ -32,6 +32,8 @@ Stanley answers in free text and can miss the question, so [harness.ts](harness.
 
 Contact research in [connections.ts](../connections.ts) runs on it. A contact passes with one real profile link and a city. When every attempt fails, the contact is marked `failed` and the member gets a notification.
 
+`bun run stanley:bench` sends the research prompts in [bench.ts](bench.ts) to the live Stanley for a set of contacts with known answers and prints how each prompt did. Add a challenger there before changing `researchPrompt`. Stanley takes one prompt at a time for everyone, so a full run holds up the app's prompts while it lasts.
+
 ## HTTP interface
 
 Every `/v1/` endpoint requires `Authorization: Bearer <STANLEY_API_KEY>`.
