@@ -10,7 +10,8 @@ import { profileCityLimit, type CircleDirectory, type Connections, type Evidence
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
 import { HoloCard, HoloLookPicker, useHoloLook } from './HoloCard';
-import { RoundButton, Wordmark } from './MemberTabs';
+import { RoundButton } from './MemberTabs';
+import { ConnectTitle } from '../ui/BrandLockup';
 import { ProfileMenu } from './ProfileMenu';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
@@ -56,7 +57,7 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
           navigate('/onboarding', true);
         })} />
       </View>
-      <Wordmark />
+      <ConnectTitle />
       <View style={[cardPage.side, cardPage.end]}>
         <RoundButton label="Edit profile" icon={Pencil} onPress={() => navigate('/profile/edit')} />
       </View>
