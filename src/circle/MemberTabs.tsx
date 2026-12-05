@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { Button as HeroButton } from 'heroui-native/button';
@@ -35,11 +36,14 @@ const styles = StyleSheet.create({
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
   topSide: { flexDirection: 'row', gap: 8 },
-  lockup: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  mark: { width: 30, height: 30 },
-  wordmark: { ...brandTypeface, flexShrink: 1, fontSize: 22, letterSpacing: -0.4, color: '#142658' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: '#dcdce0', boxShadow: '0 1px 3px rgba(20, 38, 88, 0.1)' },
+  lockup: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // The mark stands in for the O: sized to the capitals and nudged onto their optical centre.
+  mark: { width: 17, height: 17, marginHorizontal: 1.5, marginTop: 1 },
+  wordmark: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: '#142658' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  // Without Liquid Glass, a white disc stands in.
+  roundFrosted: { backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#dcdce0',
+    boxShadow: '0 1px 3px rgba(20, 38, 88, 0.1)' },
   roundPressed: { backgroundColor: '#f1f1f3' },
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d', borderWidth: 2, borderColor: '#f7f7f8' },
@@ -51,6 +55,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e6e6e9' },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
 });
+
+// Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
+const liquid = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 type Activity = { group: CreatorGroup; post: CreatorPost };
 type InboxMatch = Inbox['matches'][number];
@@ -214,14 +221,16 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         <RoundButton label="Search Inspo Groups" icon={Search} onPress={() => navigate('/feed/search')} />
       </View>
       <View style={styles.lockup} accessible accessibilityRole="header" accessibilityLabel="Stan Connect">
+        {/* A logo, so it keeps its size: the mark is fixed and the bar has no room to grow. */}
+        <Text style={styles.wordmark} allowFontScaling={false}>C</Text>
         <Image source={brandMark} style={styles.mark} />
-        <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>CONNECT</Text>
+        <Text style={styles.wordmark} allowFontScaling={false}>NNECT</Text>
       </View>
       <View style={styles.topSide}>
         <RoundButton label="Messages" icon={MessagesSquare} onPress={() => navigate('/feed/messages')} />
         <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell}
           onPress={() => navigate('/feed/notifications')}>
-          {unread > 0 && <View style={styles.badge} pointerEvents="none">
+          {unread > 0 && <View style={styles.badge} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
           </View>}
         </RoundButton>
@@ -292,11 +301,16 @@ function Pushed({ title, padded = true, children }: { title: string; padded?: bo
 function RoundButton({ label, icon: Icon, onPress, disabled, children }: {
   label: string; icon: LucideIcon; onPress: () => void; disabled?: boolean; children?: ReactNode;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
-    onPress={onPress} style={({ pressed }) => [styles.round, pressed && styles.roundPressed, disabled && { opacity: 0.4 }]}>
-    <Icon size={21} color="#142658" strokeWidth={2.2} aria-hidden />
+  // The badge sits outside the glass, which clips to its circle. Fading the glass itself would break the effect, so only the icon dims.
+  return <View>
+    <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive={!disabled} style={[styles.round, !liquid && styles.roundFrosted]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
+        onPress={onPress} style={({ pressed }) => [styles.round, pressed && !liquid && styles.roundPressed, disabled && { opacity: 0.4 }]}>
+        <Icon size={21} color="#142658" strokeWidth={2.2} aria-hidden />
+      </Pressable>
+    </GlassView>
     {children}
-  </Pressable>;
+  </View>;
 }
 
 function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: () => void }) {
