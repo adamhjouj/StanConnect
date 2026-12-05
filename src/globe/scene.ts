@@ -158,7 +158,7 @@ function land() {
         vec2 place = vec2(atan(surface.x, surface.z) / 6.28319 + 0.5, atan(surface.y, length(surface.xz)) / 3.14159 + 0.5);
         float land = smoothstep(0.3, 0.7, texture2D(mask, place).r);
         if (land == 0.0) discard;
-        gl_FragColor = vec4(tint, 0.92 * land);
+        gl_FragColor = vec4(tint, 0.75 * land);
         #include <colorspace_fragment>
       }
     `,
