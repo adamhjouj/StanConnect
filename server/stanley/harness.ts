@@ -11,14 +11,21 @@ export type Progress = { attempts: number; note: string | null };
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Sends one prompt, or picks up the one already sent under this ID, and waits for the answer. Null when Stanley never gave one. */
-export async function settle(connection: StanleyConnection, id: string, prompt: string): Promise<string | null> {
+export async function settle(connection: StanleyConnection, id: string, prompt: string, pause = 5_000): Promise<string | null> {
   // Stanley takes one prompt at a time and up to five minutes on each, so waiting behind other prompts is normal.
   const deadline = Date.now() + 30 * 60_000;
   while (Date.now() < deadline) {
+    let result: Awaited<ReturnType<typeof stanleyRequest>> | undefined;
     try {
-      let result = await stanleyRequest(connection, id, undefined, 15_000);
+      result = await stanleyRequest(connection, id, undefined, 15_000);
       if (result.httpStatus === 404 && result.job.error === 'not_found') result = await stanleyRequest(connection, id, prompt, 15_000);
+    } catch {
+      // A dropped connection. The same ID never sends the prompt twice.
+    }
+    if (result) {
       const { ok, httpStatus, job } = result;
+      // A setup fault, not an answer. Stanley was never asked, so it must not use up an attempt.
+      if (httpStatus === 401 || httpStatus === 403) throw new Error('The Stanley API rejected the key.');
       if (ok && job.id === id) {
         if (job.status === 'completed') return typeof job.answer === 'string' ? job.answer : null;
         // Stanley's API marks a request failed or timed out once and never changes it.
@@ -27,10 +34,8 @@ export async function settle(connection: StanleyConnection, id: string, prompt: 
         // A rejected request stays rejected under the same ID.
         return null;
       }
-    } catch {
-      // A dropped connection. The same ID never sends the prompt twice.
     }
-    await sleep(5_000);
+    await sleep(pause);
   }
   return null;
 }
@@ -55,14 +60,17 @@ export async function pursue<T>(job: {
   ask?: typeof settle;
 }): Promise<{ value: T } | { value?: undefined; reason: string }> {
   let { attempts, note } = job.progress;
+  // ponytail: kept in memory, so a restart forgets a usable answer from an earlier attempt. Save it with the progress if that costs contacts.
+  let kept: T | undefined;
   for (;;) {
     const id = stanleyRequestId(job.connection.apiKey, `${job.scope}:${attempts}`);
     const answer = await (job.ask ?? settle)(job.connection, id, job.prompt(note));
     const checked: Checked<T> = answer === null ? { problems: ['The last request got no reply.'] } : await job.check(answer);
     if (checked.value !== undefined && !checked.problems.length) return { value: checked.value };
+    kept = checked.value ?? kept;
     attempts += 1;
     note = (checked.problems.join(' ') || 'The last reply could not be used.').slice(0, 300);
-    if (attempts >= MAX_ATTEMPTS) return checked.value !== undefined ? { value: checked.value } : { reason: note };
+    if (attempts >= MAX_ATTEMPTS) return kept !== undefined ? { value: kept } : { reason: note };
     await job.save({ attempts, note });
   }
 }
