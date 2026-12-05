@@ -6,9 +6,12 @@ import { createInstagram, instagramConfig, instagramRoute } from './instagram';
 import { createInstagramAvatarLookup, type InstagramAvatarLookup } from './instagramAvatar';
 import { createCreatorFeed, type DiscoveryConfig } from './feed';
 import { creatorPlacement } from './placement';
+import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import type { StanleyConnection } from './stanley/ask';
+import { stanleyReply } from './stanleyChat';
+import type { StanleyInput } from '../web/lib/contracts/stanley';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
 import { createMeet, meetCallbackPath } from './meet';
 
@@ -185,6 +188,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
     ? createContactSearch(config.openAiKey, config.contactSearchModel) : null;
   const feed = createCreatorFeed(config.discovery, config.stanley);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
+  const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
+    avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
   const instagram = config.instagram && config.secretKey ? createInstagram(config.instagram,
     createClient(config.supabaseUrl, config.secretKey, {
       ...options, global: { fetch: Object.assign((input: RequestInfo | URL, init?: RequestInit) => fetch(input, {
@@ -248,7 +253,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isCreatorMap = path[0] === 'me' && path[1] === 'creator-map';
       const isContactSearch = path[0] === 'me' && path[1] === 'contact-socials';
       const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
-      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isSuggestions) {
+      const isStanley = path[0] === 'me' && path[1] === 'stanley';
+      const isAsk = path[0] === 'me' && path[1] === 'ask';
+      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isSuggestions || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -257,6 +264,16 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });
           const data = await searchContacts(actor, body.name as string, request.signal);
           return Response.json({ data }, { headers });
+        }
+        if (isAsk) {
+          if (!askConnect) throw gatewayFailure({ code: 'setup_required' });
+          const data = path[2] === 'place' ? await askConnect.place(actor, body.query as string, request.signal)
+            : await askConnect.creators(actor, body as Parameters<typeof askConnect.creators>[1], request.signal);
+          return Response.json({ data }, { headers });
+        }
+        if (isStanley) {
+          const data = await stanleyReply(config.stanley, actor, account, requestKey!, body as StanleyInput);
+          return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isSuggestions) {
           const data = account.instagramHandle
@@ -365,7 +382,9 @@ if (import.meta.main) {
   const config = apiConfig(Bun.env);
   const handle = createApi(config);
   Bun.serve({ hostname: config.hostname, port: config.port, maxRequestBodySize: 16_384, fetch(request, server) {
-    if (new URL(request.url).pathname === '/api/me/contact-socials') server.timeout(request, 35);
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/me/contact-socials') server.timeout(request, 35);
+    if (askConnectPaths.includes(pathname)) server.timeout(request, 60);
     return handle(request);
   } });
   console.info(`Stan Connect API listening on ${config.hostname}:${config.port}`);

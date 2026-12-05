@@ -4,7 +4,7 @@ import { roundSchemas } from './round';
 import { ApiError } from '../../../src/api/errors';
 import { followInput } from './feed';
 import { placementInput } from './placement';
-import { creatorMapInput, inspoSuggestionsInput } from './creator-map';
+import { askCreatorsInput, askPlaceInput, creatorMapInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
 import { meetCalendarInput, meetPlaceInput, meetSettingsInput, meetTimesInput, meetWantInput } from './meet';
 
@@ -36,6 +36,8 @@ const routes: Route[] = [
   { method: 'POST', path: 'me/creator-map', input: creatorMapInput },
   { method: 'POST', path: 'me/inspo-suggestions', input: inspoSuggestionsInput },
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
+  { method: 'POST', path: 'me/ask/place', input: askPlaceInput, readOnly: true },
+  { method: 'POST', path: 'me/ask/creators', input: askCreatorsInput, readOnly: true },
   { method: 'GET', path: 'circle/members' },
   { method: 'GET', path: 'feed' },
   { method: 'PUT', path: 'feed/follow', input: followInput },

@@ -1,16 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { CreatorMapResult, CreatorMapStatus, InspoSuggestions } from '../web/lib/contracts/creator-map';
+import { placeSchema, type CreatorMapResult, type CreatorMapStatus, type InspoSuggestions } from '../web/lib/contracts/creator-map';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
 import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './stanley/ask';
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const handle = z.string().trim().toLowerCase().transform(value => value.replace(/^@/, ''))
+export const text = (max: number) => z.string().trim().min(1).max(max);
+export const handle = z.string().trim().toLowerCase().transform(value => value.replace(/^@/, ''))
   .pipe(z.string().regex(/^[a-z0-9._]{1,30}$/));
 const answerSchema = z.object({
   lane: text(140).nullable(),
-  matches: z.array(z.object({ handle, name: text(65).nullish(), reason: text(300), topics: z.array(text(32)).max(3) })).max(5),
+  matches: z.array(z.object({ handle, name: text(65).nullish(), reason: text(300), topics: z.array(text(32)).max(3),
+    // A bad place only takes the creator off the globe.
+    place: placeSchema.nullish().catch(null) })).max(5),
 });
 
 type Job =
@@ -48,7 +50,7 @@ export function creatorMapPrompt(subject: string) {
     `Which creators make the most similar Instagram content to @${subject} (https://www.instagram.com/${subject}/)?`,
     'Look at their recent public content. Rank up to five other real creators by overlap in subjects, formats, storytelling and audience.',
     'Give each match a concrete explanation of what they have in common, grounded in public content you can identify. Confirm their current Instagram handle. Skip accounts you cannot verify. Never invent a handle or include the subject.',
-    'Return one JSON object: {"lane":"one plain-language sentence describing the subject’s content, up to 140 characters", "matches":[{"handle":"instagram_handle", "name":"public display name or null", "reason":"specific shared content, up to 300 characters", "topics":["up to 3 short shared topics, each up to 32 characters"]}]}',
+    'Return one JSON object: {"lane":"one plain-language sentence describing the subject’s content, up to 140 characters", "matches":[{"handle":"instagram_handle", "name":"public display name or null", "reason":"specific shared content, up to 300 characters", "topics":["up to 3 short shared topics, each up to 32 characters"], "place":{"name":"the city they are based in, like Toronto, Canada", "lat":43.65, "lng":-79.38} or null if you cannot tell}]}',
     'Use an empty matches array if you found no credible matches, and null for lane if there is too little public content. Use no prose outside the JSON and the required request reference.',
   ].join('\n');
 }

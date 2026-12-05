@@ -1,0 +1,73 @@
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { Place } from '../../web/lib/contracts/creator-map';
+import { ArrowUp, Sparkles, X } from '../ui/icons';
+
+export type AskState =
+  | { status: 'idle' }
+  | { status: 'locating'; query: string }
+  | { status: 'searching'; query: string; place: Place | null }
+  | { status: 'done'; query: string; place: Place | null; count: number }
+  | { status: 'error'; query: string; message: string };
+
+// Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
+const liquid = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+function statusText(state: AskState) {
+  const where = 'place' in state && state.place ? state.place.name : null;
+  if (state.status === 'locating') return 'Reading your question…';
+  if (state.status === 'searching') return where ? `Searching ${where} for creators…` : 'Searching for creators…';
+  if (state.status === 'error') return state.message;
+  if (state.status === 'done') {
+    const found = state.count === 1 ? '1 creator' : `${state.count || 'no new'} creators`;
+    return `Found ${found}${where ? ` in ${where}` : ''}`;
+  }
+  return null;
+}
+
+/** The Liquid Glass "Ask Connect" bar, with a status line while it searches. */
+export function AskConnect({ state, onAsk, onDismiss }: { state: AskState; onAsk: (query: string) => void; onDismiss: () => void }) {
+  const [query, setQuery] = useState('');
+  const busy = state.status === 'locating' || state.status === 'searching';
+  const ready = query.trim().length >= 2 && !busy;
+  const status = statusText(state);
+  const submit = () => { if (ready) onAsk(query.trim()); };
+
+  return <View pointerEvents="box-none" style={styles.stack}>
+    <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={[styles.bar, !liquid && styles.frosted]}>
+      <Sparkles size={18} color="#5141ca" aria-hidden />
+      <TextInput value={query} onChangeText={setQuery} onSubmitEditing={submit} editable={!busy} maxLength={200}
+        placeholder="Ask Connect" placeholderTextColor="#77737f" accessibilityLabel="Ask Connect"
+        accessibilityHint="For example, find me more content creators in Toronto"
+        returnKeyType="search" submitBehavior="blurAndSubmit" style={styles.input} />
+      {busy ? <ActivityIndicator color="#5141ca" style={styles.action} />
+        : ready && <Pressable accessibilityRole="button" accessibilityLabel="Ask" onPress={submit}
+          style={({ pressed }) => [styles.action, styles.send, pressed && styles.pressed]}>
+          <ArrowUp size={18} color="#ffffff" aria-hidden />
+        </Pressable>}
+    </GlassView>
+    {status && <GlassView glassEffectStyle="regular" colorScheme="light" style={[styles.status, !liquid && styles.frosted]}>
+      <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.statusText}>{status}</Text>
+      {!busy && <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={12} onPress={onDismiss}>
+        <X size={15} color="#625d72" aria-hidden />
+      </Pressable>}
+    </GlassView>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: 8, alignItems: 'center' },
+  bar: { alignSelf: 'stretch', minHeight: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingLeft: 18, paddingRight: 6 },
+  // Without Liquid Glass, a frosted white stands in.
+  frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(25, 22, 53, 0.12)', boxShadow: '0 6px 24px rgba(25, 22, 53, 0.12)' },
+  input: { flex: 1, minHeight: 44, color: '#191635', fontSize: 16, fontWeight: '500', outlineWidth: 0 },
+  action: { width: 40, height: 40 },
+  send: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
+  pressed: { opacity: 0.72 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 34, borderRadius: 17,
+    paddingHorizontal: 14, paddingVertical: 7 },
+  statusText: { flexShrink: 1, color: '#3f3d4a', fontSize: 13, fontWeight: '600' },
+});

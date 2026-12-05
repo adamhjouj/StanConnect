@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { contactSearchInput, socialProfiles, type SocialProfile } from '../../web/lib/contracts/contact-socials';
-import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
+import type { AskCreators, AskPlace, CreatorMapStatus, CreatorMatch } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
+import type { AskState } from '../creator-map/AskConnect';
 import { contactPhotoUri } from '../creator-map/contactPhotos';
 import { loadContacts, saveContact, toggleContactSocial } from '../creator-map/contacts';
 import { unnamedContact, type ContactSearch, type WebContact, type WebPerson } from '../creator-map/people';
@@ -10,9 +11,10 @@ import { canPickContacts, pickContact } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
 import { Loading } from '../ui/Kit';
-import { RequestError, useRuntime } from './runtime';
+import { errorMessage, RequestError, useRuntime } from './runtime';
 
 const noContacts: WebContact[] = [];
+const noMatches: CreatorMatch[] = [];
 
 export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; active: boolean; onboarding?: boolean }) {
   const { request, navigate, accountPath, invitation, returnPath, clearReturnPath, instagram, startInstagramFor } = useRuntime();
@@ -24,7 +26,9 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   const [searches, setSearches] = useState<Record<string, ContactSearch | undefined>>({});
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<string>();
-  const [focused, setFocused] = useState<string>();
+  const [ask, setAsk] = useState<AskState>({ status: 'idle' });
+  const [found, setFound] = useState(noMatches);
+  const asking = useRef(0);
   const contactAction = useRef(false);
   const pendingSearches = useRef(new Set<string>());
   const { instagramHandle: handle, userId } = me;
@@ -89,10 +93,32 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
         profile: { handle: '', name: contact.name, avatar: contactPhotoUri(userId, contact.photoFile) },
         linkedAvatar: instagramHandles(contact).map(username => matchAvatars.get(username)).find(avatar => !!avatar) ?? undefined,
       })),
+      ...found.filter(match => !matchAvatars.has(match.handle) && !linkedHandles.has(match.handle))
+        .map(match => ({ id: `found:${match.handle}`, kind: 'found' as const, profile: match })),
     ];
-  }, [contacts, displayName, handle, ownAvatar, result, userId]);
+  }, [contacts, displayName, found, handle, ownAvatar, result, userId]);
   const selection = people.find(person => person.id === selected);
-  const focus = people.find(person => person.id === focused);
+
+  /** Finds the place in the question first so the globe can fly there while the slower web search runs. */
+  async function askConnect(query: string) {
+    const attempt = ++asking.current;
+    setAsk({ status: 'locating', query });
+    try {
+      const { place } = await request<AskPlace>('/me/ask/place', 'POST', { query });
+      if (attempt !== asking.current) return;
+      setAsk({ status: 'searching', query, place });
+      const exclude = people.flatMap(person => person.kind === 'creator' || person.kind === 'found' ? [person.profile.handle] : [])
+        .slice(-100);
+      const { creators } = await request<AskCreators>('/me/ask/creators', 'POST', { query, place, exclude });
+      if (attempt !== asking.current) return;
+      setFound(previous => [...previous, ...creators.filter(creator => !previous.some(match => match.handle === creator.handle))]);
+      setAsk({ status: 'done', query, place, count: creators.length });
+    } catch (error) {
+      if (attempt !== asking.current) return;
+      const message = error instanceof RequestError && error.code === 'setup_required' ? 'Ask Connect isn’t set up yet.' : errorMessage(error);
+      setAsk({ status: 'error', query, message });
+    }
+  }
 
   async function changeContact(remove?: WebContact) {
     if (contactAction.current || (remove && pendingSearches.current.has(remove.id))) return;
@@ -105,9 +131,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
       const linked = contacts.find(entry => entry.id === contact.id);
       setContacts(await saveContact(userId, contact, Boolean(remove)));
       if (remove) setSearches(previous => ({ ...previous, [remove.id]: undefined }));
-      const id = remove ? undefined : `contact:${contact.id}`;
-      setSelected(id);
-      setFocused(id);
+      setSelected(remove ? undefined : `contact:${contact.id}`);
       if (!remove && !linked && contact.name !== unnamedContact && contactSearchInput.safeParse({ name: contact.name }).success) {
         Alert.alert('Find public socials?', 'Search shares this contact’s name with OpenAI to find public profiles.', [
           { text: 'Skip', style: 'cancel' },
@@ -159,9 +183,11 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
 
   if (onboarding && !handle) return <Loading />;
   return <CreatorMapScreen people={people} active={active} status={handle ? status : undefined}
-    networkError={networkError} contactError={contactError} adding={adding} selection={selection} focus={focus}
+    networkError={networkError} contactError={contactError} adding={adding} selection={selection} ask={ask}
+    onAsk={query => void askConnect(query)}
+    onDismissAsk={() => { asking.current++; setAsk({ status: 'idle' }); }}
     onClearError={() => setContactError('')}
-    onSelect={person => { setSelected(person?.id); setFocused(undefined); }}
+    onSelect={person => setSelected(person?.id)}
     onAdd={canPickContacts ? () => void changeContact() : undefined}
     contactSearch={selection?.kind === 'contact' ? searches[selection.contact.id] : undefined}
     onSearch={selection?.kind === 'contact' && selection.contact.name !== unnamedContact ? () => void findSocials(selection.contact) : undefined}

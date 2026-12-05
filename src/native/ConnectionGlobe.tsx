@@ -1,9 +1,9 @@
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, Image, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { WebGLRenderer } from 'three';
-import { createGlobeScene } from '../globe/scene';
+import { createGlobeScene, type GlobeScene } from '../globe/scene';
 import { Globe } from '../ui/icons';
 
 const poster = require('../globe/globe-poster.webp');
@@ -29,10 +29,9 @@ function createGlobe(gl: ExpoWebGLRenderingContext) {
   let presented = false;
 
   return {
-    hold: globe.hold,
-    drag: globe.drag,
-    draw(delta: number, count?: number) {
-      globe.advance(delta, count);
+    scene: globe,
+    draw(delta: number, count?: number, still?: boolean) {
+      globe.advance(delta, count, still);
       renderer.render(globe.scene, globe.camera);
       gl.flush();
       const first = !presented;
@@ -44,7 +43,8 @@ function createGlobe(gl: ExpoWebGLRenderingContext) {
         presented = true;
       }
       gl.endFrameEXP();
-      gl.flushEXP();
+      // Web contexts have no flushEXP.
+      gl.flushEXP?.();
       return first;
     },
     dispose() {
@@ -54,7 +54,17 @@ function createGlobe(gl: ExpoWebGLRenderingContext) {
   };
 }
 
-export function ConnectionGlobe({ count, size }: { count?: number; size: number }) {
+type GlobeProps = {
+  count?: number;
+  size: number;
+  height?: number;
+  /** Keeps drawing under reduced motion, for flights the person starts. */
+  animate?: boolean;
+  onScene?: (scene: GlobeScene) => void;
+  onFrame?: (scene: GlobeScene) => void;
+};
+
+export function ConnectionGlobe({ count, size, height = size, animate = false, onScene, onFrame }: GlobeProps) {
   const [globe, setGlobe] = useState<ReturnType<typeof createGlobe>>();
   const [failed, setFailed] = useState(false);
   const [rendered, setRendered] = useState(false);
@@ -66,16 +76,21 @@ export function ConnectionGlobe({ count, size }: { count?: number; size: number 
     runOnJS: true,
     activeOffsetX: [-8, 8],
     failOffsetY: [-12, 12],
-    onActivate: () => { globe?.hold(true); setDragging(true); },
-    onUpdate: ({ changeX }) => globe?.drag(changeX / size),
-    onFinalize: () => { globe?.hold(false); setDragging(false); },
+    onActivate: () => { globe?.scene.hold(true); setDragging(true); },
+    onUpdate: ({ changeX }) => globe?.scene.drag(changeX / Math.min(size, height)),
+    onFinalize: () => { globe?.scene.hold(false); setDragging(false); },
   });
   // A drag redraws even when reduced motion has stopped the spin.
-  const moving = active && (dragging || !reduceMotion);
+  const moving = active && (dragging || animate || !reduceMotion);
+  const framed = useEffectEvent((scene: GlobeScene) => onFrame?.(scene));
 
   function onContextCreate(context: ExpoWebGLRenderingContext) {
     setRendered(false);
-    try { setGlobe(createGlobe(context)); }
+    try {
+      const created = createGlobe(context);
+      setGlobe(created);
+      onScene?.(created.scene);
+    }
     catch (error) { console.warn('Connection globe could not initialize.', error); setFailed(true); }
   }
 
@@ -93,7 +108,8 @@ export function ConnectionGlobe({ count, size }: { count?: number; size: number 
     const draw = () => {
       const now = performance.now();
       try {
-        if (globe.draw(Math.min((now - previous) / 1000, 0.1), count)) setRendered(true);
+        if (globe.draw(Math.min((now - previous) / 1000, 0.1), count, reduceMotion)) setRendered(true);
+        framed(globe.scene);
       }
       catch (error) { console.warn('Connection globe could not render.', error); setFailed(true); }
       previous = now;
@@ -104,12 +120,12 @@ export function ConnectionGlobe({ count, size }: { count?: number; size: number 
       cancelAnimationFrame(initialFrame);
       if (timer !== undefined) clearInterval(timer);
     };
-  }, [count, failed, globe, moving]);
-  return <GestureDetector gesture={pan}><View collapsable={false} aria-hidden style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+  }, [count, failed, globe, moving, reduceMotion]);
+  return <GestureDetector gesture={pan}><View collapsable={false} aria-hidden style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
     {(!rendered || failed) && (count === undefined
       ? <Image source={poster} resizeMode="contain" style={styles.poster} />
-      : <Globe aria-hidden size={size * 0.56} color="#8d93d6" strokeWidth={0.55} />)}
-    {!failed && <GLView key={size} collapsable={false} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />}
+      : <Globe aria-hidden size={Math.min(size, height) * 0.56} color="#8d93d6" strokeWidth={0.55} />)}
+    {!failed && <GLView key={`${size}x${height}`} collapsable={false} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />}
   </View></GestureDetector>;
 }
 

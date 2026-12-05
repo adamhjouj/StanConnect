@@ -1,13 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { useRef, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
-import { ArrowRight, ArrowUpRight, Focus, Minus, Plus, Sparkles, UserRoundPlus, X } from '../ui/icons';
-import type { Camera } from './camera';
-import { CreatorGraph, MapAvatar } from './Graph';
+import { ArrowRight, ArrowUpRight, Focus, Sparkles, UserRoundPlus, X } from '../ui/icons';
+import { AskConnect, type AskState } from './AskConnect';
+import { MapAvatar, NetworkGlobe } from './Globe';
+import { useMapInsets } from './insets';
 import { personLabel, webColors, type ContactSearch, type WebPerson } from './people';
-import { useMapInsets } from './Viewport';
 
 type ScreenProps = {
   people: WebPerson[];
@@ -18,7 +18,7 @@ type ScreenProps = {
   adding: boolean;
   contactSearch?: ContactSearch;
   selection?: WebPerson;
-  focus?: WebPerson;
+  ask: AskState;
   nextLabel?: string;
   onContinue?: () => void;
   onConnect?: () => void;
@@ -29,16 +29,26 @@ type ScreenProps = {
   onToggleSocial?: (profile: SocialProfile) => void;
   onClearError: () => void;
   onSelect: (person?: WebPerson) => void;
+  onAsk: (query: string) => void;
+  onDismissAsk: () => void;
 };
 
 export function CreatorMapScreen({
-  people, active, status, networkError, contactError, adding, contactSearch, selection, focus, nextLabel, onContinue, onConnect,
-  onRetry, onAdd, onRemove, onSearch, onToggleSocial, onClearError, onSelect,
+  people, active, status, networkError, contactError, adding, contactSearch, selection, ask, nextLabel, onContinue, onConnect,
+  onRetry, onAdd, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk,
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
-  const camera = useRef<Camera>(null);
+  const [view, setView] = useState<readonly [number, number] | null>(null);
+  // Fly to each place Ask Connect finds, once.
+  const askPlace = ask.status === 'searching' || ask.status === 'done' ? ask.place : null;
+  const [flownTo, setFlownTo] = useState(askPlace);
+  if (askPlace !== flownTo) {
+    setFlownTo(askPlace);
+    if (askPlace) setView([askPlace.lng, askPlace.lat]);
+  }
   const creators = people.filter(person => person.kind === 'creator').length;
   const contacts = people.filter(person => person.kind === 'contact').length;
+  const found = people.filter(person => person.kind === 'found').length;
   const result = status?.status === 'ready' ? status.result : undefined;
   const lowerInset = bottom + 15;
   const upperInset = top + 16;
@@ -50,21 +60,22 @@ export function CreatorMapScreen({
 
   return <View style={styles.screen}>
     {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
-    <CreatorGraph people={people} top={upperInset + 85} bottom={lowerInset + (onContinue ? 94 : 62)}
-      camera={camera} selected={selection?.id} focus={focus} onSelect={onSelect} />
-    <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 20, right: right + 20 }]}>
+    <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} selected={selection?.id}
+      onSelect={onSelect} onFocus={setView} />
+    <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
+      <AskConnect state={ask} onAsk={onAsk} onDismiss={onDismissAsk} />
       <View pointerEvents="box-none" style={styles.headingRow}>
-        <Text accessibilityRole="header" style={styles.title}>Your web</Text>
+        <View pointerEvents="none" style={styles.legend}>
+          <Legend color={webColors.creator} count={creators} label="Inspired" />
+          <Legend color={webColors.contact} count={contacts} label="Contacts" />
+          {found > 0 && <Legend color={webColors.found} count={found} label="Found" />}
+        </View>
         {onAdd && <Pressable accessibilityRole="button" accessibilityLabel="Link contact"
           accessibilityState={{ busy: adding, disabled: adding }} disabled={adding} onPress={onAdd}
           style={({ pressed }) => [styles.add, (pressed || adding) && styles.mutedPress]}>
           <UserRoundPlus size={17} color="#ffffff" aria-hidden />
           <Text style={styles.addText}>Link contact</Text>
         </Pressable>}
-      </View>
-      <View pointerEvents="none" style={styles.legend}>
-        <Legend color={webColors.creator} count={creators} label="Inspired contacts" dashed />
-        <Legend color={webColors.contact} count={contacts} label="Direct contacts" />
       </View>
       {contactError ? <View style={styles.notice}>
         <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
@@ -88,14 +99,14 @@ export function CreatorMapScreen({
             </>}
           </View> : null}
           {!selection && <Text pointerEvents="none" style={styles.hint}>
-            {Platform.OS === 'web' ? 'Drag to explore · Scroll to zoom' : 'Drag to explore · Pinch to zoom'}
+            {view ? 'Tap someone to see who they are' : 'Drag to spin · Tap a group to zoom in'}
           </Text>}
         </View>
-        <View style={styles.controls}>
-          <IconButton label="Zoom in" onPress={() => camera.current?.zoom(1.3)}><Plus size={19} color="#625d72" /></IconButton>
-          <IconButton label="Zoom out" onPress={() => camera.current?.zoom(1 / 1.3)}><Minus size={19} color="#625d72" /></IconButton>
-          <IconButton label="Reset view" onPress={() => { onSelect(); camera.current?.reset(); }}><Focus size={18} color="#5141ca" /></IconButton>
-        </View>
+        {view && <View style={styles.controls}>
+          <IconButton label="Show the whole globe" onPress={() => { onSelect(); setView(null); }}>
+            <Focus size={18} color="#5141ca" />
+          </IconButton>
+        </View>}
       </View>
       {selection && <View style={styles.detail}>
         <View style={styles.identity}>
@@ -105,18 +116,19 @@ export function CreatorMapScreen({
               {selection.kind === 'you' ? selection.profile.name || 'You' : personLabel(selection)}
             </Text>
             <Text style={[styles.category, { color: webColors[selection.kind] }]}>
-              {selection.kind === 'creator' ? `@${selection.profile.handle} · Inspired contact`
+              {selection.kind === 'creator' || selection.kind === 'found'
+                ? `@${selection.profile.handle} · ${selection.kind === 'found' ? 'Found by Connect' : 'Inspired contact'}`
                 : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
             </Text>
           </View>
           <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#625d72" /></IconButton>
         </View>
-        {selection.kind === 'creator' && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
+        {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
           <Text style={styles.detailBody}>{selection.profile.reason}</Text>
           {selection.profile.topics.length > 0 && <View style={styles.topics}>{selection.profile.topics.map((topic, index) =>
             <Text key={index} style={styles.topic}>{topic}</Text>)}</View>}
         </ScrollView>}
-        {selection.kind === 'creator' && <Pressable accessibilityRole="link" style={linkStyle}
+        {(selection.kind === 'creator' || selection.kind === 'found') && <Pressable accessibilityRole="link" style={linkStyle}
           onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
           <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
         </Pressable>}
@@ -187,10 +199,9 @@ function SocialRow({ profile, action, onToggle, disabled }: {
   </View>;
 }
 
-function Legend({ color, count, label, dashed }: { color: string; count: number; label: string; dashed?: boolean }) {
+function Legend({ color, count, label }: { color: string; count: number; label: string }) {
   return <View style={styles.legendItem}>
-    <View style={styles.legendLine}>{dashed ? [0, 1, 2].map(dash => <View key={dash} style={[styles.dash, { backgroundColor: color }]} />)
-      : <View style={[styles.solidLine, { backgroundColor: color }]} />}</View>
+    <View style={[styles.dot, { backgroundColor: color }]} />
     <Text style={styles.legendText}>{label} <Text style={{ color }}>{count}</Text></Text>
   </View>;
 }
@@ -206,18 +217,15 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: '#f7f7f8' },
-  header: { position: 'absolute', gap: 13 },
+  header: { position: 'absolute', gap: 10 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontWeight: '800', fontSize: 37, letterSpacing: -1.8, color: '#191635', flexShrink: 1 },
   add: { minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 7, paddingHorizontal: 13, backgroundColor: '#5141ca' },
   addText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  legend: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
     borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ffffff' },
-  legendLine: { flexDirection: 'row', gap: 2, width: 16 },
-  dash: { width: 4, height: 2, borderRadius: 1 },
-  solidLine: { width: 16, height: 2, borderRadius: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: '#3f3d4a', fontSize: 12, fontWeight: '600' },
   bottom: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   bottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 },
