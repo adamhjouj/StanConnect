@@ -8,7 +8,8 @@ import { Globe } from '../ui/icons';
 
 const poster = require('../globe/globe-poster.webp');
 
-function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number) {
+/** A Three renderer that draws on a GLView's surface, over a clear background. */
+export function nativeRenderer(gl: ExpoWebGLRenderingContext) {
   // Three needs a canvas for sizing and context events. GLView owns the native surface.
   const canvas = {
     width: gl.drawingBufferWidth,
@@ -19,11 +20,16 @@ function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number) {
   } as unknown as HTMLCanvasElement;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-    throw new Error('The native globe surface is incomplete.');
+    throw new Error('The native drawing surface is incomplete.');
   }
   const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true });
   renderer.setClearColor(0, 0);
   renderer.setSize(gl.drawingBufferWidth, gl.drawingBufferHeight, false);
+  return renderer;
+}
+
+function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number) {
+  const renderer = nativeRenderer(gl);
   const globe = createGlobeScene(spinRate);
   globe.resize(gl.drawingBufferWidth, gl.drawingBufferHeight);
   let presented = false;

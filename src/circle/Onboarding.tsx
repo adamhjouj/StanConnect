@@ -8,14 +8,16 @@ import { readOnboarding, saveOnboarding } from '../auth';
 import { researchContacts } from '../creator-map/contactResearch';
 import { topContacts } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
+import { TitleBar } from '../ui/BrandLockup';
 import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
 import { Button, Feedback, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
-import { AccountEmailForm, StanleyCharacter } from './Admission';
+import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
 import { ProfilePage } from './Member';
 import { onboardingProgress } from './onboardingProgress';
 import { InspoPicker, PlacementPage } from './Placement';
 import { useAction, useRuntime } from './runtime';
+import { StepMenu } from './StepMenu';
 
 export function OnboardingPage({ me }: { me: Me }) {
   const [read, setRead] = useState<{ progress?: OnboardingProgress; error?: unknown; loaded?: boolean }>({});
@@ -36,6 +38,7 @@ export function OnboardingPage({ me }: { me: Me }) {
 function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }) {
   const { request, navigate, refresh, invitation, clearReturnPath } = useRuntime();
   const action = useAction();
+  const { action: leaving, logOut } = useLogOut(me);
   const [progress, setProgress] = useState(initial);
   const [draftError, setDraftError] = useState('');
   // The contacts step: the contacts offered to Stanley, all selected until the member unticks some.
@@ -79,9 +82,12 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   }, [navigate, step]);
 
   let content;
+  // What Skip in the menu does: the same as the step's own way past it. Unset on a step that has to be finished.
+  let skip: (() => void) | undefined;
   if (step === 'complete') content = <Loading />;
   else if (step === 'inspirations' || step === 'placement') {
     if ((me.destination === '/placement' && !invite) || (step === 'placement' && member)) {
+      skip = () => finish(inspirations.current, member ? '/profile' : '/apply');
       content = <PlacementPage me={me} onboarding={{ initial: progress.inspirations, busy: action.busy,
         onPicksChange: savePicks, onSubmit: handles => { inspirations.current = handles; return advance('placement'); },
         onJoined: () => finish(inspirations.current, '/profile'),
@@ -89,6 +95,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
       }} />;
     } else {
       const destination = invite ?? (member ? '/web' : me.destination === '/onboarding' ? '/apply' : me.destination);
+      skip = () => finish(inspirations.current, destination);
       content = <InspoPicker initial={progress.inspirations} busy={action.busy} error=""
         onPicksChange={savePicks} onContinue={handles => finish(handles, destination, admitted)}
         onSkip={handles => finish(handles, destination)} />;
@@ -98,6 +105,10 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
     const next = (target: OnboardingProgress['step'], channel?: 'telegram' | 'whatsapp') =>
       void action.run(() => advance(target, channel));
     const afterContacts = me.settings?.profileComplete || member ? afterProfile : 'profile';
+    if (step === 'stanley') skip = () => next('contacts');
+    else if (step === 'contacts') skip = () => next(afterContacts);
+    else if (step === 'email') skip = () => next('inspirations');
+    else if (me.settings?.profileComplete) skip = () => next(afterProfile);
     content = <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled">
       {step === 'stanley' && <>
         <PageHeading eyebrow="Onboarding" title="Connect Stanley"
@@ -146,8 +157,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   }
 
   return <SafeAreaView style={{ flex: 1, backgroundColor: '#f7f7f8' }}>
+    <TitleBar left={<StepMenu onSkip={skip} onLogOut={() => void logOut()} />} />
     {content}
-    {(draftError || action.error) &&
-      <Block className="px-5"><Feedback error={action.error || draftError} /></Block>}
+    {(draftError || action.error || leaving.error) &&
+      <Block className="px-5"><Feedback error={action.error || leaving.error || draftError} /></Block>}
   </SafeAreaView>;
 }

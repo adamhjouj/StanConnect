@@ -243,7 +243,11 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   let screen: ReactNode;
   let fullScreen = false;
   if (path === '/') screen = !holdWelcome ? <Landing me={me} /> : read.error ? <ReadError error={read.error} retry={read.refresh} /> : <Loading />;
-  else if (path === instagramReturnPath) screen = <InstagramReturn />;
+  else if (path === instagramReturnPath) {
+    // On a phone Connect your Instagram draws its own CONNECT bar.
+    fullScreen = native;
+    screen = <InstagramReturn me={me} />;
+  }
   else if (path === '/sign-in') screen = <SignIn configured={configured} compact={native} />;
   else if (invite) screen = awaitingSession ? <Loading /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} showAppLink={!native} />;
   else if (!configured) screen = <Empty title="The circle is getting ready"

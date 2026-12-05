@@ -9,9 +9,8 @@ import { View } from 'react-native';
 import type { MeetPitch } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
 import { Copy } from '../ui/Content';
-import { confirmAction } from '../ui/environment';
 import { Button, Feedback } from '../ui/Kit';
-import { useSignOut } from './Admission';
+import { useLogOut } from './Admission';
 import { MontageService } from './MontageService';
 import { useAction, useRuntime } from './runtime';
 
@@ -20,13 +19,7 @@ type Job = { id: string; prompt: string } & Pick<MeetPitch, 'video' | 'videoUrl'
 export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   const [montage, setMontage] = useState(false);
   const [advanced, setAdvanced] = useState(false);
-  const { action, signOut } = useSignOut();
-  const logOut = async () => {
-    const warning = me.hasVerifiedEmail === false
-      ? 'You haven’t added a recovery email, so you may not be able to sign back in to this account. Log out anyway?'
-      : 'Log out of Stan Connect?';
-    if (await confirmAction(warning)) await signOut();
-  };
+  const { action, logOut } = useLogOut(me);
 
   return <View className="flex-row">
     <Host matchContents>

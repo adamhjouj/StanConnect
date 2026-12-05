@@ -7,7 +7,9 @@ import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel,
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
+import { confirmAction } from '../ui/environment';
 import { getSession, setStanleyChannel } from '../auth';
+import { ConnectInstagram } from './ConnectInstagram';
 import { nativeHome } from './onboardingProgress';
 
 function maskEmail(value: string) {
@@ -98,8 +100,10 @@ function nativeSignInTarget(home: string, target: string | null) {
   return target && (home !== '/onboarding' || isInvitePath(target)) ? target : home;
 }
 
-export function InstagramReturn() {
-  const { instagram, resumeInstagram, startInstagramFor, request, navigate, accountPath, refresh, invitation, signInFor, clearReturnPath, rememberReturnPath } = useRuntime();
+export function InstagramReturn({ me }: { me?: Me }) {
+  const { instagram, resumeInstagram, startInstagramFor, request, navigate, accountPath, refresh, invitation, clearReturnPath, rememberReturnPath } = useRuntime();
+  const { action: leaving, logOut } = useLogOut(me);
+  const onLogOut = me && (() => void logOut());
   const [loadError, setLoadError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   const destination = 'target' in instagram ? instagram.target ?? invitation() : invitation();
@@ -125,25 +129,15 @@ export function InstagramReturn() {
     return () => { active = false; };
   }, [accountPath, attempt, clearReturnPath, destination, instagram, navigate, refresh, rememberReturnPath, request]);
 
-  if (instagram.phase === 'error') return <Block className="auth-layout">
-    <PageHeading eyebrow="Your account" title="Connect your Instagram." />
-    <Panel className="auth-panel">
-      <Feedback error={instagram.message} />
-      <Block className="actions">
-        {instagram.retry ? <Button onClick={() => void resumeInstagram()}>Try again</Button> :
-          <Button onClick={() => startInstagramFor(destination)}>Continue with Instagram <ArrowRight size={17} color="#fff" aria-hidden /></Button>}
-        {!instagram.retry && <Button tone="secondary" onClick={() => {
-          if (destination) signInFor(destination);
-          else navigate('/sign-in', true);
-        }}>Sign in with email</Button>}
-      </Block>
-    </Panel>
-  </Block>;
-  if (loadError) return <ReadError error={loadError} retry={() => { setLoadError(undefined); setAttempt(value => value + 1); }} />;
-  return <Block className="auth-layout">
-    <PageHeading eyebrow="Your account" title={instagram.phase === 'starting' ? 'Opening Instagram…' : 'Connecting Instagram…'} />
-    <Loading />
-  </Block>;
+  // Skip goes home: on to their account for someone signed in, back to Welcome for anyone else.
+  if (instagram.phase === 'error') return <ConnectInstagram title="Connect your Instagram." error={leaving.error || instagram.message}
+    onContinue={instagram.retry ? () => void resumeInstagram() : () => startInstagramFor(destination)}
+    onSkip={() => navigate('/', true)} onLogOut={onLogOut} />;
+  if (loadError) return <ConnectInstagram title="Connect your Instagram." error={leaving.error} onLogOut={onLogOut}>
+    <ReadError error={loadError} retry={() => { setLoadError(undefined); setAttempt(value => value + 1); }} />
+  </ConnectInstagram>;
+  return <ConnectInstagram title={instagram.phase === 'starting' ? 'Opening Instagram…' : 'Connecting Instagram…'}
+    error={leaving.error} onLogOut={onLogOut}><Loading /></ConnectInstagram>;
 }
 
 // Stanley's animations from the Stanley app (app.getstanley.ai/stanley/animations/), cropped, scaled to 480px wide and
@@ -219,6 +213,17 @@ export function useSignOut(onDone?: () => void) {
     if (onDone) onDone();
     else navigate('/sign-in', true);
   }) };
+}
+
+/** Log out, after a warning: without a recovery email there may be no way back in to the account. */
+export function useLogOut(me?: Me) {
+  const { action, signOut } = useSignOut();
+  return { action, logOut: async () => {
+    const warning = me?.hasVerifiedEmail === false
+      ? 'You haven’t added a recovery email, so you may not be able to sign back in to this account. Log out anyway?'
+      : 'Log out of Stan Connect?';
+    if (await confirmAction(warning)) await signOut();
+  } };
 }
 
 export function SignOut({ onDone }: { onDone?: () => void }) {

@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 /** True while the signed-in person's circle holds synthetic data. */
@@ -34,15 +34,24 @@ export function ConnectTitle() {
   </View>;
 }
 
-/** The top bar of a tab that has no buttons of its own. Feed draws the same bar with its buttons. */
-export function TitleBar() {
-  return <View style={styles.bar}><ConnectTitle /></View>;
+/**
+ * The top bar of a screen with no buttons of its own, or with only a menu on its left.
+ * Feed draws the same bar with its buttons.
+ */
+export function TitleBar({ left }: { left?: ReactNode }) {
+  return <View style={styles.bar}>
+    {/* Two equal sides keep the title centred. */}
+    {left !== undefined && <View style={styles.side}>{left}</View>}
+    <ConnectTitle />
+    {left !== undefined && <View style={styles.side} />}
+  </View>;
 }
 
 const styles = StyleSheet.create({
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9', backgroundColor: '#f7f7f8' },
   title: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  side: { flex: 1, flexDirection: 'row' },
   // The mark stands in for the O: sized to the capitals and nudged onto their optical centre.
   titleMark: { width: 17, height: 17, marginHorizontal: 1.5, marginTop: 1 },
   titleText: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: '#142658' },

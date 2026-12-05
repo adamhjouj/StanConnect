@@ -91,21 +91,26 @@ export function Welcome() {
     </View>
 
     <View style={styles.actions}>
-      <Button size="lg" className="h-auto min-h-14 overflow-hidden py-2" style={styles.instagramButton} isDisabled={busy}
-        animation={{ ...buttonFeedback, highlight: { backgroundColor: { value: '#65134f' }, opacity: { value: [0, 0.18] } } }}
-        // Instagram's own gradient. The orange stays in the corner so the white label sits on pink and purple.
-        background={<LinearGradient colors={['#f58529', '#dd2a7b', '#8134af', '#515bd4']} locations={[0, 0.28, 0.72, 1]}
-          start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} pointerEvents="none" />}
-        accessibilityState={{ busy, disabled: busy }}
-        accessibilityLabel={busy ? 'Opening Instagram' : 'Continue with Instagram'} onPress={() => startInstagramFor()}>
-        {busy ? <Spinner color="white" size="sm" /> : <InstagramMark />}
-        <Button.Label className="shrink text-center">{busy ? 'Opening Instagram…' : 'Continue with Instagram'}</Button.Label>
-      </Button>
+      <InstagramButton busy={busy} onPress={() => startInstagramFor()} />
       <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}>
         <Button.Label className="shrink text-center text-accent">Sign in with email</Button.Label>
       </Button>
     </View>
   </View>;
+}
+
+/** Continue with Instagram, in Instagram's own gradient. */
+export function InstagramButton({ busy = false, onPress }: { busy?: boolean; onPress: () => void }) {
+  return <Button size="lg" className="h-auto min-h-14 overflow-hidden py-2" style={styles.instagramButton} isDisabled={busy}
+    animation={{ ...buttonFeedback, highlight: { backgroundColor: { value: '#65134f' }, opacity: { value: [0, 0.18] } } }}
+    // The orange stays in the corner so the white label sits on pink and purple.
+    background={<LinearGradient colors={['#f58529', '#dd2a7b', '#8134af', '#515bd4']} locations={[0, 0.28, 0.72, 1]}
+      start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+    accessibilityState={{ busy, disabled: busy }}
+    accessibilityLabel={busy ? 'Opening Instagram' : 'Continue with Instagram'} onPress={onPress}>
+    {busy ? <Spinner color="white" size="sm" /> : <InstagramMark />}
+    <Button.Label className="shrink text-center">{busy ? 'Opening Instagram…' : 'Continue with Instagram'}</Button.Label>
+  </Button>;
 }
 
 function InstagramMark() {
