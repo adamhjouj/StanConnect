@@ -5,6 +5,7 @@ import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel,
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
+import { setStanleyChannel } from '../auth';
 
 function maskEmail(value: string) {
   const [name, domain] = value.split('@');
@@ -101,7 +102,7 @@ export function InstagramReturn() {
       refresh();
       if (me.instagramHandle) {
         if (destination) rememberReturnPath(destination);
-        navigate('/creator-map', true);
+        navigate('/connect-stanley', true);
       } else {
         clearReturnPath();
         navigate(destination ?? accountPath(me.destination), true);
@@ -128,6 +129,27 @@ export function InstagramReturn() {
   return <Block className="auth-layout">
     <PageHeading eyebrow="Your account" title={instagram.phase === 'starting' ? 'Opening Instagram…' : 'Connecting Instagram…'} />
     <Loading />
+  </Block>;
+}
+
+// ponytail: assumes Beeper is installed; check the Beeper account before this step once members bring their own.
+export function ConnectStanley() {
+  const { navigate } = useRuntime();
+  const action = useAction();
+  const pick = (channel: 'whatsapp' | 'telegram') => void action.run(async () => {
+    await setStanleyChannel(channel);
+    navigate('/creator-map', true);
+  });
+  return <Block className="auth-layout">
+    <PageHeading eyebrow="Your account" title="Connect Stanley."
+      description="Pick where Stanley messages you through Beeper." />
+    <Panel className="auth-panel">
+      <Block className="actions">
+        <Button disabled={action.busy} onClick={() => pick('whatsapp')}>Continue with WhatsApp <ArrowRight size={17} color="#fff" aria-hidden /></Button>
+        <Button disabled={action.busy} onClick={() => pick('telegram')}>Continue with Telegram <ArrowRight size={17} color="#fff" aria-hidden /></Button>
+      </Block>
+      <Feedback {...action} />
+    </Panel>
   </Block>;
 }
 

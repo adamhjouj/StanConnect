@@ -9,7 +9,7 @@ import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
-import type { StanleyConnection } from './stanley/ask';
+import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyConnection } from './stanley/ask';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
@@ -30,6 +30,7 @@ type Config = {
   contactSearchModel?: string;
   instagram: ReturnType<typeof instagramConfig>;
   stanley?: StanleyConnection;
+  stanleyChannels: StanleyChannels;
   discovery?: DiscoveryConfig;
   studio?: { token: string; baseUrl: string };
   montage?: { url: string; key: string };
@@ -71,11 +72,24 @@ export function apiConfig(env: Environment): Config {
     instagram,
     discovery: accountId && accessToken ? { accountId, accessToken, version } : undefined,
     stanley: env.STANLEY_API_KEY ? { apiKey: env.STANLEY_API_KEY, baseUrl: env.STANLEY_API_URL } : undefined,
+    // The member picks a channel after connecting Instagram. Only the owners' handles default to these workers.
+    stanleyChannels: {
+      telegram: stanleyChannel(env, 'TELEGRAM', 'https://stanleyapi.leonsilicon.com', 'leonsilicon'),
+      whatsapp: stanleyChannel(env, 'WHATSAPP', undefined, 'parth_jairam.exe'),
+    },
     studio: studioConfig(env),
     montage: env.MONTAGE_API_KEY
       ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
     google: googleConfig(env),
   };
+}
+
+function stanleyChannel(env: Environment, name: string, url: string | undefined, owner: string): StanleyChannel | undefined {
+  const apiKey = env[`STANLEY_${name}_API_KEY`];
+  const baseUrl = env[`STANLEY_${name}_API_URL`] || url;
+  if (!apiKey || !baseUrl) return undefined;
+  const owners = (env[`STANLEY_${name}_HANDLES`] || owner).toLowerCase().split(',').map(handle => handle.trim()).filter(Boolean);
+  return { apiKey, baseUrl: origin(baseUrl, `STANLEY_${name}_API_URL`), owners };
 }
 
 function googleConfig(env: Environment) {
@@ -121,7 +135,7 @@ async function userClient(request: Request, config: Config) {
   if (error || !user || (!user.is_anonymous && (!user.email_confirmed_at || !user.email))) {
     throw gatewayFailure({ code: 'unauthenticated' });
   }
-  return { db, actor: user.id, deviceSession: user.is_anonymous === true };
+  return { db, actor: user.id, deviceSession: user.is_anonymous === true, stanleyChannel: user.user_metadata?.stanleyChannel as unknown };
 }
 
 export async function boundedJson(request: Request): Promise<unknown> {
@@ -246,7 +260,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const route = gatewayRoute(request.method, url);
-      const { db, actor, deviceSession } = await userClient(request, config);
+      const { db, actor, deviceSession, stanleyChannel } = await userClient(request, config);
       const requestKey = route.readOnly ? undefined : idempotencyKey(request.headers.get('Idempotency-Key'));
       const body = route.validate(request.method === 'GET' ? null : await boundedJson(request));
       const path = route.path;
@@ -260,6 +274,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
         if (account?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });
+        const stanley = memberStanley(config.stanleyChannels, stanleyChannel, account.instagramHandle) ?? config.stanley;
         if (isContactSearch) {
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });
           const data = await searchContacts(actor, body.name as string, request.signal);
@@ -272,19 +287,19 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           return Response.json({ data }, { headers });
         }
         if (isStanley) {
-          const data = await stanleyReply(config.stanley, actor, account, requestKey!, body as StanleyInput);
+          const data = await stanleyReply(stanley, actor, account, requestKey!, body as StanleyInput);
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isSuggestions) {
           const data = account.instagramHandle
-            ? await inspoSuggestions(admin, config.stanley, actor, account.instagramHandle.toLowerCase(), requestKey!,
+            ? await inspoSuggestions(admin, stanley, actor, account.instagramHandle.toLowerCase(), requestKey!,
               body.exclude as string[], avatarLookup)
             : { status: 'unavailable' };
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isCreatorMap) {
           const data = account.instagramHandle
-            ? await creatorMap(admin, config.stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup)
+            ? await creatorMap(admin, stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup)
             : { status: 'unavailable' };
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
@@ -317,12 +332,16 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       if (path.length === 2 && path[0] === 'me' && path[1] === 'placement') {
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
         // Placement uses a service client, so first check the caller's bound device session.
-        if (deviceSession) {
+        // A chosen Stanley channel also needs the caller's verified Instagram handle.
+        let handle: string | null = null;
+        if (deviceSession || stanleyChannel) {
           const { data, error } = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
           if (error || data?.error) throw gatewayFailure(error ?? data.error);
           if (data?.data?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });
+          handle = data.data.instagramHandle ?? null;
         }
-        const data = await creatorPlacement(admin, config.stanley ?? null, actor,
+        const stanley = memberStanley(config.stanleyChannels, stanleyChannel, handle) ?? config.stanley ?? null;
+        const data = await creatorPlacement(admin, stanley, actor,
           requestKey ? { requestId: requestKey, inspirations: body.inspirations as string[] | undefined } : undefined);
         return Response.json({ data }, { headers });
       }

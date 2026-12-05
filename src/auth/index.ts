@@ -72,6 +72,12 @@ export async function sendAccountEmailOtp(email: string): Promise<void> {
   if (error) throw authFailure(error, 'The code could not be sent. Check the address and try again.');
 }
 
+/** Saves which Beeper channel Stanley uses for this member. The API reads it from the auth user. */
+export async function setStanleyChannel(channel: 'telegram' | 'whatsapp'): Promise<void> {
+  const { error } = await auth().updateUser({ data: { stanleyChannel: channel } });
+  if (error) throw authFailure(error, 'Stanley’s channel could not be saved. Try again.');
+}
+
 export async function startDeviceSession(): Promise<string> {
   const current = await getSession();
   if (current) return current.access_token;

@@ -1,7 +1,7 @@
 import { Component, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import { instagramReturnPath, type InstagramStatus } from '../auth/instagramFlow';
-import { ApplicationPage, InstagramReturn, Invitation, SignIn } from './Admission';
+import { ApplicationPage, ConnectStanley, InstagramReturn, Invitation, SignIn } from './Admission';
 import { PlacementPage } from './Placement';
 import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
@@ -240,6 +240,7 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   else if (blocked) screen = <NotFound />;
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
   else if (path === '/onboarding' || path === '/profile') screen = <ProfilePage me={me} onboarding={path === '/onboarding'} />;
+  else if (path === '/connect-stanley') screen = <ConnectStanley />;
   else if (path === '/placement') {
     fullScreen = true;
     screen = <PlacementPage me={me} />;
