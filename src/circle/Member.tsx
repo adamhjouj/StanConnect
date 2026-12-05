@@ -8,6 +8,7 @@ import { canPickContacts } from '../creator-map/pickContact';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
+import { HoloCard } from './HoloCard';
 import { ProfileMenu } from './ProfileMenu';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
@@ -57,6 +58,7 @@ export function ProfilePage({ me, onboarding = false, onComplete }: {
     <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
+    {!onboarding && <HoloCard me={me} />}
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     {!onboarding && <StanleyCard me={me} />}
     {!onboarding && <ContactsPanel />}
