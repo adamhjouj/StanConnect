@@ -18,7 +18,7 @@ Scan the Metro QR code with your phone on the same Wi-Fi. Once the StanConnect d
 
 Push the commit you want to distribute to `staging`. The [Stan Connect TestFlight workflow](.github/workflows/testflight.yml) archives that revision, uploads an internal-only build, and waits for App Store Connect to process it. Enable automatic distribution in the StanConnect internal TestFlight group and add the Apple Account used on the test iPhone.
 
-The app record and App Store Connect provisioning profile use `com.leonsilicon.stanconnect`. Configure these GitHub Actions secrets for the signing team's credentials.
+The app record and App Store Connect provisioning profile use `store.stan.staging`. The archive script selects this ID through `STANCONNECT_APP_VARIANT=staging`. Configure these GitHub Actions secrets for the signing team's credentials.
 
 | Secret | Value |
 | --- | --- |

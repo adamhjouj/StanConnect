@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.leonsilicon.stanconnect",
+      "bundleIdentifier": "store.stan.connect.local",
       "config": {
         "usesNonExemptEncryption": false
       }

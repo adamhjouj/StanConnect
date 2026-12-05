@@ -14,7 +14,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
 export EXPO_NO_DOTENV=1
-bundle_id="$(node -p 'require("./app.json").expo.ios.bundleIdentifier')"
+export STANCONNECT_APP_VARIANT=staging
+bundle_id="$(node -p 'require("expo/config").getConfig(process.cwd()).exp.ios.bundleIdentifier')"
 profile_plist="$output/profile.plist"
 security cms -D -i "$profile" -o "$profile_plist"
 plist=/usr/libexec/PlistBuddy
@@ -56,8 +57,9 @@ const xcode = require('xcode');
 const [bundleId, teamId, profileUuid, buildNumber] = process.argv.slice(2);
 const projectPath = 'ios/StanConnect.xcodeproj/project.pbxproj';
 const project = xcode.project(projectPath).parseSync();
+const bundleIdValues = [bundleId, JSON.stringify(bundleId)];
 const target = Object.values(project.pbxXCBuildConfigurationSection()).find(config =>
-  config.name === 'Release' && config.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER === bundleId);
+  config.name === 'Release' && bundleIdValues.includes(config.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER));
 if (!target) throw new Error(`Cannot find the Release configuration for ${bundleId}`);
 Object.assign(target.buildSettings, {
   CODE_SIGN_STYLE: 'Manual',
