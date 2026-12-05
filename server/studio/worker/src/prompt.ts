@@ -7,7 +7,7 @@ function clean(value: string) {
 
 export function montagePrompt(name?: string, override?: string) {
   const custom = override ? clean(override) : '';
-  if (custom) return custom.slice(0, 2_000);
+  if (custom) return custom;
   const who = name ? clean(name).slice(0, 80) : '';
   const subject = who || 'the creator in these clips';
   return [

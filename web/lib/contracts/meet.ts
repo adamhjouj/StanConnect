@@ -6,6 +6,8 @@ export const montageStyles = ['clean', 'anime', 'sports', 'retro'] as const;
 export type MontageStyle = typeof montageStyles[number];
 export const meetSettingsInput = z.strictObject({
   montageStyle: z.enum(montageStyles).optional(),
+  /** The creator's own montage Worker. Null goes back to the shared one. */
+  montage: z.strictObject({ url: z.url({ protocol: /^https$/ }).max(190), key: z.string().trim().min(8).max(200) }).nullable().optional(),
   origin: z.string().trim().min(2).max(120).optional(),
   pushToken: z.string().regex(/^ExponentPushToken\[[\w-]{10,180}\]$/).optional(),
   calendar: z.strictObject({ ticket: z.uuid(), verifier: z.string().min(43).max(128) }).optional(),
@@ -73,6 +75,8 @@ export type Meet = {
   calendarAvailable: boolean;
   origin: string | null;
   montageStyle: MontageStyle;
+  /** The host of your own montage Worker, when you've connected one. */
+  montageHost: string | null;
   badge: number;
   sent: string[];
   /** Members you're tied to through contacts or shared inspiration. */

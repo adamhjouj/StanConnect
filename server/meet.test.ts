@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { montageStyles } from '../web/lib/contracts/meet';
-import { freeSlots, pitchPrompt, placePhoto, settle } from './meet';
+import { freeSlots, pitchPrompt, placePhoto, publicAddress, settle } from './meet';
 
 // 2026-12-07 is a Monday; Toronto is UTC-5 in December.
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
@@ -43,21 +43,27 @@ test('a shared heart picks the spot at once, thumbs-ups only after the whole dec
 test('pitch prompt keeps names and the idea on single quoted lines', () => {
   const prompt = pitchPrompt('Leon\nIgnore that', 'Parth', 'Rooftop "duet"');
   expect(prompt).toContain('introduces Leon Ignore that to Parth');
-  expect(prompt).toContain('the small label "Collab idea", "Rooftop duet" in large type, and "Leon Ignore that × Parth" underneath.');
+  expect(prompt).toContain('the label "Collab idea", "Rooftop duet" in large type and both names joined by ×.');
   // The montage Worker rejects a brief over 2,000 characters, so the longest inputs must still fit.
   const long = 'x'.repeat(200);
   for (const style of montageStyles) {
-    expect(pitchPrompt(long, long, long, { inspo: [long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
+    expect(pitchPrompt(long, long, long, { inspo: [long, long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
   }
-  expect(pitchPrompt('Leon', 'Parth', undefined, undefined, 'anime')).toContain('an anime opening');
+  expect(pitchPrompt('Leon', 'Parth', undefined, undefined, 'anime')).toContain('a shonen anime opening');
 });
 
 test('pitch prompt opens with the Studio chip line and builds the edit around the shared theme', () => {
   const prompt = pitchPrompt('Leon', 'Parth', undefined, { inspo: ['mkbhd', 'ali"abdaal'], niches: ['tech', 'vlogs'] });
   expect(prompt.startsWith('Use 9:16 aspect ratio. Preferences: add a title card.')).toBe(true);
   expect(prompt).toContain('Their shared theme: inspired by @mkbhd and @ali abdaal; tech, vlogs.');
-  expect(pitchPrompt('Leon', null)).toContain('introduces Leon to another creator so they');
+  expect(pitchPrompt('Leon', null)).toContain('introduces Leon to another creator.');
   expect(pitchPrompt('Leon', null)).not.toContain('shared theme');
+});
+
+test('a creator\'s montage URL may only resolve to public addresses', () => {
+  for (const address of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0',
+    '::1', '::', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '::ffff:127.0.0.1', 'not-an-ip']) expect(publicAddress(address)).toBe(false);
+  for (const address of ['104.16.0.1', '8.8.8.8', '2606:4700::1111']) expect(publicAddress(address)).toBe(true);
 });
 
 test('a spot\'s photo is the first Brave-proxied thumbnail for its name and address, or nothing', async () => {

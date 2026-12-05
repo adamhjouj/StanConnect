@@ -111,7 +111,7 @@ test('the montage brief is separate from a name intro and stable for retries', a
   expect(factsHeader('%E0%A4%A')).toEqual({});
   expect(factsHeader(null)).toEqual({});
   expect(montagePrompt(undefined, '  custom brief \n next')).toBe('custom brief next');
-  expect(montagePrompt(undefined, 'x'.repeat(3000)).length).toBe(2000);
+  expect(montagePrompt(undefined, 'x'.repeat(5000)).length).toBe(5000);
   const links = ['https://www.instagram.com/reel/DcLA633pvGy/'];
   expect(requestDigest(links, prompt, 'Parth Jairam')).toBe(requestDigest([...links], prompt, 'Parth Jairam'));
   expect(requestDigest(links, prompt, 'Parth Jairam')).not.toBe(requestDigest([...links].reverse(), prompt, null));

@@ -100,8 +100,8 @@ export function Input(props: InputProps) {
   const keyboard = inputMode === 'numeric' || type === 'number' ? 'number-pad' : type === 'email' ? 'email-address' : type === 'url' ? 'url' : 'default';
   const nativeProps = { value: current, onChangeText: update, placeholder, autoComplete, maxLength, editable: !readOnly,
     selectTextOnFocus: selectOnFocus, accessibilityLabel: label, accessibilityHint: hint, keyboardType: keyboard,
-    autoCapitalize: keyboard === 'default' ? 'sentences' as const : 'none' as const,
-    autoCorrect: keyboard === 'default' } as const;
+    autoCapitalize: keyboard === 'default' && type !== 'password' ? 'sentences' as const : 'none' as const,
+    autoCorrect: keyboard === 'default' && type !== 'password', secureTextEntry: type === 'password' } as const;
   return rows ? <TextArea {...nativeProps} variant="primary" className="focus:border-accent" numberOfLines={rows} />
     : <HeroInput {...nativeProps} variant="primary" className="focus:border-accent" />;
 }

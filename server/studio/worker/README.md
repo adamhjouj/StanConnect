@@ -19,7 +19,7 @@ curl -sS "https://montage.typefloat.com/v1/montages/$request_id" \
   -H "Authorization: Bearer $MONTAGE_API_KEY"
 ```
 
-- Send one to four `instagram.com` reel, post, or IGTV links. Share links are rejected. An optional `name` (80 characters) and `prompt` (2,000 characters) override the default montage brief.
+- Send one to four `instagram.com` reel, post, or IGTV links. Share links are rejected. An optional `name` (80 characters) and `prompt` override the default montage brief. The whole request body is capped at 32 KB.
 - `POST /v1/montages` returns 202 with `Location` and `Retry-After` while the job is `queued`, `resolving`, `editing`, or `exporting`. The same idempotency key and the same links replay the job. The same key with different links returns `idempotency_conflict`.
 - A ready job includes `videoUrl`. `GET` that path, or `GET /v1/montages/{id}/video` with the bearer token, streams the MP4. The editor link is `editorUrl` on `studio.getstanley.ai` while Studio is working.
 - One failed link fails the job and names that link. Clips are not dropped. Each clip must be 80 MB or smaller.

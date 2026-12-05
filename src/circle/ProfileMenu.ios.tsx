@@ -12,12 +12,14 @@ import { Copy } from '../ui/Content';
 import { confirmAction } from '../ui/environment';
 import { Button, Feedback } from '../ui/Kit';
 import { useSignOut } from './Admission';
+import { MontageService } from './MontageService';
 import { useAction, useRuntime } from './runtime';
 
 type Job = { id: string; prompt: string } & Pick<MeetPitch, 'video' | 'videoUrl'>;
 
 export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   const [montage, setMontage] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const { action, signOut } = useSignOut();
   const logOut = async () => {
     const warning = me.hasVerifiedEmail === false
@@ -32,11 +34,18 @@ export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
         modifiers={[menuStyle('button'), menuIndicator('hidden'), labelStyle('iconOnly'), buttonStyle('glass'), buttonBorderShape('circle'), controlSize('large')]}>
         <MenuButton label="Reset onboarding" systemImage="arrow.counterclockwise" onPress={onReset} />
         <MenuButton label="Montage" systemImage="film.stack" onPress={() => setMontage(true)} />
+        {me.membership?.status === 'admitted' && <MenuButton label="Advanced" systemImage="gearshape" onPress={() => setAdvanced(true)} />}
         <MenuButton label="Log out" systemImage="rectangle.portrait.and.arrow.right" role="destructive" onPress={() => void logOut()} />
       </Menu>
     </Host>
     <Feedback busy={action.busy} error={action.error} />
     <MontageSheet open={montage} onClose={() => setMontage(false)} />
+    <BottomSheet isPresented={advanced} onDismiss={() => setAdvanced(false)} snapPoints={['full']}>
+      <View className="gap-3 pb-6">
+        <Typography type="h3" accessibilityRole="header">Advanced</Typography>
+        {advanced && <MontageService />}
+      </View>
+    </BottomSheet>
   </View>;
 }
 

@@ -31,7 +31,7 @@ export function pastePage() {
     <label for="name">Name, optional</label>
     <input id="name" maxlength="80">
     <label for="prompt">Prompt, optional</label>
-    <textarea id="prompt" maxlength="2000"></textarea>
+    <textarea id="prompt"></textarea>
     <button id="submit" type="submit">Make the montage</button>
   </form>
   <div id="status"></div>

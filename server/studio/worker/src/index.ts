@@ -67,7 +67,8 @@ function montageInput(value: unknown) {
   }
   if (new Set(links).size !== links.length) return { error: 'Each Instagram link can only be included once.' };
   if (body.name !== undefined && (typeof body.name !== 'string' || body.name.trim().length > 80)) return { error: 'The name must be 80 characters or fewer.' };
-  if (body.prompt !== undefined && (typeof body.prompt !== 'string' || body.prompt.length > 2_000)) return { error: 'The prompt must be 2,000 characters or fewer.' };
+  // No length rule of its own: readJson already caps the whole body at 32 KB, and Studio takes the brief plus an uncapped fact sheet.
+  if (body.prompt !== undefined && typeof body.prompt !== 'string') return { error: 'The prompt must be text.' };
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : null;
   const prompt = montagePrompt(name ?? undefined, typeof body.prompt === 'string' ? body.prompt : undefined);
   return { links, name, prompt, digest: requestDigest(links, prompt, name) };

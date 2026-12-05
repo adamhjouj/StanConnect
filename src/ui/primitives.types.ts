@@ -22,7 +22,7 @@ export type FormProps = { className?: string; children: ReactNode; onSubmit: Sub
 export type FieldProps = { label: string; hint?: string; children: ReactNode };
 export type InputProps = {
   name?: string;
-  type?: 'text' | 'email' | 'number' | 'url' | 'date' | 'datetime-local';
+  type?: 'text' | 'email' | 'number' | 'url' | 'password' | 'date' | 'datetime-local';
   rows?: number;
   value?: string;
   defaultValue?: string | number;

@@ -19,6 +19,34 @@ Job `ffa30a28-a382-4b53-930f-9a0cdead71fc` completed through `server/studio/work
 
 The first export, job `413dd089-f808-49c5-8c61-6c97e96ae807`, omitted the date and counts on clip 2. The verified version shortened the brief and placed both clips' stats before the bio and caption notes.
 
+## Open: deploy the removal of the brief limit
+
+The Worker used to reject a `prompt` over 2,000 characters. Nothing needed that rule: `readJson` caps the whole request body at 32 KB, the job row and Workflow params hold far more, and Studio already receives the prompt plus an uncapped fact sheet (so briefs past 2,000 characters have already rendered). The repo no longer has the rule (`src/index.ts`, `src/prompt.ts`, `src/page.ts`). Studio's own ceiling is untested; a brief it refuses fails the job with "Stanley Studio rejected the montage prompt."
+
+The deployed Worker at `montage.typefloat.com` still rejects anything over 2,000, because nothing has deployed since. Adam's Mac is not logged in to Cloudflare (`bunx wrangler whoami` says not authenticated).
+
+Until it is deployed, `pitchPrompt` in `server/meet.ts` must stay at or under 2,000 characters; `server/meet.test.ts` checks every look at the input caps. The Anime look was cut from 1,083 to about 800 characters to fit.
+
+To finish:
+
+1. `bunx wrangler login --config server/studio/worker/wrangler.jsonc` as the account in `wrangler.jsonc` (`account_id` there), then `bunx wrangler whoami`.
+2. Run the three commands under Deploy below. Do not deploy while a montage job is exporting.
+3. Check it: `POST /v1/montages` with a 2,500-character `prompt` and a fresh UUID returns 202, not 400. Let that job finish and look at the frames, since it is also the first test of a long custom brief in Studio.
+4. Then the caps in `pitchPrompt` (`clean(from, 20)`, `clean(idea, 40)`, two niches) and the 2,000 in `meet.test.ts` can be raised, and the Anime look in `looks` can take more detail.
+
+## Running the Worker on your own Cloudflare account
+
+A creator can point their own Montage Pitches at their own copy of this Worker: Profile → Advanced → Montage service takes the Worker URL and its `MONTAGE_API_KEY`. The API checks `GET /health` on that URL before saving. The URL must be public HTTPS on the default port. The key is stored in `meet_settings.montage_key` and never returned to the app.
+
+To stand one up:
+
+1. `bun install --cwd server/studio/worker`, start Docker, `bunx wrangler login`.
+2. In `wrangler.jsonc`, set `account_id` to your account and change the route `pattern` to a hostname on a zone that account owns. Do not commit that change; `montage.typefloat.com` is the shared Worker. The account needs Workers Paid for Containers, Workflows and Browser Run.
+3. `bunx wrangler r2 bucket create studio-montages --config server/studio/worker/wrangler.jsonc`.
+4. Set `MONTAGE_API_KEY` (any long random string) and `CLERK_CLIENT` (see Migration runbook step 5) with `wrangler secret put … < file`.
+5. Change the export origin in `src/workflow.ts` to your hostname, then deploy (see Deploy below).
+6. `curl -A Mozilla/5.0 https://<your host>/health` reports `"status":"ok"` and Studio configured. Paste the URL and key into Profile → Advanced.
+
 ## Migration runbook
 
 The Worker uses `montage.typefloat.com` in the `wrangler.jsonc` route, `workflow.ts` export origin, README, `server/api.ts` default, and `.env.example`. Leave the old Worker running. Ask before deleting it.
