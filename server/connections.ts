@@ -253,14 +253,17 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
 
   /** `via` is Stanley for this person. With it, contacts waiting on him are picked up again. */
   async function read(user: string, via?: Research): Promise<ContactEdges> {
-    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed')
+    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at')
       .match({ user_id: user, kind: 'contact' }).order('name').limit(MAX_CONTACTS);
     if (error) throw gatewayFailure(error);
-    const contacts = data.map(({ key, finished_at: finishedAt, ...row }): ContactEdge => ({ id: key, finishedAt, ...row }));
+    const contacts = data.map(({ key, finished_at: finishedAt, created_at: _, ...row }): ContactEdge => ({ id: key, finishedAt, ...row }));
     if (contacts.some(contact => contact.status === 'pending')) void work(user).catch(() => {});
-    if (via && contacts.some(contact => contact.status === 'researching')) void research(user, via).catch(() => {});
+    // Stanley takes them oldest first, the order `research` reads them in.
+    const [next] = via ? data.filter(row => row.status === 'researching')
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || (a.key < b.key ? -1 : 1)) : [];
+    if (via && next) void research(user, via).catch(() => {});
     const done = contacts.filter(contact => contact.status === 'ready' || contact.status === 'failed').length;
-    return { total: contacts.length, done, contacts };
+    return { total: contacts.length, done, contacts, researching: next?.key ?? null };
   }
 
   return {

@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View,
   useWindowDimensions, type ScrollViewProps } from 'react-native';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -13,6 +13,8 @@ import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
 import { nearby, personLabel, personPlace, webColors, type ContactSearch, type WebPerson } from './people';
+import type { ResearchUpdate } from './researchUpdates';
+import { StanleyUpdates } from './StanleyUpdates';
 
 type ScreenProps = {
   people: WebPerson[];
@@ -37,17 +39,22 @@ type ScreenProps = {
   onDismissAsk: () => void;
   /** The list under the globe. `focus` flies to a person and opens their details; `scroll` lets the list shrink the globe. */
   feed?: (stage: { focus: (person: WebPerson, videoUrl?: string) => void; scroll: ScrollViewProps }) => ReactNode;
+  /** What Stanley has been doing with your contacts. Connectly shows it in place of the globe and the feed. */
+  research?: ResearchUpdate[];
 };
 
 const BAR = 64;
 // The globe's height once the feed is scrolled.
 const SMALL = 112;
+// The room Connectly's question bar needs under the top bar once the globe is hidden.
+const ASK = 68;
+const noUpdates: ResearchUpdate[] = [];
 // People this close, in degrees, count as being in the same place.
 const SAME_PLACE = 0.6;
 
 export function CreatorMapScreen({
   people, active, onboarding, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue,
-  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed,
+  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed, research = noUpdates,
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
   const [view, setView] = useState<readonly [number, number] | null>(null);
@@ -78,12 +85,22 @@ export function CreatorMapScreen({
   const [small, setSmall] = useState(false);
   const [asking, setAsking] = useState(false);
   const shrink = useSharedValue(0);
+  const hide = useSharedValue(0);
   const dragFrom = useSharedValue(0);
   const globeHeight = Math.round(Math.min(Math.max(windowHeight * 0.42, 240), 440));
   const barBottom = top + BAR;
-  // The GL surface keeps its size and is scaled, so shrinking never rebuilds it.
-  const stageStyle = useAnimatedStyle(() => ({ height: barBottom + globeHeight - (globeHeight - SMALL) * shrink.value }));
-  const globeStyle = useAnimatedStyle(() => ({ transform: [
+  // With Connectly open, Stanley's updates take the place of the globe and the feed. A question brings the globe back to fly to its place.
+  const showUpdates = asking && research.length > 0 && ask.status === 'idle';
+  const working = research.some(update => update.state === 'working');
+  useEffect(() => {
+    hide.value = withTiming(showUpdates ? 1 : 0, { duration: reduceMotion ? 0 : 260 });
+  }, [hide, reduceMotion, showUpdates]);
+  // The GL surface keeps its size and is scaled, so shrinking or hiding it never rebuilds it.
+  const stageStyle = useAnimatedStyle(() => {
+    const open = globeHeight - (globeHeight - SMALL) * shrink.value;
+    return { height: barBottom + open + (ASK - open) * hide.value };
+  });
+  const globeStyle = useAnimatedStyle(() => ({ opacity: 1 - hide.value, transform: [
     { translateY: -(globeHeight - SMALL) / 2 * shrink.value }, { scale: 1 - (1 - SMALL / globeHeight) * shrink.value }] }));
   const fade = useAnimatedStyle(() => ({ opacity: 1 - shrink.value }));
   const resize = (next: boolean) => {
@@ -116,7 +133,7 @@ export function CreatorMapScreen({
     {feed ? <>
       <Reanimated.View style={[styles.stage, stageStyle]}>
         <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}>{globe}</Reanimated.View>
-        {small && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={() => resize(false)}
+        {small && !showUpdates && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={() => resize(false)}
           style={[StyleSheet.absoluteFill, { top: barBottom }]} />}
         <View style={[styles.topBar, { marginTop: top, paddingLeft: left + 16, paddingRight: right + 16 }]}>
           {/* The More menu has nothing in it yet. */}
@@ -126,16 +143,19 @@ export function CreatorMapScreen({
             if (asking) onDismissAsk();
             else resize(false);
             setAsking(!asking);
-          }} />
+          }}>
+            {working && !asking && <View pointerEvents="none" style={styles.workingDot} />}
+          </RoundButton>
         </View>
         {(asking || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: barBottom + 4, left: left + 16, right: right + 16 }]}>
-          {asking && <AskConnect state={ask} autoFocus onAsk={onAsk} onDismiss={onDismissAsk} />}
+          {/* The keyboard stays down while there are updates to read. */}
+          {asking && <AskConnect state={ask} autoFocus={!research.length} onAsk={onAsk} onDismiss={onDismissAsk} />}
           {contactError ? <View style={styles.notice}>
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
             <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
           </View> : null}
         </View> : null}
-        {(view || showNotice) ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
+        {(view || showNotice) && !showUpdates ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
           style={[styles.bottom, styles.bottomRow, { bottom: 12, left: left + 16, right: right + 16 }, fade]}>
           {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
             <Sparkles size={16} color={webColors.creator} />
@@ -149,7 +169,11 @@ export function CreatorMapScreen({
           </View>}
         </Reanimated.View> : null}
       </Reanimated.View>
-      <View style={styles.feed}>{feed({ focus, scroll })}</View>
+      <View style={styles.feed}>
+        {showUpdates && <StanleyUpdates updates={research} bottom={bottom} />}
+        {/* The feed stays mounted so it keeps its place and what it loaded. */}
+        <View style={showUpdates ? styles.hidden : styles.fill}>{feed({ focus, scroll })}</View>
+      </View>
     </> : <>
     {globe}
     {(onboarding || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
@@ -333,6 +357,10 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: '#f7f7f8' },
   stage: { overflow: 'hidden' },
+  fill: { flex: 1 },
+  hidden: { display: 'none' },
+  workingDot: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#ffffff',
+    backgroundColor: '#5141ca' },
   globe: { position: 'absolute', left: 0, right: 0 },
   topBar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8 },
   feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#ffffff',

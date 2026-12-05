@@ -30,8 +30,11 @@ export type LinkContact = z.infer<typeof contact>;
 export type ContactEdge = {
   id: string; name: string; handle: string | null; profiles: SocialProfile[]; place: Place | null; avatar: string | null;
   status: 'pending' | 'researching' | 'ready' | 'failed'; finishedAt: string | null; pushed: boolean;
+  /** Prompts Stanley has already used on this contact. */
+  attempts: number;
 };
-export type ContactEdges = { total: number; done: number; contacts: ContactEdge[] };
+/** `researching` is the contact Stanley is on now. */
+export type ContactEdges = { total: number; done: number; contacts: ContactEdge[]; researching: string | null };
 
 /** Splits contacts into requests that fit the API's body limit. */
 export function contactBatches(contacts: LinkContact[], maxBytes = 12_000): LinkContact[][] {

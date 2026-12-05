@@ -7,6 +7,7 @@ import type { AskState } from '../creator-map/AskConnect';
 import { contactPhotoUri } from '../creator-map/contactPhotos';
 import { loadContacts, saveContact, toggleContactSocial } from '../creator-map/contacts';
 import { unnamedContact, type ContactSearch, type WebContact, type WebPerson } from '../creator-map/people';
+import { researchUpdates } from '../creator-map/researchUpdates';
 import { canPickContacts } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
@@ -122,6 +123,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     ];
   }, [allContacts, displayName, found, handle, ownAvatar, result, userId]);
   const selection = people.find(person => person.id === selected);
+  const research = useMemo(() => researchUpdates(linked.data, displayName?.trim().split(/\s+/)[0]), [displayName, linked.data]);
 
   /** Finds the place in the question first so the globe can fly there while the slower web search runs. */
   async function askConnect(query: string) {
@@ -202,7 +204,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   if (onboarding && !handle) return <Loading />;
   return <CreatorMapScreen people={people} active={active} onboarding={onboarding} status={handle ? status : undefined}
     feed={onboarding ? undefined : ({ focus, scroll }) => <NetworkFeed me={me} active={active} people={people} onFocus={focus} scroll={scroll} />}
-    networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
+    research={research} networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
     onAsk={query => void askConnect(query)}
     onDismissAsk={() => { asking.current++; setAsk({ status: 'idle' }); }}
     onClearError={() => setContactError('')}
