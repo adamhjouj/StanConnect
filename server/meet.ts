@@ -98,10 +98,15 @@ function templateIdeas({ from, to }: Pair): MeetIdea[] {
 
 const spot = (name: string, address: string, why: string): MeetPlace =>
   ({ name, address, why, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}` });
-// ponytail: demo pin, always the first card in every deck. Drop it after the demo.
-const stanOffice = spot('Stan HQ', '100 Queens Quay E, Toronto, ON M5E 1Y3', 'Stan’s office on the waterfront, the home of Stan Connect.');
+// ponytail: demo deck around Stan's office, dealt first to every pair. Delete it after the demo to go back to searching between both people.
+const demoSpots = [
+  spot('Lazy Barista', '157 Queens Quay E, Toronto, ON', 'A tiny waterfront counter steps from Sugar Beach, made for a coffee and a stroll by the lake.'),
+  spot('Stan HQ', '100 Queens Quay E, Toronto, ON M5E 1Y3', 'Stan’s office on the waterfront, where Stan Connect was built. Big tables and good light for filming.'),
+  spot('Balzac’s Distillery District', '1 Trinity St, Toronto, ON M5A 3C4', 'Chandeliers and brick in the Distillery’s old pump house, the kind of room that makes every shot look good.'),
+  spot('Arvo Coffee', '17 Gristmill Ln, Toronto, ON M5A 3C4', 'Bright, minimal and calm on the Distillery cobblestones, easy for a long chat about collabs.'),
+];
 
-const ideasSchema =z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
+const ideasSchema = z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
 const placesSchema = z.object({ places: z.array(z.object({ name: z.string(), address: z.string(), why: z.string() })) });
 
 export function createMeet(config: MeetConfig) {
@@ -208,16 +213,10 @@ export function createMeet(config: MeetConfig) {
     return primary.busy ?? [];
   }
 
-  /** Up to six spots, led by Stan's office, skipping ones already swiped. */
+  /** The demo deck first; once both swiped it with no shared heart, up to six real spots between both starting points, skipping ones already swiped. */
   async function findPlaces(origins: string[], skip: string[]): Promise<MeetPlace[]> {
-    const found = await searchPlaces(origins, skip).catch(() => []);
-    const places = [stanOffice, ...found].filter(place => !skip.includes(place.name));
-    // Spots are keyed by name in each person's hearts and passes.
-    return places.filter((place, index) => places.findIndex(other => other.name === place.name) === index).slice(0, 6);
-  }
-
-  /** Real spots between both starting points, each with a different vibe. */
-  async function searchPlaces(origins: string[], skip: string[]): Promise<MeetPlace[]> {
+    const demo = demoSpots.filter(place => !skip.includes(place.name));
+    if (demo.length) return demo;
     if (!openai || !model) return [];
     const response = await openai.responses.parse({
       model, store: false, max_output_tokens: 3_000, max_tool_calls: 6,
@@ -232,8 +231,10 @@ export function createMeet(config: MeetConfig) {
       input: JSON.stringify({ startingPoints: origins, skip: skip.slice(-30) }),
       text: { format: zodTextFormat(placesSchema, 'meeting_places') },
     });
-    return (response.output_parsed?.places ?? []).map(place => spot(clean(place.name, 80), clean(place.address, 160), clean(place.why, 240)))
-      .filter(place => place.name && place.address);
+    const places = (response.output_parsed?.places ?? []).map(place => spot(clean(place.name, 80), clean(place.address, 160), clean(place.why, 240)))
+      .filter(place => place.name && place.address && !skip.includes(place.name));
+    // Spots are keyed by name in each person's hearts and passes.
+    return places.filter((place, index) => places.findIndex(other => other.name === place.name) === index).slice(0, 6);
   }
 
   /** Both calendars and starting points are in: find free hours and spots between them for both people to choose from. */
