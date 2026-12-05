@@ -8,12 +8,11 @@ import Animated, { cancelAnimation, Easing, SensorType, useAnimatedReaction, use
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Me } from '../../web/lib/contracts/member';
 import { brandMark, brandTypeface } from '../ui/BrandLockup';
-import { defaultLook, finishes, foils, parseLook, type HoloLook } from './holoLook';
-import { useRead } from './runtime';
+import { compactCount, defaultLook, finishes, foils, parseLook, type HoloLook } from './holoLook';
+import { titleCase, useRead } from './runtime';
 
 // The layer recipe follows simeydotme/pokemon-cards-css: the card tilts up to 14° towards the pointer, a rainbow
 // gradient larger than the card slides against the tilt and blends into what's under it, and a soft glare follows the pointer.
-const maxTilt = 28;
 const follow = { damping: 18, stiffness: 180, mass: 0.6 };
 function swing(to: number, duration: number) {
   'worklet';
@@ -63,11 +62,30 @@ function Motion({ x, y, held, live }: Record<'x' | 'y' | 'held' | 'live', Shared
   return null;
 }
 
-/** Your profile as a holographic card. Tilt your phone or drag across it to turn it; pick its foil and finish underneath. */
-export function HoloCard({ me, active = true }: { me: Me; active?: boolean }) {
-  const still = useReducedMotion();
+/** The card's saved look, read again whenever its screen comes back into view, and a way to change it. */
+export function useHoloLook(userId: string, active = true) {
   const [look, setLook] = useState<HoloLook>(defaultLook);
-  const [editing, setEditing] = useState(false);
+  // ponytail: the look is saved on this device. Move it to the profile when other members can see the card.
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    void AsyncStorage.getItem(key(userId)).then(saved => { if (live) setLook(parseLook(saved)); }, () => {});
+    return () => { live = false; };
+  }, [active, userId]);
+  const choose = (change: Partial<HoloLook>) => {
+    const next = { ...look, ...change };
+    setLook(next);
+    void AsyncStorage.setItem(key(userId), JSON.stringify(next)).catch(() => {});
+  };
+  return [look, choose] as const;
+}
+
+/**
+ * Your profile as a holographic card. Tilt your phone or drag across it to turn it.
+ * `full` is the player card that fills its screen; otherwise it's a bank card in the flow of a page.
+ */
+export function HoloCard({ me, look, active = true, full = false }: { me: Me; look: HoloLook; active?: boolean; full?: boolean }) {
+  const still = useReducedMotion();
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Where the pointer is on the card, 0 to 1 each way, and how firmly it's held.
   const x = useSharedValue(0.5);
@@ -77,19 +95,9 @@ export function HoloCard({ me, active = true }: { me: Me; active?: boolean }) {
   const live = useSharedValue(0);
   const photo = useRead<{ avatar: string | null }>(me.instagramHandle ? '/me/avatar' : null).data?.avatar;
   const { width, height } = size;
-  const glare = width * 1.3;
-
-  // ponytail: the look is saved on this device. Move it to the profile when other members can see the card.
-  useEffect(() => {
-    let live = true;
-    void AsyncStorage.getItem(key(me.userId)).then(saved => { if (live) setLook(parseLook(saved)); }, () => {});
-    return () => { live = false; };
-  }, [me.userId]);
-  const choose = (change: Partial<HoloLook>) => {
-    const next = { ...look, ...change };
-    setLook(next);
-    void AsyncStorage.setItem(key(me.userId), JSON.stringify(next)).catch(() => {});
-  };
+  const glare = Math.max(width, height) * 1.3;
+  // A card that fills the screen turns less, so its corners stay on it.
+  const maxTilt = full ? 12 : 28;
 
   // Sideways drags tilt the card; vertical ones still scroll the page.
   const drag = Gesture.Pan().activeOffsetX([-8, 8]).failOffsetY([-16, 16])
@@ -133,18 +141,46 @@ export function HoloCard({ me, active = true }: { me: Me; active?: boolean }) {
   const details = [me.profile?.displayName && me.instagramHandle && `@${me.instagramHandle}`, me.profile?.city].filter(Boolean).join(' · ');
   const niches = (me.profile?.nicheTags ?? []).slice(0, 3).map(tag => tag.replaceAll('_', ' ')).join(' · ');
   const colors = band(foils[look.foil].colors);
+  const initials = name.replace(/^@/, '').split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
+  const followers = me.settings?.followerCount;
+  const stats = [
+    ...(followers != null ? [{ label: 'Followers', value: compactCount(followers) }] : []),
+    ...(me.profile?.stage ? [{ label: 'Stage', value: titleCase(me.profile.stage) }] : []),
+    ...(me.profile?.formatTags[0] ? [{ label: 'Format', value: titleCase(me.profile.formatTags[0].replaceAll('_', ' ')) }] : []),
+  ];
+  const kind = me.curator ? 'CURATOR' : me.circle?.city ? `${me.circle.city.toUpperCase()} CIRCLE` : 'CREATOR';
 
-  return <View style={styles.wrap}>
+  return <>
     {active && !still && <Motion x={x} y={y} held={held} live={live} />}
     <GestureDetector gesture={drag}>
-      <View accessible accessibilityRole="image" accessibilityLabel={`Your profile card. ${[name, details, niches].filter(Boolean).join('. ')}`}
+      <View style={full && styles.grow} accessible accessibilityRole="image" accessibilityLabel={`Your profile card. ${[name, details, niches].filter(Boolean).join('. ')}`}
         accessibilityHint="Tilt your phone or drag sideways to turn it" onLayout={event => setSize(event.nativeEvent.layout)}>
-        <Animated.View style={[styles.card, tilt]}>
+        <Animated.View style={[styles.card, full ? styles.grow : styles.bank, tilt]}>
           <LinearGradient colors={finishes[look.finish].colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          <View style={styles.face}>
+          {full ? <View style={[styles.face, styles.fullFace]}>
             <View style={styles.top}>
               <Image source={brandMark} style={styles.mark} />
-              <Text style={styles.kind} allowFontScaling={false}>{me.curator ? 'CURATOR' : me.circle?.city ? `${me.circle.city.toUpperCase()} CIRCLE` : 'CREATOR'}</Text>
+              <Text style={styles.kind} allowFontScaling={false}>{kind}</Text>
+            </View>
+            <View style={styles.player}>
+              <View style={[styles.portrait, { width: width * 0.46 }]}>
+                <Text style={styles.initials} allowFontScaling={false}>{initials}</Text>
+                {!!photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} />}
+              </View>
+              <Text style={[styles.name, styles.fullName]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} allowFontScaling={false}>{name}</Text>
+              {!!details && <Text style={[styles.detail, styles.centred]} numberOfLines={1} allowFontScaling={false}>{details}</Text>}
+              {!!niches && <Text style={[styles.niches, styles.centred]} numberOfLines={1} allowFontScaling={false}>{niches}</Text>}
+            </View>
+            <View style={styles.stats}>
+              {stats.map(stat => <View key={stat.label} style={styles.stat}>
+                <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false}>{stat.value}</Text>
+                <Text style={styles.statLabel} allowFontScaling={false}>{stat.label.toUpperCase()}</Text>
+              </View>)}
+            </View>
+          </View> : <View style={styles.face}>
+            <View style={styles.top}>
+              <Image source={brandMark} style={styles.mark} />
+              <Text style={styles.kind} allowFontScaling={false}>{kind}</Text>
             </View>
             <View style={styles.person}>
               {!!photo && <Image source={{ uri: photo }} style={styles.photo} />}
@@ -154,7 +190,7 @@ export function HoloCard({ me, active = true }: { me: Me; active?: boolean }) {
                 {!!niches && <Text style={styles.niches} numberOfLines={1} allowFontScaling={false}>{niches}</Text>}
               </View>
             </View>
-          </View>
+          </View>}
           <Animated.View pointerEvents="none" style={[styles.foil, foil]}>
             <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           </Animated.View>
@@ -174,14 +210,14 @@ export function HoloCard({ me, active = true }: { me: Me; active?: boolean }) {
         </Animated.View>
       </View>
     </GestureDetector>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: editing }} onPress={() => setEditing(value => !value)}
-      style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-      <Text style={styles.editText}>{editing ? 'Done' : 'Customize card'}</Text>
-    </Pressable>
-    {editing && <View style={styles.options}>
-      <Swatches label="Foil" options={foils} selected={look.foil} onSelect={value => choose({ foil: value })} />
-      <Swatches label="Finish" options={finishes} selected={look.finish} onSelect={value => choose({ finish: value })} />
-    </View>}
+  </>;
+}
+
+/** Picks the card's foil and finish. */
+export function HoloLookPicker({ look, onChange }: { look: HoloLook; onChange: (change: Partial<HoloLook>) => void }) {
+  return <View style={styles.options}>
+    <Swatches label="Foil" options={foils} selected={look.foil} onSelect={value => onChange({ foil: value })} />
+    <Swatches label="Finish" options={finishes} selected={look.finish} onSelect={value => onChange({ finish: value })} />
   </View>;
 }
 
@@ -199,9 +235,10 @@ function Swatches<T extends string>({ label, options, selected, onSelect }: {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
+  grow: { flex: 1 },
   // A bank card's proportions.
-  card: { aspectRatio: 1.586, borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.35)',
+  bank: { aspectRatio: 1.586 },
+  card: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.35)',
     boxShadow: '0 10px 24px rgba(20, 38, 88, 0.28)' },
   face: { flex: 1, padding: 18, justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -216,8 +253,17 @@ const styles = StyleSheet.create({
   // Three times the card each way, so it can slide without showing an edge. Screen lets the foil light the stock without dimming the type.
   foil: { position: 'absolute', top: '-100%', left: '-100%', width: '300%', height: '300%', mixBlendMode: 'screen' },
   glare: { position: 'absolute', top: 0, left: 0 },
-  edit: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
-  editText: { color: '#5141ca', fontSize: 15, fontWeight: '600' },
+  fullFace: { padding: 24 },
+  player: { alignItems: 'center', gap: 6 },
+  portrait: { aspectRatio: 1, borderRadius: 999, overflow: 'hidden', marginBottom: 14, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 3, borderColor: 'rgba(255, 255, 255, 0.85)', backgroundColor: 'rgba(255, 255, 255, 0.15)' },
+  initials: { ...brandTypeface, color: 'rgba(255, 255, 255, 0.9)', fontSize: 56 },
+  fullName: { fontSize: 40, letterSpacing: -1.2, textAlign: 'center', alignSelf: 'stretch' },
+  centred: { textAlign: 'center' },
+  stats: { flexDirection: 'row', minHeight: 48, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255, 255, 255, 0.3)', paddingTop: 14 },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { ...brandTypeface, color: '#fff', fontSize: 22, fontVariant: ['tabular-nums'] },
+  statLabel: { color: 'rgba(255, 255, 255, 0.65)', fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
   pressed: { opacity: 0.6 },
   options: { gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },

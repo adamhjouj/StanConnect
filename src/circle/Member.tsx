@@ -1,6 +1,7 @@
-import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, ShieldCheck, UsersRound } from '../ui/icons';
+import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
@@ -8,7 +9,8 @@ import { canPickContacts } from '../creator-map/pickContact';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
-import { HoloCard } from './HoloCard';
+import { HoloCard, HoloLookPicker, useHoloLook } from './HoloCard';
+import { RoundButton, Wordmark } from './MemberTabs';
 import { ProfileMenu } from './ProfileMenu';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
@@ -39,27 +41,58 @@ function SummaryText({ value }: { value: Summary }) {
   </Block>;
 }
 
+/** The Profile tab: your player card from the CONNECT bar down to the tabs. Edit, top right, opens the profile itself. */
+export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
+  const { navigate, refresh } = useRuntime();
+  const [look] = useHoloLook(me.userId, active);
+  const reset = useAction();
+  return <SafeAreaView style={cardPage.page} edges={['top', 'left', 'right', 'bottom']}>
+    <View style={cardPage.bar}>
+      <View style={cardPage.side}>
+        <ProfileMenu me={me} onReset={() => void reset.run(async () => {
+          if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
+          await saveOnboarding(me.userId, initialOnboarding(me));
+          refresh();
+          navigate('/onboarding', true);
+        })} />
+      </View>
+      <Wordmark />
+      <View style={[cardPage.side, cardPage.end]}>
+        <RoundButton label="Edit profile" icon={Pencil} onPress={() => navigate('/profile/edit')} />
+      </View>
+    </View>
+    <Feedback error={reset.error} />
+    <View style={cardPage.card}><HoloCard me={me} look={look} active={active} full /></View>
+  </SafeAreaView>;
+}
+
+const cardPage = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#f7f7f8' },
+  // Feed's top bar: the same height and edges, with the title centred between two equal sides.
+  bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  side: { flex: 1, flexDirection: 'row' },
+  end: { justifyContent: 'flex-end' },
+  card: { flex: 1, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14 },
+});
+
 export function ProfilePage({ me, onboarding = false, active = true, onComplete }: {
   me: Me; onboarding?: boolean; active?: boolean; onComplete?: (saved: Me) => void;
 }) {
   const [savedNotice, setSavedNotice] = useState('');
-  const { navigate, refresh } = useRuntime();
-  const reset = useAction();
+  const [look, chooseLook] = useHoloLook(me.userId);
   const accountActions = Platform.OS !== 'web' && !onboarding;
   const resume = accountActions && onboardingProgress(me).step !== 'complete';
   const canJoin = accountActions && me.membership?.status !== 'admitted' && !me.curator;
   return <Block className="narrow">
-    {!onboarding && <ProfileMenu me={me} onReset={() => void reset.run(async () => {
-      if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
-      await saveOnboarding(me.userId, initialOnboarding(me));
-      refresh();
-      navigate('/onboarding', true);
-    })} />}
-    <Feedback error={reset.error} />
+    {/* A phone has this menu in the Profile tab's top bar. */}
+    {!onboarding && Platform.OS === 'web' && <ProfileMenu me={me} onReset={() => {}} />}
     <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
-    {!onboarding && <HoloCard me={me} active={active} />}
+    {!onboarding && <Panel title="Player card" description="Pick the foil and finish of the card on your Profile tab.">
+      <HoloCard me={me} look={look} active={active} />
+      <HoloLookPicker look={look} onChange={chooseLook} />
+    </Panel>}
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     {!onboarding && <StanleyCard me={me} />}
     {!onboarding && <ContactsPanel />}

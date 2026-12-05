@@ -17,6 +17,13 @@ export const finishes = {
 export type HoloLook = { foil: keyof typeof foils; finish: keyof typeof finishes };
 export const defaultLook: HoloLook = { foil: 'prism', finish: 'midnight' };
 
+/** A follower count short enough for a stat: 950, 12.4K, 1.2M. */
+export function compactCount(count: number) {
+  const [size, unit] = count >= 1e6 ? [1e6, 'M'] : count >= 1e3 ? [1e3, 'K'] : [1, ''];
+  // Truncated, not rounded: 999,950 stays 999.9K.
+  return `${Math.floor(count / size * 10) / 10}${unit}`;
+}
+
 /** Reads a saved look, falling back to the default for anything missing or no longer offered. */
 export function parseLook(saved: string | null): HoloLook {
   let value: Partial<Record<keyof HoloLook, unknown>> = {};

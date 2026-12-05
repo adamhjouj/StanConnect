@@ -12,7 +12,7 @@ import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
 import { MeetPage } from './Meet';
 import { MeetRevealPage } from './MeetReveal';
-import { CirclePage, ConnectionsPage, MemberPage, ProfilePage } from './Member';
+import { CirclePage, ConnectionsPage, MemberPage, ProfileCardPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
 import { RequestError, RuntimeProvider, isInvitePath, safePath, unwrap, useRead, useRuntime, type AuthGateway, type Gateway } from './runtime';
 const storageKey = 'stan-connect:pending-invite';
@@ -257,7 +257,13 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     fullScreen = true;
     screen = <OnboardingPage me={me} />;
   }
-  else if (path === '/onboarding' || path === '/profile') screen = <ProfilePage me={me} onboarding={path === '/onboarding'} active={active} />;
+  else if (native && path === '/profile') {
+    fullScreen = true;
+    screen = <ProfileCardPage me={me} active={active} />;
+  }
+  else if (path === '/onboarding' || path === '/profile' || (native && path === '/profile/edit')) {
+    screen = <ProfilePage me={me} onboarding={path === '/onboarding'} active={active} />;
+  }
   else if (path === '/connect-stanley') screen = <ConnectStanley />;
   else if (path === '/placement') {
     fullScreen = true;
