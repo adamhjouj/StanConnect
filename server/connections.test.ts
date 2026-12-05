@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { createClient } from '@supabase/supabase-js';
+import { savedLink, socialProfiles } from '../web/lib/contracts/contact-socials';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
 import { checkResearch, createConnections, likelyPlace, researchPrompt, searchProfiles } from './connections';
@@ -67,4 +68,14 @@ test('a Stanley contact import requires a configured Stanley before writing any 
   await expect(connections.link('member', [{ id: 'contact-1', name: 'Ada Lovelace' }], undefined, true))
     .rejects.toMatchObject({ code: 'setup_required', status: 503 });
   expect(from).not.toHaveBeenCalled();
+});
+
+test('a contact card’s social handles and loosely typed links become profile links', () => {
+  // What iOS gives for a custom service, a built-in one, and a link typed by hand.
+  const card = [{ service: 'Instagram', username: '@Ada.L', url: 'x-apple:Ada.L' }, { service: 'Twitter', username: 'ada', url: 'http://twitter.com/ada' },
+    { service: 'Snapchat', username: 'ada', url: 'x-apple:ada' }, { url: 'www.tiktok.com/@ada' }, { service: 'Instagram', username: 'not a handle' }];
+  const links = card.flatMap(entry => savedLink(entry) ?? []);
+  expect(links).toEqual(['https://instagram.com/ada.l', 'https://x.com/ada', 'x-apple:ada', 'www.tiktok.com/@ada']);
+  expect(socialProfiles(links).map(profile => profile.url)).toEqual(['https://instagram.com/ada.l', 'https://x.com/ada', 'https://tiktok.com/@ada']);
+  expect(socialProfiles(['javascript:alert(1)', 'ftp://instagram.com/ada', 'https://instagram.com.evil.example/ada', 'instagram.com/reel/abc'])).toEqual([]);
 });

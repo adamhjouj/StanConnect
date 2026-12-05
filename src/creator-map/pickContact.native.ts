@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Alert, Linking, Platform } from 'react-native';
-import { socialProfiles } from '../../web/lib/contracts/contact-socials';
+import { savedLink, socialProfiles } from '../../web/lib/contracts/contact-socials';
 import { unnamedContact, type PickedWebContact } from './people';
 
 export const canPickContacts = Platform.OS === 'ios' ? Boolean(requireOptionalNativeModule('ExpoContacts'))
@@ -34,6 +34,6 @@ export async function pickContact(): Promise<PickedWebContact | null> {
   return { id: contact.id, name: name || unnamedContact, photoSource: contact.image?.uri ?? contact.rawImage?.uri,
     profiles: socialProfiles([
       ...(contact.urlAddresses ?? []).flatMap(address => address.url ? [address.url] : []),
-      ...(contact.socialProfiles ?? []).flatMap(profile => profile.url ? [profile.url] : []),
+      ...(contact.socialProfiles ?? []).flatMap(profile => savedLink(profile) ?? []),
     ]) };
 }

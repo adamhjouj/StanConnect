@@ -21,8 +21,9 @@ export const socialSearchDomains = [...Object.keys(sites), 'twitter.com', 'threa
 export function socialProfile(value: string): SocialProfile | null {
   if (value.length > 512) return null;
   try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
+    // Links typed on a contact card often come as instagram.com/handle or http://.
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(value) ? value : 'https://' + value);
+    if (!/^https?:$/.test(url.protocol) || url.port || url.username || url.password) return null;
     let host = url.hostname.replace(/^www\./, '');
     if (host === 'twitter.com') host = 'x.com';
     if (host === 'threads.net') host = 'threads.com';
@@ -36,6 +37,20 @@ export function socialProfile(value: string): SocialProfile | null {
   } catch {
     return null;
   }
+}
+
+const handlePaths: Record<string, string> = { instagram: 'instagram.com/', twitter: 'x.com/', x: 'x.com/', tiktok: 'tiktok.com/@',
+  youtube: 'youtube.com/@', linkedin: 'linkedin.com/in/', threads: 'threads.com/@', bluesky: 'bsky.app/profile/' };
+
+/**
+ * The link for one entry on a contact card. iOS saves a social profile as a service and a username,
+ * with a link like x-apple:handle that opens nothing, so the username is what says who they are.
+ */
+export function savedLink(entry: { url?: string; service?: string; username?: string }): string | null {
+  const path = handlePaths[entry.service?.trim().toLowerCase() ?? ''];
+  const username = entry.username?.trim().replace(/^@/, '');
+  const made = path && username ? socialProfile('https://' + path + username)?.url : undefined;
+  return made ?? (entry.url && entry.url.length <= 512 ? entry.url : null);
 }
 
 export function socialProfiles(urls: string[]): SocialProfile[] {
