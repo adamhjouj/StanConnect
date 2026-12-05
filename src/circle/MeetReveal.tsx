@@ -1,13 +1,15 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Typography } from 'heroui-native/text';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, type SharedValue,
 } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import type { MeetPlace } from '../../web/lib/contracts/meet';
+import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import { brandTypeface } from '../ui/BrandLockup';
+import { Loading, NotFound, ReadError } from '../ui/Kit';
+import { useRead } from './runtime';
 
 const STAR = 'M12 1C12.8 7.5 16.5 11.2 23 12C16.5 12.8 12.8 16.5 12 23C11.2 16.5 7.5 12.8 1 12C7.5 11.2 11.2 7.5 12 1Z';
 const motion = { reduceMotion: ReduceMotion.System };
@@ -29,23 +31,13 @@ const serif = Platform.select({
   default: { fontFamily: 'InstrumentSerif_400Regular_Italic' },
 });
 
-/** The moment two people heart the same spot: plays once per match and spot on this device. */
-export function MeetReveal({ id, partner, place }: { id: string; partner: string; place: MeetPlace }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const key = `meet-reveal:${id}:${place.name}`;
-    let live = true;
-    AsyncStorage.getItem(key).then(seen => {
-      if (!live || seen) return;
-      setOpen(true);
-      return AsyncStorage.setItem(key, '1');
-    }).catch(() => {});
-    return () => { live = false; };
-  }, [id, place.name]);
-  if (!open) return null;
-  return <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={() => setOpen(false)}>
-    <Reveal partner={partner} place={place} onClose={() => setOpen(false)} />
-  </Modal>;
+export function MeetRevealPage({ userId, onClose }: { userId: string; onClose: () => void }) {
+  const { data, error, refresh } = useRead<Meet>('/meet');
+  const match = data?.matches.find(item => item.userId === userId);
+  const content = error ? <ReadError error={error} retry={refresh} /> :
+    !data ? <Loading /> : <NotFound />;
+  return match?.plan?.place ? <Reveal partner={match.name} place={match.plan.place} onClose={onClose} />
+    : <SafeAreaView style={styles.screen}>{content}</SafeAreaView>;
 }
 
 function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace; onClose: () => void }) {
@@ -87,11 +79,11 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
   }));
   const titleSize = Math.min(88, width / 4.4);
 
-  return <View style={styles.screen} accessibilityViewIsModal>
+  return <View style={styles.screen}>
     <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
     </Animated.View>
-    <View style={styles.content} pointerEvents="box-none">
+    <SafeAreaView style={styles.content} edges={['top', 'bottom']} pointerEvents="box-none">
       <Rise progress={text} at={0.14}><Text style={styles.set}>It’s set.</Text></Rise>
       <Rise progress={text} at={0.2}>
         <Typography style={styles.lead}>The meetup is at</Typography>
@@ -140,7 +132,7 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
           </Pressable>
         </View>
       </Rise>
-    </View>
+    </SafeAreaView>
   </View>;
 }
 

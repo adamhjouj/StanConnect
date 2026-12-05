@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Linking, Platform } from 'react-native';
 import AppFrame from './src/ui/AppFrame';
 import { api, ApiError } from './src/api';
-import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, verifyOtp } from './src/auth';
+import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, subscribeAuth, verifyOtp } from './src/auth';
 import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
@@ -40,6 +40,11 @@ async function openExternal(url: string) {
 }
 
 export default function App({ children, navigation: router }: { children?: ReactNode; navigation?: NativeNavigation }) {
+  const [nativeSignedIn, setNativeSignedIn] = useState<boolean>();
+  useEffect(() => {
+    if (native && authConfigured) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
+  }, []);
+
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
   const [flow] = useState(() => instagramFlow(configured, setInstagram));
   const openingInstagram = useRef(false);
@@ -131,6 +136,7 @@ export default function App({ children, navigation: router }: { children?: React
         navigation={router}
         native={native}
         configured={configured}
+        nativeSignedIn={nativeSignedIn}
         nativePath={navigation.uri}
         linkRevision={navigation.revision}
         request={request}

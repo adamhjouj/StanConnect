@@ -1,25 +1,24 @@
-import { Slot } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useMeetTab } from '../../circle/Meet';
 import { useCircleSession } from '../../circle/StanConnect';
 import { useStanleyAgent } from '../../circle/StanleyChat';
 
 export default function MemberLayout() {
-  const { inCircle, read } = useCircleSession();
+  const { inCircle, read, signedIn } = useCircleSession();
   const meetBadge = useMeetTab(inCircle && read.data?.membership?.status === 'admitted');
   useStanleyAgent(read.data);
-  if (!inCircle) return <Slot />;
   // Like Strava, the map comes first and is where members land.
-  return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}>
+  return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}
+    hidden={!signedIn} minimizeBehavior="never">
     <NativeTabs.Trigger name="web">
       <NativeTabs.Trigger.Label>Network</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'globe.americas', selected: 'globe.americas.fill' }} md="public" />
     </NativeTabs.Trigger>
-    <NativeTabs.Trigger name="feed">
+    <NativeTabs.Trigger name="(feed)">
       <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
     </NativeTabs.Trigger>
-    <NativeTabs.Trigger name="inspo">
+    <NativeTabs.Trigger name="(groups)">
       <NativeTabs.Trigger.Label>Groups</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'person.3', selected: 'person.3.fill' }} md="groups" />
     </NativeTabs.Trigger>
@@ -28,7 +27,7 @@ export default function MemberLayout() {
       <NativeTabs.Trigger.Icon sf={{ default: 'hand.wave', selected: 'hand.wave.fill' }} md="handshake" />
       <NativeTabs.Trigger.Badge hidden={!meetBadge}>{String(meetBadge)}</NativeTabs.Trigger.Badge>
     </NativeTabs.Trigger>
-    <NativeTabs.Trigger name="profile">
+    <NativeTabs.Trigger name="(profile)">
       <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
     </NativeTabs.Trigger>

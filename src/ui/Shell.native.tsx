@@ -21,7 +21,7 @@ const memberNav = [
   { label: 'Curator', path: '/curator' },
 ];
 
-export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, children }: ShellProps) {
+export function Shell({ path, me, publicPage, invite, tab, showHeader, back, fullScreen, children }: ShellProps) {
   const { navigate, accountPath } = useRuntime();
   const admitted = me?.membership?.status === 'admitted';
   const placement = me?.destination === '/placement';
@@ -38,7 +38,7 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
   return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
-    {!tab && <View className="border-b border-border bg-background">
+    {(!tab || showHeader) && <View className="border-b border-border bg-background">
       <View className="min-h-14 flex-row items-center gap-1 px-3">
         {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
           onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color="#5141ca" aria-hidden /></Button>}

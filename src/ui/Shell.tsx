@@ -26,7 +26,10 @@ const fontStyles = fonts.map(([family, weight, style, asset, format = 'woff2']) 
   return `@font-face { font-family: '${family}'; font-weight: ${weight}; font-style: ${style}; font-display: swap; src: url(${uri}) format('${format}'); }`;
 }).join('\n');
 
-export type ShellProps = { path: string; me?: Me; publicPage: boolean; invite: boolean; tab?: boolean; back?: () => void; fullScreen?: boolean; children: ReactNode };
+export type ShellProps = {
+  path: string; me?: Me; publicPage: boolean; invite: boolean; tab?: boolean; showHeader?: boolean;
+  back?: () => void; fullScreen?: boolean; children: ReactNode;
+};
 
 export function Landing({ me }: { me?: Me }) {
   const { instagram, startInstagramFor } = useRuntime();

@@ -9,6 +9,7 @@ import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
 import { MeetPage } from './Meet';
+import { MeetRevealPage } from './MeetReveal';
 import { CirclePage, ConnectionsPage, MemberPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
 import { RequestError, RuntimeProvider, isInvitePath, safePath, unwrap, useRead, useRuntime, type AuthGateway, type Gateway } from './runtime';
@@ -47,6 +48,7 @@ type Props = {
   navigation?: NativeNavigation;
   native: boolean;
   configured: boolean;
+  nativeSignedIn?: boolean;
   nativePath: string | null;
   linkRevision: number;
   request: Gateway;
@@ -59,7 +61,7 @@ type Props = {
 };
 
 export default function StanConnect({
-  children, navigation, native, configured, nativePath, linkRevision, request, authenticate, openExternal,
+  children, navigation, native, configured, nativeSignedIn, nativePath, linkRevision, request, authenticate, openExternal,
   instagram, startInstagram, resumeInstagram, saveNativeInvite,
 }: Props) {
   const webPath = useSyncExternalStore(native ? noLocationSubscription : subscribeToLocation, native ? rootLocation : webLocation, rootLocation);
@@ -165,7 +167,7 @@ export default function StanConnect({
   }, [accountPath, authenticate, instagram, native, navigate, openExternal, rememberInvite, rememberReturnPath,
     requestData, resumeInstagram, revision, refresh, startInstagram]);
   return <RuntimeProvider value={runtime}>
-    <CircleSessionProvider configured={configured} native={native}>
+    <CircleSessionProvider configured={configured} native={native} nativeSignedIn={nativeSignedIn}>
       {children ?? <CircleScreen path={path} />}
     </CircleSessionProvider>
   </RuntimeProvider>;
@@ -176,16 +178,20 @@ type CircleSession = {
   configured: boolean;
   native: boolean;
   inCircle: boolean;
+  signedIn: boolean;
+  anon: boolean;
 };
 
 const SessionContext = createContext<CircleSession | null>(null);
 
-function CircleSessionProvider({ configured, native, children }: {
-  configured: boolean; native: boolean; children: ReactNode;
+function CircleSessionProvider({ configured, native, nativeSignedIn, children }: {
+  configured: boolean; native: boolean; nativeSignedIn?: boolean; children: ReactNode;
 }) {
   const read = useRead<Me>(configured ? '/me' : null);
   const inCircle = Boolean(read.data?.membership?.status === 'admitted' || read.data?.curator);
-  return <SessionContext value={{ read, configured, native, inCircle }}>{children}</SessionContext>;
+  const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
+  const signedIn = !anon && (nativeSignedIn ?? Boolean(read.data));
+  return <SessionContext value={{ read, configured, native, inCircle, signedIn, anon }}>{children}</SessionContext>;
 }
 
 export function useCircleSession() {
@@ -194,15 +200,17 @@ export function useCircleSession() {
   return session;
 }
 
-export function CircleScreen({ path, back, tab, active = true }: { path: string; back?: () => void; tab?: boolean; active?: boolean }) {
+export function CircleScreen({ path, back, tab, showHeader, active = true }: {
+  path: string; back?: () => void; tab?: boolean; showHeader?: boolean; active?: boolean;
+}) {
   const { signInFor, navigate, revision, invitation, accountPath } = useRuntime();
-  const { read, configured, native, inCircle } = useCircleSession();
+  const { read, configured, native, inCircle, signedIn, anon } = useCircleSession();
   const me = read.data;
-  const showTabs = Boolean(tab && inCircle);
-  const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
+  const showTabs = Boolean(tab && signedIn);
   // On a phone, Welcome is only for people who are signed out. Anyone signed in goes straight to their account.
   const holdWelcome = native && configured && path === '/' && !anon;
-  const homeTarget = holdWelcome && read.current && me ? invitation() ?? (inCircle ? '/web' : accountPath(me.destination)) : null;
+  const homeTarget = holdWelcome && read.current && signedIn
+    ? invitation() ?? (me && !inCircle ? accountPath(me.destination) : '/web') : null;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :
@@ -223,8 +231,8 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
       signInFor(path);
       return;
     }
-    if (me && blocked && first !== 'curator' && !second) navigate(accountPath(me.destination), true);
-  }, [accountPath, active, anon, awaitingSession, blocked, configured, first, homeTarget, invite, me, navigate, path, publicPage, second, signInFor]);
+    if (me && blocked && !showTabs && first !== 'curator' && !second) navigate(accountPath(me.destination), true);
+  }, [accountPath, active, anon, awaitingSession, blocked, configured, first, homeTarget, invite, me, navigate, path, publicPage, second, showTabs, signInFor]);
 
   let screen: ReactNode;
   let fullScreen = false;
@@ -237,7 +245,10 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   else if (awaitingSession || anon) screen = <Loading />;
   else if (read.error) screen = <ReadError error={read.error} retry={read.refresh} />;
   else if (!me) screen = <NotFound />;
-  else if (blocked) screen = <NotFound />;
+  else if (blocked) screen = showTabs && first !== 'curator' ? <Empty title="Available to circle members"
+    description="Finish joining the circle to unlock this area.">
+    <Link to={accountPath(me.destination)}>Continue to your account</Link>
+  </Empty> : <NotFound />;
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
   else if (path === '/onboarding' || path === '/profile') screen = <ProfilePage me={me} onboarding={path === '/onboarding'} />;
   else if (path === '/connect-stanley') screen = <ConnectStanley />;
@@ -260,6 +271,10 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   else if (native && path === '/inspo') screen = <InspoPage me={me} active={active} />;
   else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;
   else if (native && path === '/meet') screen = <MeetPage me={me} active={active} />;
+  else if (native && first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth && back) {
+    fullScreen = true;
+    screen = <MeetRevealPage userId={third} onClose={back} />;
+  }
   else if (path === '/circle') screen = <CirclePage me={me} />;
   else if (first === 'circle' && second === 'members' && third && pageId.test(third) && !fourth) screen = <MemberPage me={me} memberId={third} />;
   else if (path === '/connections') screen = <ConnectionsPage me={me} />;
@@ -269,7 +284,8 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   else if (first === 'curator') screen = <CuratorPage route={path} me={me} />;
   else screen = <NotFound />;
 
-  return <Shell path={path} me={me} publicPage={publicPage} invite={invite} back={back} tab={showTabs} fullScreen={fullScreen}>
+  return <Shell path={path} me={me} publicPage={publicPage} invite={invite} back={back} tab={showTabs}
+    showHeader={showHeader} fullScreen={fullScreen}>
     <ScreenBoundary key={path === instagramReturnPath ? path : `${path}:${me?.userId ?? 'guest'}`} revision={revision}>{screen}</ScreenBoundary>
   </Shell>;
 }

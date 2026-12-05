@@ -1,0 +1,7 @@
+import { Stack } from 'expo-router';
+
+export const unstable_settings = { anchor: 'inspo' };
+
+export default function GroupsLayout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#f7f7f8' } }} />;
+}

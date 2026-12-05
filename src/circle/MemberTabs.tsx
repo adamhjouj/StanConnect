@@ -341,7 +341,7 @@ function SearchScreen({ me, active }: { me: Me; active: boolean }) {
   const results = groups.filter(group => group.handle.toLowerCase().includes(term) || group.knownFor?.toLowerCase().includes(term));
   return <>
     <Pushed title="Search">
-      <HeroInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" autoFocus autoCapitalize="none"
+      <HeroInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" autoCapitalize="none"
         autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" accessibilityLabel="Search your Inspo Groups"
         onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} variant="primary" className="focus:border-accent" />
       {!!inspo.read.error && <ReadError error={inspo.read.error} retry={inspo.read.refresh} />}

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
@@ -18,7 +19,6 @@ import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError
 import { ArrowUp, CalendarDays, Handshake, Heart, MapPin, Play, Sparkles, ThumbsDown, ThumbsUp } from '../ui/icons';
 import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
-import { MeetReveal } from './MeetReveal';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
@@ -97,7 +97,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const read = useRead<Meet>(active ? '/meet' : null);
   const circle = useRead<CircleDirectory>(active ? '/circle' : null);
   const action = useAction();
-  const { request, refresh } = useRuntime();
+  const { request, refresh, navigate } = useRuntime();
   const data = read.data;
   const working = data?.received.some(item => item.pitch.video === 'pending' || !item.pitch.ideas)
     || data?.matches.some(match => match.plan?.status === 'scheduling' || match.plan?.status === 'choosing');
@@ -107,6 +107,25 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     const timer = setInterval(read.refresh, 6000);
     return () => clearInterval(timer);
   }, [active, read.refresh, working]);
+
+  useEffect(() => {
+    if (!active || !data?.matches.length) return;
+    let focused = true;
+    async function revealNewPlace(matches: Meet['matches']) {
+      for (const match of matches) {
+        if (!match.plan?.place) continue;
+        const key = `meet-reveal:${match.userId}:${match.plan.place.name}`;
+        const seen = await AsyncStorage.getItem(key);
+        if (!focused) return;
+        if (seen) continue;
+        navigate(`/meet/reveal/${match.userId}`);
+        await AsyncStorage.setItem(key, '1');
+        return;
+      }
+    }
+    void revealNewPlace(data.matches).catch(() => {});
+    return () => { focused = false; };
+  }, [active, data?.matches, navigate]);
 
   const want = (userId: string, value: boolean, message?: string) =>
     action.mutate<Meet>(`/meet/${userId}`, 'PUT', { want: value }, message);
@@ -159,7 +178,6 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     {data.matches.map(match => <Panel key={match.userId}>
       <Person name={match.name} handle={match.handle} />
       <MatchPlan match={match} ready={Boolean(ready)} />
-      {match.plan?.place && <MeetReveal id={match.userId} partner={match.name} place={match.plan.place} />}
     </Panel>)}
 
     {data.received.map(item => <Panel key={item.userId}>
