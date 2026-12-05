@@ -39,8 +39,8 @@ function SummaryText({ value }: { value: Summary }) {
   </Block>;
 }
 
-export function ProfilePage({ me, onboarding = false, onComplete }: {
-  me: Me; onboarding?: boolean; onComplete?: (saved: Me) => void;
+export function ProfilePage({ me, onboarding = false, active = true, onComplete }: {
+  me: Me; onboarding?: boolean; active?: boolean; onComplete?: (saved: Me) => void;
 }) {
   const [savedNotice, setSavedNotice] = useState('');
   const { navigate, refresh } = useRuntime();
@@ -59,7 +59,7 @@ export function ProfilePage({ me, onboarding = false, onComplete }: {
     <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
-    {!onboarding && <HoloCard me={me} />}
+    {!onboarding && <HoloCard me={me} active={active} />}
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     {!onboarding && <StanleyCard me={me} />}
     {!onboarding && <ContactsPanel />}

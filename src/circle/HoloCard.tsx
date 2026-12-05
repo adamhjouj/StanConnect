@@ -1,14 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming,
+import Animated, { cancelAnimation, Easing, SensorType, useAnimatedReaction, useAnimatedSensor, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming,
   type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Me } from '../../web/lib/contracts/member';
 import { brandMark, brandTypeface } from '../ui/BrandLockup';
 import { defaultLook, finishes, foils, parseLook, type HoloLook } from './holoLook';
+import { useRead } from './runtime';
 
 // The layer recipe follows simeydotme/pokemon-cards-css: the card tilts up to 14° towards the pointer, a rainbow
 // gradient larger than the card slides against the tilt and blends into what's under it, and a soft glare follows the pointer.
@@ -16,7 +17,7 @@ const maxTilt = 28;
 const follow = { damping: 18, stiffness: 180, mass: 0.6 };
 const swing = (to: number, duration: number) => withTiming(to, { duration, easing: Easing.inOut(Easing.sin) });
 
-/** With nobody touching the card it sways slowly, so the foil keeps moving. Reduced Motion holds it still. */
+/** Without a motion sensor the card sways slowly, so the foil keeps moving. */
 function sway(x: SharedValue<number>, y: SharedValue<number>) {
   'worklet';
   x.set(withSequence(swing(0.2, 700), withRepeat(swing(0.8, 3200), -1, true)));
@@ -28,8 +29,39 @@ const band = ([first, second, ...rest]: readonly [string, string, ...string[]]):
   [first, second, ...rest, first, second, ...rest, first, second, ...rest, first];
 const key = (userId: string) => `stan-connect:holo-card:${userId}`;
 
-/** Your profile as a holographic card. Drag across it to tilt it; pick its foil and finish underneath. */
-export function HoloCard({ me }: { me: Me }) {
+// Android reports gravity with the opposite sign.
+const facing = Platform.OS === 'android' ? -1 : 1;
+const unit = (value: number) => { 'worklet'; return Math.min(1, Math.max(0, value)); };
+
+/**
+ * Tilts the card with the phone: tip the phone 30° and the card leans all the way. Until a sensor reports, the card sways instead.
+ * Mounted only while the card is on screen, so the sensor rests otherwise.
+ */
+function Motion({ x, y, held, live }: Record<'x' | 'y' | 'held' | 'live', SharedValue<number>>) {
+  const gravity = useAnimatedSensor(SensorType.GRAVITY);
+  // How the phone is usually held. It follows slowly, so a tilt reads from any grip and the card settles level again.
+  const rest = useSharedValue<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    sway(x, y);
+    return () => { live.set(0); cancelAnimation(x); cancelAnimation(y); };
+  }, [live, x, y]);
+  useAnimatedReaction(() => gravity.sensor.get(), reading => {
+    // A simulator or a browser reports nothing, or zeros.
+    if (!reading.x && !reading.y && !reading.z) return;
+    const now = { x: reading.x / 9.81 * facing, y: reading.y / 9.81 * facing };
+    const level = rest.get() ?? now;
+    rest.set({ x: level.x + (now.x - level.x) * 0.005, y: level.y + (now.y - level.y) * 0.005 });
+    live.set(1);
+    if (held.get() > 0) return;
+    // The edge that tips away from you is the edge of the card that tips away.
+    x.set(x.get() + (unit(0.5 + now.x - level.x) - x.get()) * 0.2);
+    y.set(y.get() + (unit(0.5 - (now.y - level.y)) - y.get()) * 0.2);
+  });
+  return null;
+}
+
+/** Your profile as a holographic card. Tilt your phone or drag across it to turn it; pick its foil and finish underneath. */
+export function HoloCard({ me, active = true }: { me: Me; active?: boolean }) {
   const still = useReducedMotion();
   const [look, setLook] = useState<HoloLook>(defaultLook);
   const [editing, setEditing] = useState(false);
@@ -38,6 +70,9 @@ export function HoloCard({ me }: { me: Me }) {
   const x = useSharedValue(0.5);
   const y = useSharedValue(0.5);
   const held = useSharedValue(0);
+  // Whether the phone's motion sensor is steering the card.
+  const live = useSharedValue(0);
+  const photo = useRead<{ avatar: string | null }>(me.instagramHandle ? '/me/avatar' : null).data?.avatar;
   const { width, height } = size;
   const glare = width * 1.3;
 
@@ -53,21 +88,18 @@ export function HoloCard({ me }: { me: Me }) {
     void AsyncStorage.setItem(key(me.userId), JSON.stringify(next)).catch(() => {});
   };
 
-  useEffect(() => {
-    if (!still) sway(x, y);
-    return () => { cancelAnimation(x); cancelAnimation(y); };
-  }, [still, x, y]);
-
   // Sideways drags tilt the card; vertical ones still scroll the page.
   const drag = Gesture.Pan().activeOffsetX([-8, 8]).failOffsetY([-16, 16])
     .onStart(() => { held.set(withTiming(1, { duration: 180 })); })
     .onUpdate(event => {
       if (!width || !height) return;
-      x.set(withSpring(Math.min(1, Math.max(0, event.x / width)), follow));
-      y.set(withSpring(Math.min(1, Math.max(0, event.y / height)), follow));
+      x.set(withSpring(unit(event.x / width), follow));
+      y.set(withSpring(unit(event.y / height), follow));
     })
     .onFinalize(() => {
       held.set(withTiming(0, { duration: 500 }));
+      // The sensor takes the card back by itself.
+      if (live.get()) return;
       if (still) {
         x.set(withSpring(0.5, follow));
         y.set(withSpring(0.5, follow));
@@ -100,9 +132,10 @@ export function HoloCard({ me }: { me: Me }) {
   const colors = band(foils[look.foil].colors);
 
   return <View style={styles.wrap}>
+    {active && !still && <Motion x={x} y={y} held={held} live={live} />}
     <GestureDetector gesture={drag}>
       <View accessible accessibilityRole="image" accessibilityLabel={`Your profile card. ${[name, details, niches].filter(Boolean).join('. ')}`}
-        accessibilityHint="Drag sideways to tilt it" onLayout={event => setSize(event.nativeEvent.layout)}>
+        accessibilityHint="Tilt your phone or drag sideways to turn it" onLayout={event => setSize(event.nativeEvent.layout)}>
         <Animated.View style={[styles.card, tilt]}>
           <LinearGradient colors={finishes[look.finish].colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <View style={styles.face}>
@@ -110,10 +143,13 @@ export function HoloCard({ me }: { me: Me }) {
               <Image source={brandMark} style={styles.mark} />
               <Text style={styles.kind} allowFontScaling={false}>{me.curator ? 'CURATOR' : me.circle?.city ? `${me.circle.city.toUpperCase()} CIRCLE` : 'CREATOR'}</Text>
             </View>
-            <View style={styles.identity}>
-              <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} allowFontScaling={false}>{name}</Text>
-              {!!details && <Text style={styles.detail} numberOfLines={1} allowFontScaling={false}>{details}</Text>}
-              {!!niches && <Text style={styles.niches} numberOfLines={1} allowFontScaling={false}>{niches}</Text>}
+            <View style={styles.person}>
+              {!!photo && <Image source={{ uri: photo }} style={styles.photo} />}
+              <View style={styles.identity}>
+                <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} allowFontScaling={false}>{name}</Text>
+                {!!details && <Text style={styles.detail} numberOfLines={1} allowFontScaling={false}>{details}</Text>}
+                {!!niches && <Text style={styles.niches} numberOfLines={1} allowFontScaling={false}>{niches}</Text>}
+              </View>
             </View>
           </View>
           <Animated.View pointerEvents="none" style={[styles.foil, foil]}>
@@ -168,7 +204,9 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   mark: { width: 34, height: 34 },
   kind: { color: 'rgba(255, 255, 255, 0.8)', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
-  identity: { gap: 3 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  photo: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.85)', backgroundColor: 'rgba(255, 255, 255, 0.15)' },
+  identity: { flex: 1, minWidth: 0, gap: 3 },
   name: { ...brandTypeface, color: '#fff', fontSize: 28, letterSpacing: -0.7 },
   detail: { color: 'rgba(255, 255, 255, 0.85)', fontSize: 14, fontWeight: '600' },
   niches: { color: 'rgba(255, 255, 255, 0.65)', fontSize: 12, textTransform: 'capitalize' },

@@ -278,11 +278,15 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isStanley = path[0] === 'me' && path[1] === 'stanley';
       const isAsk = path[0] === 'me' && path[1] === 'ask';
       const isContacts = path[0] === 'me' && path[1] === 'contacts';
-      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isContacts || isSuggestions || isAsk || isStanley) {
+      const isAvatar = path[0] === 'me' && path[1] === 'avatar';
+      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isContacts || isAvatar || isSuggestions || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
         if (account?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });
+        // Your Instagram profile photo. Its own read, so a slow lookup never holds up /me.
+        if (isAvatar) return Response.json({ data: {
+          avatar: account.instagramHandle ? await avatarLookup(account.instagramHandle.toLowerCase()) : null } }, { headers });
         const stanley = memberStanley(config.stanleyChannels, stanleyChannel, account.instagramHandle) ?? config.stanley;
         if (isContactSearch) {
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });

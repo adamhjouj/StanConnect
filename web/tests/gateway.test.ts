@@ -108,6 +108,8 @@ test('Bun HTTP gateway checks origin and Supabase verified identity before a use
       onboarding: { step: 'inspirations', inspirations: ['yourinspo'] } } });
     onboarding = { step: '/curator', inspirations: [] };
     expect(await (await readMe()).json()).toEqual({ data: { userId: member } });
+    const avatar = await handle(new Request(url('/api/me/avatar'), { headers: { Authorization: 'Bearer one.two.three' } }));
+    expect(await avatar.json()).toEqual({ data: { avatar: null } });
     const lookup = (token?: string) => handle(new Request(url('/api/me/contact-socials'), {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ name: 'Renée O’Connor' }),
