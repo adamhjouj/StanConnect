@@ -280,7 +280,7 @@ export function createMeet(config: MeetConfig) {
         const origins = [a, b].map(id => (settings as Settings[] | null)?.find(item => item.user_id === id)?.origin ?? '');
         const places = await findPlaces(origins, skip).catch(() => []);
         await plans().update({ status: 'choosing', places, updated_at: now() }).match(key);
-        if (places.length) await push([a, b], 'Fresh spots to swipe', 'You didn’t heart the same spot, so Stanley found new ones.');
+        if (places.length) await push([a, b], 'Fresh spots to swipe', 'You didn’t heart the same spot, so Connectly found new ones.');
         await advance(circle, a, b, names);
       })().catch(() => {});
       return;
@@ -386,9 +386,9 @@ export function createMeet(config: MeetConfig) {
       if (inserted.data.length) {
         const theirs = await wants().select('from_user').match({ circle_id: ctx.circle, from_user: other, to_user: ctx.actor }).maybeSingle();
         if (theirs.data) {
-          void push([other], `${ctx.name} wants to meet you too`, 'Connect your calendar and Stanley will find a time and a place.').catch(() => {});
+          void push([other], `${ctx.name} wants to meet you too`, 'Connect your calendar and Connectly will find a time and a place.').catch(() => {});
         } else {
-          void push([other], `${ctx.name} wants to meet you`, 'Stanley is cutting their Montage Pitch for you.').catch(() => {});
+          void push([other], `${ctx.name} wants to meet you`, 'Connectly is cutting their Montage Pitch for you.').catch(() => {});
           void pitch(ctx, other, pair.data as Pair).catch(() => {});
         }
       }

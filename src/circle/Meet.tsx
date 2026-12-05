@@ -14,6 +14,7 @@ import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
 import { CalendarDays, Handshake, Heart, MapPin, Play, Sparkles, X } from '../ui/icons';
+import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -120,13 +121,19 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const busy = new Set([...data.matches, ...data.received].map(item => item.userId));
   const people = (circle.data?.members ?? []).filter(member => member.userId !== me.userId && !busy.has(member.userId));
   const ready = data.calendar && data.origin;
+  const planning = data.matches.find(match => match.plan?.status !== 'planned');
 
   return <>
     <PageHeading title="Meet" description="Creators who want to meet you, and the ones you’d like to meet." />
+    <ConnectlySays message={data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
+      : data.received[0] ? `${data.received[0].name} wants to meet you. I cut their intro video for you.`
+      : planning ? `You and ${planning.name} both want to meet! Let’s find a time and a spot.`
+      : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to Meet and I’ll send them your intro.'
+      : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.'} />
     <Feedback {...action} />
 
     {data.matches.length > 0 && !ready && <Panel title="Plan your meetups"
-      description="Stanley finds hours you’re both free and spots between you. Then you both swipe and rank.">
+      description="Connectly finds hours you’re both free and spots between you. Then you both swipe and rank.">
       {!data.calendar && (data.calendarAvailable
         ? <Button disabled={action.busy} onClick={() => void connectCalendar()}>Connect Google Calendar</Button>
         : <Typography color="muted">Calendar connections aren’t set up yet.</Typography>)}
@@ -150,14 +157,14 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
       <Person name={item.name} handle={item.handle} />
       <Typography weight="semibold">{item.name} wants to meet you</Typography>
       {item.pitch.video === 'ready' && item.pitch.videoUrl ? <PitchVideo url={item.pitch.videoUrl} />
-        : item.pitch.video === 'pending' && <Typography color="muted">Stanley is cutting {item.name}’s Montage Pitch…</Typography>}
+        : item.pitch.video === 'pending' && <Typography color="muted">Connectly is cutting {item.name}’s Montage Pitch…</Typography>}
       {item.pitch.ideas ? <View className="gap-2">
         <Typography weight="semibold">How {item.name} could fit in your videos</Typography>
         {item.pitch.ideas.map(idea => <View key={idea.title} className="flex-row gap-2">
           <Sparkles size={16} color="#5141ca" aria-hidden />
           <Typography className="min-w-0 flex-1"><Typography weight="semibold">{idea.title}. </Typography>{idea.detail}</Typography>
         </View>)}
-      </View> : <Typography color="muted">Stanley is writing collab ideas…</Typography>}
+      </View> : <Typography color="muted">Connectly is writing collab ideas…</Typography>}
       <View className="gap-2">
         <Button disabled={action.busy} onClick={() => void want(item.userId, true, `You and ${item.name} both want to meet.`)}>Want to Meet</Button>
         <Button tone="ghost" disabled={action.busy} onClick={() => void want(item.userId, false)}>Not now</Button>
@@ -169,7 +176,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
         const sent = data.sent.includes(member.userId);
         return <Person key={member.userId} name={member.displayName} handle={null}>
           <Button tone={sent ? 'secondary' : 'primary'} disabled={action.busy}
-            onClick={() => void want(member.userId, !sent, sent ? undefined : `Stanley is cutting a Montage Pitch for ${member.displayName}.`)}>
+            onClick={() => void want(member.userId, !sent, sent ? undefined : `Connectly is sending ${member.displayName} your Montage Pitch.`)}>
             {sent ? 'Requested' : 'Want to Meet'}
           </Button>
         </Person>;
@@ -199,11 +206,11 @@ function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: bo
     </> : <Typography color="muted">Choose a café together.</Typography>}
   </View>;
   if (plan?.status === 'choosing') return <Choosing match={match} plan={plan} />;
-  if (plan?.status === 'scheduling') return <Typography color="muted">You both want to meet. Stanley is finding times and spots between you…</Typography>;
-  if (plan?.status === 'failed') return <Typography color="muted">Stanley couldn’t find a free hour this week. Update your starting point to try again.</Typography>;
+  if (plan?.status === 'scheduling') return <Typography color="muted">You both want to meet. Connectly is finding times and spots between you…</Typography>;
+  if (plan?.status === 'failed') return <Typography color="muted">Connectly couldn’t find a free hour this week. Update your starting point to try again.</Typography>;
   return <Typography color="muted">{ready
     ? `You both want to meet. Waiting for ${match.name} to connect their calendar.`
-    : `You both want to meet. Connect your calendar so Stanley can find a time.`}</Typography>;
+    : `You both want to meet. Connect your calendar so Connectly can find a time.`}</Typography>;
 }
 
 /** Swipe spots until you both heart the same one, then rank the times. */
@@ -239,7 +246,7 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
       : top ? <SpotCard key={top.name} spot={top} more={deck.length > 1} onSwipe={heart => swipe(top.name, heart)}
         label={`Heart the spots that are a vibe. ${deck.length} left.`} />
       : <Typography color="muted">{plan.deck.length > deck.length ? 'Checking for a match…'
-        : plan.partner.swiped ? `Stanley couldn’t find spots this time. Choose a café with ${match.name}.`
+        : plan.partner.swiped ? `Connectly couldn’t find spots this time. Choose a café with ${match.name}.`
         : `Your hearts are in. If ${match.name} hearts one of them too, it’s the spot.`}</Typography>}
     {(plan.place || !top) && (plan.ranking
       ? <Typography color="muted">{plan.partner.ranked ? 'You both ranked your times.' : `Your times are in. Waiting for ${match.name} to rank theirs.`}</Typography>
