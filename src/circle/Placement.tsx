@@ -8,6 +8,7 @@ import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
 import { Check, Plus, Search, Sparkles, X } from '../ui/icons';
 import { Link, Loading, ReadError } from '../ui/Kit';
+import { useErrorToast } from '../ui/toast';
 import { StanleyThinking } from './Stanley';
 import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './runtime';
 
@@ -61,6 +62,7 @@ export function PlacementPage({ me }: { me: Me }) {
     schedule();
     return () => { active = false; clearTimeout(timer); };
   }, [pending, request]);
+  const inlinePollError = useErrorToast(pending ? pollError : null);
 
   if (!eligible || joined) return <Loading />;
   if (!state && read.error) return <ReadError error={read.error} retry={read.refresh} />;
@@ -76,7 +78,7 @@ export function PlacementPage({ me }: { me: Me }) {
       <StanleyThinking label="Finding your group" />
       <View style={styles.chips}>{inspirations.map(handle => <Chip key={handle} pick={{ handle }} />)}</View>
       <Text style={styles.muted}>You can leave this screen while Stanley works.</Text>
-      {pollError ? <Text role="alert" style={styles.error}>{pollError}</Text> : null}
+      {inlinePollError ? <Text role="alert" style={styles.error}>{inlinePollError}</Text> : null}
     </ScrollView> : state.status === 'ready' || state.status === 'failed' ? <InspoPicker initial={inspirations}
       failed={state.status === 'failed'} busy={action.busy} error={action.error}
       onContinue={inspirations => void action.run(async () => {
@@ -99,6 +101,8 @@ function InspoPicker({ initial, failed, busy, error, onContinue }: {
   const [end, setEnd] = useState<'failed' | 'unavailable' | 'exhausted' | null>(null);
   const shown = useRef(new Set<string>());
   const viewport = useRef({ height: 0, offset: 0, content: 0 });
+  const failedNotice = useErrorToast(failed ? 'Stanley couldn’t place you in a group. Change your picks and try again.' : null);
+  const inlineError = useErrorToast(error);
 
   // Each page is one Stanley request. Poll it with the same key until Stanley replies.
   useEffect(() => {
@@ -172,9 +176,7 @@ function InspoPicker({ initial, failed, busy, error, onContinue }: {
       }}>
       <Heading eyebrow="Inspo Groups" title="Who inspires your videos?"
         description={`Pick up to ${maxPicks} creators you learn from. Each one becomes an Inspo Group with their latest videos.`} />
-      {failed && <Text role="alert" style={[styles.notice, styles.error]}>
-        Stanley couldn’t place you in a group. Change your picks and try again.
-      </Text>}
+      {failedNotice && <Text role="alert" style={[styles.notice, styles.error]}>{failedNotice}</Text>}
 
       <View style={styles.search}>
         <Search size={18} color={colors.muted} aria-hidden />
@@ -243,7 +245,7 @@ function InspoPicker({ initial, failed, busy, error, onContinue }: {
     </ScrollView>
 
     <View style={styles.bar}>
-      {error ? <Text role="alert" style={styles.error}>{error}</Text> : null}
+      {inlineError ? <Text role="alert" style={styles.error}>{inlineError}</Text> : null}
       <View style={styles.barRow}>
         <Text style={[styles.muted, styles.grow]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}

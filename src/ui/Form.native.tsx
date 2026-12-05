@@ -7,7 +7,8 @@ import { TextArea } from 'heroui-native/text-area';
 import { Typography } from 'heroui-native/text';
 import { Children, createContext, isValidElement, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
-import { Copy, textChildren } from './Content.native';
+import { textChildren } from './Content.native';
+import { showError } from './toast.native';
 import type { FieldProps, FormProps, InputProps, OptionProps, SelectProps, ToggleProps } from './primitives.types';
 
 type FormField = { name: string; value: string | null; error?: string };
@@ -19,13 +20,11 @@ export function useSubmit() { return useContext(FormContext)?.submit; }
 
 export function Form({ onSubmit, children, className }: FormProps) {
   const [fields] = useState(() => new Map<string, FormField>());
-  const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   function submit(submitter: string | null) {
     const entries = [...fields.values()];
     const invalid = entries.find(field => field.error);
-    if (invalid) { setError(invalid.error ?? 'Check the form.'); return; }
-    setError('');
+    if (invalid) { showError(invalid.error ?? 'Check the form.'); return; }
     const values = new Map<string, string[]>();
     for (const { name, value } of entries) {
       if (value === null) continue;
@@ -43,7 +42,6 @@ export function Form({ onSubmit, children, className }: FormProps) {
   return <FormContext value={{ fields, submit }}>
     <View className={className === 'composer' ? 'gap-2' : 'gap-4'} key={revision}>
       {children}
-      {error ? <Copy className="danger" role="alert">{error}</Copy> : null}
     </View>
   </FormContext>;
 }

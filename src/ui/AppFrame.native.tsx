@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Toaster } from 'sonner-native';
 import '../native/global.css';
 
 export default function AppFrame({ children }: { children: ReactNode }) {
@@ -15,6 +16,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
       <HeroUINativeProviderRaw>
         <View className="flex-1 bg-background"><StatusBar style="dark" />{(fontsLoaded || fontError) && children}</View>
       </HeroUINativeProviderRaw>
+      <Toaster position="top-center" richColors closeButton />
     </SafeAreaProvider>
   </GestureHandlerRootView>;
 }

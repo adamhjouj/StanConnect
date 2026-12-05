@@ -10,6 +10,7 @@ import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
 import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content.native';
 import { useSubmit } from './Form.native';
+import { useErrorToast } from './toast.native';
 import { ArrowLeft, ArrowUpRight, ChevronRight, Coffee, type LucideIcon } from './icons';
 import { buttonFeedback } from './nativeMotion';
 
@@ -93,9 +94,9 @@ export function NotFound() {
 }
 
 export function Feedback({ busy, error, success }: { busy?: boolean; error?: string; success?: string }) {
+  useErrorToast(error);
   return <>
     {busy && <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Working…</Copy></View>}
-    {error && <View className="rounded-xl bg-[#fbedf1] px-3 py-2.5"><Copy role="alert" className="danger">{error}</Copy></View>}
     {success && <View className="rounded-xl bg-[#edf7f2] px-3 py-2.5"><Copy role="status" className="success">{success}</Copy></View>}
   </>;
 }

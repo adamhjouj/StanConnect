@@ -2,9 +2,9 @@ import 'react-native-url-polyfill/auto';
 import { createClient, processLock, type AuthError, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { ApiError } from '../api/errors';
+import { supabaseUrl as url } from '../endpoints';
 import { secureSessionStorage } from './storage';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const authConfigured = Boolean(url && key);
 let client: SupabaseClient | undefined;

@@ -84,6 +84,7 @@ function displayError(error: unknown) {
     if (error.status === 409) return 'This Instagram account could not be linked. If you connected it before, open Stan CONNECT on the same device or sign in with your recovery email.';
     if (error.status === 429) return 'Too many connection attempts. Wait a moment and try again.';
     if (error.code === 'setup_required') return 'Instagram sign-in is unavailable until Stan CONNECT is configured.';
+    if (error.code === 'unreachable') return 'Stan CONNECT could not be reached. Check your connection and try again.';
     if (error.status === 404 || error.status === 410 || error.status === 422) return expired;
     if (error.status >= 500) return 'Instagram sign-in is temporarily unavailable. Try again.';
   }

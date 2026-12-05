@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { getSession } from '../auth';
+import { apiUrl } from '../endpoints';
 import { ApiError } from './errors';
 
 export { ApiError } from './errors';
@@ -8,7 +9,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
   if (!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*(?:\?[^#]*)?$/i.test(path)) {
     throw new ApiError(422, 'invalid_input', 'Check the API path.');
   }
-  const base = process.env.EXPO_PUBLIC_STANCONNECT_API_URL?.replace(/\/+$/, '');
+  const base = apiUrl;
   if (!base) throw new ApiError(503, 'setup_required', 'The Stan CONNECT API is not configured.');
   const session = await getSession();
   if (!session) throw new ApiError(401, 'unauthenticated', 'Sign in to continue.');

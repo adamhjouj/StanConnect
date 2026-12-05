@@ -8,6 +8,7 @@ import { useRead, useRuntime } from '../circle/runtime';
 import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
 import { ArrowRight } from '../ui/icons';
 import { buttonFeedback } from '../ui/nativeMotion';
+import { useErrorToast } from '../ui/toast.native';
 import { ConnectionGlobe } from './ConnectionGlobe';
 
 export function Welcome({ me }: { me?: Me }) {
@@ -20,7 +21,7 @@ export function Welcome({ me }: { me?: Me }) {
   const globeSize = Math.floor(Math.min(390, globeSpace, contentWidth));
   const titleSize = Math.min(53, contentWidth / 6.6);
   const busy = instagram.phase === 'starting';
-  const error = instagram.phase === 'error' ? instagram.message : null;
+  useErrorToast(instagram.phase === 'error' ? instagram.message : null);
 
   return <View style={styles.page}>
     <View style={styles.header}>
@@ -45,7 +46,6 @@ export function Welcome({ me }: { me?: Me }) {
     </View>
 
     <View style={styles.actions}>
-      {error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
       {me ? <Button size="lg" className="h-auto min-h-14 py-2" animation={buttonFeedback}
         onPress={() => navigate(accountPath(me.destination))}>
         <Button.Label className="shrink text-center">Open my account</Button.Label><ArrowRight size={18} color="white" aria-hidden />
@@ -91,5 +91,4 @@ const styles = StyleSheet.create({
   descriptionUnderline: { textDecorationLine: 'underline' },
   actions: { gap: 5 },
   instagramButton: { backgroundColor: '#bf176f' },
-  error: { color: '#af3152', paddingBottom: 5, fontSize: 14, lineHeight: 20 },
 });

@@ -7,10 +7,11 @@ import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signO
 import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
+import { apiUrl } from './src/endpoints';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
-const configured = authConfigured && Boolean(process.env.EXPO_PUBLIC_STANCONNECT_API_URL);
+const configured = authConfigured && Boolean(apiUrl);
 
 function failure(error: unknown): Reply {
   return { error: error instanceof ApiError

@@ -1,6 +1,7 @@
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytesAsync } from 'expo-crypto';
 import { Platform } from 'react-native';
 import { ApiError } from '../api/errors';
+import { apiUrl } from '../endpoints';
 import { authConfigured, getSession, startDeviceSession, verifyInstagramMagicLink } from './index';
 import { createInstagramFlow, type InstagramStatus } from './instagramFlow';
 import { secureSessionStorage } from './storage';
@@ -10,11 +11,10 @@ const inviteKey = 'stan-connect.invite';
 const native = Platform.OS !== 'web';
 
 function instagramApi<T>(action: 'start' | 'resolve' | 'link', body: unknown, token?: string): Promise<T> {
-  const base = process.env.EXPO_PUBLIC_STANCONNECT_API_URL?.replace(/\/+$/, '');
-  if (!base || !authConfigured) {
+  if (!apiUrl || !authConfigured) {
     return Promise.reject(new ApiError(503, 'setup_required', 'Instagram sign-in is not configured.'));
   }
-  return post(base, action, body, token);
+  return post(apiUrl, action, body, token);
 }
 
 async function post<T>(base: string, action: string, body: unknown, token?: string): Promise<T> {
@@ -23,9 +23,14 @@ async function post<T>(base: string, action: string, body: unknown, token?: stri
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    const response = await fetch(`${base}/api/instagram/${action}`, {
-      method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${base}/api/instagram/${action}`, {
+        method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal,
+      });
+    } catch {
+      throw new ApiError(503, 'unreachable', 'Stan CONNECT could not be reached.');
+    }
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload || !Object.hasOwn(payload, 'data')) {
       throw new ApiError(response.ok ? 502 : response.status, payload?.error?.code ?? 'unavailable', 'Instagram sign-in could not be completed.');
