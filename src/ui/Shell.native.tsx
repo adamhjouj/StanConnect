@@ -28,7 +28,7 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
     { label: placement ? 'Find a group' : 'Application', path: placement ? '/placement' : me?.destination ?? '/onboarding' },
     { label: 'Profile', path: '/profile' },
   ];
-  if (path === '/') return <SafeAreaView style={styles.grow}>{children}</SafeAreaView>;
+  if (path === '/') return <SafeAreaView style={styles.home}>{children}</SafeAreaView>;
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
   return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
@@ -37,7 +37,7 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
         {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
           onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color="#5141ca" aria-hidden /></Button>}
         <Button variant="ghost" className="min-h-11 shrink px-2" animation={buttonFeedback}
-          accessibilityLabel="Stan Connect home" onPress={() => navigate('/')}><BrandLockup compact /></Button>
+          accessibilityLabel="Stan Connect home" onPress={() => navigate(me ? accountPath(me.destination) : '/')}><BrandLockup compact /></Button>
         <View className="flex-1" />
         {me && (publicPage || invite) && <Button variant="secondary" size="sm" className="min-h-11" animation={buttonFeedback}
           onPress={() => navigate(accountPath(me.destination))}>
@@ -68,6 +68,8 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  // Welcome fills the screen; the spinner shown while a signed-in person is sent on sits in the middle.
+  home: { flex: 1, justifyContent: 'center' },
   page: { flex: 1, backgroundColor: '#f7f7f8' },
   content: { gap: 18 },
 });
