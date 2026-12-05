@@ -96,7 +96,12 @@ function templateIdeas({ from, to }: Pair): MeetIdea[] {
   ];
 }
 
-const ideasSchema = z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
+const spot = (name: string, address: string, why: string): MeetPlace =>
+  ({ name, address, why, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}` });
+// ponytail: demo pin, always the first card in every deck. Drop it after the demo.
+const stanOffice = spot('Stan HQ', '100 Queens Quay E, Toronto, ON M5E 1Y3', 'Stan’s office on the waterfront, the home of Stan Connect.');
+
+const ideasSchema =z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
 const placesSchema = z.object({ places: z.array(z.object({ name: z.string(), address: z.string(), why: z.string() })) });
 
 export function createMeet(config: MeetConfig) {
@@ -203,8 +208,16 @@ export function createMeet(config: MeetConfig) {
     return primary.busy ?? [];
   }
 
-  /** Up to six real spots between both starting points, each with a different vibe, skipping ones already swiped. */
+  /** Up to six spots, led by Stan's office, skipping ones already swiped. */
   async function findPlaces(origins: string[], skip: string[]): Promise<MeetPlace[]> {
+    const found = await searchPlaces(origins, skip).catch(() => []);
+    const places = [stanOffice, ...found].filter(place => !skip.includes(place.name));
+    // Spots are keyed by name in each person's hearts and passes.
+    return places.filter((place, index) => places.findIndex(other => other.name === place.name) === index).slice(0, 6);
+  }
+
+  /** Real spots between both starting points, each with a different vibe. */
+  async function searchPlaces(origins: string[], skip: string[]): Promise<MeetPlace[]> {
     if (!openai || !model) return [];
     const response = await openai.responses.parse({
       model, store: false, max_output_tokens: 3_000, max_tool_calls: 6,
@@ -219,14 +232,8 @@ export function createMeet(config: MeetConfig) {
       input: JSON.stringify({ startingPoints: origins, skip: skip.slice(-30) }),
       text: { format: zodTextFormat(placesSchema, 'meeting_places') },
     });
-    const places = (response.output_parsed?.places ?? []).map(place => {
-      const name = clean(place.name, 80);
-      const address = clean(place.address, 160);
-      return { name, address, why: clean(place.why, 240),
-        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}` };
-    }).filter(place => place.name && place.address && !skip.includes(place.name));
-    // Spots are keyed by name in each person's hearts and passes.
-    return places.filter((place, index) => places.findIndex(other => other.name === place.name) === index).slice(0, 6);
+    return (response.output_parsed?.places ?? []).map(place => spot(clean(place.name, 80), clean(place.address, 160), clean(place.why, 240)))
+      .filter(place => place.name && place.address);
   }
 
   /** Both calendars and starting points are in: find free hours and spots between them for both people to choose from. */
