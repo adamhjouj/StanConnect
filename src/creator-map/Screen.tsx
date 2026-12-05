@@ -14,6 +14,7 @@ import { personLabel, webColors, type ContactSearch, type WebPerson } from './pe
 type ScreenProps = {
   people: WebPerson[];
   active: boolean;
+  onboarding: boolean;
   status: CreatorMapStatus | undefined;
   networkError: boolean;
   contactError: string;
@@ -23,7 +24,6 @@ type ScreenProps = {
   ask: AskState;
   nextLabel?: string;
   onContinue?: () => void;
-  onConnect?: () => void;
   onRetry: () => void;
   onRemove?: () => void;
   onSearch?: () => void;
@@ -35,7 +35,7 @@ type ScreenProps = {
 };
 
 export function CreatorMapScreen({
-  people, active, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue, onConnect,
+  people, active, onboarding, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue,
   onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk,
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
@@ -57,42 +57,36 @@ export function CreatorMapScreen({
     : status?.status === 'failed' ? 'Stanley couldn’t finish looking for creators.'
     : status?.status === 'unavailable' ? 'Creator suggestions are unavailable.'
     : status?.status === 'ready' && !result?.matches.length ? 'Stanley hasn’t found any close matches yet.' : null;
+  const showNotice = !selection && message && (onboarding || (!networkError && status?.status === 'failed'));
 
   return <View style={styles.screen}>
     {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
     <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
       onSelect={onSelect} onFocus={setView} />
-    <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
-      <AskConnect state={ask} onAsk={onAsk} onDismiss={onDismissAsk} />
-      {found > 0 && <View pointerEvents="none" style={styles.legendItem}>
-        <View style={[styles.dot, { backgroundColor: webColors.found }]} />
-        <Text style={styles.legendText}>Found <Text style={{ color: webColors.found }}>{found}</Text></Text>
-      </View>}
+    {(onboarding || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
+      {onboarding && <>
+        <AskConnect state={ask} onAsk={onAsk} onDismiss={onDismissAsk} />
+        {found > 0 && <View pointerEvents="none" style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: webColors.found }]} />
+          <Text style={styles.legendText}>Found <Text style={{ color: webColors.found }}>{found}</Text></Text>
+        </View>}
+      </>}
       {contactError ? <View style={styles.notice}>
         <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
         <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
       </View> : null}
-    </View>
-    <View pointerEvents="box-none" style={[styles.bottom, { bottom: lowerInset, left: left + 15, right: right + 15 }]}>
+    </View> : null}
+    {(view || onContinue || showNotice) ? <View pointerEvents="box-none" style={[styles.bottom, { bottom: lowerInset, left: left + 15, right: right + 15 }]}>
       <View pointerEvents="box-none" style={styles.bottomRow}>
-        <View pointerEvents="box-none" style={styles.messages}>
-          {!selection && (message || onConnect) ? <View style={styles.notice}>
-            {onConnect ? <Pressable accessibilityRole="button" onPress={onConnect} style={linkStyle}>
-              <Text style={styles.link}>Connect Instagram</Text><ArrowRight size={16} color="#5141ca" />
-            </Pressable> : <>
-              {status?.status === 'pending' && !networkError
-                ? <ActivityIndicator size="small" color={webColors.creator} />
-                : <Sparkles size={16} color={webColors.creator} />}
-              <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
-              {status?.status === 'failed' && !networkError && <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}>
-                <Text style={styles.link}>Retry</Text>
-              </Pressable>}
-            </>}
-          </View> : null}
-          {!selection && <Text pointerEvents="none" style={styles.hint}>
-            {view ? 'Tap someone to see who they are' : 'Drag to spin · Tap a group to zoom in'}
-          </Text>}
-        </View>
+        {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
+          {status?.status === 'pending' && !networkError
+            ? <ActivityIndicator size="small" color={webColors.creator} />
+            : <Sparkles size={16} color={webColors.creator} />}
+          <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
+          {status?.status === 'failed' && !networkError && <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}>
+            <Text style={styles.link}>Retry</Text>
+          </Pressable>}
+        </View> : null}
         {view && <View style={styles.controls}>
           <IconButton label="Show the whole globe" onPress={() => { onSelect(); setView(null); }}>
             <Focus size={18} color="#5141ca" />
@@ -103,7 +97,7 @@ export function CreatorMapScreen({
         style={({ pressed }) => [styles.continue, pressed && styles.mutedPress]}>
         <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#ffffff" />
       </Pressable>}
-    </View>
+    </View> : null}
     {selection && <Sheet onClose={() => onSelect()} header={<View style={styles.identity}>
       <MapAvatar person={selection} size={56} />
       <View style={styles.identityText}>
@@ -239,13 +233,12 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: '#3f3d4a', fontSize: 12, fontWeight: '600' },
   bottom: { position: 'absolute', alignItems: 'stretch', gap: 8 },
-  bottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 },
-  messages: { flex: 1, alignItems: 'flex-start', gap: 8 },
-  controls: { flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderColor: '#e6e6e9', backgroundColor: '#ffffff' },
+  bottomRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  mapNotice: { flexShrink: 1 },
+  controls: { marginLeft: 'auto', flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderColor: '#e6e6e9', backgroundColor: '#ffffff' },
   icon: { justifyContent: 'center', alignItems: 'center', width: 44, height: 44, borderRadius: 13 },
   pressed: { backgroundColor: '#f1f1f3' },
   mutedPress: { opacity: 0.72 },
-  hint: { color: '#625d72', fontSize: 11, padding: 6, borderRadius: 7, overflow: 'hidden', backgroundColor: '#ffffff' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,
     minHeight: 44, borderWidth: 1, borderColor: '#e6e6e9', borderRadius: 14, backgroundColor: '#ffffff' },
   noticeBody: { flexShrink: 1, color: '#3f3d4a', fontSize: 12, lineHeight: 17 },
