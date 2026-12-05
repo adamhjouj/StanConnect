@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { onboardingSchema } from './onboarding';
 
 const id = z.string().uuid();
 const instant = z.string().datetime({ offset: true });
@@ -110,6 +111,7 @@ export const meSchema = z.object({
   membership: membershipSchema.nullable(),
   circle: circleSchema.nullable(),
   curator: z.boolean(),
+  onboarding: onboardingSchema.optional(),
   destination: z.enum(["/onboarding", "/placement", "/apply", "/application", "/circle"]),
   evidence: z.array(evidenceSchema),
   summary: ownerSummarySchema.nullable(),

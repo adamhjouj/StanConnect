@@ -1,12 +1,15 @@
 import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, ShieldCheck, UsersRound } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { contactBatches, type ContactEdges } from '../../web/lib/contracts/contacts';
-import { readAllContacts } from '../creator-map/allContacts';
+import { Platform } from 'react-native';
+import type { ContactEdges } from '../../web/lib/contracts/contacts';
+import { saveOnboarding } from '../auth';
+import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
 import { ProfileMenu } from './ProfileMenu';
+import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
 import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
@@ -35,25 +38,38 @@ function SummaryText({ value }: { value: Summary }) {
   </Block>;
 }
 
-export function ProfilePage({ me, onboarding = false }: { me: Me; onboarding?: boolean }) {
+export function ProfilePage({ me, onboarding = false, onComplete }: {
+  me: Me; onboarding?: boolean; onComplete?: (saved: Me) => void;
+}) {
   const [savedNotice, setSavedNotice] = useState('');
+  const { navigate, refresh } = useRuntime();
+  const reset = useAction();
+  const canJoin = Platform.OS !== 'web' && !onboarding && me.membership?.status !== 'admitted' && !me.curator;
+  const joining = onboardingProgress(me).step === 'complete' && me.destination !== '/onboarding';
   return <Block className="narrow">
-    {!onboarding && <ProfileMenu me={me} />}
+    {!onboarding && <ProfileMenu me={me} onReset={() => void reset.run(async () => {
+      if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
+      await saveOnboarding(me.userId, initialOnboarding(me));
+      refresh();
+      navigate('/onboarding', true);
+    })} />}
+    <Feedback error={reset.error} />
     <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     {!onboarding && <StanleyCard me={me} />}
     {!onboarding && <ContactsPanel />}
-    {(me.membership?.status === 'admitted' || me.curator)
+    {!onComplete && (Platform.OS !== 'web' || me.membership?.status === 'admitted' || me.curator
       ? <Link to="/web">Open your web</Link>
-      : me.instagramHandle && <Link to="/creator-map">Open your web</Link>}
+      : me.instagramHandle && <Link to="/creator-map">Open your web</Link>)}
+    {canJoin && <Link to={joining ? me.destination : '/onboarding'}>{joining ? 'Join the circle' : 'Continue onboarding'}</Link>}
     {onboarding && <Panel className="info-panel" description={<><ShieldCheck size={17} aria-hidden /> Your sharing choices</>}>
       <Copy>Circle members can see the card you share. Pair-only excerpts stay with your match. Curators can review material for moderation and audited troubleshooting.</Copy>
       <Copy>Pilot retention is 30 days for raw messages and evidence snapshots and 90 days for minimal match and safety records.</Copy>
     </Panel>}
     <Feedback success={savedNotice} />
-    <ProfileForm key={me.profile?.version ?? 0} me={me} onboarding={onboarding} onSaved={setSavedNotice} />
+    <ProfileForm key={me.profile?.version ?? 0} me={me} onboarding={onboarding} onSaved={setSavedNotice} onComplete={onComplete} />
     <Panel title="Supplied excerpts" description="Optional. Add up to three captions, transcript excerpts or notes you wrote. These are the sources that can support introductions.">
       {me.evidence.map(evidence => <EvidenceEditor key={`${evidence.id}:${evidence.revision}`} evidence={evidence} />)}
       {me.evidence.length < 3 && <EvidenceEditor key={me.evidence.map(evidence => evidence.id).join(':')} />}
@@ -88,10 +104,8 @@ function ContactsPanel() {
 
   if (error || (!canPickContacts && !data?.total)) return null;
   const link = () => action.run(async () => {
-    if (!await confirmAction('Link all your contacts? Their names, saved links and cities are sent to Stan CONNECT, and each name is searched on Brave Search and Bluesky to find public socials.')) return;
-    const contacts = await readAllContacts();
-    if (!contacts) throw new Error('Allow contacts access in Settings to link your contacts.');
-    for (const batch of contactBatches(contacts)) await request('/me/contacts', 'POST', { contacts: batch });
+    if (!await confirmAction(linkContactsConsent)) return;
+    await linkAddressBook(request);
     refresh();
   });
   const unlink = () => action.run(async () => {
@@ -110,7 +124,9 @@ function ContactsPanel() {
   </Panel>;
 }
 
-function ProfileForm({ me, onboarding, onSaved }: { me: Me; onboarding: boolean; onSaved: (notice: string) => void }) {
+function ProfileForm({ me, onboarding, onSaved, onComplete }: {
+  me: Me; onboarding: boolean; onSaved: (notice: string) => void; onComplete?: (saved: Me) => void;
+}) {
   const { invitation, navigate, accountPath } = useRuntime();
   const action = useAction();
   const [notice, setNotice] = useState('');
@@ -159,7 +175,10 @@ function ProfileForm({ me, onboarding, onSaved }: { me: Me; onboarding: boolean;
     const saved = await action.mutate<Me>('/me/profile', 'PUT', body);
     if (saved) onSaved(onboarding && next === 'draft' ? 'Draft saved.' : 'Profile saved.');
     if (saved && onboarding && next === 'complete') {
-      if (saved.settings?.profileComplete) navigate(invitation() ?? accountPath(saved.destination));
+      if (saved.settings?.profileComplete) {
+        if (onComplete) onComplete(saved);
+        else navigate(invitation() ?? accountPath(saved.destination));
+      }
       else setNotice('Your draft is saved. Complete the profile fields and circle sharing to continue.');
     }
   }

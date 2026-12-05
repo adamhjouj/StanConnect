@@ -1,6 +1,10 @@
 import type { Me } from '../../web/lib/contracts/member';
+import { Platform } from 'react-native';
+import { Button } from '../ui/Kit';
+import { Block } from '../ui/Content';
 
-// ponytail: the More menu (Montage debug and Log out) is iOS-only; web and Android keep Sign out at the bottom of Profile.
-export function ProfileMenu(_: { me: Me }) {
-  return null;
+export function ProfileMenu({ onReset }: { me: Me; onReset: () => void }) {
+  return Platform.OS === 'web' ? null : <Block className="items-start">
+    <Button tone="ghost" onClick={onReset}>Reset onboarding</Button>
+  </Block>;
 }

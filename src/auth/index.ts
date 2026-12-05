@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import { ApiError } from '../api/errors';
 import { supabaseUrl as url } from '../endpoints';
 import { secureSessionStorage } from './storage';
+import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
 
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const authConfigured = Boolean(url && key);
@@ -76,6 +77,18 @@ export async function sendAccountEmailOtp(email: string): Promise<void> {
 export async function setStanleyChannel(channel: 'telegram' | 'whatsapp'): Promise<void> {
   const { error } = await auth().updateUser({ data: { stanleyChannel: channel } });
   if (error) throw authFailure(error, 'Stanley’s channel could not be saved. Try again.');
+}
+
+let onboardingWrites = Promise.resolve();
+
+export function saveOnboarding(userId: string, onboarding: OnboardingProgress, stanleyChannel?: 'telegram' | 'whatsapp') {
+  const write = onboardingWrites.then(async () => {
+    if ((await getSession())?.user.id !== userId) throw new ApiError(401, 'unauthenticated', 'Sign in again to save onboarding.');
+    const { error } = await auth().updateUser({ data: { onboarding, ...(stanleyChannel && { stanleyChannel }) } });
+    if (error) throw authFailure(error, 'Onboarding progress couldn’t be saved. Try again.');
+  });
+  onboardingWrites = write.catch(() => {});
+  return write;
 }
 
 export async function startDeviceSession(): Promise<string> {

@@ -1,11 +1,13 @@
 import { ArrowRight, KeyRound, Mail } from '../ui/icons';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import type { Me, Membership } from '../../web/lib/contracts/member';
 import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
 import { setStanleyChannel } from '../auth';
+import { nativeHome } from './onboardingProgress';
 
 function maskEmail(value: string) {
   const [name, domain] = value.split('@');
@@ -79,7 +81,9 @@ export function SignIn({ configured, compact = false }: { configured: boolean; c
         <EmailCodeForm onVerified={async () => {
           const me = await request<Me>('/me');
           refresh();
-          const next = returnPath() ?? invitation() ?? accountPath(me.destination);
+          const target = returnPath() ?? invitation();
+          const home = nativeHome(me);
+          const next = Platform.OS === 'web' ? target ?? accountPath(me.destination) : nativeSignInTarget(home, target);
           clearReturnPath();
           navigate(next, true);
         }} />}
@@ -87,6 +91,10 @@ export function SignIn({ configured, compact = false }: { configured: boolean; c
     <Copy className="auth-note"><Mail size={16} aria-hidden /> Use the address your invitation was sent to if you have one.</Copy>
     {!compact && <Link to="/">Back to Stan CONNECT</Link>}
   </Block>;
+}
+
+function nativeSignInTarget(home: string, target: string | null) {
+  return target && (home !== '/onboarding' || isInvitePath(target)) ? target : home;
 }
 
 export function InstagramReturn() {
@@ -101,7 +109,10 @@ export function InstagramReturn() {
     request<Me>('/me').then(me => {
       if (!active) return;
       refresh();
-      if (me.instagramHandle) {
+      if (Platform.OS !== 'web') {
+        clearReturnPath();
+        navigate(nativeSignInTarget(nativeHome(me), destination), true);
+      } else if (me.instagramHandle) {
         if (destination) rememberReturnPath(destination);
         navigate('/connect-stanley', true);
       } else {

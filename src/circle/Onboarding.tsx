@@ -1,0 +1,123 @@
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Me } from '../../web/lib/contracts/member';
+import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
+import { saveOnboarding } from '../auth';
+import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
+import { canPickContacts } from '../creator-map/pickContact';
+import { Block } from '../ui/Content';
+import { confirmAction } from '../ui/environment';
+import { Button, Feedback, Loading, PageHeading, Panel } from '../ui/Kit';
+import { AccountEmailForm } from './Admission';
+import { ProfilePage } from './Member';
+import { onboardingProgress } from './onboardingProgress';
+import { InspoPicker, PlacementPage } from './Placement';
+import { useAction, useRuntime } from './runtime';
+
+export function OnboardingPage({ me, ready }: { me: Me; ready: boolean }) {
+  const [started, setStarted] = useState(ready);
+  if (ready && !started) setStarted(true);
+  return started ? <OnboardingFlow me={me} /> : <Loading />;
+}
+
+function OnboardingFlow({ me }: { me: Me }) {
+  const { request, navigate, refresh, invitation, clearReturnPath } = useRuntime();
+  const action = useAction();
+  const [progress, setProgress] = useState(() => onboardingProgress(me));
+  const [draftError, setDraftError] = useState('');
+  const inspirations = useRef(progress.inspirations);
+  const admitted = me.membership?.status === 'admitted';
+  const member = admitted || me.curator;
+  const invite = invitation();
+  const { step } = progress;
+
+  async function advance(next: OnboardingProgress['step'], channel?: 'telegram' | 'whatsapp') {
+    const saved = { step: next, inspirations: inspirations.current };
+    await saveOnboarding(me.userId, saved, channel);
+    setProgress(saved);
+    setDraftError('');
+  }
+
+  function savePicks(handles: string[]) {
+    inspirations.current = handles;
+    void saveOnboarding(me.userId, { step, inspirations: handles })
+      .then(() => setDraftError(''), () => setDraftError('Your picks couldn’t be saved. Continuing will try again.'));
+  }
+
+  function finish(handles: string[], destination: string, follow = false) {
+    void action.run(async () => {
+      inspirations.current = handles;
+      if (follow) {
+        for (const handle of handles) await request('/feed/follow', 'PUT', { handle, following: true });
+      }
+      // Persist before navigating, so quitting between screens resumes in the app.
+      await saveOnboarding(me.userId, { step: 'complete', inspirations: handles });
+      clearReturnPath();
+      refresh();
+      navigate(destination, true);
+    });
+  }
+
+  useEffect(() => {
+    if (step === 'complete') navigate('/web', true);
+  }, [navigate, step]);
+
+  let content;
+  if (step === 'complete') content = <Loading />;
+  else if (step === 'inspirations' || step === 'placement') {
+    if ((me.destination === '/placement' && !invite) || (step === 'placement' && member)) {
+      content = <PlacementPage me={me} onboarding={{ initial: progress.inspirations, busy: action.busy,
+        onPicksChange: savePicks, onSubmit: handles => { inspirations.current = handles; return advance('placement'); },
+        onJoined: () => finish(inspirations.current, '/profile'),
+        onSkip: handles => finish(handles, '/apply'),
+      }} />;
+    } else {
+      const destination = invite ?? (member ? '/web' : me.destination === '/onboarding' ? '/apply' : me.destination);
+      content = <InspoPicker initial={progress.inspirations} busy={action.busy} error=""
+        onPicksChange={savePicks} onContinue={handles => finish(handles, destination, admitted)}
+        onSkip={handles => finish(handles, destination)} />;
+    }
+  } else {
+    const afterProfile = me.hasVerifiedEmail || member ? 'inspirations' : 'email';
+    const next = (target: OnboardingProgress['step'], channel?: 'telegram' | 'whatsapp') =>
+      void action.run(() => advance(target, channel));
+    const afterContacts = me.settings?.profileComplete || member ? afterProfile : 'profile';
+    content = <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled">
+      {step === 'stanley' && <>
+        <PageHeading eyebrow="Onboarding" title="Connect Stanley"
+          description="Choose where Stanley can message you." />
+        <Button disabled={action.busy} onClick={() => next('contacts', 'whatsapp')}>Continue with WhatsApp</Button>
+        <Button tone="secondary" disabled={action.busy} onClick={() => next('contacts', 'telegram')}>Continue with Telegram</Button>
+        <Button tone="ghost" disabled={action.busy} onClick={() => next('contacts')}>Skip for now</Button>
+      </>}
+      {step === 'contacts' && <>
+        <PageHeading eyebrow="Onboarding" title="Connect your contacts"
+          description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet." />
+        {canPickContacts && <Button disabled={action.busy} onClick={() => void action.run(async () => {
+          if (!await confirmAction(linkContactsConsent)) return;
+          await linkAddressBook(request);
+          await advance(afterContacts);
+        })}>Link contacts</Button>}
+        <Button tone="secondary" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
+      </>}
+      {step === 'profile' && (me.settings?.profileComplete ? <>
+        <PageHeading eyebrow="Onboarding" title="Your profile is ready" />
+        <Button disabled={action.busy} onClick={() => next(afterProfile)}>Continue</Button>
+      </> : <ProfilePage me={me} onboarding onComplete={saved => next(saved.hasVerifiedEmail ? 'inspirations' : 'email')} />)}
+      {step === 'email' && <>
+        <PageHeading eyebrow="Onboarding" title="Add a recovery email"
+          description="Verify your email to recover your account and let Stanley place you in a creator group." />
+        {!me.hasVerifiedEmail && <Panel><AccountEmailForm /></Panel>}
+        <Button tone={me.hasVerifiedEmail ? 'primary' : 'ghost'} disabled={action.busy}
+          onClick={() => next('inspirations')}>{me.hasVerifiedEmail ? 'Continue' : 'Skip for now'}</Button>
+      </>}
+    </ScrollView>;
+  }
+
+  return <SafeAreaView style={{ flex: 1, backgroundColor: '#f7f7f8' }}>
+    {content}
+    {(draftError || action.error) &&
+      <Block className="px-5"><Feedback error={action.error || draftError} /></Block>}
+  </SafeAreaView>;
+}

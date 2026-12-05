@@ -16,8 +16,7 @@ import { useAction, useRuntime } from './runtime';
 
 type Job = { id: string; prompt: string } & Pick<MeetPitch, 'video' | 'videoUrl'>;
 
-/** Profile's top-left More menu: a debug Montage sheet and Log out. */
-export function ProfileMenu({ me }: { me: Me }) {
+export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   const [montage, setMontage] = useState(false);
   const { action, signOut } = useSignOut();
   const logOut = async () => {
@@ -31,6 +30,7 @@ export function ProfileMenu({ me }: { me: Me }) {
     <Host matchContents>
       <Menu label="More" systemImage="ellipsis"
         modifiers={[menuStyle('button'), menuIndicator('hidden'), labelStyle('iconOnly'), buttonStyle('glass'), buttonBorderShape('circle'), controlSize('large')]}>
+        <MenuButton label="Reset onboarding" systemImage="arrow.counterclockwise" onPress={onReset} />
         <MenuButton label="Montage" systemImage="film.stack" onPress={() => setMontage(true)} />
         <MenuButton label="Log out" systemImage="rectangle.portrait.and.arrow.right" role="destructive" onPress={() => void logOut()} />
       </Menu>

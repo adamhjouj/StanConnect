@@ -3,6 +3,8 @@ import type { Me } from '../../web/lib/contracts/member';
 import { instagramReturnPath, type InstagramStatus } from '../auth/instagramFlow';
 import { ApplicationPage, ConnectStanley, InstagramReturn, Invitation, SignIn } from './Admission';
 import { PlacementPage } from './Placement';
+import { OnboardingPage } from './Onboarding';
+import { nativeHome } from './onboardingProgress';
 import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
 import { Landing, Shell } from '../ui/Shell';
@@ -209,12 +211,12 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   const showTabs = Boolean(tab && signedIn);
   // On a phone, Welcome is only for people who are signed out. Anyone signed in goes straight to their account.
   const holdWelcome = native && configured && path === '/' && !anon;
-  const homeTarget = holdWelcome && read.current && signedIn
-    ? invitation() ?? (me && !inCircle ? accountPath(me.destination) : '/web') : null;
+  const homeTarget = holdWelcome && read.current && me ? invitation() ?? nativeHome(me) : null;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :
-    ['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/web', '/inbox'].some(base => path === base || path.startsWith(base + '/')) && !inCircle;
+    (['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/inbox', ...(!native ? ['/web'] : [])]
+      .some(base => path === base || path.startsWith(base + '/'))) && !inCircle;
   // Sign-in, admission and profile completion can change the next screen on the server.
   // Keep the destination while the matching session revision loads.
   const awaitingSession = configured && ((!me && !read.error) || (!read.current && (blocked || anon || path === '/placement')));
@@ -250,6 +252,10 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     <Link to={accountPath(me.destination)}>Continue to your account</Link>
   </Empty> : <NotFound />;
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
+  else if (native && path === '/onboarding') {
+    fullScreen = true;
+    screen = <OnboardingPage me={me} ready={read.current} />;
+  }
   else if (path === '/onboarding' || path === '/profile') screen = <ProfilePage me={me} onboarding={path === '/onboarding'} />;
   else if (path === '/connect-stanley') screen = <ConnectStanley />;
   else if (path === '/placement') {

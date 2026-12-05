@@ -70,13 +70,15 @@ test('streamed JSON rejects malformed, non-JSON and oversized bodies', async () 
 
 test('Bun HTTP gateway checks origin and Supabase verified identity before a user-session RPC', async () => {
   const calls: string[] = [];
+  let onboarding: unknown;
   const backend = Bun.serve({ port: 0, hostname: '127.0.0.1', async fetch(request) {
     const path = new URL(request.url).pathname;
     const auth = request.headers.get('Authorization');
     calls.push(path);
     if (path === '/auth/v1/user') {
       if (auth !== 'Bearer one.two.three') return Response.json({ message: 'No active session', code: 'session_not_found' }, { status: 403 });
-      return Response.json({ id: member, email: 'creator@example.test', email_confirmed_at: '2026-12-05T10:00:00Z' });
+      return Response.json({ id: member, email: 'creator@example.test', email_confirmed_at: '2026-12-05T10:00:00Z',
+        user_metadata: { onboarding } });
     }
     expect(auth).toBe('Bearer one.two.three');
     expect(await request.json()).toEqual({ p_method: 'GET', p_path: ['me'], p_body: {} });
@@ -100,6 +102,12 @@ test('Bun HTTP gateway checks origin and Supabase verified identity before a use
     expect(authorized.headers.get('Cache-Control')).toBe('private, no-store');
     expect(await authorized.json()).toEqual({ data: { userId: member } });
     expect(calls).toEqual(['/auth/v1/user', '/auth/v1/user', '/rest/v1/rpc/sc_api']);
+    const readMe = () => handle(new Request(url('/api/me'), { headers: { Authorization: 'Bearer one.two.three' } }));
+    onboarding = { step: 'inspirations', inspirations: ['@YourInspo'], curator: true };
+    expect(await (await readMe()).json()).toEqual({ data: { userId: member,
+      onboarding: { step: 'inspirations', inspirations: ['yourinspo'] } } });
+    onboarding = { step: '/curator', inspirations: [] };
+    expect(await (await readMe()).json()).toEqual({ data: { userId: member } });
     const lookup = (token?: string) => handle(new Request(url('/api/me/contact-socials'), {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ name: 'Renée O’Connor' }),

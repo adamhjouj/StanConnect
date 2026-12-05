@@ -12,6 +12,7 @@ import { creatorMap, inspoSuggestions } from './creatorMap';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
+import { onboardingSchema } from '../web/lib/contracts/onboarding';
 import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyConnection } from './stanley/ask';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
@@ -140,7 +141,8 @@ async function userClient(request: Request, config: Config) {
   if (error || !user || (!user.is_anonymous && (!user.email_confirmed_at || !user.email))) {
     throw gatewayFailure({ code: 'unauthenticated' });
   }
-  return { db, actor: user.id, deviceSession: user.is_anonymous === true, stanleyChannel: user.user_metadata?.stanleyChannel as unknown };
+  return { db, actor: user.id, deviceSession: user.is_anonymous === true, stanleyChannel: user.user_metadata?.stanleyChannel as unknown,
+    onboarding: onboardingSchema.safeParse(user.user_metadata?.onboarding).data };
 }
 
 export async function boundedJson(request: Request): Promise<unknown> {
@@ -266,7 +268,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const route = gatewayRoute(request.method, url);
-      const { db, actor, deviceSession, stanleyChannel } = await userClient(request, config);
+      const { db, actor, deviceSession, stanleyChannel, onboarding } = await userClient(request, config);
       const requestKey = route.readOnly ? undefined : idempotencyKey(request.headers.get('Idempotency-Key'));
       const body = route.validate(request.method === 'GET' ? null : await boundedJson(request));
       const path = route.path;
@@ -414,6 +416,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const object = asObject(data);
+      if (object && onboarding && request.method === 'GET' && path.length === 1 && path[0] === 'me') {
+        data = { ...object, onboarding };
+      }
       if (isBrief) data = pairProjection(data);
       else if (object && request.method === 'GET' && ((path[0] === 'matches' && path.length === 2)
         || (path[0] === 'curator' && path[1] === 'matches' && path.length === 3))) {
