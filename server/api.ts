@@ -30,6 +30,7 @@ type Config = {
   openAiKey?: string;
   model?: string;
   contactSearchModel?: string;
+  braveKey?: string;
   instagram: ReturnType<typeof instagramConfig>;
   stanley?: StanleyConnection;
   stanleyChannels: StanleyChannels;
@@ -71,6 +72,7 @@ export function apiConfig(env: Environment): Config {
       .filter(Boolean).map((value) => origin(value, 'STANCONNECT_ALLOWED_ORIGINS'))]),
     secretKey: env.SUPABASE_SECRET_KEY, openAiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL,
     contactSearchModel: env.OPENAI_CONTACT_SEARCH_MODEL?.trim() || defaultContactSearchModel,
+    braveKey: env.BRAVE_SEARCH_API_KEY?.trim() || undefined,
     instagram,
     discovery: accountId && accessToken ? { accountId, accessToken, version } : undefined,
     stanley: env.STANLEY_API_KEY ? { apiKey: env.STANLEY_API_KEY, baseUrl: env.STANLEY_API_URL } : undefined,
@@ -212,7 +214,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         ...init, signal: AbortSignal.any([AbortSignal.timeout(8_000), ...(init?.signal ? [init.signal] : [])]),
       }), { preconnect: fetch.preconnect }) },
     }), instagramDependencies) : null;
-  const connections = admin ? createConnections({ admin, lookup: avatarLookup }) : null;
+  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey }) : null;
   const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
     discovery: config.discovery, montage: config.montage, google: config.google }) : null;
 

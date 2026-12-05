@@ -7,9 +7,8 @@ import type { InstagramAvatarLookup } from './instagramAvatar';
 
 /** Supabase returns at most 1000 rows a read, so that is also how many contacts one person can link. */
 const MAX_CONTACTS = 1000;
-/** A pause between contacts, so the free search keeps answering. */
+/** A pause between contacts, inside the search API's one request a second. */
 const PACE = 1_500;
-const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 // Where a contact lands when nothing says where they are.
 const cities: Place[] = ([
@@ -35,7 +34,7 @@ function nameWords(name: string) {
   return name.normalize('NFKD').toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter(word => word.length >= 3);
 }
 
-/** Public profiles named in a search results page whose username holds part of the contact's name, one a platform. */
+/** Public profiles named in search results whose username holds part of the contact's name, one a platform. */
 export function searchProfiles(html: string, name: string): SocialProfile[] {
   const words = nameWords(name);
   const links = html.match(/https:\/\/(?:www\.)?(?:instagram\.com|tiktok\.com|youtube\.com|x\.com|twitter\.com|linkedin\.com|threads\.(?:net|com))\/[^\s"'<>\\?&#]{1,80}/g) ?? [];
@@ -63,27 +62,29 @@ export function likelyPlace(name: string, html = ''): Place {
   return cities[hash % cities.length];
 }
 
-type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; fetch?: typeof fetch };
+type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; braveKey?: string; fetch?: typeof fetch };
 type Found = Pick<ContactEdge, 'handle' | 'profiles' | 'place' | 'avatar'>;
 
-export function createConnections({ admin, lookup, fetch: request = fetch }: Config) {
+export function createConnections({ admin, lookup, braveKey, fetch: request = fetch }: Config) {
   const edges = () => admin.from('connection_edges');
   // ponytail: in-memory, one API process. Pending rows stay in the table, so the next read after a restart resumes them.
   const working = new Set<string>();
   let searchBlockedUntil = 0;
 
-  /** Brave Search's public results page: free, with no key. It stops answering when asked too fast. */
+  /** Brave's Web Search API. Returns the results as text, or nothing with no key or once the plan's limit is reached. */
   async function search(name: string) {
-    if (Date.now() < searchBlockedUntil) return '';
-    const url = new URL('https://search.brave.com/search');
+    if (!braveKey || Date.now() < searchBlockedUntil) return '';
+    const url = new URL('https://api.search.brave.com/res/v1/web/search');
     url.searchParams.set('q', `"${name.replace(/"/g, ' ')}" instagram OR tiktok OR linkedin`);
-    const response = await request(url, { headers: { 'User-Agent': BROWSER, Accept: 'text/html' }, signal: AbortSignal.timeout(8_000) });
+    url.searchParams.set('count', '10');
+    const response = await request(url, { headers: { 'X-Subscription-Token': braveKey, Accept: 'application/json' }, signal: AbortSignal.timeout(8_000) });
     if (!response.ok) {
       await response.body?.cancel();
       searchBlockedUntil = Date.now() + 5 * 60_000;
       return '';
     }
-    return response.text();
+    const { web } = await response.json() as { web?: { results?: { url?: string; title?: string; description?: string }[] } };
+    return (web?.results ?? []).map(result => `${result.url} ${result.title} ${result.description}`).join('\n');
   }
 
   /** Bluesky's open directory: free, with no key. The first account whose display name holds every word of the name, and its photo. */

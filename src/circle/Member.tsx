@@ -88,7 +88,7 @@ function ContactsPanel() {
 
   if (error || (!canPickContacts && !data?.total)) return null;
   const link = () => action.run(async () => {
-    if (!await confirmAction('Link all your contacts? Their names, saved links and cities are sent to Stan CONNECT, and each name is searched on Brave Search to find public socials.')) return;
+    if (!await confirmAction('Link all your contacts? Their names, saved links and cities are sent to Stan CONNECT, and each name is searched on Brave Search and Bluesky to find public socials.')) return;
     const contacts = await readAllContacts();
     if (!contacts) throw new Error('Allow contacts access in Settings to link your contacts.');
     for (const batch of contactBatches(contacts)) await request('/me/contacts', 'POST', { contacts: batch });
