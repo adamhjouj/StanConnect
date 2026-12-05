@@ -4,6 +4,9 @@ import { creatorMap, inspoSuggestions, parseCreatorMatches } from '../../server/
 import { createInstagramAvatarLookup } from '../../server/instagramAvatar';
 import { creatorPlacement, placementChoice } from '../../server/placement';
 import { placementInput } from '../lib/contracts/placement';
+import { profileInputSchema } from '../lib/contracts/member';
+import { enrichProfile } from '../lib/contracts/stanley';
+import { parseProfileDraft } from '../../server/stanleyChat';
 
 test('placement accepts Instagram handles and profile links and normalizes duplicates', () => {
   expect(placementInput.parse({ inspirations: ['@Tech.Creator', 'https://www.instagram.com/tech.creator/', 'maker'] }))
@@ -195,4 +198,22 @@ test('the avatar lookup accepts canonical profile pages and rejects inconsistent
   const lookup = createInstagramAvatarLookup(undefined, request);
   expect(await lookup('maker')).toBe(avatar);
   expect(await lookup('conflict')).toBeNull();
+});
+
+test('Stanley profile drafts fill only empty profile fields', () => {
+  const draft = parseProfileDraft('```json\n' + JSON.stringify({
+    displayName: 'Parth', bio: 'I make tech explainers.', stage: 'rocket', nicheTags: ['Tech', 'tech', 'x'.repeat(41), 7],
+    formatTags: ['Short video'], strengthTags: 'editing',
+  }) + '\n```');
+  expect(draft).toEqual({ displayName: 'Parth', bio: 'I make tech explainers.', stage: null, nicheTags: ['tech'],
+    formatTags: ['short video'], strengthTags: [], needTags: [] });
+  expect(parseProfileDraft('not json')).toBeNull();
+  const me = { userId: crypto.randomUUID(), profile: { version: 3, displayName: 'Parth J', bio: '', city: '', timezone: 'America/Toronto',
+    links: [], nicheTags: [], formatTags: ['reels'], stage: null, strengthTags: [], needTags: [], cardShare: true }, settings: null } as never;
+  const result = enrichProfile(me, draft!, 'Montreal');
+  expect(result?.filled).toEqual(['bio', 'city', 'niches']);
+  expect(result?.input).toMatchObject({ expectedVersion: 3, displayName: 'Parth J', bio: 'I make tech explainers.', city: 'Montreal',
+    nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: false });
+  expect(profileInputSchema.safeParse(result?.input).success).toBe(true);
+  expect(enrichProfile(me, { ...draft!, bio: null, nicheTags: [] }, null)).toBeNull();
 });

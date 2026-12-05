@@ -6,6 +6,7 @@ import { followInput } from './feed';
 import { placementInput } from './placement';
 import { askCreatorsInput, askPlaceInput, creatorMapInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
+import { stanleyInput } from './stanley';
 import { meetCalendarInput, meetPlaceInput, meetSettingsInput, meetTimesInput, meetWantInput } from './meet';
 
 type Route = { method: string; path: string; input?: z.ZodType | null; readOnly?: boolean };
@@ -35,6 +36,7 @@ const routes: Route[] = [
   { method: 'POST', path: 'me/placement', input: placementInput },
   { method: 'POST', path: 'me/creator-map', input: creatorMapInput },
   { method: 'POST', path: 'me/inspo-suggestions', input: inspoSuggestionsInput },
+  { method: 'POST', path: 'me/stanley', input: stanleyInput },
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
   { method: 'POST', path: 'me/ask/place', input: askPlaceInput, readOnly: true },
   { method: 'POST', path: 'me/ask/creators', input: askCreatorsInput, readOnly: true },
