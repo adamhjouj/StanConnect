@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimens
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRuntime } from '../circle/runtime';
 import { Welcome } from '../native/Welcome';
-import { BrandLockup } from './BrandLockup';
+import { BrandLockup, TitleBar } from './BrandLockup';
 import { ChevronLeft, X } from './icons';
 import { buttonFeedback } from './nativeMotion';
 import type { ShellProps } from './Shell';
@@ -38,6 +38,8 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
   return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
+    {/* Every tab opens under the CONNECT title. Feed and Network are full screen and draw it between their own buttons. */}
+    {tab && !showHeader && <TitleBar />}
     {(!tab || showHeader) && <View className="border-b border-border bg-background">
       <View className="min-h-14 flex-row items-center gap-1 px-3">
         {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
