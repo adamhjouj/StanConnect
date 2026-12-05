@@ -16,6 +16,8 @@ const PILL_PAD = 4;
 // Clusters cover a region from afar and about a metro area up close.
 const FAR_DEGREES = 4;
 const NEAR_DEGREES = 0.6;
+// Radians a second, about three and a half minutes a turn, so people stay put long enough to tap.
+const SPIN_RATE = 0.03;
 
 function extraWidth(count: number) {
   return count > PILL_SHOWN ? 12 + 8 * String(count - PILL_SHOWN).length : 0;
@@ -52,13 +54,15 @@ type GlobeProps = {
   /** The [longitude, latitude] to zoom in on, or null to spin. */
   view: LngLat | null;
   searching: boolean;
+  /** False while the tab is out of view, to stop drawing. */
+  active: boolean;
   selected?: string;
   onSelect: (person: WebPerson) => void;
   onFocus: (place: LngLat) => void;
 };
 
 /** The landing page globe with everyone in your network floating over where they are. */
-export function NetworkGlobe({ people, view, searching, selected, onSelect, onFocus }: GlobeProps) {
+export function NetworkGlobe({ people, view, searching, active, selected, onSelect, onFocus }: GlobeProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [scene, setScene] = useState<GlobeScene>();
   const clusters = useMemo(() => clusterPeople(people, view ? NEAR_DEGREES : FAR_DEGREES), [people, view]);
@@ -70,6 +74,8 @@ export function NetworkGlobe({ people, view, searching, selected, onSelect, onFo
   useEffect(() => { scene?.setEndpoints(places); }, [scene, places]);
   useEffect(() => { scene?.focus(view); }, [scene, view]);
   useEffect(() => { scene?.search(searching); }, [scene, searching]);
+  // Hold still while someone's details are open. Their sheet covers the globe, so no drag can let go of it meanwhile.
+  useEffect(() => { scene?.hold(!!selected); }, [scene, selected]);
 
   function frame(globe: GlobeScene) {
     const next: Record<string, number[]> = {};
@@ -84,7 +90,7 @@ export function NetworkGlobe({ people, view, searching, selected, onSelect, onFo
     setSize(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height });
   }}>
     {size.width > 0 && size.height > 0 && <ConnectionGlobe size={size.width} height={size.height} animate
-      onScene={setScene} onFrame={frame} />}
+      paused={!active} spinRate={SPIN_RATE} onScene={setScene} onFrame={frame} />}
     {markers.map(marker => <MarkerView key={marker.key} marker={marker} positions={positions}
       selected={marker.people.length === 1 && marker.people[0].id === selected}
       onPress={() => marker.people.length === 1 ? onSelect(marker.people[0]) : onFocus(marker.cluster.place)} />)}

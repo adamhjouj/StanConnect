@@ -158,18 +158,23 @@ export function AccountEmailForm() {
   return <EmailCodeForm addEmail onVerified={refresh} />;
 }
 
-export function SignOut({ onDone }: { onDone?: () => void }) {
+export function useSignOut(onDone?: () => void) {
   const { auth, refresh, navigate, rememberInvite, clearReturnPath } = useRuntime();
   const action = useAction();
+  return { action, signOut: () => action.run(async () => {
+    await unwrap(auth('sign-out'));
+    clearReturnPath();
+    rememberInvite(null);
+    refresh();
+    if (onDone) onDone();
+    else navigate('/sign-in', true);
+  }) };
+}
+
+export function SignOut({ onDone }: { onDone?: () => void }) {
+  const { action, signOut } = useSignOut(onDone);
   return <Block>
-    <Button tone="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
-      await unwrap(auth('sign-out'));
-      clearReturnPath();
-      rememberInvite(null);
-      refresh();
-      if (onDone) onDone();
-      else navigate('/sign-in', true);
-    })}>Sign out</Button>
+    <Button tone="secondary" disabled={action.busy} onClick={() => void signOut()}>Sign out</Button>
     <Feedback {...action} />
   </Block>;
 }

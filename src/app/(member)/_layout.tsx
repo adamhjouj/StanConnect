@@ -9,9 +9,14 @@ export default function MemberLayout() {
   const meetBadge = useMeetTab(inCircle && read.data?.membership?.status === 'admitted');
   useStanleyAgent(read.data);
   if (!inCircle) return <Slot />;
+  // Like Strava, the map comes first and is where members land.
   return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}>
+    <NativeTabs.Trigger name="web">
+      <NativeTabs.Trigger.Label>Network</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger.Icon sf={{ default: 'globe.americas', selected: 'globe.americas.fill' }} md="public" />
+    </NativeTabs.Trigger>
     <NativeTabs.Trigger name="feed">
-      <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="inspo">

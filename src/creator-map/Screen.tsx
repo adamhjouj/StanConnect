@@ -1,9 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
-import { ArrowRight, ArrowUpRight, Focus, Sparkles, UserRoundPlus, X } from '../ui/icons';
+import { ArrowRight, ArrowUpRight, Focus, MapPin, Sparkles, UserRoundPlus, X } from '../ui/icons';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
@@ -60,7 +62,7 @@ export function CreatorMapScreen({
 
   return <View style={styles.screen}>
     {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
-    <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} selected={selection?.id}
+    <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
       onSelect={onSelect} onFocus={setView} />
     <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
       <AskConnect state={ask} onAsk={onAsk} onDismiss={onDismissAsk} />
@@ -108,48 +110,80 @@ export function CreatorMapScreen({
           </IconButton>
         </View>}
       </View>
-      {selection && <View style={styles.detail}>
-        <View style={styles.identity}>
-          <MapAvatar person={selection} size={44} />
-          <View style={styles.identityText}>
-            <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>
-              {selection.kind === 'you' ? selection.profile.name || 'You' : personLabel(selection)}
-            </Text>
-            <Text style={[styles.category, { color: webColors[selection.kind] }]}>
-              {selection.kind === 'creator' || selection.kind === 'found'
-                ? `@${selection.profile.handle} · ${selection.kind === 'found' ? 'Found by Connect' : 'Inspired contact'}`
-                : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
-            </Text>
-          </View>
-          <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#625d72" /></IconButton>
-        </View>
-        {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
-          <Text style={styles.detailBody}>{selection.profile.reason}</Text>
-          {selection.profile.topics.length > 0 && <View style={styles.topics}>{selection.profile.topics.map((topic, index) =>
-            <Text key={index} style={styles.topic}>{topic}</Text>)}</View>}
-        </ScrollView>}
-        {(selection.kind === 'creator' || selection.kind === 'found') && <Pressable accessibilityRole="link" style={linkStyle}
-          onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
-          <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
-        </Pressable>}
-        {selection.kind === 'you' && result?.lane && <ScrollView style={styles.detailScroll}>
-          <Text style={styles.detailBody}>{result.lane}</Text>
-        </ScrollView>}
-        {selection.kind === 'contact' && <>
-          <ContactProfiles profiles={selection.contact.profiles ?? []} search={contactSearch} onSearch={onSearch}
-            onToggle={onToggleSocial} disabled={adding} />
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: adding || contactSearch?.status === 'loading' }}
-            disabled={adding || contactSearch?.status === 'loading'} onPress={onRemove} style={linkStyle}>
-            <Text style={styles.link}>Unlink contact</Text>
-          </Pressable>
-        </>}
-      </View>}
       {onContinue && <Pressable accessibilityRole="button" onPress={onContinue}
         style={({ pressed }) => [styles.continue, pressed && styles.mutedPress]}>
         <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#ffffff" />
       </Pressable>}
     </View>
+    {selection && <Sheet onClose={() => onSelect()} header={<View style={styles.identity}>
+      <MapAvatar person={selection} size={56} />
+      <View style={styles.identityText}>
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>
+          {selection.kind === 'you' ? selection.profile.name || 'You' : personLabel(selection)}
+        </Text>
+        <Text style={[styles.category, { color: webColors[selection.kind] }]}>
+          {selection.kind === 'creator' || selection.kind === 'found'
+            ? `@${selection.profile.handle} · ${selection.kind === 'found' ? 'Found by Connect' : 'Inspired contact'}`
+            : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
+        </Text>
+      </View>
+      <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#625d72" /></IconButton>
+    </View>}>
+      {(selection.kind === 'creator' || selection.kind === 'found') && !!selection.profile.place && <View style={styles.place}>
+        <MapPin size={15} color="#625d72" aria-hidden /><Text style={styles.noticeBody}>{selection.profile.place.name}</Text>
+      </View>}
+      {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
+        <Text style={styles.detailBody}>{selection.profile.reason}</Text>
+        {selection.profile.topics.length > 0 && <View style={styles.topics}>{selection.profile.topics.map((topic, index) =>
+          <Text key={index} style={styles.topic}>{topic}</Text>)}</View>}
+      </ScrollView>}
+      {(selection.kind === 'creator' || selection.kind === 'found') && <Pressable accessibilityRole="link" style={linkStyle}
+        onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
+        <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
+      </Pressable>}
+      {selection.kind === 'you' && result?.lane && <ScrollView style={styles.detailScroll}>
+        <Text style={styles.detailBody}>{result.lane}</Text>
+      </ScrollView>}
+      {selection.kind === 'contact' && <>
+        <ContactProfiles profiles={selection.contact.profiles ?? []} search={contactSearch} onSearch={onSearch}
+          onToggle={onToggleSocial} disabled={adding} />
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: adding || contactSearch?.status === 'loading' }}
+          disabled={adding || contactSearch?.status === 'loading'} onPress={onRemove} style={linkStyle}>
+          <Text style={styles.link}>Unlink contact</Text>
+        </Pressable>
+      </>}
+    </Sheet>}
   </View>;
+}
+
+/** Slides up over the map. Swipe it down, tap the map or close it to dismiss. */
+function Sheet({ onClose, header, children }: { onClose: () => void; header: ReactNode; children: ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const [drag] = useState(() => new Animated.Value(0));
+  // Only the grabber and header drag, so the sheet's own lists still scroll.
+  const [pan] = useState(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx),
+    onPanResponderMove: (_, { dy }) => drag.setValue(Math.max(dy, 0)),
+    onPanResponderRelease: (_, { dy, vy }) => {
+      if (dy > 80 || vy > 1) onClose();
+      else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
+    },
+  }));
+  return <Modal transparent visible statusBarTranslucent navigationBarTranslucent
+    animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={onClose}>
+    <View style={styles.sheetFrame}>
+      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+      <Animated.View accessibilityViewIsModal style={[styles.sheet, { transform: [{ translateY: drag }] }]}>
+        <SafeAreaView edges={['bottom']} style={styles.sheetBody}>
+          <View {...pan.panHandlers} style={styles.handle}>
+            <View style={styles.grabber} />
+            {header}
+          </View>
+          {children}
+        </SafeAreaView>
+      </Animated.View>
+    </View>
+  </Modal>;
 }
 
 function ContactProfiles({ profiles, search, onSearch, onToggle, disabled }: {
@@ -238,14 +272,19 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,
     minHeight: 44, borderWidth: 1, borderColor: '#e6e6e9', borderRadius: 14, backgroundColor: '#ffffff' },
   noticeBody: { flexShrink: 1, color: '#3f3d4a', fontSize: 12, lineHeight: 17 },
-  detail: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 12, borderWidth: 1, borderColor: '#e6e6e9',
-    borderRadius: 18, backgroundColor: '#ffffff', gap: 7 },
+  sheetFrame: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '80%', alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    backgroundColor: '#ffffff', boxShadow: '0 -6px 24px rgba(25, 22, 53, 0.14)' },
+  sheetBody: { flexShrink: 1, paddingHorizontal: 18, paddingBottom: 12, gap: 10 },
+  handle: { gap: 10, paddingTop: 8 },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: '#d9d8de' },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   identityText: { flex: 1, gap: 3 },
   name: { color: '#191635', fontWeight: '700', fontSize: 18 },
   category: { fontSize: 12, fontWeight: '600' },
-  detailScroll: { maxHeight: 128 },
-  profileScroll: { maxHeight: 166 },
+  detailScroll: { flexGrow: 0, flexShrink: 1 },
+  profileScroll: { flexGrow: 0, flexShrink: 1 },
   socialRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   socialLink: { flex: 1, minWidth: 0 },
   profileLabel: { flexShrink: 1 },

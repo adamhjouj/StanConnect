@@ -118,7 +118,7 @@ export default function StanConnect({
     }
   }, [instagram, navigate, rememberInvite]);
 
-  const accountPath = useCallback((destination: string) => native && destination === '/circle' ? '/feed' : destination, [native]);
+  const accountPath = useCallback((destination: string) => native && destination === '/circle' ? '/web' : destination, [native]);
   const rememberReturnPath = useCallback((path: string) => {
     const target = safePath(path);
     afterSignIn.current = target;
@@ -202,7 +202,7 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
   // On a phone, Welcome is only for people who are signed out. Anyone signed in goes straight to their account.
   const holdWelcome = native && configured && path === '/' && !anon;
-  const homeTarget = holdWelcome && read.current && me ? invitation() ?? (inCircle ? '/feed' : accountPath(me.destination)) : null;
+  const homeTarget = holdWelcome && read.current && me ? invitation() ?? (inCircle ? '/web' : accountPath(me.destination)) : null;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :

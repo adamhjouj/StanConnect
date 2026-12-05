@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
+import { ProfileMenu } from './ProfileMenu';
 import { StanleyCard } from './StanleyChat';
 import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
@@ -34,6 +35,7 @@ function SummaryText({ value }: { value: Summary }) {
 export function ProfilePage({ me, onboarding = false }: { me: Me; onboarding?: boolean }) {
   const [savedNotice, setSavedNotice] = useState('');
   return <Block className="narrow">
+    {!onboarding && <ProfileMenu me={me} />}
     <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />

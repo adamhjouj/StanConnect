@@ -8,7 +8,7 @@ import { Globe } from '../ui/icons';
 
 const poster = require('../globe/globe-poster.webp');
 
-function createGlobe(gl: ExpoWebGLRenderingContext) {
+function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number) {
   // Three needs a canvas for sizing and context events. GLView owns the native surface.
   const canvas = {
     width: gl.drawingBufferWidth,
@@ -24,7 +24,7 @@ function createGlobe(gl: ExpoWebGLRenderingContext) {
   const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true });
   renderer.setClearColor(0, 0);
   renderer.setSize(gl.drawingBufferWidth, gl.drawingBufferHeight, false);
-  const globe = createGlobeScene();
+  const globe = createGlobeScene(spinRate);
   globe.resize(gl.drawingBufferWidth, gl.drawingBufferHeight);
   let presented = false;
 
@@ -60,34 +60,37 @@ type GlobeProps = {
   height?: number;
   /** Keeps drawing under reduced motion, for flights the person starts. */
   animate?: boolean;
+  /** Stops drawing, for a tab that is out of view. */
+  paused?: boolean;
+  /** Radians a second; the scene's default when unset. */
+  spinRate?: number;
   onScene?: (scene: GlobeScene) => void;
   onFrame?: (scene: GlobeScene) => void;
 };
 
-export function ConnectionGlobe({ count, size, height = size, animate = false, onScene, onFrame }: GlobeProps) {
+export function ConnectionGlobe({ count, size, height = size, animate = false, paused = false, spinRate, onScene, onFrame }: GlobeProps) {
   const [globe, setGlobe] = useState<ReturnType<typeof createGlobe>>();
   const [failed, setFailed] = useState(false);
   const [rendered, setRendered] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [active, setActive] = useState(AppState.currentState !== 'background');
   const [dragging, setDragging] = useState(false);
-  // Horizontal swipes turn the globe; vertical ones still scroll the page.
+  // Swipes in any direction tumble the globe.
   const pan = usePanGesture({
     runOnJS: true,
-    activeOffsetX: [-8, 8],
-    failOffsetY: [-12, 12],
+    minDistance: 8,
     onActivate: () => { globe?.scene.hold(true); setDragging(true); },
-    onUpdate: ({ changeX }) => globe?.scene.drag(changeX / Math.min(size, height)),
+    onUpdate: ({ changeX, changeY }) => globe?.scene.drag(changeX / Math.min(size, height), changeY / Math.min(size, height)),
     onFinalize: () => { globe?.scene.hold(false); setDragging(false); },
   });
   // A drag redraws even when reduced motion has stopped the spin.
-  const moving = active && (dragging || animate || !reduceMotion);
+  const moving = active && !paused && (dragging || animate || !reduceMotion);
   const framed = useEffectEvent((scene: GlobeScene) => onFrame?.(scene));
 
   function onContextCreate(context: ExpoWebGLRenderingContext) {
     setRendered(false);
     try {
-      const created = createGlobe(context);
+      const created = createGlobe(context, spinRate);
       setGlobe(created);
       onScene?.(created.scene);
     }

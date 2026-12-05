@@ -13,7 +13,7 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
   let inViewport = true;
   let pixelRatioLimit = 1.75;
   let slowFrames = 0;
-  let dragX: number | undefined;
+  let drag: { x: number; y: number } | undefined;
 
   function stop() {
     window.cancelAnimationFrame(frame);
@@ -54,13 +54,14 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
 
   function onPointerDown(event: PointerEvent) {
     canvas.setPointerCapture(event.pointerId);
-    dragX = event.clientX;
+    drag = { x: event.clientX, y: event.clientY };
     globe.hold(true);
   }
   function onPointerMove(event: PointerEvent) {
-    if (dragX === undefined) return;
-    globe.drag((event.clientX - dragX) / Math.min(canvas.clientWidth, canvas.clientHeight));
-    dragX = event.clientX;
+    if (!drag) return;
+    const side = Math.min(canvas.clientWidth, canvas.clientHeight);
+    globe.drag((event.clientX - drag.x) / side, (event.clientY - drag.y) / side);
+    drag = { x: event.clientX, y: event.clientY };
     // Reduced motion stops the loop, so draw the drag frame by frame.
     if (motion.matches) {
       stop();
@@ -68,7 +69,7 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
     }
   }
   function onPointerRelease() {
-    dragX = undefined;
+    drag = undefined;
     globe.hold(false);
   }
 

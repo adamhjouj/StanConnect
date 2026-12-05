@@ -31,3 +31,27 @@ test('focusing flies a place to the middle of the view and spinning resumes from
   expect(globe.project(...TORONTO).x).toBeCloseTo(0.5, 1);
   globe.dispose();
 });
+
+test('drags tumble the globe all the way round any way and a flight sets it upright', () => {
+  const globe = createGlobeScene(0);
+  globe.resize(400, 400);
+  const fly = () => { globe.focus(TORONTO); for (let frame = 0; frame < 60; frame++) globe.advance(1 / 30); };
+  fly();
+  globe.drag(0.05, 0);
+  expect(globe.project(...TORONTO).x).toBeGreaterThan(0.5);
+  globe.drag(-0.05, 0.05);
+  expect(globe.project(...TORONTO).y).toBeGreaterThan(0.5);
+  // Focused at 4x zoom, a drag of 4π/3 of the view is half a turn: over the pole to the far side, then back round.
+  globe.drag(0, -0.05);
+  globe.drag(0, 4 * Math.PI / 3);
+  expect(globe.project(...TORONTO).facing).toBeLessThan(-0.99);
+  globe.drag(0, 4 * Math.PI / 3);
+  expect(globe.project(...TORONTO).facing).toBeGreaterThan(0.99);
+
+  globe.drag(0.3, 0.2);
+  fly();
+  const centered = globe.project(...TORONTO);
+  expect(centered.x).toBeCloseTo(0.5, 2);
+  expect(centered.y).toBeCloseTo(0.5, 2);
+  globe.dispose();
+});
