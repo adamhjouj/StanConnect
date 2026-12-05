@@ -4,7 +4,7 @@ import { AppState, Platform } from 'react-native';
 import { ApiError } from '../api/errors';
 import { supabaseUrl as url } from '../endpoints';
 import { secureSessionStorage } from './storage';
-import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
+import { onboardingSchema, type OnboardingProgress } from '../../web/lib/contracts/onboarding';
 
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const authConfigured = Boolean(url && key);
@@ -80,6 +80,14 @@ export async function setStanleyChannel(channel: 'telegram' | 'whatsapp'): Promi
 }
 
 let onboardingWrites = Promise.resolve();
+
+export async function readOnboarding(userId: string) {
+  await onboardingWrites;
+  const { data, error } = await auth().getUser();
+  if (error) throw authFailure(error, 'Onboarding progress couldn’t be loaded. Try again.');
+  if (data.user?.id !== userId) throw new ApiError(401, 'unauthenticated', 'Sign in again to resume onboarding.');
+  return onboardingSchema.safeParse(data.user.user_metadata.onboarding).data;
+}
 
 export function saveOnboarding(userId: string, onboarding: OnboardingProgress, stanleyChannel?: 'telegram' | 'whatsapp') {
   const write = onboardingWrites.then(async () => {

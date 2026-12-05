@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { CreatorMatch, InspoSuggestions } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
@@ -191,9 +191,10 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
   const remove = (handle: string) => changePicks(picks.filter(pick => pick.handle !== handle));
   const avatarFor = (handle: string) => suggestions.find(item => item.handle === handle)?.avatar;
   function submitQuery() {
-    if (!typed.length) return;
+    if (!typed.length || busy) return;
     add(typed.map(handle => ({ handle, avatar: avatarFor(handle) })));
     setQuery('');
+    if (onPicksChange) Keyboard.dismiss();
   }
 
   return <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

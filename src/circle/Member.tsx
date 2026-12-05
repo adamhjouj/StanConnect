@@ -45,8 +45,9 @@ export function ProfilePage({ me, onboarding = false, onComplete }: {
   const [savedNotice, setSavedNotice] = useState('');
   const { navigate, refresh } = useRuntime();
   const reset = useAction();
-  const canJoin = Platform.OS !== 'web' && !onboarding && me.membership?.status !== 'admitted' && !me.curator;
-  const joining = onboardingProgress(me).step === 'complete' && me.destination !== '/onboarding';
+  const accountActions = Platform.OS !== 'web' && !onboarding;
+  const resume = accountActions && onboardingProgress(me).step !== 'complete';
+  const canJoin = accountActions && me.membership?.status !== 'admitted' && !me.curator;
   return <Block className="narrow">
     {!onboarding && <ProfileMenu me={me} onReset={() => void reset.run(async () => {
       if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
@@ -65,7 +66,8 @@ export function ProfilePage({ me, onboarding = false, onComplete }: {
     {!onComplete && (Platform.OS !== 'web' || me.membership?.status === 'admitted' || me.curator
       ? <Link to="/web">Open your web</Link>
       : me.instagramHandle && <Link to="/creator-map">Open your web</Link>)}
-    {canJoin && <Link to={joining ? me.destination : '/onboarding'}>{joining ? 'Join the circle' : 'Continue onboarding'}</Link>}
+    {resume ? <Link to="/onboarding">Resume onboarding</Link>
+      : canJoin && <Link to={me.destination}>Join the circle</Link>}
     {onboarding && <Panel className="info-panel" description={<><ShieldCheck size={17} aria-hidden /> Your sharing choices</>}>
       <Copy>Circle members can see the card you share. Pair-only excerpts stay with your match. Curators can review material for moderation and audited troubleshooting.</Copy>
       <Copy>Pilot retention is 30 days for raw messages and evidence snapshots and 90 days for minimal match and safety records.</Copy>

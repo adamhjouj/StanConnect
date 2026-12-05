@@ -255,7 +255,7 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
   else if (native && path === '/onboarding') {
     fullScreen = true;
-    screen = <OnboardingPage me={me} ready={read.current} />;
+    screen = <OnboardingPage me={me} />;
   }
   else if (path === '/onboarding' || path === '/profile') screen = <ProfilePage me={me} onboarding={path === '/onboarding'} />;
   else if (path === '/connect-stanley') screen = <ConnectStanley />;

@@ -3,28 +3,38 @@ import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Me } from '../../web/lib/contracts/member';
 import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
-import { saveOnboarding } from '../auth';
+import { readOnboarding, saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
 import { confirmAction } from '../ui/environment';
-import { Button, Feedback, Loading, PageHeading, Panel } from '../ui/Kit';
+import { Button, Feedback, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { AccountEmailForm } from './Admission';
 import { ProfilePage } from './Member';
 import { onboardingProgress } from './onboardingProgress';
 import { InspoPicker, PlacementPage } from './Placement';
 import { useAction, useRuntime } from './runtime';
 
-export function OnboardingPage({ me, ready }: { me: Me; ready: boolean }) {
-  const [started, setStarted] = useState(ready);
-  if (ready && !started) setStarted(true);
-  return started ? <OnboardingFlow me={me} /> : <Loading />;
+export function OnboardingPage({ me }: { me: Me }) {
+  const [read, setRead] = useState<{ progress?: OnboardingProgress; error?: unknown; loaded?: boolean }>({});
+  const [attempt, setAttempt] = useState(0);
+  const { userId } = me;
+  useEffect(() => {
+    let active = true;
+    void readOnboarding(userId).then(progress => {
+      if (active) setRead({ loaded: true, progress });
+    }, error => { if (active) setRead({ error }); });
+    return () => { active = false; };
+  }, [attempt, userId]);
+
+  if (read.error) return <ReadError error={read.error} retry={() => { setRead({}); setAttempt(value => value + 1); }} />;
+  return read.loaded ? <OnboardingFlow me={me} initial={onboardingProgress({ ...me, onboarding: read.progress })} /> : <Loading />;
 }
 
-function OnboardingFlow({ me }: { me: Me }) {
+function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }) {
   const { request, navigate, refresh, invitation, clearReturnPath } = useRuntime();
   const action = useAction();
-  const [progress, setProgress] = useState(() => onboardingProgress(me));
+  const [progress, setProgress] = useState(initial);
   const [draftError, setDraftError] = useState('');
   const inspirations = useRef(progress.inspirations);
   const admitted = me.membership?.status === 'admitted';
