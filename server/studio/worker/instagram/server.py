@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Download one public Instagram reel inside the Cloudflare container."""
 
+import html
 import json
 import os
 import re
@@ -11,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import yt_dlp
+from curl_cffi import requests as cffi
 from yt_dlp.networking.impersonate import ImpersonateTarget
 
 MAX_BYTES = 80 * 1024 * 1024
@@ -77,10 +79,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("content-type", "video/mp4")
             self.send_header("content-length", str(size))
-            if facts.get("date"):
-                self.send_header("x-reel-date", facts["date"])
-            if facts.get("title"):
-                self.send_header("x-reel-title", quote(facts["title"], safe=""))
+            if facts:
+                self.send_header("x-reel-facts", quote(json.dumps(facts, ensure_ascii=False), safe=""))
             self.end_headers()
             with path.open("rb") as handle:
                 while True:
@@ -100,18 +100,56 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def clean_text(value, limit: int) -> str:
+    text = re.sub(r"\S+@\S+\.\S+|https?://\S+", " ", str(value or ""))
+    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f]", " ", text)).strip()[:limit]
+
+
+def count(value):
+    return value if isinstance(value, int) and value >= 0 else None
+
+
 def reel_facts(info) -> dict:
     if not isinstance(info, dict):
         return {}
     raw_date = str(info.get("upload_date") or "")
-    posted = f"{raw_date[0:4]}-{raw_date[4:6]}-{raw_date[6:8]}" if re.fullmatch(r"\d{8}", raw_date) else ""
-    title = re.sub(r"[\x00-\x1f]", " ", str(info.get("title") or ""))
-    title = re.sub(r"\s+", " ", title).strip()[:80]
+    facts = {
+        "date": f"{raw_date[0:4]}-{raw_date[4:6]}-{raw_date[6:8]}" if re.fullmatch(r"\d{8}", raw_date) else None,
+        # yt-dlp titles Instagram media "Video by <handle>"; the caption is the real title.
+        "caption": clean_text(info.get("description"), 220) or None,
+        "creator": clean_text(info.get("uploader"), 80) or None,
+        "likes": count(info.get("like_count")),
+        "comments": count(info.get("comment_count")),
+        "views": count(info.get("view_count")),
+    }
+    handle = str(info.get("channel") or "")
+    if re.fullmatch(r"[A-Za-z0-9._]{1,30}", handle):
+        facts["handle"] = handle
+        facts.update(profile_facts(handle))
+    return {key: value for key, value in facts.items() if value not in (None, "")}
+
+
+PROFILE_COUNTS = re.compile(r"^([\d.,]+[KMB]?) Followers, ([\d.,]+[KMB]?) Following, ([\d.,]+[KMB]?) Posts")
+
+
+def profile_facts(handle: str) -> dict:
+    """Public counts and bio from the profile page meta tags. Best effort: a miss only drops stats."""
+    try:
+        page = cffi.get(f"https://www.instagram.com/{handle}/", impersonate="chrome146", timeout=15)
+        if page.status_code != 200:
+            return {}
+        text = page.text
+    except Exception:
+        return {}
     facts = {}
-    if posted:
-        facts["date"] = posted
-    if title and "http://" not in title.lower() and "https://" not in title.lower():
-        facts["title"] = title
+    og = re.search(r'<meta property="og:description" content="([^"]*)"', text)
+    counts = PROFILE_COUNTS.match(html.unescape(og.group(1))) if og else None
+    if counts:
+        facts["followers"], _, facts["posts"] = counts.groups()
+    meta = re.search(r'<meta content="([^"]*)" name="description"', text)
+    bio = re.search(r'on Instagram: "(.*)"', html.unescape(meta.group(1)), re.S) if meta else None
+    if bio:
+        facts["bio"] = clean_text(bio.group(1), 160)
     return facts
 
 

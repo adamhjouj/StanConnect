@@ -5,15 +5,26 @@ const singlePutLimit = 16_777_216;
 const maxPartBytes = 32 * 1024 * 1024;
 export const studioOrigin = 'https://studio.getstanley.ai';
 
-export type ClipMeta = {
+export type ClipFacts = {
+  postedOn?: string;
+  caption?: string;
+  creator?: string;
+  handle?: string;
+  likes?: number;
+  comments?: number;
+  views?: number;
+  followers?: string;
+  posts?: string;
+  bio?: string;
+};
+
+export type ClipMeta = ClipFacts & {
   mediaId: string;
   name: string;
   mimeType: string;
   sizeBytes: number;
   contentHash: string;
   key: string;
-  title?: string;
-  postedOn?: string;
 };
 
 type Json = Record<string, unknown>;

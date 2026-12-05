@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { graphqlDocId, instagramCdnUrl, parseInstagramLink, shortcodeToPk, videoUrlFromPayload } from './worker/src/instagram';
 import { clipSheet, montagePrompt, requestDigest } from './worker/src/prompt';
 import { storeExport } from './worker/src/export';
+import { factsHeader } from './worker/src/resolve';
 import { agentUrl, chatFrame, contentHash, looksLikeMp4, projectReadToken, storeHashed, submitPrompt, type MediaStore } from './worker/src/studio';
 
 function bytesStream(chunks: Uint8Array[]) {
@@ -91,16 +92,23 @@ test('video bytes are chosen from Instagram media payloads', () => {
 test('the montage brief is separate from a name intro and stable for retries', async () => {
   const prompt = montagePrompt('Parth\nJairam');
   expect(prompt).toContain('Parth Jairam');
-  expect(prompt).toContain('under 20 seconds');
-  expect(prompt).toContain('2D title card');
-  expect(prompt).toContain('background music');
+  expect(prompt.startsWith('Use 9:16 aspect ratio. Preferences: add a title card.')).toBe(true);
+  expect(prompt).toContain('under 30 seconds');
+  expect(prompt).toContain('Before every clip, including the last one');
+  expect(prompt).toContain('Never invent stats');
   expect(prompt.toLowerCase()).not.toContain('add captions');
   expect(prompt).not.toContain('\n');
-  expect(prompt.toLowerCase()).not.toContain('under 12 seconds');
   expect(clipSheet([
-    { title: 'My Introduction', postedOn: '2024-11-02' },
-    { postedOn: '2025-01-08' },
-  ])).toBe('Title cards must use these facts and no others: Clip 1, My Introduction, posted 2024-11-02. Clip 2, posted 2025-01-08.');
+    { name: 'DcLA633pvGy.mp4', postedOn: '2026-08-18', caption: 'My Introduction.', creator: 'Parth Jairam', handle: 'parth_jairam.exe', likes: 111105, comments: 941, followers: '41K', posts: '40', bio: '20 | @uoft' },
+    { name: 'DaxaUy-v9L4.mp4', postedOn: '2026-07-14', handle: 'parth_jairam.exe', likes: 22744, comments: 11685, followers: '41K' },
+    {},
+  ])).toBe('FACT SHEET. Creator: Parth Jairam @parth_jairam.exe. 41K followers, 40 posts. Bio: "20 | @uoft". '
+    + 'Clip 1 (DcLA633pvGy.mp4): posted Aug 18, 2026; 111.1K likes; 941 comments; caption "My Introduction.". '
+    + 'Clip 2 (DaxaUy-v9L4.mp4): posted Jul 14, 2026; 22.7K likes; 11.7K comments. Clip 3: no stats.');
+  expect(clipSheet([])).toBe('');
+  expect(factsHeader(encodeURIComponent(JSON.stringify({ date: '2026-08-18', likes: 5, views: -1, followers: '41K<b>', handle: 'a b', caption: 'hi https://x.y now' })))).toEqual({ postedOn: '2026-08-18', likes: 5, caption: 'hi now' });
+  expect(factsHeader('%E0%A4%A')).toEqual({});
+  expect(factsHeader(null)).toEqual({});
   expect(montagePrompt(undefined, '  custom brief \n next')).toBe('custom brief next');
   expect(montagePrompt(undefined, 'x'.repeat(3000)).length).toBe(2000);
   const links = ['https://www.instagram.com/reel/DcLA633pvGy/'];

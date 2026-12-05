@@ -1,5 +1,5 @@
 import { instagramCdnUrl, mediaInfoUrl, videoUrlFromPayload, instagramAppId, type InstagramClip } from './instagram';
-import { storeHashed, StudioError, type ClipMeta, type MediaStore } from './studio';
+import { storeHashed, StudioError, type ClipFacts, type ClipMeta, type MediaStore } from './studio';
 
 const maxClipBytes = 80 * 1024 * 1024;
 
@@ -68,21 +68,40 @@ async function fromSession(fetchImpl: typeof fetch, clip: InstagramClip, session
   return fetchCdn(fetchImpl, video);
 }
 
-function postedOnHeader(value: string | null) {
-  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+function text(value: unknown, limit: number) {
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/https?:\S+/gi, ' ').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit) || undefined;
 }
 
-function titleHeader(value: string | null) {
-  if (!value) return undefined;
-  let decoded = value;
+function tally(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function shown(value: unknown) {
+  return typeof value === 'string' && /^[\d.,]{1,12}[KMB]?$/.test(value) ? value : undefined;
+}
+
+export function factsHeader(value: string | null): ClipFacts {
+  let raw: Record<string, unknown>;
   try {
-    decoded = decodeURIComponent(value);
+    raw = JSON.parse(decodeURIComponent(value ?? ''));
   } catch {
-    return undefined;
+    return {};
   }
-  const title = decoded.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  if (!title || /https?:/i.test(title)) return undefined;
-  return title;
+  if (!raw || typeof raw !== 'object') return {};
+  const facts: ClipFacts = {
+    postedOn: typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : undefined,
+    caption: text(raw.caption, 220),
+    creator: text(raw.creator, 80),
+    handle: typeof raw.handle === 'string' && /^[A-Za-z0-9._]{1,30}$/.test(raw.handle) ? raw.handle : undefined,
+    likes: tally(raw.likes),
+    comments: tally(raw.comments),
+    views: tally(raw.views),
+    followers: shown(raw.followers),
+    posts: shown(raw.posts),
+    bio: text(raw.bio, 160),
+  };
+  return Object.fromEntries(Object.entries(facts).filter(([, fact]) => fact !== undefined));
 }
 
 async function fromContainer(reels: ReelNamespace, clip: InstagramClip) {
@@ -98,8 +117,7 @@ async function fromContainer(reels: ReelNamespace, clip: InstagramClip) {
   }
   return {
     body: await readVideo(response, 'Instagram'),
-    postedOn: postedOnHeader(response.headers.get('x-reel-date')),
-    title: titleHeader(response.headers.get('x-reel-title')),
+    facts: factsHeader(response.headers.get('x-reel-facts')),
   };
 }
 
@@ -114,14 +132,12 @@ export async function downloadClip(options: {
 }): Promise<ClipMeta> {
   const fetchImpl = options.fetchImpl ?? fetch;
   let body: ReadableStream<Uint8Array> | null = null;
-  let postedOn: string | undefined;
-  let title: string | undefined;
+  let facts: ClipFacts = {};
   if (options.sessionId) body = await fromSession(fetchImpl, options.clip, options.sessionId).catch(() => null);
   if (!body) {
     const downloaded = await fromContainer(options.reels, options.clip);
     body = downloaded.body;
-    postedOn = downloaded.postedOn;
-    title = downloaded.title;
+    facts = downloaded.facts;
   }
   const key = `jobs/${options.jobId}/source-${options.index}.mp4`;
   const stored = await storeHashed(options.bucket, key, body, 'video/mp4', maxClipBytes);
@@ -132,7 +148,6 @@ export async function downloadClip(options: {
     sizeBytes: stored.size,
     contentHash: stored.contentHash,
     key,
-    ...(title ? { title } : {}),
-    ...(postedOn ? { postedOn } : {}),
+    ...facts,
   };
 }
