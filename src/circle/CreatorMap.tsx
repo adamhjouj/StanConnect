@@ -7,7 +7,7 @@ import type { AskState } from '../creator-map/AskConnect';
 import { contactPhotoUri } from '../creator-map/contactPhotos';
 import { loadContacts, saveContact, toggleContactSocial } from '../creator-map/contacts';
 import { unnamedContact, type ContactSearch, type WebContact, type WebPerson } from '../creator-map/people';
-import { researchUpdates } from '../creator-map/researchUpdates';
+import { researchActivity } from '../creator-map/researchUpdates';
 import { canPickContacts } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
@@ -123,7 +123,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     ];
   }, [allContacts, displayName, found, handle, ownAvatar, result, userId]);
   const selection = people.find(person => person.id === selected);
-  const research = useMemo(() => researchUpdates(linked.data, displayName?.trim().split(/\s+/)[0]), [displayName, linked.data]);
+  const research = useMemo(() => researchActivity(linked.data, displayName?.trim().split(/\s+/)[0]), [displayName, linked.data]);
 
   /** Finds the place in the question first so the globe can fly there while the slower web search runs. */
   async function askConnect(query: string) {

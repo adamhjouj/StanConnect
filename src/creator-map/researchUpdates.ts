@@ -1,39 +1,38 @@
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 
-export type ResearchUpdate = { id: string; state: 'working' | 'queued' | 'found' | 'missed'; title: string; detail?: string };
+export type ResearchActivity = {
+  /** What Stanley is doing now, for his speech bubble. Null once he has finished everyone he was given. */
+  now: { title: string; detail: string } | null;
+  /** Who is waiting, in no promised order. */
+  queued: string[];
+  /** Everyone he finished, newest first. */
+  finished: { id: string; name: string; found: boolean; detail: string; at: string; avatar: string | null }[];
+  total: number;
+};
 
-const listed = (names: string[], most = 3) => names.length > most
-  ? `${names.slice(0, most).join(', ')} and ${names.length - most} more`
-  : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+/** Keeps a long contact name from filling Stanley's speech bubble. */
+const short = (name: string) => name.length > 26 ? `${name.slice(0, 25).trimEnd()}…` : name;
+export const listed = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '';
 
-/**
- * What Stanley has been doing with the contacts he was given, as updates: who he is on now, who is next, then
- * everyone he finished, newest first. `owner` is the member's first name. Empty when he was given no one.
- */
-export function researchUpdates(edges: ContactEdges | undefined, owner?: string | null): ResearchUpdate[] {
+/** What Stanley has been doing with the contacts he was given. `owner` is the member's first name. Null when he was given no one. */
+export function researchActivity(edges: ContactEdges | undefined, owner?: string | null): ResearchActivity | null {
   const contacts = edges?.contacts ?? [];
   const waiting = contacts.filter(contact => contact.status === 'researching');
   const current = waiting.find(contact => contact.id === edges?.researching);
-  const queued = waiting.filter(contact => contact !== current);
   // Only contacts Stanley researched have a finish time.
   const finished = contacts.filter(contact => contact.finishedAt).sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!));
-  return [
-    ...(current ? [{
-      id: `working:${current.id}`, state: 'working' as const,
-      title: `Learning more about ${current.name} from ${owner ? `${owner}’s` : 'your'} Contacts`,
-      detail: current.attempts ? 'The last answer wasn’t enough, so Stanley is searching again.'
-        : 'Searching for their public profiles and where they’re based.',
-    }] : []),
-    ...(queued.length ? [{ id: 'queued', state: 'queued' as const, title: `Up next: ${listed(queued.map(contact => contact.name))}` }] : []),
-    ...finished.map(contact => contact.status === 'failed' ? {
-      id: `missed:${contact.id}`, state: 'missed' as const, title: `Couldn’t find ${contact.name}`,
-      detail: 'Stanley searched more than once and found no public profile he could confirm.',
-    } : {
-      id: `found:${contact.id}`, state: 'found' as const, title: `Found ${contact.name}`,
-      detail: [
-        contact.profiles.length ? `On ${listed([...new Set(contact.profiles.map(profile => profile.platform))])}` : '',
-        contact.place ? `Based in ${contact.place.name}` : '',
-      ].filter(Boolean).join(' · ') || undefined,
-    }),
-  ];
+  if (!waiting.length && !finished.length) return null;
+  return {
+    now: current ? {
+      title: `Learning more about ${short(current.name)} from ${owner ? `${owner}’s` : 'your'} Contacts`,
+      detail: current.attempts ? 'The last answer wasn’t enough, so he’s searching again.' : 'Looking for their public profiles and where they’re based.',
+    } : waiting.length ? { title: 'Getting ready to look up your contacts', detail: 'He takes them one at a time, a few minutes each.' } : null,
+    queued: waiting.filter(contact => contact !== current).map(contact => contact.name),
+    finished: finished.map(contact => ({
+      id: contact.id, name: contact.name, found: contact.status === 'ready', at: contact.finishedAt!, avatar: contact.avatar,
+      detail: contact.status === 'failed' ? 'No public profile Stanley could confirm'
+        : [listed([...new Set(contact.profiles.map(profile => profile.platform))]), contact.place?.name].filter(Boolean).join(' · '),
+    })),
+    total: waiting.length + finished.length,
+  };
 }

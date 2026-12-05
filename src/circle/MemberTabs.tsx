@@ -124,7 +124,7 @@ function postedAt(value: string) {
 }
 
 /** How long ago, as short as a glance needs: now, 5m, 2h, 3d, then the date. */
-function ago(value: string) {
+export function ago(value: string) {
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return '';
   const minutes = Math.floor((Date.now() - time) / 60_000);

@@ -15,7 +15,7 @@ import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
 import { nearby, personLabel, personPlace, webColors, type ContactSearch, type WebPerson } from './people';
-import type { ResearchUpdate } from './researchUpdates';
+import type { ResearchActivity } from './researchUpdates';
 import { StanleyUpdates } from './StanleyUpdates';
 
 type ScreenProps = {
@@ -42,21 +42,20 @@ type ScreenProps = {
   /** The list under the globe. `focus` flies to a person and opens their details; `scroll` lets the list shrink the globe. */
   feed?: (stage: { focus: (person: WebPerson, videoUrl?: string) => void; scroll: ScrollViewProps }) => ReactNode;
   /** What Stanley has been doing with your contacts. Connectly shows it in place of the globe and the feed. */
-  research?: ResearchUpdate[];
+  research?: ResearchActivity | null;
 };
 
 const BAR = 64;
 // The globe's height once the feed is scrolled.
 const SMALL = 112;
 // The room Connectly's question bar needs under the top bar once the globe is hidden.
-const ASK = 68;
-const noUpdates: ResearchUpdate[] = [];
+const ASK = 72;
 // People this close, in degrees, count as being in the same place.
 const SAME_PLACE = 0.6;
 
 export function CreatorMapScreen({
   people, active, onboarding, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue,
-  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed, research = noUpdates,
+  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed, research,
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
   const [view, setView] = useState<readonly [number, number] | null>(null);
@@ -91,8 +90,8 @@ export function CreatorMapScreen({
   const globeHeight = Math.round(Math.min(Math.max(windowHeight * 0.42, 240), 440));
   const barBottom = top + BAR;
   // With Connectly open, Stanley's updates take the place of the globe and the feed. A question brings the globe back to fly to its place.
-  const showUpdates = asking && research.length > 0 && ask.status === 'idle';
-  const working = research.some(update => update.state === 'working');
+  const showUpdates = asking && !!research && ask.status === 'idle';
+  const working = !!research?.now;
   useEffect(() => {
     hide.value = withTiming(showUpdates ? 1 : 0, { duration: 260, easing: easeInOut, reduceMotion: ReduceMotion.System });
   }, [hide, showUpdates]);
@@ -151,7 +150,7 @@ export function CreatorMapScreen({
         </View>
         {(asking || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: barBottom + 4, left: left + 16, right: right + 16 }]}>
           {/* The keyboard stays down while there are updates to read. */}
-          {asking && <AskConnect state={ask} autoFocus={!research.length} onAsk={onAsk} onDismiss={onDismissAsk} />}
+          {asking && <AskConnect state={ask} autoFocus={!research} onAsk={onAsk} onDismiss={onDismissAsk} />}
           {contactError ? <View style={styles.notice}>
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
             <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
@@ -172,7 +171,7 @@ export function CreatorMapScreen({
         </Reanimated.View> : null}
       </Reanimated.View>
       <View style={styles.feed}>
-        {showUpdates && <StanleyUpdates updates={research} bottom={bottom} />}
+        {showUpdates && <StanleyUpdates activity={research} bottom={bottom} />}
         {/* The feed stays mounted so it keeps its place and what it loaded. */}
         <View style={showUpdates ? styles.hidden : styles.fill}>{feed({ focus, scroll })}</View>
       </View>
