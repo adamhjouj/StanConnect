@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { Typography } from 'heroui-native/text';
 import { useEffect, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -81,6 +82,7 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
   const titleSize = Math.min(88, width / 4.4);
 
   return <View style={styles.screen}>
+    <StatusBar style="light" />
     <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
     </Animated.View>

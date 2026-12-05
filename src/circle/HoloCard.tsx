@@ -15,7 +15,10 @@ import { useRead } from './runtime';
 // gradient larger than the card slides against the tilt and blends into what's under it, and a soft glare follows the pointer.
 const maxTilt = 28;
 const follow = { damping: 18, stiffness: 180, mass: 0.6 };
-const swing = (to: number, duration: number) => withTiming(to, { duration, easing: Easing.inOut(Easing.sin) });
+function swing(to: number, duration: number) {
+  'worklet';
+  return withTiming(to, { duration, easing: Easing.inOut(Easing.sin) });
+}
 
 /** Without a motion sensor the card sways slowly, so the foil keeps moving. */
 function sway(x: SharedValue<number>, y: SharedValue<number>) {
