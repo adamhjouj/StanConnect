@@ -102,9 +102,10 @@ test('the montage brief is separate from a name intro and stable for retries', a
     { name: 'DcLA633pvGy.mp4', postedOn: '2026-08-18', caption: 'My Introduction.', creator: 'Parth Jairam', handle: 'parth_jairam.exe', likes: 111105, comments: 941, followers: '41K', posts: '40', bio: '20 | @uoft' },
     { name: 'DaxaUy-v9L4.mp4', postedOn: '2026-07-14', handle: 'parth_jairam.exe', likes: 22744, comments: 11685, followers: '41K' },
     {},
-  ])).toBe('FACT SHEET. Creator: Parth Jairam @parth_jairam.exe. 41K followers, 40 posts. Bio: "20 | @uoft". '
-    + 'Clip 1 (DcLA633pvGy.mp4): posted Aug 18, 2026; 111.1K likes; 941 comments; caption "My Introduction.". '
-    + 'Clip 2 (DaxaUy-v9L4.mp4): posted Jul 14, 2026; 22.7K likes; 11.7K comments. Clip 3: no stats.');
+  ])).toBe('FACT SHEET. Creator: Parth Jairam @parth_jairam.exe. 41K followers, 40 posts. '
+    + 'Clip 1 (DcLA633pvGy.mp4): posted Aug 18, 2026; 111.1K likes; 941 comments. '
+    + 'Clip 2 (DaxaUy-v9L4.mp4): posted Jul 14, 2026; 22.7K likes; 11.7K comments. Clip 3: no stats. '
+    + 'Bio for @parth_jairam.exe: "20 | @uoft". Clip 1 caption: "My Introduction.".');
   expect(clipSheet([])).toBe('');
   expect(factsHeader(encodeURIComponent(JSON.stringify({ date: '2026-08-18', likes: 5, views: -1, followers: '41K<b>', handle: 'a b', caption: 'hi https://x.y now' })))).toEqual({ postedOn: '2026-08-18', likes: 5, caption: 'hi now' });
   expect(factsHeader('%E0%A4%A')).toEqual({});

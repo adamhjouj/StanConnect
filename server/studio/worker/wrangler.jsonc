@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "studio-montage",
+  "account_id": "596e13ca52f6471d85eac10fd916bb82",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-05",
   "compatibility_flags": ["nodejs_compat"],

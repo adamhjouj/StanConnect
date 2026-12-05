@@ -4,16 +4,31 @@ Paste 1–4 public Instagram links and get back a short vertical montage cut by 
 
 Code: `server/studio/worker/`. The HTTP shape is in `server/studio/worker/README.md`. This file is the state another agent needs.
 
-## Do this next: move the Worker and verify the athlete cut
+## Verified deployment
 
-`main` already says `montage.typefloat.com` (`wrangler.jsonc` route, `workflow.ts` export origin, README, `server/api.ts` default, `.env.example`). Nothing is deployed there yet. The old Worker still runs at `https://montage.leonsilicon.com` on the old Cloudflare account with the previous brief. Leave it running until the new one is verified. Ask before deleting it.
+On December 5, 2026, `studio-montage` version `cbff01a0-9308-4ae2-ae75-fecf9bd6d863` was deployed to `https://montage.typefloat.com`. The health endpoint reported Studio and Browser Run configured. The old Worker at `https://montage.leonsilicon.com` still returned HTTP 200.
+
+Porkbun delegates `typefloat.com` to `dax.ns.cloudflare.com` and `suzanne.ns.cloudflare.com`. The active Free zone preserves all 11 original records and the 600-second TTLs. Its CNAMEs are DNS only. The apex now uses a DNS-only CNAME to the same Vercel target as `www`, and the existing `www` redirect reaches the apex with HTTP 200. The registry and DNS over HTTPS returned the new nameservers. The Mac's port 53 lookup still returned cached Porkbun nameservers at verification time.
+
+Job `ffa30a28-a382-4b53-930f-9a0cdead71fc` completed through `server/studio/worker/watch-job.sh`. The export at `/tmp/stanconnect-montage/cloud-montage.mp4` is 18.52 seconds, 1080 × 1920, and 30 fps. Frames sampled twice per second showed:
+
+- An opening player card for Parth Jairam, `@parth_jairam.exe`, with 41K followers, 40 posts, and two scouting bullets.
+- “My Introduction” before clip 1, with Aug 18, 2026, 111.1K likes, 941 comments, and one bullet.
+- “How to Win Hackathons” before clip 2, with Jul 14, 2026, 22.7K likes, 11.7K comments, and one bullet.
+- A closing card with Parth's name, handle, and 41K followers. Footage captions matched the original reels.
+
+The first export, job `413dd089-f808-49c5-8c61-6c97e96ae807`, omitted the date and counts on clip 2. The verified version shortened the brief and placed both clips' stats before the bio and caption notes.
+
+## Migration runbook
+
+The Worker uses `montage.typefloat.com` in the `wrangler.jsonc` route, `workflow.ts` export origin, README, `server/api.ts` default, and `.env.example`. Leave the old Worker running. Ask before deleting it.
 
 Do every login on Leon’s MacBook, in its own browser and terminal. The new Cloudflare login email is in the request that sent you here. Do not write it into the repo.
 
 1. `git pull origin main`. Start Docker. `bun install --cwd server/studio/worker`.
 2. Cloudflare. Run `bunx wrangler logout`, then `bunx wrangler login --config server/studio/worker/wrangler.jsonc` as the new account. `bunx wrangler whoami` must show it. Add that account’s `"account_id"` to `wrangler.jsonc` so a deploy cannot land on the old account. The account needs Workers Paid for Containers, Workflows, and Browser Run. If it is on the free plan and a card is on file, subscribing for $5 a month is approved. If there is no card, ask. Enable R2.
 3. Move typefloat.com DNS from Porkbun to Cloudflare.
-   - It is registered at Porkbun on Porkbun nameservers. `www` is a CNAME to `cname.vercel-dns.com` (Vercel). There is no apex A record and no MX.
+   - Porkbun is the registrar. Before migration the domain used Porkbun nameservers. `www` was a CNAME to `cname.vercel-dns.com` (Vercel). There was no apex record or MX.
    - Copy every record from Porkbun’s DNS page into a new Free-plan zone on the new account. `www` must be DNS only (grey cloud). Do not add `montage`. The deploy creates it.
    - If DNSSEC is on at Porkbun, turn it off. Then set the two Cloudflare nameservers at Porkbun.
    - The custom domain attaches only after the zone is Active. Check with `dig +short NS typefloat.com @1.1.1.1`. Confirm `https://www.typefloat.com` still loads.
