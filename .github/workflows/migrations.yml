@@ -1,0 +1,37 @@
+name: Stan Connect migrations
+
+# Applies every pending migration in web/supabase/migrations to the hosted database when main changes.
+on:
+  push:
+    branches: [main]
+    paths: ['web/supabase/migrations/**', '.github/workflows/migrations.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs queue up instead of cancelling: a half-applied push is worse than a slow one.
+concurrency:
+  group: stanconnect-migrations
+
+jobs:
+  push:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+      - name: Apply pending migrations
+        env:
+          DB_URL: ${{ secrets.STANCONNECT_SUPABASE_DB_URL }}
+        run: |
+          if [[ -z "$DB_URL" ]]; then
+            echo "::error::Missing STANCONNECT_SUPABASE_DB_URL. See the migrations setup in README.md."
+            exit 1
+          fi
+          supabase --workdir web db push --db-url "$DB_URL"

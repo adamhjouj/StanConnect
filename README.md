@@ -37,4 +37,8 @@ The app record and App Store Connect provisioning profile use `store.stan.stagin
 
 For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. With all three omitted, the build opens the welcome screen in preview mode. The upload workflow uses the GitHub run number and attempt as the iOS build number.
 
+### Database migrations
+
+Every push to `main` that touches `web/supabase/migrations` runs the **Stan Connect migrations** workflow, which applies the pending migrations to the hosted database with `supabase db push`. Set the GitHub Actions secret `STANCONNECT_SUPABASE_DB_URL` to the project's Postgres connection string (Supabase dashboard, **Connect**, session pooler URI, with the database password filled in). If earlier migrations were pasted into the SQL editor by hand, mark them as applied once with `supabase --workdir web migration repair --status applied <version>...`, or the first run stops on a table that already exists.
+
 The [Stanley API](server/stanley/README.md) connects the onboarding backend to Stanley through Telegram via Beeper, with WhatsApp as a fallback.
