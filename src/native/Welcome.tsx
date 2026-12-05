@@ -3,30 +3,33 @@ import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useRuntime } from '../circle/runtime';
 import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
-import { buttonFeedback } from '../ui/nativeMotion';
+import { buttonFeedback, easeOut } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast.native';
 import { ConnectionGlobe } from './ConnectionGlobe';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
+// Welcome mounts again each time the email sheet opens or closes. The underline draws once, on first sight.
+let underlineDrawn = false;
+
 function InspireUnderline({ width }: { width: number }) {
   const reduceMotion = useReducedMotion();
-  const progress = useSharedValue(reduceMotion ? 1 : 0);
+  const [draw] = useState(() => !reduceMotion && !underlineDrawn);
+  const progress = useSharedValue(draw ? 0 : 1);
   // Slightly longer than the curve, so the rounded cap starts fully off the page.
   const length = width + 12;
   const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - progress.value) }));
 
   useEffect(() => {
-    progress.value = reduceMotion ? 1 : 0;
-    if (!reduceMotion) progress.value = withDelay(300, withTiming(1, {
-      duration: 850, easing: Easing.bezier(0.22, 1, 0.36, 1),
-    }));
+    if (!draw) return;
+    underlineDrawn = true;
+    progress.value = withDelay(300, withTiming(1, { duration: 850, easing: easeOut }));
     return () => cancelAnimation(progress);
-  }, [progress, reduceMotion, width]);
+  }, [draw, progress]);
 
   return <Svg width={width + 8} height={10} viewBox={`0 0 ${width + 8} 10`} style={styles.underline} aria-hidden>
     <AnimatedPath d={`M2 7.5C${width * 0.3} 4 ${width * 0.7} 3.5 ${width + 6} 5`}

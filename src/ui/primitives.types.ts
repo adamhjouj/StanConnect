@@ -28,6 +28,8 @@ export type InputProps = {
   defaultValue?: string | number;
   placeholder?: string;
   autoComplete?: 'email' | 'name' | 'one-time-code';
+  /** For handles and other text the keyboard must leave exactly as typed. */
+  autoCapitalize?: 'none';
   inputMode?: 'numeric';
   readOnly?: boolean;
   selectOnFocus?: boolean;

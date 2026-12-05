@@ -73,10 +73,12 @@ export function useRead<T>(path: string | null) {
     );
     return () => { active = false; };
   }, [path, request, revision, retryCount]);
+  // A paused read (a null path) keeps what it last showed, so a screen under a pushed one doesn't blank mid-transition.
+  const shown = path === null || state.path === path;
   return {
     current: state.path === path && state.revision === revision,
-    data: state.path === path ? state.data : undefined,
-    error: state.path === path ? state.error : undefined,
+    data: shown ? state.data : undefined,
+    error: shown ? state.error : undefined,
     refresh,
   };
 }

@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   glass: { width: 20, height: 20, borderRadius: 10, borderWidth: 3, borderColor: ink, backgroundColor: 'rgba(189, 239, 255, 0.55)' },
   handle: { width: 4, height: 10, borderRadius: 2, backgroundColor: ink, marginTop: -2, transform: [{ rotate: '-30deg' }, { translateX: -3 }] },
   bubble: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: 16, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e6e6e9' },
+    borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e6e6e9' },
   tail: { position: 'absolute', left: -6, top: '50%', marginTop: -5, width: 10, height: 10, backgroundColor: '#ffffff',
     borderLeftWidth: 1, borderBottomWidth: 1, borderColor: '#e6e6e9', transform: [{ rotate: '45deg' }] },
   label: { color: ink, fontSize: 15, fontWeight: '600' },

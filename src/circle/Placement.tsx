@@ -1,3 +1,4 @@
+import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +9,7 @@ import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
 import { Check, Plus, Search, Sparkles, X } from '../ui/icons';
 import { Button, Link, Loading, ReadError } from '../ui/Kit';
+import { buttonFeedback } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast';
 import { StanleyThinking } from './Stanley';
 import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './runtime';
@@ -218,7 +220,8 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
           placeholder="Search or type an Instagram handle" placeholderTextColor="#8c879a" accessibilityLabel="Search or add an Instagram handle"
           editable={!busy} autoCapitalize="none" autoCorrect={false} autoComplete="off" returnKeyType="done" maxLength={310}
           submitBehavior="submit" style={styles.searchInput} />
-        {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery('')}>
+        {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={13} onPress={() => setQuery('')}
+          style={({ pressed }) => pressed && styles.dim}>
           <X size={18} color={colors.muted} aria-hidden />
         </Pressable> : null}
       </View>
@@ -249,7 +252,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
           return <Pressable key={item.handle} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled }}
             accessibilityLabel={`${item.name ? `${item.name}, ` : ''}@${item.handle}. ${item.reason}`}
             disabled={disabled} onPress={() => selected ? remove(item.handle) : add([{ handle: item.handle, avatar: item.avatar }])}
-            style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.pressed]}>
+            style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.pressed, full && !selected && styles.disabled]}>
             <Photo handle={item.handle} uri={item.avatar} size={48} />
             <View style={styles.grow}>
               <Text style={styles.name} numberOfLines={1}>{item.name || `@${item.handle}`}</Text>
@@ -268,9 +271,9 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
         : end === 'unavailable' ? <Text style={styles.muted}>Suggestions are unavailable right now. Type a handle above.</Text>
           : end && suggestions.length < maxSuggestions ? <View style={styles.endRow}>
             <Text style={[styles.muted, styles.grow]}>{end === 'failed' ? 'Stanley couldn’t find suggestions this time.' : 'Stanley has no new suggestions.'}</Text>
-            <Pressable accessibilityRole="button" onPress={askStanley} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={askStanley} style={styles.secondary}>
               <Text style={styles.secondaryText}>Ask again</Text>
-            </Pressable>
+            </PressableFeedback>
           </View> : null}
 
       {placement && !onSkip && <View style={styles.links}>
@@ -282,15 +285,16 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
     <View style={styles.bar}>
       {inlineError ? <Text role="alert" style={styles.error}>{inlineError}</Text> : null}
       <View style={styles.barRow}>
-        <Text style={[styles.muted, styles.grow]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}
-          disabled={!picks.length || busy} onPress={() => onContinue(picks.map(pick => pick.handle))}
-          style={({ pressed }) => [styles.primary, (!picks.length || busy) && styles.disabled, pressed && styles.primaryPressed]}>
+        <Text style={[styles.muted, styles.grow, styles.figures]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
+        <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}
+          isDisabled={!picks.length || busy} onPress={() => onContinue(picks.map(pick => pick.handle))}
+          style={[styles.primary, (!picks.length || busy) && styles.disabled]}>
           <Text style={styles.primaryText}>{busy ? 'Creating…' : 'Continue'}</Text>
-        </Pressable>
+        </PressableFeedback>
       </View>
       {placement && <Text style={styles.fine}>Members of your group can see the creator Stanley places you with.</Text>}
-      {onSkip && <Pressable disabled={busy} accessibilityRole="button" onPress={() => onSkip(picks.map(pick => pick.handle))}>
+      {onSkip && <Pressable disabled={busy} accessibilityRole="button" onPress={() => onSkip(picks.map(pick => pick.handle))}
+        style={({ pressed }) => [styles.skip, (pressed || busy) && styles.dim]}>
         <Text style={styles.secondaryText}>Skip for now</Text>
       </Pressable>}
     </View>
@@ -317,7 +321,7 @@ function Photo({ handle, uri, size }: { handle: string; uri?: string | null; siz
   const [failed, setFailed] = useState(false);
   const round = { width: size, height: size, borderRadius: size / 2 };
   return <View aria-hidden style={[styles.photo, round]}>
-    <Text style={[styles.initial, { fontSize: size * 0.4 }]}>{handle.charAt(0).toUpperCase()}</Text>
+    <Text allowFontScaling={false} style={[styles.initial, { fontSize: size * 0.4 }]}>{handle.charAt(0).toUpperCase()}</Text>
     {uri && !failed ? <Image source={{ uri }} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, round]} /> : null}
   </View>;
 }
@@ -326,7 +330,8 @@ function Chip({ pick, onRemove }: { pick: Pick; onRemove?: () => void }) {
   return <View style={styles.chip}>
     <Photo handle={pick.handle} uri={pick.avatar} size={24} />
     <Text style={styles.chipText} numberOfLines={1}>@{pick.handle}</Text>
-    {onRemove && <Pressable accessibilityRole="button" accessibilityLabel={`Remove @${pick.handle}`} hitSlop={10} onPress={onRemove}>
+    {onRemove && <Pressable accessibilityRole="button" accessibilityLabel={`Remove @${pick.handle}`} hitSlop={15} onPress={onRemove}
+      style={({ pressed }) => pressed && styles.dim}>
       <X size={15} color={colors.muted} aria-hidden />
     </Pressable>}
   </View>;
@@ -342,8 +347,8 @@ const styles = StyleSheet.create({
   description: { color: colors.muted, fontSize: 16, lineHeight: 23 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   error: { color: '#a32346', fontSize: 14, lineHeight: 20 },
-  notice: { padding: 12, borderRadius: 12, backgroundColor: '#fbedf1' },
-  search: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 14,
+  notice: { padding: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: '#fbedf1' },
+  search: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
     borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
   searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.ink, fontSize: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -352,11 +357,14 @@ const styles = StyleSheet.create({
   chipText: { flexShrink: 1, color: colors.accent, fontSize: 14, fontWeight: '600' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   section: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  card: { overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
+  card: { overflow: 'hidden', borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
   row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   pressed: { backgroundColor: colors.soft },
   disabled: { opacity: 0.5 },
+  dim: { opacity: 0.5 },
+  skip: { minHeight: 44, justifyContent: 'center' },
+  figures: { fontVariant: ['tabular-nums'] },
   photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.soft },
   initial: { color: colors.accent, fontWeight: '700' },
   name: { color: colors.ink, fontSize: 16, fontWeight: '600' },
@@ -368,11 +376,10 @@ const styles = StyleSheet.create({
   secondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.soft },
   secondaryText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   links: { gap: 4, marginTop: 8 },
-  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#ffffff' },
+  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: '#ffffff' },
   barRow: { width: '100%', maxWidth: 632, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
   primary: { minHeight: 50, minWidth: 140, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, borderRadius: 999,
     backgroundColor: colors.accent },
-  primaryPressed: { backgroundColor: '#4234b0' },
   primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
   fine: { width: '100%', maxWidth: 632, alignSelf: 'center', color: colors.muted, fontSize: 12, lineHeight: 16 },
 });

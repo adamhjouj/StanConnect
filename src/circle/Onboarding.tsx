@@ -109,7 +109,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
     else if (step === 'contacts') skip = () => next(afterContacts);
     else if (step === 'email') skip = () => next('inspirations');
     else if (me.settings?.profileComplete) skip = () => next(afterProfile);
-    content = <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled">
+    // Keyed by step so each one opens at its top, as a pushed screen would.
+    content = <ScrollView key={step} contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets>
       {step === 'stanley' && <>
         <PageHeading eyebrow="Onboarding" title="Connect Stanley"
           description="Choose where Stanley can message you." />

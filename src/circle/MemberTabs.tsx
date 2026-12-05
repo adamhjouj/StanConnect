@@ -4,9 +4,11 @@ import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Input as HeroInput } from 'heroui-native/input';
+import { PressableFeedback } from 'heroui-native/pressable-feedback';
+import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
@@ -43,6 +45,9 @@ const styles = StyleSheet.create({
   listHeader: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   matchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f1f3' },
   rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 76, backgroundColor: '#e6e6e9' },
+  // A leaderboard row has its rank before the avatar: 16 + 24 + 12 + 48 + 12.
+  boardDivider: { marginLeft: 112 },
+  sheetHeader: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
   page: { flex: 1, backgroundColor: '#fff' },
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
@@ -55,7 +60,10 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d', borderWidth: 2, borderColor: '#fff' },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  bubble: { maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
+  bubble: { maxWidth: '80%', borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 9 },
+  // iOS rounds its cards with a continuous curve; a class can't ask for one.
+  smooth: { borderCurve: 'continuous' },
+  dimmed: { opacity: 0.5 },
   ownBubble: { alignSelf: 'flex-end', backgroundColor: '#5141ca', borderBottomRightRadius: 6 },
   theirBubble: { alignSelf: 'flex-start', backgroundColor: '#f1f1f3', borderBottomLeftRadius: 6 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 8,
@@ -145,6 +153,12 @@ function useInspo(active: boolean) {
     const timer = setInterval(read.refresh, 6000);
     return () => clearInterval(timer);
   }, [active, read.refresh, refreshing]);
+  // Leaving the screen stops its video and closes its group sheet, and neither comes back on return.
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active) { setPlaying(undefined); setSelected(undefined); }
+  }
 
   const follow = (handle: string, following: boolean) =>
     action.mutate<CreatorFeed>('/feed/follow', 'PUT', { handle, following });
@@ -154,11 +168,32 @@ function useInspo(active: boolean) {
 
 type Inspo = ReturnType<typeof useInspo>;
 
-function RefreshButton({ onPress }: { onPress: () => void }) {
+const notPulled = Symbol('not pulled');
+
+/** Pull to refresh that keeps spinning until the list has new data, as iOS lists do. `settled` is the last result of the read. */
+function usePullRefresh(settled: unknown, refresh: () => void) {
+  const [pulled, setPulled] = useState<unknown>(notPulled);
+  // The read returns a new object each time, so the spinner stops when `settled` is no longer the one that was pulled.
+  return <RefreshControl tintColor="#625d72" refreshing={pulled === settled}
+    onRefresh={() => { setPulled(settled); refresh(); }} />;
+}
+
+/** Spins from the tap until the read lands, on the same signal as `usePullRefresh`. */
+function RefreshButton({ settled, onPress }: { settled: unknown; onPress: () => void }) {
+  const [pressed, setPressed] = useState<unknown>(notPulled);
+  const refreshing = pressed === settled;
   return <HeroButton variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
-    accessibilityLabel="Refresh" onPress={onPress}>
-    <RefreshCw size={18} color="#625d72" aria-hidden />
+    accessibilityLabel="Refresh" accessibilityState={{ busy: refreshing }} onPress={() => { setPressed(settled); onPress(); }}>
+    {refreshing ? <Spinner size="sm" color="#625d72" /> : <RefreshCw size={18} color="#625d72" aria-hidden />}
   </HeroButton>;
+}
+
+/** Keeps the newest message above the keyboard when it opens. */
+function useLatestInView(list: RefObject<ComponentRef<typeof ScrollView> | null>) {
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => list.current?.scrollToEnd());
+    return () => shown.remove();
+  }, [list]);
 }
 
 /** People you're already messaging: introductions with a thread you can read, newest first. */
@@ -228,7 +263,8 @@ function useNotices(me: Me, active: boolean, inspo: Inspo) {
     }),
     ...videoNotices(inspo),
   ].sort(newestNotice).slice(0, 30);
-  return { notices, loading: !inbox.data || !inspo.read.data, refresh: inbox.refresh };
+  return { notices, loading: !inbox.data || !inspo.read.data, error: inbox.error ?? inspo.read.error,
+    refresh: () => { inbox.refresh(); inspo.read.refresh(); } };
 }
 
 type GroupPost = GroupLeaderboard['posts'][number] & { handle: string };
@@ -286,10 +322,11 @@ export function NetworkFeed({ me, active, people, onFocus, scroll }: {
   const loading = (!data && !error) || data?.status === 'pending'
     || (canReadGroups && !inspo.read.data && !inspo.read.error);
   const refreshFeed = () => { refresh(); inspo.read.refresh(); inbox.refresh(); };
+  const pull = usePullRefresh(data ?? error, refreshFeed);
 
   return <>
     <ScrollView {...scroll} className="flex-1" contentContainerStyle={{ paddingBottom: bottom + 16 }}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={refreshFeed} />}>
+      refreshControl={pull}>
       <View style={styles.listHeader}>
         <Typography weight="semibold" accessibilityRole="header">Your network</Typography>
         {others > 0 && <Typography type="body-sm" color="muted" style={styles.figures}>
@@ -326,6 +363,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const activities = feedActivities(read.data);
   const canFollow = me.membership?.status === 'admitted';
   const filling = read.data?.followed.filter(populating) ?? [];
+  const pull = usePullRefresh(read.data ?? read.error, () => { read.refresh(); notices.refresh(); });
 
   return <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
     <View style={styles.topBar}>
@@ -339,7 +377,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell}
           onPress={() => navigate('/feed/notifications')}>
           {unread > 0 && <View style={styles.badge} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+            <Text style={styles.badgeText} allowFontScaling={false}>{unread > 9 ? '9+' : unread}</Text>
           </View>}
         </RoundButton>
       </View>
@@ -347,12 +385,12 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
     {/* Like Strava's feed: white full-width sections on a gray page, so the gaps read as thick dividers. */}
     <ScrollView className="flex-1 bg-surface-secondary" contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
       contentContainerClassName="mx-auto w-full max-w-2xl gap-2 pb-8"
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { read.refresh(); notices.refresh(); }} />}>
+      refreshControl={pull}>
       <View className="gap-[18px] bg-surface px-5 pb-6 pt-4">
         {canFollow && <View className="gap-5">
           <View className="flex-row items-center justify-between">
-            <Typography weight="bold">Your week</Typography>
-            <Pressable accessibilityRole="link" hitSlop={12} onPress={() => navigate('/rounds')}>
+            <Typography weight="bold" accessibilityRole="header">Your week</Typography>
+            <Pressable accessibilityRole="link" hitSlop={12} onPress={() => navigate('/rounds')} className="active:opacity-60">
               <Typography type="body-sm" weight="bold" className="text-accent">View round</Typography>
             </Pressable>
           </View>
@@ -362,16 +400,15 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
               <Typography type="body-sm" weight="semibold" color="muted">Coffee</Typography>
             </View>
             <Typography color="muted" className="min-w-0 flex-1">Meet a creator for coffee this week.</Typography>
-            <Pressable accessibilityRole="button" onPress={() => navigate('/rounds')}
-              style={({ pressed }) => [styles.pill, pressed && { opacity: 0.8 }]}>
+            <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={() => navigate('/rounds')} style={styles.pill}>
               <Typography type="body-sm" weight="bold" className="text-accent-foreground">Find a match</Typography>
-            </Pressable>
+            </PressableFeedback>
           </View>
         </View>}
         {!!me.instagramHandle && <StanleyButton />}
         {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
         {!read.error && !read.data && <Loading />}
-        {filling.length > 0 && <View className="gap-1 overflow-hidden rounded-2xl border border-border bg-surface px-4 pb-2 pt-2">
+        {filling.length > 0 && <View style={styles.smooth} className="gap-1 overflow-hidden rounded-2xl border border-border bg-surface px-4 pb-2 pt-2">
           <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
           {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
             onPress={() => inspo.open(group.handle)} className="min-h-14 flex-row items-center gap-3 active:opacity-70">
@@ -415,8 +452,10 @@ function Row({ name, avatar, title, detail, meta, accent, unread, pin, separated
 }) {
   return <>
     {separated && <View style={styles.rowDivider} />}
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} accessibilityHint={hint} testID={testID}
-      disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+    {/* Like a table row, it waits a moment before tinting, so a scroll that starts on it doesn't flash it. */}
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={unread && label ? `Unread. ${label}` : label}
+      accessibilityHint={hint} testID={testID} disabled={!onPress} onPress={onPress} unstable_pressDelay={130}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
       <CreatorAvatar group={{ handle: name, avatar }} />
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-start gap-2">
@@ -436,7 +475,7 @@ function Row({ name, avatar, title, detail, meta, accent, unread, pin, separated
 
 /** The surface a list of rows sits on. */
 function List({ children }: { children: ReactNode }) {
-  return <View role="list" className="overflow-hidden rounded-2xl border border-border bg-surface">{children}</View>;
+  return <View role="list" style={styles.smooth} className="overflow-hidden rounded-2xl border border-border bg-surface">{children}</View>;
 }
 
 function Pushed({ title, padded = true, children }: { title: string; padded?: boolean; children: ReactNode }) {
@@ -474,7 +513,7 @@ function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: () => void }) 
         onJoined();
       }
     }}>
-      <Field label="Creator’s Instagram handle"><Input name="handle" placeholder="@creator" required maxLength={100} /></Field>
+      <Field label="Creator’s Instagram handle"><Input name="handle" placeholder="@creator" required maxLength={100} autoCapitalize="none" /></Field>
       <Button type="submit" disabled={action.busy}>Join Inspo Group</Button>
     </Form>
     {!!read.data?.discover.length && <Disclosure title="Other Inspo Groups">
@@ -549,6 +588,7 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
   const [offset, setOffset] = useState(0);
   const box = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useLatestInView(list);
   const submit = async () => {
     const text = draft.trim();
     if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
@@ -569,7 +609,7 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
             const stamp = !previous || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 30 * 60_000;
             return <View key={message.id} className="gap-1.5">
               {stamp && <Typography type="body-xs" color="muted" className="mt-2 text-center">{postedAt(message.createdAt)}</Typography>}
-              <View style={[styles.bubble, own ? styles.ownBubble : styles.theirBubble]}
+              <View accessible style={[styles.bubble, own ? styles.ownBubble : styles.theirBubble]}
                 accessibilityLabel={`${own ? 'You' : name}: ${message.text}`}>
                 <Typography style={own ? { color: '#fff' } : undefined}>{message.text}</Typography>
               </View>
@@ -580,12 +620,12 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
         {loaded && (canSend ? <View style={styles.composer}>
           <View className="min-w-0 flex-1">
             <HeroInput value={draft} onChangeText={setDraft} placeholder={`Message ${name}`} maxLength={1000} multiline
-              accessibilityLabel="Message" variant="primary" className="max-h-32 focus:border-accent" />
+              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent" />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={action.busy || !draft.trim()} onPress={submit}
-            style={({ pressed }) => [styles.send, (pressed || action.busy || !draft.trim()) && { opacity: 0.5 }]}>
+          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
+            isDisabled={action.busy || !draft.trim()} onPress={submit} style={[styles.send, (action.busy || !draft.trim()) && styles.dimmed]}>
             <SendHorizontal size={19} color="#fff" aria-hidden />
-          </Pressable>
+          </PressableFeedback>
         </View> : <Typography type="body-sm" color="muted" className="px-5 py-3 text-center">
           Messaging is closed for this introduction.
         </Typography>)}
@@ -600,6 +640,7 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
   const [offset, setOffset] = useState(0);
   const box = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useLatestInView(list);
   const answering = asks.some(item => item.input.kind === 'chat');
   useEffect(() => { if (active) markStanleySeen(); }, [active, notes.length]);
   const submit = () => {
@@ -621,7 +662,7 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
               Stanley reads your posts to find creators worth meeting. Ask about your content, your profile or who to meet.
             </Typography>
           </View>
-          {notes.map(item => <View key={item.id} style={[styles.bubble, item.from === 'me' ? styles.ownBubble : styles.theirBubble]}
+          {notes.map(item => <View key={item.id} accessible style={[styles.bubble, item.from === 'me' ? styles.ownBubble : styles.theirBubble]}
             accessibilityLabel={`${item.from === 'me' ? 'You' : 'Stanley'}: ${item.text}`}>
             <Typography style={item.from === 'me' ? { color: '#fff' } : undefined}>{item.text}</Typography>
           </View>)}
@@ -630,12 +671,12 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
         <View style={styles.composer}>
           <View className="min-w-0 flex-1">
             <HeroInput value={draft} onChangeText={setDraft} placeholder="Message Stanley" maxLength={1000} multiline
-              accessibilityLabel="Message" variant="primary" className="max-h-32 focus:border-accent" />
+              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent" />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={answering || !draft.trim()} onPress={submit}
-            style={({ pressed }) => [styles.send, (pressed || answering || !draft.trim()) && { opacity: 0.5 }]}>
+          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
+            isDisabled={answering || !draft.trim()} onPress={submit} style={[styles.send, (answering || !draft.trim()) && styles.dimmed]}>
             <SendHorizontal size={19} color="#fff" aria-hidden />
-          </Pressable>
+          </PressableFeedback>
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -644,7 +685,7 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
 
 function NotificationsScreen({ me, active }: { me: Me; active: boolean }) {
   const inspo = useInspo(active);
-  const { notices, loading } = useNotices(me, active, inspo);
+  const { notices, loading, error, refresh } = useNotices(me, active, inspo);
   // What was unseen on arrival keeps its dot for this visit.
   const [seen, setSeen] = useState<number>();
   useEffect(() => {
@@ -656,7 +697,7 @@ function NotificationsScreen({ me, active }: { me: Me; active: boolean }) {
   }, [active]);
   return <>
     <Pushed title="Notifications">
-      {!notices.length ? loading ? <Loading /> : <Empty icon={Bell} title="No notifications yet"
+      {!notices.length ? error ? <ReadError error={error} retry={refresh} /> : loading ? <Loading /> : <Empty icon={Bell} title="No notifications yet"
         description="Introductions, messages and new videos from your Inspo Groups show up here." />
         : <List>{notices.map((notice, index) => <Row key={notice.id} separated={index > 0} name={notice.name} avatar={notice.avatar}
           title={<><Typography weight="semibold">{notice.actor}</Typography> {notice.action}</>} detail={notice.body}
@@ -678,7 +719,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
       <View className="flex-row items-center justify-between gap-3">
         <PageHeading title="Groups" />
         <View className="flex-row items-center gap-1">
-          <RefreshButton onPress={read.refresh} />
+          <RefreshButton settled={read.data ?? read.error} onPress={read.refresh} />
           {canFollow && <HeroButton variant="secondary" isIconOnly className="size-11" animation={buttonFeedback}
             accessibilityLabel={adding ? 'Close join Inspo Group' : 'Join an Inspo Group'}
             accessibilityState={{ expanded: adding }} onPress={() => setAdding(value => !value)}>
@@ -730,7 +771,7 @@ function ActivityCard({ activity, inspo, onOpenGroup }: { activity: Activity; in
   const key = `${group.handle}:${post.id}`;
   const videos = groupVideos(group);
   // Full-width in the Home feed; a bordered card inside a group's sheet.
-  return <View className={onOpenGroup ? 'bg-surface pt-5' : 'overflow-hidden rounded-2xl border border-border bg-surface pt-4'}>
+  return <View style={styles.smooth} className={onOpenGroup ? 'bg-surface pt-5' : 'overflow-hidden rounded-2xl border border-border bg-surface pt-4'}>
     <View className="gap-4 px-5 pb-5">
       <Pressable disabled={!onOpenGroup} onPress={onOpenGroup} accessibilityRole={onOpenGroup ? 'button' : undefined}
         accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} className="flex-row items-start gap-3 active:opacity-70">
@@ -750,7 +791,7 @@ function ActivityCard({ activity, inspo, onOpenGroup }: { activity: Activity; in
         {[['Posted', ago(post.publishedAt)], ['This week', String(postedThisWeek(videos))], ['Videos', String(videos.length)]].map(([label, value]) =>
           <View key={label} className="gap-0.5">
             <Typography type="body-sm" color="muted">{label}</Typography>
-            <Typography weight="bold" className="text-[20px] leading-6">{value}</Typography>
+            <Typography weight="bold" className="text-[20px] leading-6" style={styles.figures}>{value}</Typography>
           </View>)}
       </View>
       <StanleyDescription preview={post.preview} />
@@ -765,14 +806,14 @@ function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
   if (preview?.status !== 'pending' && preview?.status !== 'ready') return null;
   // ponytail: length heuristic for "Read more"; measure rendered lines if short texts get clipped.
   const long = preview.status === 'ready' && preview.text.length > 120;
-  return <View className="flex-row items-center gap-3 rounded-xl bg-surface-secondary p-3.5">
+  return <View style={styles.smooth} className="flex-row items-center gap-3 rounded-xl bg-surface-secondary p-3.5">
     <StanleyFace />
     <View className="min-w-0 flex-1 items-start gap-1">
       <Typography weight="bold">Stanley’s take</Typography>
       <Typography type="body-sm" color="muted" numberOfLines={long && !expanded ? 2 : undefined}>
         {preview.status === 'ready' ? preview.text : 'Stanley is writing a description…'}
       </Typography>
-      {long && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setExpanded(value => !value)}>
+      {long && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setExpanded(value => !value)} className="active:opacity-60">
         <Typography type="body-sm" weight="semibold" className="text-accent">{expanded ? 'Show less' : 'Read more'}</Typography>
       </Pressable>}
     </View>
@@ -793,7 +834,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']} accessibilityViewIsModal>
-      <View className="flex-row items-center gap-3 border-b border-border px-5 py-3">
+      <View style={styles.sheetHeader} className="flex-row items-center gap-3 px-5 py-3">
         <CreatorAvatar group={group} />
         <View className="min-w-0 flex-1">
           <Typography type="h3" accessibilityRole="header" numberOfLines={1}>@{group.handle}</Typography>
@@ -807,14 +848,15 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
       {board ? <GroupBoard handle={group.handle} onBack={() => setBoard(false)} />
       : <ScrollView contentContainerClassName="gap-3 px-5 pb-6 pt-4">
         {canFollow && <Pressable accessibilityRole="button" accessibilityHint="Opens this week’s leaderboard"
-          onPress={() => { inspo.setPlaying(undefined); setBoard(true); }}
-          className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 active:opacity-70">
+          onPress={() => { inspo.setPlaying(undefined); setBoard(true); }} unstable_pressDelay={130}
+          style={({ pressed }) => [styles.smooth, pressed && styles.rowPressed]}
+          className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
           <View style={styles.matchIcon}><Trophy size={20} color="#5141ca" aria-hidden /></View>
           <View className="min-w-0 flex-1 gap-0.5">
             <Typography weight="semibold">Weekly leaderboard</Typography>
             <Typography type="body-sm" color="muted">Post in the group and meet up in person to earn XP.</Typography>
           </View>
-          <ChevronRight size={17} color="#625d72" aria-hidden />
+          <ChevronRight size={16} color="#c4c2cc" strokeWidth={2.5} aria-hidden />
         </Pressable>}
         {populating(group) && <View className="gap-1">
           <StanleyThinking label="Populating Inspo Group" />
@@ -884,10 +926,10 @@ function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) 
       ? <Typography color="muted">No XP yet this week. Post or meet up to take first place.</Typography>
       : <List>
         {board.entries.map((entry, index) => <View key={entry.userId}>
-          {index > 0 && <View style={styles.rowDivider} />}
+          {index > 0 && <View style={[styles.rowDivider, styles.boardDivider]} />}
           <View className="flex-row items-center gap-3 px-4 py-3" accessible
             accessibilityLabel={`${index + 1}. ${entry.name}, ${entry.xp} XP`}>
-            <Typography weight="semibold" color="muted" className="w-6 text-center" style={styles.figures}>{index + 1}</Typography>
+            <Typography weight="semibold" color="muted" className="min-w-6 text-center" style={styles.figures}>{index + 1}</Typography>
             <Avatar name={entry.name} />
             <View className="min-w-0 flex-1 gap-0.5">
               <Typography weight="semibold" numberOfLines={1}>{entry.name}{entry.userId === board.me ? ' (you)' : ''}</Typography>
@@ -908,11 +950,11 @@ function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) 
     </View>
     <View className="gap-2">
       <HeroInput value={draft} onChangeText={setDraft} placeholder={`Post to the @${handle} group`} maxLength={500} multiline
-        accessibilityLabel="Post" variant="primary" className="max-h-32 focus:border-accent" />
+        accessibilityLabel="Post" variant="primary" className="max-h-32 py-3 focus:border-accent" />
       <Button tone="secondary" disabled={action.busy || !draft.trim()} onClick={() => void post()}>Post</Button>
     </View>
     <Feedback busy={action.busy} error={action.error} />
-    {board?.posts.map(item => <View key={item.id} className="gap-1 rounded-2xl border border-border bg-surface px-4 py-3">
+    {board?.posts.map(item => <View key={item.id} style={styles.smooth} className="gap-1 rounded-2xl border border-border bg-surface px-4 py-3">
       <View className="flex-row items-baseline justify-between gap-2">
         <Typography weight="semibold" numberOfLines={1} className="min-w-0 flex-1">{item.name}</Typography>
         <Typography type="body-xs" color="muted">{item.xp ? `+${item.xp} XP · ` : ''}{postedAt(item.createdAt)}</Typography>

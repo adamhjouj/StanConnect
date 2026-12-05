@@ -13,6 +13,8 @@ const inlineSupported = Platform.OS === 'web' || Boolean(requireOptionalNativeMo
 export const videoFrame = StyleSheet.create({
   frame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: '#131316', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(19, 19, 22, 0.45)' },
+  // The tile is too wide to scale, so a press darkens it.
+  shadePressed: { backgroundColor: 'rgba(19, 19, 22, 0.6)' },
   play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.22)' },
 });
 
@@ -48,9 +50,11 @@ export function InstagramVideo({ post, poster, playing, onPlay, onStop }: {
       <InlineVideo url={videoUrl} openInstagramPlayer={embed ? openInstagramPlayer : undefined} />
     </Suspense> : (videoUrl || embed) && <Pressable accessibilityRole="button" accessibilityLabel="Play video"
       onPress={videoUrl ? onPlay : () => void openInstagramPlayer()} style={videoFrame.frame}>
-      {poster && <Image source={{ uri: poster }} blurRadius={40} resizeMode="cover" style={StyleSheet.absoluteFill} aria-hidden />}
-      <View style={videoFrame.shade} />
-      <View style={videoFrame.play}><Play size={30} color="#fff" fill="#fff" aria-hidden /></View>
+      {({ pressed }) => <>
+        {poster && <Image source={{ uri: poster }} blurRadius={40} resizeMode="cover" style={StyleSheet.absoluteFill} aria-hidden />}
+        <View style={[videoFrame.shade, pressed && videoFrame.shadePressed]} />
+        <View style={videoFrame.play}><Play size={30} color="#fff" fill="#fff" aria-hidden /></View>
+      </>}
     </Pressable>}
     <View className="flex-row flex-wrap items-center px-2">
       {playing && videoUrl && <Button tone="ghost" onClick={onStop}>Close player</Button>}

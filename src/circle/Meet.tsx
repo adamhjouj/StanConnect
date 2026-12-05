@@ -6,17 +6,19 @@ import { AndroidImportance } from 'expo-notifications';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { openAuthSessionAsync } from 'expo-web-browser';
+import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { montageStyles, tieLabel, tieScore, type Meet, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
 import { ArrowUp, CalendarDays, Handshake, Heart, MapPin, Play, Sparkles, ThumbsDown, ThumbsUp } from '../ui/icons';
+import { buttonFeedback, easeOut, settleIn } from '../ui/nativeMotion';
 import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
@@ -76,8 +78,8 @@ function PitchVideo({ url }: { url: string }) {
     <InlineVideo url={url} />
   </Suspense>;
   return <Pressable accessibilityRole="button" accessibilityLabel="Play Montage Pitch" onPress={() => setPlaying(true)}
-    style={[videoFrame.frame, { borderRadius: 16 }]}>
-    <View style={videoFrame.play}><Play size={30} color="#fff" fill="#fff" aria-hidden /></View>
+    style={[videoFrame.frame, { borderRadius: 16, borderCurve: 'continuous' }]}>
+    {({ pressed }) => <View style={[videoFrame.play, pressed && { opacity: 0.6 }]}><Play size={30} color="#fff" fill="#fff" aria-hidden /></View>}
   </Pressable>;
 }
 
@@ -152,7 +154,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
 
   return <>
     <PageHeading title="Meet" description="Creators who want to meet you, and the ones you’d like to meet." />
-    <ConnectlySays message={data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
+    <ConnectlySays active={active} message={data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
       : data.received[0] ? `${data.received[0].name} wants to meet you. I cut their intro video for you.`
       : planning ? `You and ${planning.name} both want to meet! Let’s find a time and a spot.`
       : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to Meet and I’ll send them your intro.'
@@ -279,7 +281,7 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
   }, () => resolve(false)));
 
   return <View className="gap-4">
-    {plan.place ? <Animated.View entering={ZoomIn.springify().reduceMotion(ReduceMotion.System)} style={styles.match}>
+    {plan.place ? <Animated.View entering={settleIn} style={styles.match}>
       <View className="flex-row items-center gap-2">
         <Sparkles size={18} color={PURPLE} aria-hidden />
         <Typography weight="semibold" className="min-w-0 flex-1">It’s set. You and {match.name} are meeting at</Typography>
@@ -308,7 +310,7 @@ const PURPLE = '#5141ca';
 const NOPE = '#e8553f';
 const YES = '#2fae66';
 const motion = ReduceMotion.System;
-const fly = { duration: 220, reduceMotion: motion };
+const fly = { duration: 220, easing: easeOut, reduceMotion: motion };
 // Each spot gets its own colour, the same on every phone. It shows while the spot's photo loads.
 const tones = [['#7a6cf5', '#2a1f6b'], ['#f2853f', '#5c1d16'], ['#33aec2', '#0f2c3d'], ['#ec5a8f', '#3b1238'], ['#9cc95a', '#1d3a1a']] as const;
 const toneOf = (name: string) => tones[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % tones.length];
@@ -325,7 +327,7 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
     done.value = true;
     const finish = () => scheduleOnRN(onVote, vote);
     if (vote === 'heart') {
-      pop.value = withTiming(1, { duration: 320, reduceMotion: motion });
+      pop.value = withTiming(1, { duration: 320, easing: easeOut, reduceMotion: motion });
       y.value = withDelay(380, withTiming(-720, fly, finish));
     } else {
       x.value = withTiming(vote === 'like' ? 480 : -480, fly, finish);
@@ -335,10 +337,13 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
   const pan = usePanGesture({
     activeOffsetX: [-10, 10],
     failOffsetY: [-14, 14],
-    onUpdate: ({ translationX }) => { x.value = translationX; },
-    onDeactivate: ({ translationX, velocityX }) => {
-      if (Math.abs(translationX) > 110 || Math.abs(velocityX) > 900) fling(translationX + velocityX * 0.1 > 0 ? 'like' : 'pass');
-      else x.value = withSpring(0, { reduceMotion: motion });
+    // Once a vote is on its way out, a drag can't take the card back.
+    onUpdate: ({ translationX }) => { if (!done.value) x.value = translationX; },
+    onDeactivate: ({ translationX, velocityX, canceled }) => {
+      if (done.value) return;
+      // A drag the system interrupts never votes. The card springs back at the speed it was let go.
+      if (!canceled && (Math.abs(translationX) > 110 || Math.abs(velocityX) > 900)) fling(translationX + velocityX * 0.1 > 0 ? 'like' : 'pass');
+      else x.value = withSpring(0, { velocity: velocityX, reduceMotion: motion });
     },
   });
   const doubleTap = useTapGesture({ numberOfTaps: 2, onActivate: () => fling('heart') });
@@ -348,7 +353,7 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
   const nope = useAnimatedStyle(() => ({ opacity: Math.min(Math.max(-x.value / 90, 0), 1) }));
   const heart = useAnimatedStyle(() => ({
     opacity: interpolate(pop.value, [0, 0.15], [0, 1], 'clamp'),
-    transform: [{ scale: interpolate(pop.value, [0, 0.6, 1], [0.3, 1.25, 1]) }],
+    transform: [{ scale: interpolate(pop.value, [0, 0.6, 1], [0.85, 1.15, 1]) }],
   }));
   const [from, to] = toneOf(spot.name);
 
@@ -357,7 +362,7 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
     <View>
       {more && <View style={[styles.card, styles.under]} />}
       <GestureDetector gesture={gesture}>
-        <Animated.View style={[styles.card, card]} accessible accessibilityHint="Double-tap to heart"
+        <Animated.View style={[styles.card, card]} accessible accessibilityHint="Double-tap to heart" onAccessibilityTap={() => fling('heart')}
           accessibilityLabel={[spot.name, spot.address, spot.why].filter(Boolean).join('. ')}>
           <LinearGradient colors={[from, to, '#0c0a18']} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
           <View style={styles.watermark} pointerEvents="none"><MapPin size={180} color="rgba(255,255,255,0.09)" aria-hidden /></View>
@@ -392,18 +397,18 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
       </GestureDetector>
     </View>
     <View className="flex-row items-center justify-center gap-6">
-      <Pressable accessibilityRole="button" accessibilityLabel={`Thumbs down on ${spot.name}`} onPress={() => fling('pass')}
-        style={({ pressed }) => [styles.round, { backgroundColor: NOPE }, pressed && styles.pressed]}>
+      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Thumbs down on ${spot.name}`}
+        onPress={() => fling('pass')} style={[styles.round, { backgroundColor: NOPE }]}>
         <ThumbsDown size={26} color="#fff" aria-hidden />
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Heart ${spot.name}`} onPress={() => fling('heart')}
-        style={({ pressed }) => [styles.round, styles.big, { backgroundColor: PURPLE }, pressed && styles.pressed]}>
+      </PressableFeedback>
+      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Heart ${spot.name}`}
+        onPress={() => fling('heart')} style={[styles.round, styles.big, { backgroundColor: PURPLE }]}>
         <Heart size={30} color="#fff" fill="#fff" aria-hidden />
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Thumbs up on ${spot.name}`} onPress={() => fling('like')}
-        style={({ pressed }) => [styles.round, { backgroundColor: YES }, pressed && styles.pressed]}>
+      </PressableFeedback>
+      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Thumbs up on ${spot.name}`}
+        onPress={() => fling('like')} style={[styles.round, { backgroundColor: YES }]}>
         <ThumbsUp size={26} color="#fff" aria-hidden />
-      </Pressable>
+      </PressableFeedback>
     </View>
   </View>;
 }
@@ -429,10 +434,10 @@ function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name:
       accessibilityHint={`Adds it to ${partner}’s cards, hearted by you`}
       returnKeyType="send" submitBehavior="blurAndSubmit" style={styles.suggestInput} />
     {busy ? <ActivityIndicator color={PURPLE} style={styles.send} />
-      : ready && <Pressable accessibilityRole="button" accessibilityLabel="Suggest" onPress={() => void submit()}
-        style={({ pressed }) => [styles.send, styles.sendOn, pressed && styles.pressed]}>
+      : ready && <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Suggest"
+        onPress={() => void submit()} hitSlop={4} style={[styles.send, styles.sendOn]}>
         <ArrowUp size={18} color="#fff" aria-hidden />
-      </Pressable>}
+      </PressableFeedback>}
   </GlassView>;
 }
 
@@ -446,7 +451,7 @@ function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean;
       return <Pressable key={at} accessibilityRole="button" accessibilityState={{ selected: rank >= 0 }}
         accessibilityLabel={`${dateTime(at, TORONTO)}${rank >= 0 ? `, choice ${rank + 1}` : ''}`}
         onPress={() => setOrder(rank >= 0 ? order.filter(item => item !== index) : [...order, index])}
-        style={[styles.time, rank >= 0 && styles.picked]}>
+        style={({ pressed }) => [styles.time, rank >= 0 && styles.picked, pressed && styles.timePressed]}>
         <View style={[styles.rank, rank >= 0 && styles.ranked]}>
           {rank >= 0 && <Typography weight="semibold" style={{ color: '#fff' }}>{rank + 1}</Typography>}
         </View>
@@ -459,7 +464,7 @@ function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean;
 
 const styles = StyleSheet.create({
   card: {
-    height: 420, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 28, backgroundColor: '#0c0a18',
+    height: 420, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 28, borderCurve: 'continuous', backgroundColor: '#0c0a18',
     shadowColor: '#1d1a2b', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6,
   },
   under: { position: 'absolute', left: 12, right: 12, top: 10, bottom: -10, opacity: 0.35 },
@@ -470,12 +475,12 @@ const styles = StyleSheet.create({
   soft: { color: 'rgba(255,255,255,0.78)' },
   stamp: { position: 'absolute', top: 64, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   pop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  // PressableFeedback clips its contents, which would cut this shadow off.
   round: {
-    width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center',
+    width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', overflow: 'visible',
     shadowColor: '#1d1a2b', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
   },
   big: { width: 72, height: 72, borderRadius: 36 },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
   suggest: { minHeight: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 6 },
   // Without Liquid Glass, a frosted white stands in.
   frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
@@ -483,10 +488,11 @@ const styles = StyleSheet.create({
   suggestInput: { flex: 1, minHeight: 44, color: '#191635', fontSize: 16, fontWeight: '500', borderWidth: 0, outlineWidth: 0 },
   send: { width: 40, height: 40 },
   sendOn: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: PURPLE },
-  match: { gap: 6, padding: 16, borderRadius: 16, backgroundColor: '#f3f1fc' },
-  photo: { height: 160, borderRadius: 12, backgroundColor: '#e7e4ef' },
-  time: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#e7e4ef' },
+  match: { gap: 6, padding: 16, borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#f3f1fc' },
+  photo: { height: 160, borderRadius: 12, borderCurve: 'continuous', backgroundColor: '#e7e4ef' },
+  time: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: '#e7e4ef' },
   picked: { borderColor: '#5141ca', backgroundColor: '#f3f1fc' },
+  timePressed: { backgroundColor: '#ebe8f7' },
   rank: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#c9c5d6', alignItems: 'center', justifyContent: 'center' },
   ranked: { borderColor: '#5141ca', backgroundColor: '#5141ca' },
 });

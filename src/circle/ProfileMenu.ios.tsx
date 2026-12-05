@@ -1,11 +1,11 @@
-import { BottomSheet } from '@expo/ui';
+import { BottomSheet, RNHostView } from '@expo/ui';
 import { Button as MenuButton, Host, Menu } from '@expo/ui/swift-ui';
 import { buttonBorderShape, buttonStyle, controlSize, labelStyle, menuIndicator, menuStyle } from '@expo/ui/swift-ui/modifiers';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import type { MeetPitch } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
 import { Copy } from '../ui/Content';
@@ -56,8 +56,9 @@ function MontageSheet({ open, onClose }: { open: boolean; onClose: () => void })
     return () => clearInterval(timer);
   }, [job, open, pending, request]);
 
+  // A sheet's content only takes touches inside an RNHostView, and scrolls so the video and button fit a small phone.
   return <BottomSheet isPresented={open} onDismiss={onClose} snapPoints={['full']}>
-    <View className="gap-3 pb-6">
+    <RNHostView><ScrollView contentContainerClassName="gap-3 pb-6" keyboardShouldPersistTaps="handled">
       <Typography type="h3" accessibilityRole="header">Montage</Typography>
       <Copy className="muted">Cuts your latest reels with the Meet pitch brief, themed on your inspo groups and niches. Only you see it.</Copy>
       {job?.video === 'ready' && job.videoUrl ? <MontageVideo url={job.videoUrl} />
@@ -68,12 +69,12 @@ function MontageSheet({ open, onClose }: { open: boolean; onClose: () => void })
       })}>{job ? 'Cut another' : 'Generate montage'}</Button>
       <Feedback {...action} />
       {job && <Typography type="body-sm" color="muted" selectable>{job.prompt}</Typography>}
-    </View>
+    </ScrollView></RNHostView>
   </BottomSheet>;
 }
 
 function MontageVideo({ url }: { url: string }) {
   const player = useVideoPlayer(url, instance => { instance.loop = true; instance.play(); });
   return <VideoView player={player} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }}
-    accessibilityLabel="Montage" style={{ height: 480, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, backgroundColor: '#131316' }} />;
+    accessibilityLabel="Montage" style={{ height: 480, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#131316' }} />;
 }

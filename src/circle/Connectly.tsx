@@ -27,14 +27,16 @@ function Character({ clock }: { clock: SharedValue<number> }) {
   </View>;
 }
 
-export function ConnectlySays({ message }: { message: string }) {
+export function ConnectlySays({ message, active = true }: { message: string; active?: boolean }) {
   const reduceMotion = useReducedMotion();
   const clock = useSharedValue(0);
   useEffect(() => {
-    if (reduceMotion) return;
+    // The loop rests while its tab is out of sight.
+    if (reduceMotion || !active) return;
     clock.value = withRepeat(withTiming(1, { duration: 2800, easing: Easing.linear }), -1);
-    return () => cancelAnimation(clock);
-  }, [clock, reduceMotion]);
+    // Back to the start, or the next run would only repeat from where this one stopped.
+    return () => { cancelAnimation(clock); clock.value = 0; };
+  }, [active, clock, reduceMotion]);
 
   return <View style={styles.row} accessible accessibilityLiveRegion="polite" accessibilityLabel={`Connectly: ${message}`}>
     <Character clock={clock} />
@@ -56,7 +58,7 @@ const styles = StyleSheet.create({
   eye: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   pupil: { width: 6, height: 6, borderRadius: 3, backgroundColor: ink },
   bubble: { flexShrink: 1, gap: 2, paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: 16, backgroundColor: '#f3f1fc', borderWidth: 1, borderColor: '#e1ddf6' },
+    borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#f3f1fc', borderWidth: 1, borderColor: '#e1ddf6' },
   tail: { position: 'absolute', left: -6, top: '50%', marginTop: -5, width: 10, height: 10, backgroundColor: '#f3f1fc',
     borderLeftWidth: 1, borderBottomWidth: 1, borderColor: '#e1ddf6', transform: [{ rotate: '45deg' }] },
   name: { color: accent, fontSize: 13, fontWeight: '700' },

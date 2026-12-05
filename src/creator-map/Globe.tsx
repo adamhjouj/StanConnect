@@ -1,9 +1,11 @@
+import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { GlobeScene } from '../globe/scene';
 import { ConnectionGlobe } from '../native/ConnectionGlobe';
 import { UserRound } from '../ui/icons';
+import { buttonFeedback } from '../ui/nativeMotion';
 import { clusterPeople, personLabel, webColors, type Cluster, type LngLat, type WebPerson } from './people';
 
 type Marker = { key: string; cluster: Cluster; people: WebPerson[]; dx: number; dy: number; width: number; height: number };
@@ -110,9 +112,10 @@ function MarkerView({ marker, positions, selected, onPress }: {
   });
   const lone = people.length === 1;
   const label = lone ? `${personLabel(people[0])}, ${source[people[0].kind]}` : `${people.length} people here. Zoom in`;
-  return <Animated.View style={[styles.marker, { width, height }, selected && styles.front, style]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}
-      hitSlop={6} style={({ pressed }) => [styles.press, pressed && styles.pressed]}>
+  // The slop is on both: a touch outside the marker's own bounds would never reach the button inside it.
+  return <Animated.View hitSlop={6} style={[styles.marker, { width, height }, selected && styles.front, style]}>
+    <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
+      onPress={onPress} hitSlop={6} style={styles.press}>
       {lone ? <View style={[styles.ring, selected && { borderColor: webColors[people[0].kind] }]}>
         <MapAvatar person={people[0]} size={AVATAR - 4} />
       </View> : <View style={[styles.pill, { height }]}>
@@ -124,7 +127,7 @@ function MarkerView({ marker, positions, selected, onPress }: {
           +{people.length - PILL_SHOWN}
         </Text>}
       </View>}
-    </Pressable>
+    </PressableFeedback>
   </Animated.View>;
 }
 
@@ -147,8 +150,8 @@ const shadow = '0 3px 10px rgba(25, 22, 53, 0.18)';
 const styles = StyleSheet.create({
   marker: { position: 'absolute', left: 0, top: 0 },
   front: { zIndex: 1 },
-  press: { flex: 1 },
-  pressed: { opacity: 0.7 },
+  // PressableFeedback clips its contents, which would cut the marker's shadow off.
+  press: { flex: 1, overflow: 'visible' },
   ring: { flex: 1, borderRadius: AVATAR / 2, borderWidth: 2, borderColor: '#ffffff', backgroundColor: '#ffffff', boxShadow: shadow },
   pill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: PILL_PAD, borderRadius: 999,
     backgroundColor: '#ffffff', boxShadow: shadow },

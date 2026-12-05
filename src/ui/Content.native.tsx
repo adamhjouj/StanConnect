@@ -2,7 +2,7 @@ import { Button } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Typography } from 'heroui-native/text';
 import { Children, useState, type ReactNode } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { ChevronDown, ChevronUp } from './icons';
 import { buttonFeedback } from './nativeMotion';
 import type { BlockProps, CopyProps, DisclosureProps, ExternalLinkProps } from './primitives.types';
@@ -29,11 +29,12 @@ export function Block({ as, className = '', id, role, children, ...accessibility
   const isRow = classes.some(name => ['actions', 'spread', 'time-input', 'tags', 'metrics'].includes(name));
   const layout = isRow ? 'flex-row flex-wrap items-center gap-3' : 'gap-2';
   const spacing = classes.some(name => ['stack', 'auth-layout', 'narrow', 'columns', 'grid'].includes(name)) ? 'gap-4' : '';
-  const border = classes.some(name => ['list-row', 'venue-choice'].includes(name)) ? 'border-b border-border py-3' : '';
+  const border = classes.some(name => ['list-row', 'venue-choice'].includes(name)) ? 'border-border py-3' : '';
   const bubble = classes.includes('message') ? `rounded-lg p-3 ${classes.includes('own') ? 'ml-6 bg-accent-soft' : 'mr-6 bg-default'}` : '';
   const props = { nativeID: id, ...accessibility, 'aria-live': role === 'alert' ? 'assertive' as const : undefined };
   if (classes.includes('panel')) return <Card {...props} className={`${layout} rounded-2xl border border-border`}>{textChildren(children)}</Card>;
   return <View {...props} role={role === 'alert' ? 'alert' : role === 'list' || as === 'ul' ? 'list' : undefined}
+    style={[border ? styles.hairline : undefined, bubble ? styles.smooth : undefined]}
     className={`${layout} ${spacing} ${border} ${bubble}`}>{textChildren(children)}</View>;
 }
 
@@ -69,3 +70,9 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
     <Button.Label className="text-accent">{children}</Button.Label>
   </Button>;
 }
+
+const styles = StyleSheet.create({
+  // List rows part with a hairline, as system lists do, and bubbles round with a continuous curve.
+  hairline: { borderBottomWidth: StyleSheet.hairlineWidth },
+  smooth: { borderCurve: 'continuous' },
+});
