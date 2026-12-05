@@ -3,6 +3,7 @@ import { NonRetryableError } from 'cloudflare:workflows';
 import { studioBase, studioConfigured, studioToken } from './auth';
 import { exportMontage } from './export';
 import { parseInstagramLink } from './instagram';
+import { clipSheet } from './prompt';
 import { downloadClip } from './resolve';
 import { createProject, StudioError, submitPrompt, uploadAsset } from './studio';
 
@@ -41,9 +42,10 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
         }
         return saved;
       });
+      const brief = [params.prompt, clipSheet(clips)].filter(part => part.length > 0).join(' ');
       const project = await step.do('open studio project', { retries: { limit: 2, delay: '15 seconds' }, timeout: '2 minutes' }, async () => {
         const baseUrl = studioBase(this.env);
-        const created = await createProject(fetch, baseUrl, () => studioToken(this.env), params.name || 'Montage', params.prompt);
+        const created = await createProject(fetch, baseUrl, () => studioToken(this.env), params.name || 'Montage', brief);
         await jobs().attachProject(created.projectId, created.editorUrl);
         return created;
       });
@@ -68,7 +70,7 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
       await step.do('ask the editor', { retries: { limit: 1, delay: '15 seconds' }, timeout: '1 minute' }, async () => {
         const baseUrl = studioBase(this.env);
         try {
-          await submitPrompt(fetch, baseUrl, () => studioToken(this.env), project.projectId, params.prompt, clips);
+          await submitPrompt(fetch, baseUrl, () => studioToken(this.env), project.projectId, brief, clips);
         } catch (error) {
           if (error instanceof StudioError && !error.retryable) throw new NonRetryableError(safeError(error));
           throw error;

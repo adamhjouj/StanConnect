@@ -8,6 +8,7 @@ import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 import yt_dlp
 from yt_dlp.networking.impersonate import ImpersonateTarget
@@ -64,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "expected a public Instagram reel or post url"})
             return
         try:
-            path = download(url)
+            path, facts = download(url)
         except Exception as error:
             self._json(422, {"error": public_error(error)})
             return
@@ -76,6 +77,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("content-type", "video/mp4")
             self.send_header("content-length", str(size))
+            if facts.get("date"):
+                self.send_header("x-reel-date", facts["date"])
+            if facts.get("title"):
+                self.send_header("x-reel-title", quote(facts["title"], safe=""))
             self.end_headers()
             with path.open("rb") as handle:
                 while True:
@@ -95,7 +100,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def download(url: str) -> Path:
+def reel_facts(info) -> dict:
+    if not isinstance(info, dict):
+        return {}
+    raw_date = str(info.get("upload_date") or "")
+    posted = f"{raw_date[0:4]}-{raw_date[4:6]}-{raw_date[6:8]}" if re.fullmatch(r"\d{8}", raw_date) else ""
+    title = re.sub(r"[\x00-\x1f]", " ", str(info.get("title") or ""))
+    title = re.sub(r"\s+", " ", title).strip()[:80]
+    facts = {}
+    if posted:
+        facts["date"] = posted
+    if title and "http://" not in title.lower() and "https://" not in title.lower():
+        facts["title"] = title
+    return facts
+
+
+def download(url: str) -> tuple[Path, dict]:
     with tempfile.TemporaryDirectory(prefix="reel-") as directory:
         cookie = cookie_file(directory)
         options = {
@@ -122,7 +142,7 @@ def download(url: str) -> Path:
             raise RuntimeError("Instagram sent an empty media response.")
         kept = Path(directory).parent / f"kept-{path.name}"
         path.replace(kept)
-        return kept
+        return kept, reel_facts(info)
 
 
 def saved_path(ydl, info, directory: str):

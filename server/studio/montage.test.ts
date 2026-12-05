@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { graphqlDocId, instagramCdnUrl, parseInstagramLink, shortcodeToPk, videoUrlFromPayload } from './worker/src/instagram';
-import { montagePrompt, requestDigest } from './worker/src/prompt';
+import { clipSheet, montagePrompt, requestDigest } from './worker/src/prompt';
 import { storeExport } from './worker/src/export';
 import { agentUrl, chatFrame, contentHash, looksLikeMp4, projectReadToken, storeHashed, submitPrompt, type MediaStore } from './worker/src/studio';
 
@@ -92,8 +92,15 @@ test('the montage brief is separate from a name intro and stable for retries', a
   const prompt = montagePrompt('Parth\nJairam');
   expect(prompt).toContain('Parth Jairam');
   expect(prompt).toContain('under 20 seconds');
+  expect(prompt).toContain('2D title card');
+  expect(prompt).toContain('background music');
+  expect(prompt.toLowerCase()).not.toContain('add captions');
   expect(prompt).not.toContain('\n');
   expect(prompt.toLowerCase()).not.toContain('under 12 seconds');
+  expect(clipSheet([
+    { title: 'My Introduction', postedOn: '2024-11-02' },
+    { postedOn: '2025-01-08' },
+  ])).toBe('Title cards must use these facts and no others: Clip 1, My Introduction, posted 2024-11-02. Clip 2, posted 2025-01-08.');
   expect(montagePrompt(undefined, '  custom brief \n next')).toBe('custom brief next');
   expect(montagePrompt(undefined, 'x'.repeat(3000)).length).toBe(2000);
   const links = ['https://www.instagram.com/reel/DcLA633pvGy/'];

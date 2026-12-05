@@ -12,6 +12,8 @@ export type ClipMeta = {
   sizeBytes: number;
   contentHash: string;
   key: string;
+  title?: string;
+  postedOn?: string;
 };
 
 type Json = Record<string, unknown>;

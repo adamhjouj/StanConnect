@@ -68,6 +68,23 @@ async function fromSession(fetchImpl: typeof fetch, clip: InstagramClip, session
   return fetchCdn(fetchImpl, video);
 }
 
+function postedOnHeader(value: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+function titleHeader(value: string | null) {
+  if (!value) return undefined;
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+  const title = decoded.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!title || /https?:/i.test(title)) return undefined;
+  return title;
+}
+
 async function fromContainer(reels: ReelNamespace, clip: InstagramClip) {
   const response = await reels.getByName('primary').fetch('http://reel/download', {
     method: 'POST',
@@ -79,7 +96,11 @@ async function fromContainer(reels: ReelNamespace, clip: InstagramClip) {
     const message = payload?.error || `Instagram download failed (${response.status}).`;
     throw new StudioError(message, response.status >= 500 || response.status === 429);
   }
-  return readVideo(response, 'Instagram');
+  return {
+    body: await readVideo(response, 'Instagram'),
+    postedOn: postedOnHeader(response.headers.get('x-reel-date')),
+    title: titleHeader(response.headers.get('x-reel-title')),
+  };
 }
 
 export async function downloadClip(options: {
@@ -93,8 +114,15 @@ export async function downloadClip(options: {
 }): Promise<ClipMeta> {
   const fetchImpl = options.fetchImpl ?? fetch;
   let body: ReadableStream<Uint8Array> | null = null;
+  let postedOn: string | undefined;
+  let title: string | undefined;
   if (options.sessionId) body = await fromSession(fetchImpl, options.clip, options.sessionId).catch(() => null);
-  if (!body) body = await fromContainer(options.reels, options.clip);
+  if (!body) {
+    const downloaded = await fromContainer(options.reels, options.clip);
+    body = downloaded.body;
+    postedOn = downloaded.postedOn;
+    title = downloaded.title;
+  }
   const key = `jobs/${options.jobId}/source-${options.index}.mp4`;
   const stored = await storeHashed(options.bucket, key, body, 'video/mp4', maxClipBytes);
   return {
@@ -104,5 +132,7 @@ export async function downloadClip(options: {
     sizeBytes: stored.size,
     contentHash: stored.contentHash,
     key,
+    ...(title ? { title } : {}),
+    ...(postedOn ? { postedOn } : {}),
   };
 }
