@@ -16,6 +16,7 @@ import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
 import { onboardingSchema } from '../web/lib/contracts/onboarding';
 import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyConnection } from './stanley/ask';
+import { openAiNarrator } from './stanley/narrator';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
@@ -219,7 +220,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         ...init, signal: AbortSignal.any([AbortSignal.timeout(8_000), ...(init?.signal ? [init.signal] : [])]),
       }), { preconnect: fetch.preconnect }) },
     }), instagramDependencies) : null;
-  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey }) : null;
+  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey,
+    narrate: openAiNarrator(config.openAiKey, config.contactSearchModel, config.contactSearchModel === defaultContactSearchModel) }) : null;
   const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
     discovery: config.discovery, montage: config.montage, google: config.google, braveKey: config.braveKey }) : null;
 

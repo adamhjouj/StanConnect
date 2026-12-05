@@ -1,12 +1,15 @@
-import type { ContactEdges } from '../../web/lib/contracts/contacts';
+import type { ContactEdges, ResearchStep } from '../../web/lib/contracts/contacts';
 
 export type ResearchActivity = {
-  /** What Stanley is doing now, for his speech bubble. Null once he has finished everyone he was given. */
-  now: { title: string; detail: string } | null;
+  /**
+   * What Stanley is doing now. `title` is for his speech bubble and `steps` is the progress feed for the contact he is
+   * on, with `detail` standing in until the feed has its first step. Null once he has finished everyone he was given.
+   */
+  now: { title: string; detail: string; steps: ResearchStep[] } | null;
   /** Who is waiting, in no promised order. */
   queued: string[];
   /** Everyone he finished, newest first. */
-  finished: { id: string; name: string; found: boolean; detail: string; at: string; avatar: string | null }[];
+  finished: { id: string; name: string; found: boolean; detail: string; at: string; avatar: string | null; steps: ResearchStep[] }[];
   total: number;
 };
 
@@ -26,10 +29,11 @@ export function researchActivity(edges: ContactEdges | undefined, owner?: string
     now: current ? {
       title: `Learning more about ${short(current.name)} from ${owner ? `${owner}’s` : 'your'} Contacts`,
       detail: current.attempts ? 'The last answer wasn’t enough, so he’s searching again.' : 'Looking for their public profiles and where they’re based.',
-    } : waiting.length ? { title: 'Getting ready to look up your contacts', detail: 'He takes them one at a time, a few minutes each.' } : null,
+      steps: current.steps,
+    } : waiting.length ? { title: 'Getting ready to look up your contacts', detail: 'He takes them one at a time, a few minutes each.', steps: [] } : null,
     queued: waiting.filter(contact => contact !== current).map(contact => contact.name),
     finished: finished.map(contact => ({
-      id: contact.id, name: contact.name, found: contact.status === 'ready', at: contact.finishedAt!, avatar: contact.avatar,
+      id: contact.id, name: contact.name, found: contact.status === 'ready', at: contact.finishedAt!, avatar: contact.avatar, steps: contact.steps,
       detail: contact.status === 'failed' ? 'No public profile Stanley could confirm'
         : [listed([...new Set(contact.profiles.map(profile => profile.platform))]), contact.place?.name].filter(Boolean).join(' · '),
     })),

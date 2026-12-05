@@ -23,6 +23,9 @@ export const contactsLinkInput = z.strictObject({
 export const contactsUnlinkInput = z.strictObject({ id: id.optional() });
 
 export type LinkContact = z.infer<typeof contact>;
+export const researchStepKinds = ['search', 'read', 'found', 'unsure', 'check', 'retry'] as const;
+/** One line of the progress feed for a contact Stanley researches: what he was doing or what he found. */
+export type ResearchStep = { kind: typeof researchStepKinds[number]; text: string; at: string };
 /**
  * A Contact Edge: someone in your address book. `pending` until the background worker has looked them up, or
  * `researching` while Stanley does. `failed` when Stanley gave up; `pushed` says a push already told you so.
@@ -32,6 +35,8 @@ export type ContactEdge = {
   status: 'pending' | 'researching' | 'ready' | 'failed'; finishedAt: string | null; pushed: boolean;
   /** Prompts Stanley has already used on this contact. */
   attempts: number;
+  /** The progress feed, oldest first. Empty for contacts Stanley never researched. */
+  steps: ResearchStep[];
 };
 /** `researching` is the contact Stanley is on now. */
 export type ContactEdges = { total: number; done: number; contacts: ContactEdge[]; researching: string | null };

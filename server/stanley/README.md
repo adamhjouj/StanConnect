@@ -34,6 +34,8 @@ Contact research in [connections.ts](../connections.ts) runs on it. A contact pa
 
 `bun run stanley:bench` sends the research prompts in [bench.ts](bench.ts) to the live Stanley for a set of contacts with known answers and prints how each prompt did. Add a challenger there before changing `researchPrompt`. Stanley takes one prompt at a time for everyone, so a full run holds up the app's prompts while it lasts.
 
+The harness reports each prompt and each checked answer to an onlooker. For contact research that is [narrator.ts](narrator.ts): an OpenAI model reads the event and writes one to three short steps for the member's progress feed, such as what Stanley is searching for or which profile he found. The steps are saved on the contact. Without `OPENAI_API_KEY`, or when the model fails, the feed falls back to plain steps that quote nothing from Stanley.
+
 ## HTTP interface
 
 Every `/v1/` endpoint requires `Authorization: Bearer <STANLEY_API_KEY>`.

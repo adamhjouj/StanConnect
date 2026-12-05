@@ -1,11 +1,37 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ResearchStep } from '../../web/lib/contracts/contacts';
 import { ago } from '../circle/MemberTabs';
 import { StanleyFace, StanleyThinking } from '../circle/Stanley';
-import { Check, X } from '../ui/icons';
+import { Check, ChevronDown, CircleQuestionMark, Eye, RotateCw, Search, ShieldCheck, X } from '../ui/icons';
 import { listed, type ResearchActivity } from './researchUpdates';
 
 const QUEUE_SHOWN = 5;
+const stepIcons = { search: Search, read: Eye, found: Check, unsure: CircleQuestionMark, check: ShieldCheck, retry: RotateCw };
+// The kinds that mean Stanley is busy right now, when they are the newest step.
+const busyKinds: ResearchStep['kind'][] = ['search', 'read', 'retry'];
+
+/** The progress feed for one contact, like the steps of an agent run. `live` spins the newest step while Stanley is on it. */
+function Steps({ steps, live = false }: { steps: ResearchStep[]; live?: boolean }) {
+  return <View style={styles.steps}>
+    {steps.map((step, index) => {
+      const Icon = stepIcons[step.kind];
+      const last = index === steps.length - 1;
+      const busy = live && last && busyKinds.includes(step.kind);
+      return <View key={index} style={styles.step} accessible accessibilityLiveRegion={live && last ? 'polite' : 'none'}
+        accessibilityLabel={busy ? `${step.text}, in progress` : step.text}>
+        <View style={styles.rail}>
+          <View style={[styles.stepMark, step.kind === 'found' && styles.stepFound]}>
+            {busy ? <ActivityIndicator size="small" color="#5141ca" style={styles.spinner} />
+              : <Icon size={13} strokeWidth={2.5} color={step.kind === 'found' ? '#ffffff' : '#625d72'} aria-hidden />}
+          </View>
+          {!last && <View style={styles.line} />}
+        </View>
+        <Text style={[styles.stepText, busy && styles.stepBusy, !last && styles.stepGap]}>{step.text}</Text>
+      </View>;
+    })}
+  </View>;
+}
 
 /** A contact's photo, or their initials, with a badge for whether Stanley found them. */
 function Face({ name, avatar, found }: { name: string; avatar: string | null; found: boolean }) {
@@ -24,12 +50,14 @@ function Face({ name, avatar, found }: { name: string; avatar: string | null; fo
 export function StanleyUpdates({ activity, bottom }: { activity: ResearchActivity; bottom: number }) {
   const { now, queued, finished, total } = activity;
   const found = finished.filter(contact => contact.found).length;
+  // The finished contact whose steps are open.
+  const [open, setOpen] = useState<string>();
   return <ScrollView contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
     <View style={styles.hero}>
       {now ? <>
         <StanleyThinking label={now.title} />
-        <Text style={styles.detail}>{now.detail}</Text>
+        {now.steps.length ? <Steps steps={now.steps} live /> : <Text style={styles.detail}>{now.detail}</Text>}
       </> : <View style={styles.finished} accessible accessibilityRole="header">
         <StanleyFace />
         <View style={styles.text}>
@@ -53,18 +81,29 @@ export function StanleyUpdates({ activity, bottom }: { activity: ResearchActivit
 
     {finished.length > 0 && <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.heading}>Looked up</Text>
-      {finished.map((contact, index) => <View key={contact.id} accessible
-        accessibilityLabel={`${contact.name}. ${contact.found ? 'Found' : 'Not found'}. ${contact.detail}`}>
-        {index > 0 && <View style={styles.divider} />}
-        <View style={styles.row}>
-          <Face name={contact.name} avatar={contact.avatar} found={contact.found} />
-          <View style={styles.text}>
-            <Text numberOfLines={1} style={[styles.name, !contact.found && styles.muted]}>{contact.name}</Text>
-            {!!contact.detail && <Text numberOfLines={2} style={styles.detail}>{contact.detail}</Text>}
-          </View>
-          <Text style={styles.time}>{ago(contact.at)}</Text>
-        </View>
-      </View>)}
+      {finished.map((contact, index) => {
+        const shown = open === contact.id;
+        const steps = contact.steps.length > 0;
+        return <View key={contact.id}>
+          {index > 0 && <View style={styles.divider} />}
+          <Pressable disabled={!steps} onPress={() => setOpen(shown ? undefined : contact.id)}
+            accessibilityRole={steps ? 'button' : undefined} accessibilityState={steps ? { expanded: shown } : undefined}
+            accessibilityLabel={`${contact.name}. ${contact.found ? 'Found' : 'Not found'}. ${contact.detail}`}
+            accessibilityHint={steps ? 'Shows what Stanley did' : undefined}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Face name={contact.name} avatar={contact.avatar} found={contact.found} />
+            <View style={styles.text}>
+              <Text numberOfLines={1} style={[styles.name, !contact.found && styles.muted]}>{contact.name}</Text>
+              {!!contact.detail && <Text numberOfLines={2} style={styles.detail}>{contact.detail}</Text>}
+            </View>
+            <View style={styles.meta}>
+              <Text style={styles.time}>{ago(contact.at)}</Text>
+              {steps && <View style={shown && styles.flipped}><ChevronDown size={16} color="#9a97a3" aria-hidden /></View>}
+            </View>
+          </Pressable>
+          {shown && <View style={styles.trail}><Steps steps={contact.steps} /></View>}
+        </View>;
+      })}
     </View>}
   </ScrollView>;
 }
@@ -73,6 +112,17 @@ const styles = StyleSheet.create({
   list: { width: '100%', maxWidth: 672, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16, gap: 22 },
   hero: { gap: 10, padding: 16, paddingTop: 8, borderRadius: 20, backgroundColor: '#f4f3fc' },
   finished: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
+  steps: { paddingTop: 2 },
+  step: { flexDirection: 'row', gap: 10 },
+  rail: { width: 24, alignItems: 'center' },
+  stepMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: '#d9d6ee' },
+  stepFound: { backgroundColor: '#5141ca', borderColor: '#5141ca' },
+  spinner: { transform: [{ scale: 0.7 }] },
+  line: { flex: 1, width: 2, minHeight: 8, borderRadius: 1, backgroundColor: '#dedbf5' },
+  stepText: { flex: 1, minWidth: 0, paddingTop: 3, color: '#3f3d4a', fontSize: 14, lineHeight: 19 },
+  stepBusy: { color: '#191635', fontWeight: '600' },
+  stepGap: { paddingBottom: 12 },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: '#dedbf5' },
   fill: { height: 6, borderRadius: 3, backgroundColor: '#5141ca' },
@@ -83,7 +133,9 @@ const styles = StyleSheet.create({
   chip: { maxWidth: '100%', overflow: 'hidden', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: '#f1f1f3',
     color: '#3f3d4a', fontSize: 14, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 4 },
+  pressed: { opacity: 0.6 },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 60, backgroundColor: '#e6e6e9' },
+  trail: { marginLeft: 60, marginBottom: 12, padding: 12, borderRadius: 14, backgroundColor: '#f7f7f8' },
   face: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f1f3' },
   photo: { width: 44, height: 44, borderRadius: 22 },
   initials: { color: '#625d72', fontSize: 15, fontWeight: '600' },
@@ -94,5 +146,7 @@ const styles = StyleSheet.create({
   name: { color: '#191635', fontSize: 15, fontWeight: '600' },
   muted: { color: '#625d72' },
   detail: { color: '#625d72', fontSize: 13, lineHeight: 18 },
-  time: { alignSelf: 'flex-start', paddingTop: 12, color: '#77737f', fontSize: 12, fontVariant: ['tabular-nums'] },
+  meta: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', paddingVertical: 10 },
+  time: { color: '#77737f', fontSize: 12, fontVariant: ['tabular-nums'] },
+  flipped: { transform: [{ rotate: '180deg' }] },
 });

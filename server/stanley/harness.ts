@@ -7,6 +7,10 @@ export const MAX_ATTEMPTS = 3;
 export type Checked<T> = { value?: T; problems: string[] };
 /** Saved between attempts: how many prompts have been used, and what was wrong with the last answer. */
 export type Progress = { attempts: number; note: string | null };
+/** What an onlooker hears: a prompt went to Stanley, or his answer came back and was checked. `attempt` counts from zero. */
+export type HarnessEvent =
+  | { type: 'asked'; attempt: number; prompt: string }
+  | { type: 'answered'; attempt: number; answer: string | null; problems: string[] };
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -57,6 +61,8 @@ export async function pursue<T>(job: {
   prompt: (feedback: string | null) => string;
   check: (answer: string) => Checked<T> | Promise<Checked<T>>;
   save: (progress: Progress) => Promise<void>;
+  /** Hears each event as it happens, to show progress. It cannot change what the harness does. */
+  observe?: (event: HarnessEvent) => void;
   ask?: typeof settle;
 }): Promise<{ value: T } | { value?: undefined; reason: string }> {
   let { attempts, note } = job.progress;
@@ -64,8 +70,11 @@ export async function pursue<T>(job: {
   let kept: T | undefined;
   for (;;) {
     const id = stanleyRequestId(job.connection.apiKey, `${job.scope}:${attempts}`);
-    const answer = await (job.ask ?? settle)(job.connection, id, job.prompt(note));
+    const prompt = job.prompt(note);
+    job.observe?.({ type: 'asked', attempt: attempts, prompt });
+    const answer = await (job.ask ?? settle)(job.connection, id, prompt);
     const checked: Checked<T> = answer === null ? { problems: ['The last request got no reply.'] } : await job.check(answer);
+    job.observe?.({ type: 'answered', attempt: attempts, answer, problems: checked.problems });
     if (checked.value !== undefined && !checked.problems.length) return { value: checked.value };
     kept = checked.value ?? kept;
     attempts += 1;

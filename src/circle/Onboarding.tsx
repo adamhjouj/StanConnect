@@ -122,7 +122,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
       </>}
       {step === 'contacts' && (offered ? <>
         <PageHeading eyebrow="Onboarding" title="Choose who Stanley looks up"
-          description="Stanley researches each contact you keep selected and adds the ones he finds to your Network. Their names, saved links and cities are sent to Stan CONNECT and to Stanley." />
+          description="Stanley researches each contact you keep selected and adds the ones he finds to your Network. Their names, saved links and cities are sent to Stan CONNECT and to Stanley, and what he finds goes to OpenAI to write your progress updates." />
         <Panel description={`For now Stanley takes the first ${offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t find someone.`}>
           {offered.map(contact => <Toggle key={contact.id} checked={picked.has(contact.id)} disabled={action.busy}
             onValueChange={on => setPicked(current => new Set(on ? [...current, contact.id] : [...current].filter(id => id !== contact.id)))}>

@@ -1,12 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { socialProfiles, type SocialProfile } from '../web/lib/contracts/contact-socials';
-import { researchLimit, type ContactEdge, type ContactEdges, type LinkContact } from '../web/lib/contracts/contacts';
+import { researchLimit, type ContactEdge, type ContactEdges, type LinkContact, type ResearchStep } from '../web/lib/contracts/contacts';
 import { placeSchema, type CreatorMatch, type Place } from '../web/lib/contracts/creator-map';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
 import type { StanleyConnection } from './stanley/ask';
-import { pursue, type Checked } from './stanley/harness';
+import { pursue, type Checked, type HarnessEvent } from './stanley/harness';
+import { createNarrator, type Narrator } from './stanley/narrator';
 
 /** Supabase returns at most 1000 rows a read, so that is also how many contacts one person can link. */
 const MAX_CONTACTS = 1000;
@@ -14,6 +15,10 @@ const MAX_CONTACTS = 1000;
 const PACE = 1_500;
 /** A pause before each contact Stanley researches. He takes one prompt at a time, so this lets in the prompts people are waiting on in the app, which retry every few seconds. */
 const BREATHER = 15_000;
+
+/** The most steps one contact's progress feed keeps. */
+const MAX_STEPS = 24;
+type Step = ResearchStep & { attempt: number; on: HarnessEvent['type'] };
 
 /** Stanley, and the person whose contacts he researches. */
 export type Research = { connection: StanleyConnection; owner: { handle?: string | null; city?: string | null } };
@@ -104,10 +109,12 @@ export function likelyPlace(name: string, html = ''): Place {
   return cities[hash % cities.length];
 }
 
-type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; braveKey?: string; fetch?: typeof fetch };
+type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; braveKey?: string; fetch?: typeof fetch;
+  /** Writes the progress feed for contacts Stanley researches. Without one the feed is plain. */
+  narrate?: Narrator };
 type Found = Pick<ContactEdge, 'handle' | 'profiles' | 'place' | 'avatar'>;
 
-export function createConnections({ admin, lookup, braveKey, fetch: request = fetch }: Config) {
+export function createConnections({ admin, lookup, braveKey, fetch: request = fetch, narrate = createNarrator() }: Config) {
   const edges = () => admin.from('connection_edges');
   // ponytail: in-memory, one API process. Pending rows stay in the table, so the next read after a restart resumes them.
   const working = new Set<string>();
@@ -212,7 +219,7 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
     try {
       for (;;) {
         const key = { user_id: user, kind: 'contact', status: 'researching' };
-        const { data } = await edges().select('key,name,profiles,hint,attempts,note,created_at').match(key)
+        const { data } = await edges().select('key,name,profiles,hint,attempts,note,created_at,steps').match(key)
           .order('created_at').order('key').limit(1).maybeSingle();
         if (!data) return;
         await new Promise(resolve => setTimeout(resolve, BREATHER));
@@ -220,17 +227,32 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         const name = data.name ?? '';
         const saved = data.profiles as SocialProfile[];
         const fallback = data.hint ? await geocode(data.hint).catch(() => null) : null;
+        // The progress feed. Each event is narrated in turn and saved, without holding up the harness.
+        let steps = data.steps as Step[];
+        let telling = Promise.resolve();
+        const observe = (event: HarnessEvent) => {
+          telling = telling.then(async () => {
+            // After a restart the harness repeats the event it was on.
+            if (steps.some(step => step.attempt === event.attempt && step.on === event.type)) return;
+            const told = await narrate({ name }, event, steps);
+            const at = new Date().toISOString();
+            steps = [...steps, ...told.map(step => ({ ...step, at, attempt: event.attempt, on: event.type }))].slice(-MAX_STEPS);
+            await edges().update({ steps }).match(row);
+          }).catch(() => {});
+        };
         const result = await pursue({
           // Linking a contact again makes a new row, and a fresh set of requests.
           connection, scope: `contact-research:${user}:${data.key}:${data.created_at}`, progress: { attempts: data.attempts, note: data.note },
           prompt: feedback => researchPrompt({ name, profiles: saved, hint: data.hint }, owner, feedback),
-          check: answer => checkResearch(answer, saved, fallback),
+          check: answer => checkResearch(answer, saved, fallback), observe,
           save: async progress => {
             const { data: kept, error } = await edges().update(progress).match(row).select('key');
             // Unlinked while Stanley was working: stop asking about them.
             if (error || !kept.length) throw gatewayFailure(error ?? { code: 'not_found' });
           },
         });
+        // The feed is whole before the contact shows as finished.
+        await telling;
         const finished = { finished_at: new Date().toISOString() };
         if (result.value) {
           const handle = result.value.profiles.find(profile => profile.platform === 'Instagram')?.account.toLowerCase() ?? null;
@@ -253,7 +275,7 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
 
   /** `via` is Stanley for this person. With it, contacts waiting on him are picked up again. */
   async function read(user: string, via?: Research): Promise<ContactEdges> {
-    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at')
+    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at,steps')
       .match({ user_id: user, kind: 'contact' }).order('name').limit(MAX_CONTACTS);
     if (error) throw gatewayFailure(error);
     const contacts = data.map(({ key, finished_at: finishedAt, created_at: _, ...row }): ContactEdge => ({ id: key, finishedAt, ...row }));

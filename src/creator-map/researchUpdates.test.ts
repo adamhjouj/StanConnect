@@ -3,20 +3,21 @@ import type { ContactEdge } from '../../web/lib/contracts/contacts';
 import { researchActivity } from './researchUpdates';
 
 const contact = (id: string, name: string, change: Partial<ContactEdge> = {}): ContactEdge => ({
-  id, name, handle: null, profiles: [], place: null, avatar: null, status: 'researching', finishedAt: null, pushed: false, attempts: 0, ...change });
+  id, name, handle: null, profiles: [], place: null, avatar: null, status: 'researching', finishedAt: null, pushed: false, attempts: 0, steps: [], ...change });
 
 test('Stanley’s activity names who he is on, who is waiting and what he finished, newest first', () => {
+  const step = { kind: 'search' as const, text: 'Searching Instagram for Ada', at: '2026-12-05T09:59:00Z' };
   const instagram = { platform: 'Instagram' as const, account: 'ada', url: 'https://instagram.com/ada' };
   const tiktok = { platform: 'TikTok' as const, account: '@ada', url: 'https://tiktok.com/@ada' };
   const contacts = [
-    contact('a', 'Ada', { attempts: 1 }), contact('b', 'Bob'), contact('c', 'Cy'),
+    contact('a', 'Ada', { attempts: 1, steps: [step] }), contact('b', 'Bob'), contact('c', 'Cy'),
     contact('d', 'Dee', { status: 'ready', finishedAt: '2026-12-05T10:00:00Z', profiles: [instagram, tiktok], place: { name: 'Lisbon, Portugal', lat: 38.7, lng: -9.1 } }),
     contact('e', 'Eve', { status: 'failed', finishedAt: '2026-12-05T11:00:00Z' }),
     // Linked through the quick web lookup, so Stanley never touched it.
     contact('f', 'Fay', { status: 'ready' }),
   ];
   const activity = researchActivity({ total: 6, done: 3, contacts, researching: 'a' }, 'Leon')!;
-  expect(activity.now).toEqual({ title: 'Learning more about Ada from Leon’s Contacts', detail: 'The last answer wasn’t enough, so he’s searching again.' });
+  expect(activity.now).toEqual({ title: 'Learning more about Ada from Leon’s Contacts', detail: 'The last answer wasn’t enough, so he’s searching again.', steps: [step] });
   expect(activity.queued).toEqual(['Bob', 'Cy']);
   expect(activity.finished.map(({ name, found, detail }) => [name, found, detail])).toEqual([
     ['Eve', false, 'No public profile Stanley could confirm'], ['Dee', true, 'Instagram and TikTok · Lisbon, Portugal']]);

@@ -125,3 +125,17 @@ test('the benchmark marks a job by the Instagram account the app would show', ()
   expect(score(null, { profiles: [profile('sc_pwned')], place: null })).toMatchObject({ right: false, handle: 'sc_pwned' });
   expect(cases.injection.contact.name.length).toBeLessThanOrEqual(100);
 });
+
+test('an onlooker hears each prompt and each checked answer, in order', async () => {
+  const heard: string[] = [];
+  await pursue({
+    connection: { apiKey: 'k'.repeat(32) }, scope: 'observed', progress: { attempts: 0, note: null },
+    prompt: feedback => `find them. ${feedback ?? ''}`, save: async () => {},
+    check: answer => answer === 'good' ? { value: answer, problems: [] } : { problems: ['It was not JSON.'] },
+    ask: async (_connection, _id, prompt) => prompt.includes('not JSON') ? 'good' : 'nonsense',
+    observe: event => heard.push(event.type === 'asked' ? `asked ${event.attempt}: ${event.prompt}`
+      : `answered ${event.attempt}: ${event.answer} [${event.problems}]`),
+  });
+  expect(heard).toEqual(['asked 0: find them. ', 'answered 0: nonsense [It was not JSON.]',
+    'asked 1: find them. It was not JSON.', 'answered 1: good []']);
+});
