@@ -9,7 +9,7 @@ import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
 import { confirmAction } from '../ui/environment';
 import { Button, Feedback, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
-import { AccountEmailForm } from './Admission';
+import { AccountEmailForm, StanleyCharacter } from './Admission';
 import { ProfilePage } from './Member';
 import { onboardingProgress } from './onboardingProgress';
 import { InspoPicker, PlacementPage } from './Placement';
@@ -97,6 +97,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
       {step === 'stanley' && <>
         <PageHeading eyebrow="Onboarding" title="Connect Stanley"
           description="Choose where Stanley can message you." />
+        <StanleyCharacter />
         <Button disabled={action.busy} onClick={() => next('contacts', 'whatsapp')}>Continue with WhatsApp</Button>
         <Button tone="secondary" disabled={action.busy} onClick={() => next('contacts', 'telegram')}>Continue with Telegram</Button>
         <Button tone="ghost" disabled={action.busy} onClick={() => next('contacts')}>Skip for now</Button>

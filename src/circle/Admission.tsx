@@ -1,6 +1,7 @@
 import { ArrowRight, KeyRound, Mail } from '../ui/icons';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import type { Me, Membership } from '../../web/lib/contracts/member';
 import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
@@ -144,6 +145,25 @@ export function InstagramReturn() {
   </Block>;
 }
 
+// The 3D render from getstanley.ai (app.getstanley.ai/landing-v2/stanley-character.avif), trimmed and saved as WebP.
+const stanleyCharacter = require('../../assets/stanley-character.webp');
+
+/** Stanley, bobbing with the idle float his own site uses (stanley-start-float: 4.8s there and back). */
+export function StanleyCharacter() {
+  const reduceMotion = useReducedMotion();
+  const float = useSharedValue(0);
+  useEffect(() => {
+    if (reduceMotion) return;
+    float.set(withRepeat(withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }), -1, true));
+    return () => cancelAnimation(float);
+  }, [float, reduceMotion]);
+  const style = useAnimatedStyle(() => ({ transform: [
+    { translateX: float.get() * 4 }, { translateY: float.get() * -7 }, { rotate: `${float.get() * 2.5 - 1}deg` },
+  ] }));
+  return <Animated.Image source={stanleyCharacter} accessible={false} resizeMode="contain"
+    style={[{ width: 220, aspectRatio: 1040 / 1077, marginHorizontal: 'auto' }, style]} />;
+}
+
 // ponytail: assumes Beeper is installed; check the Beeper account before this step once members bring their own.
 export function ConnectStanley() {
   const { navigate } = useRuntime();
@@ -155,6 +175,7 @@ export function ConnectStanley() {
   return <Block className="auth-layout">
     <PageHeading eyebrow="Your account" title="Connect Stanley."
       description="Pick where Stanley messages you through Beeper." />
+    <StanleyCharacter />
     <Panel className="auth-panel">
       <Block className="actions">
         <Button disabled={action.busy} onClick={() => pick('whatsapp')}>Continue with WhatsApp <ArrowRight size={17} color="#fff" aria-hidden /></Button>
