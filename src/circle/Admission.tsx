@@ -7,7 +7,7 @@ import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel,
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
-import { setStanleyChannel } from '../auth';
+import { getSession, setStanleyChannel } from '../auth';
 import { nativeHome } from './onboardingProgress';
 
 function maskEmail(value: string) {
@@ -107,13 +107,14 @@ export function InstagramReturn() {
   useEffect(() => {
     if (instagram.phase !== 'complete') return;
     let active = true;
-    request<Me>('/me').then(me => {
+    Promise.all([request<Me>('/me'), getSession()]).then(([me, session]) => {
       if (!active) return;
       refresh();
       if (Platform.OS !== 'web') {
         clearReturnPath();
         navigate(nativeSignInTarget(nativeHome(me), destination), true);
-      } else if (me.instagramHandle) {
+      // Only members who haven't picked Stanley's channel yet get Connect Stanley and the creator map walk.
+      } else if (me.instagramHandle && !session?.user.user_metadata.stanleyChannel) {
         if (destination) rememberReturnPath(destination);
         navigate('/connect-stanley', true);
       } else {

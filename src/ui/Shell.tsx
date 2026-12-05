@@ -32,9 +32,10 @@ export type ShellProps = {
 };
 
 export function Landing({ me }: { me?: Me }) {
-  const { instagram, startInstagramFor } = useRuntime();
+  const { instagram, startInstagramFor, navigate, accountPath } = useRuntime();
   return <>
-    <InstagramWelcome onContinue={() => startInstagramFor()} busy={instagram.phase === 'starting'}
+    {/* A signed-in member whose Instagram is already connected goes straight to their account. */}
+    <InstagramWelcome onContinue={() => me?.instagramHandle ? navigate(accountPath(me.destination)) : startInstagramFor()} busy={instagram.phase === 'starting'}
       error={instagram.phase === 'error' ? instagram.message : ''} memberDestination={me?.destination} />
     {!me && <footer className="site-footer"><div className="header-inner">
       <Link to="/sign-in" className="header-sign-in">Sign in with email <ArrowRight size={15} aria-hidden /></Link>
