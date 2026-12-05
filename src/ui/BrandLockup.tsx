@@ -6,7 +6,7 @@ export const DemoContext = createContext(false);
 
 function DemoBadge({ above = false }: { above?: boolean }) {
   if (!useContext(DemoContext)) return null;
-  const badge = <Text style={styles.badge} allowFontScaling={false}>Synthetic data</Text>;
+  const badge = <Text style={styles.badge} allowFontScaling={false}>Test mode</Text>;
   return above ? <View style={styles.badgeAbove} pointerEvents="none">{badge}</View> : badge;
 }
 
@@ -25,7 +25,7 @@ export function BrandLockup({ compact = false }: { compact?: boolean }) {
 /** CONNECT with the Stan mark as its O, centred in a top bar, alone or between its buttons. */
 export function ConnectTitle() {
   const demo = useContext(DemoContext);
-  return <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={demo ? 'Stan Connect, synthetic data' : 'Stan Connect'}>
+  return <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={demo ? 'Stan Connect, test mode' : 'Stan Connect'}>
     {/* A logo, so it keeps its size: the mark is fixed and the bar has no room to grow. */}
     <Text style={styles.titleText} allowFontScaling={false}>C</Text>
     <Image source={brandMark} style={styles.titleMark} />
