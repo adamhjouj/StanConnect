@@ -47,6 +47,8 @@ const routes: Route[] = [
   { method: 'GET', path: 'meet' },
   { method: 'PUT', path: 'meet/settings', input: meetSettingsInput },
   { method: 'POST', path: 'meet/calendar', input: meetCalendarInput },
+  { method: 'POST', path: 'meet/montage' },
+  { method: 'GET', path: 'meet/montage/:id' },
   { method: 'PUT', path: 'meet/:id', input: meetWantInput },
   { method: 'PUT', path: 'meet/:id/place', input: meetPlaceInput },
   { method: 'POST', path: 'meet/:id/suggest', input: meetSuggestInput },

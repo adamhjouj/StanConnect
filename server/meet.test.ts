@@ -45,3 +45,11 @@ test('pitch prompt keeps names and the idea on single quoted lines', () => {
   expect(prompt).toContain('"Collab idea: Rooftop duet".');
   expect(prompt.length).toBeLessThan(2_000);
 });
+
+test('pitch prompt opens with the Studio chip line and builds the edit around the shared theme', () => {
+  const prompt = pitchPrompt('Leon', 'Parth', undefined, { inspo: ['mkbhd', 'ali"abdaal'], niches: ['tech', 'vlogs'] });
+  expect(prompt.startsWith('Use 9:16 aspect ratio. Preferences: add a title card.')).toBe(true);
+  expect(prompt).toContain('Their shared theme: inspired by @mkbhd and @ali abdaal; tech, vlogs.');
+  expect(pitchPrompt('Leon', null)).toContain('introduces Leon to another creator so they');
+  expect(pitchPrompt('Leon', null)).not.toContain('shared theme');
+});

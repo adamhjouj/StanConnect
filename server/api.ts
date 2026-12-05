@@ -309,7 +309,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           if (!meet || !account.circle?.id || account.membership?.status !== 'admitted') throw gatewayFailure({ code: 'forbidden' });
           const ctx = { actor, circle: account.circle.id, name: account.profile?.displayName || 'A creator',
             handle: account.instagramHandle ?? null };
-          const data = request.method === 'GET' ? await meet.read(ctx)
+          const data = path[1] === 'montage' ? path[2] ? await meet.debugMontageStatus(ctx, path[2])
+            : await meet.debugMontage(ctx, { niches: account.profile?.nicheTags ?? [], formats: account.profile?.formatTags ?? [] })
+            : request.method === 'GET' ? await meet.read(ctx)
             : path[1] === 'settings' ? await meet.settings(ctx, body as Parameters<typeof meet.settings>[1])
             : path[1] === 'calendar' ? meet.calendarUrl(ctx, body.challenge as string)
             : path[2] === 'suggest' ? await meet.suggest(ctx, path[1], body.name as string)
