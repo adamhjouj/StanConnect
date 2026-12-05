@@ -1,54 +1,145 @@
-import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { isDemo, useStanConnect } from './src/useStanConnect';
-import StanConnect from './src/web/StanConnect';
+import { openAuthSessionAsync } from 'expo-web-browser';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Linking, Platform } from 'react-native';
+import AppFrame from './src/ui/AppFrame';
+import { api, ApiError } from './src/api';
+import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, verifyOtp } from './src/auth';
+import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
+import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramStatus } from './src/auth/instagramFlow';
+import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
+import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
-export default function App() {
-  return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <StanConnectWebView />
-    </SafeAreaProvider>
-  );
+const native = Platform.OS !== 'web';
+const configured = authConfigured && Boolean(process.env.EXPO_PUBLIC_STANCONNECT_API_URL);
+
+function failure(error: unknown): Reply {
+  return { error: error instanceof ApiError
+    ? { code: error.code, message: error.message, status: error.status }
+    : { code: 'unavailable', message: 'Stan Connect could not be reached. Try again.', status: 503 } };
 }
 
-function StanConnectWebView() {
-  const { network, savedIds, ready, refreshing, error, refresh, saveProfile, toggleSaved, submitMeetup, updateMeetup } = useStanConnect();
-  if (!ready && Platform.OS !== 'web') {
-    return (
-      <SafeAreaView style={[styles.root, styles.loading]}>
-        <ActivityIndicator accessibilityLabel="Loading StanConnect" color="#5733AD" />
-      </SafeAreaView>
-    );
-  }
+const request: Gateway = async (path, method, body, requestId) => {
+  try { return { data: await api<unknown>(path, method, body, requestId) }; }
+  catch (error) { return failure(error); }
+};
 
-  return (
-    <SafeAreaView style={styles.root}>
-      <StanConnect
-        dom={Platform.OS === 'web' ? undefined : {
-          style: styles.root,
-          contentInsetAdjustmentBehavior: 'never',
-          allowsLinkPreview: false,
-          bounces: false,
-        }}
-        network={network}
-        savedIds={savedIds}
-        ready={ready}
-        refreshing={refreshing}
-        demo={isDemo}
-        error={error}
-        refresh={refresh}
-        saveProfile={saveProfile}
-        toggleSaved={toggleSaved}
-        submitMeetup={submitMeetup}
-        updateMeetup={updateMeetup}
-      />
-    </SafeAreaView>
-  );
+const authenticate: AuthGateway = async (action, email = '', otp = '') => {
+  try {
+    if (action === 'send') await sendOtp(email);
+    else if (action === 'verify') await verifyOtp(email, otp);
+    else if (action === 'send-account-email') await sendAccountEmailOtp(email);
+    else if (action === 'verify-account-email') await verifyOtp(email, otp, 'email_change');
+    else await signOut();
+    return { data: null };
+  } catch (error) { return failure(error); }
+};
+
+async function openExternal(url: string) {
+  if (/^https?:\/\//i.test(url)) await Linking.openURL(url);
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FAF9F5' },
-  loading: { alignItems: 'center', justifyContent: 'center' },
-});
+export default function App({ children, navigation: router }: { children?: ReactNode; navigation?: NativeNavigation }) {
+  const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
+  const [flow] = useState(() => instagramFlow(configured, setInstagram));
+  const openingInstagram = useRef(false);
+  const nativeInviteWrites = useRef(Promise.resolve());
+  const saveNativeInvite = useCallback((path: string | null) => {
+    const saved = nativeInviteWrites.current.then(() => writeNativeInvite(path));
+    nativeInviteWrites.current = saved.catch(() => {});
+    return saved;
+  }, []);
+
+  const startInstagram = useCallback(async (target: string | null) => {
+    if (openingInstagram.current) return;
+    openingInstagram.current = true;
+    try {
+      const attempt = await flow.begin(target);
+      if (!attempt) return;
+      try {
+        if (!native) {
+          window.location.assign(attempt.authorizeUrl);
+          return;
+        }
+        const result = await openAuthSessionAsync(attempt.authorizeUrl, nativeInstagramReturn);
+        const callback = result.type === 'success' ? instagramCallback(result.url) : null;
+        if (callback) {
+          await flow.receive(callback);
+        } else if (Platform.OS === 'android' && result.type === 'dismiss') {
+          // On Android this also fires when the app resumes ahead of the Linking event.
+          await flow.closed(attempt.verifier, 'interrupted');
+        } else await flow.closed(attempt.verifier, result.type === 'success' ? 'failed' : 'cancelled');
+      } catch {
+        await flow.closed(attempt.verifier, 'failed');
+      }
+    } finally {
+      openingInstagram.current = false;
+    }
+  }, [flow]);
+  const resumeInstagram = useCallback(async () => { await flow.resume(true); }, [flow]);
+
+  const [navigation, setNavigation] = useState<{ uri: string | null; revision: number; ready: boolean }>({
+    uri: null, revision: 0, ready: !native,
+  });
+  useEffect(() => {
+    if (!native) {
+      const open = () => {
+        const callback = instagramCallback(window.location.href, window.location.origin);
+        if (callback) {
+          void flow.receive(callback, () => {
+            if (window.location.pathname === instagramReturnPath && (window.location.hash || window.location.search)) {
+              window.history.replaceState(window.history.state, '', instagramReturnPath);
+            }
+          });
+        } else void flow.resume(false, true);
+      };
+      const restorePage = (event: PageTransitionEvent) => { if (event.persisted) open(); };
+      open();
+      window.addEventListener('pageshow', restorePage);
+      return () => window.removeEventListener('pageshow', restorePage);
+    }
+    let active = true;
+    let receivedLink = false;
+    let receivedCallback = false;
+    const open = (url: string | null | undefined) => {
+      if (!active || !url) return false;
+      const callback = instagramCallback(url);
+      if (callback) {
+        receivedCallback = true;
+        void flow.receive(callback);
+        return true;
+      }
+      const token = inviteTokenFromUrl(url);
+      if (!token) return false;
+      const uri = `/invite/${token}`;
+      void saveNativeInvite(uri).catch(() => {});
+      setNavigation(current => ({ uri, revision: current.revision + 1, ready: true }));
+      return true;
+    };
+    const link = Linking.addEventListener('url', event => { receivedLink = open(event.url) || receivedLink; });
+    void Promise.all([Linking.getInitialURL().catch(() => null), readNativeInvite().catch(() => null)]).then(([url, savedInvite]) => {
+      if (!active) return;
+      if (!receivedLink) open(url);
+      if (!receivedCallback) void flow.resume();
+      setNavigation(current => current.ready ? current : { uri: savedInvite, revision: 0, ready: true });
+    });
+    return () => { active = false; link.remove(); };
+  }, [flow, saveNativeInvite]);
+  return (
+    <AppFrame>
+      {navigation.ready && <StanConnect
+        navigation={router}
+        native={native}
+        configured={configured}
+        nativePath={navigation.uri}
+        linkRevision={navigation.revision}
+        request={request}
+        authenticate={authenticate}
+        openExternal={openExternal}
+        instagram={instagram}
+        startInstagram={startInstagram}
+        resumeInstagram={resumeInstagram}
+        saveNativeInvite={saveNativeInvite}
+      >{children}</StanConnect>}
+    </AppFrame>
+  );
+}

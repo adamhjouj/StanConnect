@@ -1,0 +1,321 @@
+import { ArrowRight, KeyRound, Mail } from '../ui/icons';
+import { useEffect, useState } from 'react';
+import type { Me, Membership } from '../../web/lib/contracts/member';
+import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
+import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
+import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
+import { Field, Form, Input, Toggle } from '../ui/Form';
+
+function maskEmail(value: string) {
+  const [name, domain] = value.split('@');
+  return `${name.slice(0, 2)}•••@${domain}`;
+}
+
+function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; onVerified: () => void | Promise<void> }) {
+  const { auth } = useRuntime();
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const [otp, setOtp] = useState('');
+  const [verified, setVerified] = useState(false);
+  const action = useAction();
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(seconds => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  function send(to: string) {
+    void action.run(async () => {
+      await unwrap(auth(addEmail ? 'send-account-email' : 'send', to));
+      setSentTo(to);
+      setCooldown(60);
+      setOtp('');
+    }, sentTo ? 'A new code was sent.' : 'Check your inbox for the code.');
+  }
+
+  function submit() {
+    if (!sentTo) {
+      send(email.trim().toLowerCase());
+      return;
+    }
+    void action.run(async () => {
+      if (!verified) {
+        await unwrap(auth(addEmail ? 'verify-account-email' : 'verify', sentTo, otp.trim()));
+        setVerified(true);
+      }
+      await onVerified();
+    });
+  }
+
+  return <Form className="form" onSubmit={submit}>
+    {verified ? <Copy role="status">Your email is verified.</Copy> : sentTo ? <Field label="One-time code" hint={`Enter the code sent to ${maskEmail(sentTo)}.`}>
+      <Input inputMode="numeric" autoComplete="one-time-code" name="otp" pattern="[0-9]{6}" maxLength={6}
+        value={otp} onValueChange={value => setOtp(value.replace(/\D/g, ''))} required />
+    </Field> : <Field label="Email address"><Input name="email" type="email" autoComplete="email" value={email}
+      onValueChange={value => setEmail(value)} placeholder="you@example.com" required maxLength={254} /></Field>}
+    <Button type="submit" disabled={action.busy}>
+      {verified ? 'Continue' : sentTo ? 'Verify and continue' : addEmail ? 'Send verification code' : 'Send sign-in code'} <ArrowRight size={17} color="#fff" aria-hidden />
+    </Button>
+    <Feedback {...action} />
+    {sentTo && !verified && <Block className="actions">
+      <Button tone="ghost" disabled={action.busy || cooldown > 0} onClick={() => send(sentTo)}>
+        {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
+      </Button>
+      <Button tone="ghost" disabled={action.busy} onClick={() => { setSentTo(''); setOtp(''); }}>Use another email</Button>
+    </Block>}
+  </Form>;
+}
+
+export function SignIn({ configured }: { configured: boolean }) {
+  const { request, returnPath, invitation, clearReturnPath, navigate, accountPath, refresh } = useRuntime();
+  return <Block className="auth-layout">
+    <PageHeading eyebrow="Your account" title="Welcome to the circle." description="Sign in with your email to pick up where you left off." />
+    <Panel className="auth-panel">
+      {!configured ? <Block role="alert" className="feedback danger"><KeyRound size={19} aria-hidden /> Email sign-in is unavailable until Supabase Auth and the API are configured.</Block> :
+        <EmailCodeForm onVerified={async () => {
+          const me = await request<Me>('/me');
+          refresh();
+          const next = returnPath() ?? invitation() ?? accountPath(me.destination);
+          clearReturnPath();
+          navigate(next, true);
+        }} />}
+    </Panel>
+    <Copy className="auth-note"><Mail size={16} aria-hidden /> Use the address your invitation was sent to if you have one.</Copy>
+    <Link to="/">Back to Stan Connect</Link>
+  </Block>;
+}
+
+export function InstagramReturn() {
+  const { instagram, resumeInstagram, startInstagramFor, request, navigate, accountPath, refresh, invitation, signInFor, clearReturnPath, rememberReturnPath } = useRuntime();
+  const [loadError, setLoadError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
+  const destination = 'target' in instagram ? instagram.target ?? invitation() : invitation();
+
+  useEffect(() => {
+    if (instagram.phase !== 'complete') return;
+    let active = true;
+    request<Me>('/me').then(me => {
+      if (!active) return;
+      refresh();
+      if (me.instagramHandle) {
+        if (destination) rememberReturnPath(destination);
+        navigate('/creator-map', true);
+      } else {
+        clearReturnPath();
+        navigate(destination ?? accountPath(me.destination), true);
+      }
+    }, error => { if (active) setLoadError(error); });
+    return () => { active = false; };
+  }, [accountPath, attempt, clearReturnPath, destination, instagram, navigate, refresh, rememberReturnPath, request]);
+
+  if (instagram.phase === 'error') return <Block className="auth-layout">
+    <PageHeading eyebrow="Your account" title="Connect your Instagram." />
+    <Panel className="auth-panel">
+      <Feedback error={instagram.message} />
+      <Block className="actions">
+        {instagram.retry ? <Button onClick={() => void resumeInstagram()}>Try again</Button> :
+          <Button onClick={() => startInstagramFor(destination)}>Continue with Instagram <ArrowRight size={17} color="#fff" aria-hidden /></Button>}
+        {!instagram.retry && <Button tone="secondary" onClick={() => {
+          if (destination) signInFor(destination);
+          else navigate('/sign-in', true);
+        }}>Sign in with email</Button>}
+      </Block>
+    </Panel>
+  </Block>;
+  if (loadError) return <ReadError error={loadError} retry={() => { setLoadError(undefined); setAttempt(value => value + 1); }} />;
+  return <Block className="auth-layout">
+    <PageHeading eyebrow="Your account" title={instagram.phase === 'starting' ? 'Opening Instagram…' : 'Connecting Instagram…'} />
+    <Loading />
+  </Block>;
+}
+
+export function AccountEmailForm() {
+  const { refresh } = useRuntime();
+  return <EmailCodeForm addEmail onVerified={refresh} />;
+}
+
+export function SignOut({ onDone }: { onDone?: () => void }) {
+  const { auth, refresh, navigate, rememberInvite, clearReturnPath } = useRuntime();
+  const action = useAction();
+  return <Block>
+    <Button tone="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
+      await unwrap(auth('sign-out'));
+      clearReturnPath();
+      rememberInvite(null);
+      refresh();
+      if (onDone) onDone();
+      else navigate('/sign-in', true);
+    })}>Sign out</Button>
+    <Feedback {...action} />
+  </Block>;
+}
+
+type Inspection = {
+  inviter: { userId: string; displayName: string };
+  circle: NonNullable<Me['circle']>;
+  inspirationHandle?: string | null;
+  expiresAt: string;
+  profileComplete: boolean;
+};
+
+export function Invitation({ path, me, showAppLink }: { path: string; me: Me | undefined; showAppLink: boolean }) {
+  const { request, signInFor, rememberInvite, navigate, accountPath, refresh, instagram, startInstagramFor } = useRuntime();
+  const action = useAction();
+  const [inspection, setInspection] = useState<Inspection>();
+  const [error, setError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
+  const [knows, setKnows] = useState(false);
+  const [attributionConsent, setAttribution] = useState(false);
+  const token = path.split('/')[2];
+  const signedInUser = me?.userId;
+  const needsEmail = me?.hasVerifiedEmail === false;
+  const valid = isInvitePath(path);
+  useEffect(() => {
+    if (!signedInUser || !valid || needsEmail) return;
+    let active = true;
+    request<Inspection>('/invites/inspect', 'POST', { token }).then(
+      data => { if (active) { setInspection(data); setError(undefined); } },
+      cause => { if (active) { setError(cause); setInspection(undefined); } },
+    );
+    return () => { active = false; };
+  }, [request, signedInUser, token, valid, needsEmail, attempt]);
+  const invalid = !valid || (error instanceof RequestError && ['invitation_invalid', 'forbidden', 'not_found'].includes(error.code));
+  if (invalid) return <Block className="auth-layout">
+    <Empty title="This invitation is unavailable" description="Check that you’re signed in with the email that received the original link. You can also apply privately.">
+      <Block className="actions">{me ? <SignOut onDone={() => signInFor(path)} /> : <Button onClick={() => signInFor(path)}>Sign in</Button>}
+        <Button tone="secondary" onClick={() => { rememberInvite(null); navigate('/apply'); }}>Apply to join</Button></Block>
+    </Empty>
+  </Block>;
+  return <Block className="auth-layout">
+    <PageHeading eyebrow="Personal invitation" title="There’s room at the table."
+      description={inspection ? `${inspection.inviter.displayName} invited you to ${inspection.inspirationHandle
+        ? `the @${inspection.inspirationHandle} creator group` : inspection.circle.name}.`
+        : me ? undefined : 'Connect your Instagram to view your invitation to a private Toronto creator circle.'} />
+    {!me && <Panel className="auth-panel">
+      <Block className="actions">
+        <Button disabled={instagram.phase === 'starting'} onClick={() => startInstagramFor(path)}>
+          {instagram.phase === 'starting' ? 'Opening Instagram…' : 'Continue with Instagram'} <ArrowRight size={17} color="#fff" aria-hidden />
+        </Button>
+        <Button tone="secondary" disabled={instagram.phase === 'starting'} onClick={() => signInFor(path)}>Sign in to view invitation</Button>
+      </Block>
+      <Feedback error={instagram.phase === 'error' ? instagram.message : ''} />
+    </Panel>}
+    {needsEmail && <Panel className="auth-panel" title="Verify your invitation address"
+      description="Enter the email address that received this invitation.">
+      <AccountEmailForm />
+      <Button tone="ghost" onClick={() => {
+        rememberInvite(null);
+        navigate(accountPath(me.destination), true);
+      }}>Continue without this invitation</Button>
+    </Panel>}
+    {me && !needsEmail && error !== undefined && <ReadError error={error} retry={() => setAttempt(value => value + 1)} />}
+    {me && !needsEmail && !inspection && error === undefined && <Loading />}
+    {me && inspection && <Panel className="auth-panel">
+      <Copy className="muted">Link expires {dateTime(inspection.expiresAt, inspection.circle.timezone)}.</Copy>
+      <Block className="form">
+        <Toggle checked={knows} onValueChange={checked => setKnows(checked)}>I know {inspection.inviter.displayName} personally.</Toggle>
+        <Toggle checked={attributionConsent} onValueChange={checked => setAttribution(checked)}>
+          Allow this connection to be named in introductions when we both agree.
+        </Toggle>
+        <Button disabled={action.busy || !knows} onClick={() => {
+          if (!inspection.profileComplete) {
+            rememberInvite(path);
+            navigate('/onboarding');
+            return;
+          }
+          void action.run(async () => {
+            await request<Membership>('/invites/redeem', 'POST', { token, knows: true, attributionConsent });
+            rememberInvite(null);
+            refresh();
+            navigate(accountPath('/circle'), true);
+          });
+        }}>{inspection.profileComplete ? inspection.inspirationHandle ? 'Join group' : 'Join circle' : 'Complete your profile'} <ArrowRight size={17} aria-hidden /></Button>
+        {!inspection.profileComplete && <Copy as="small">You’ll return here to confirm and join after finishing your profile.</Copy>}
+        <Feedback {...action} />
+      </Block>
+    </Panel>}
+    {showAppLink && <ExternalLink className="mobile-invite-link" href={`stanconnect://invite/${token}`} rel="noreferrer">
+      Open invitation in the mobile app
+    </ExternalLink>}
+  </Block>;
+}
+
+type Application = { id: string; version: number; effortStatement: string; sourceLinks: string[]; submittedAt: string };
+type ApplicationStatus = { membership: Membership | null; application: Application | null };
+const statuses = {
+  profile_pending: ['Profile pending', 'Complete your profile before you submit an application.'],
+  waitlisted: ['On the waitlist', 'Your application is private. You can come back here for an update from the curators.'],
+  under_review: ['Under review', 'The curators are reviewing the work and goals you shared.'],
+  admitted: ['You’re in the circle', 'You can explore the member circle and join an open round.'],
+  rejected: ['Application declined', 'You can update what you shared and submit a new application.'],
+  withdrawn: ['Membership withdrawn', 'Your participation and any unused invitations have been closed.'],
+  suspended: ['Membership suspended', 'Circle participation has been paused by a curator.'],
+} as const;
+
+export function ApplicationPage({ me, statusOnly }: { me: Me; statusOnly: boolean }) {
+  const { navigate } = useRuntime();
+  const read = useRead<ApplicationStatus>('/applications/me');
+  if (read.error && !(read.error instanceof RequestError && read.error.status === 404)) return <ReadError error={read.error} retry={read.refresh} />;
+  if (!read.data && !read.error) return <Loading />;
+  const membership = read.data?.membership ?? me.membership;
+  const application = read.data?.application;
+  const status = membership?.status;
+  const needsProfile = !me.settings?.profileComplete && (!status || status === 'profile_pending');
+  const form = !needsProfile && (!status || status === 'profile_pending' || status === 'rejected' || status === 'withdrawn');
+  return <Block className="narrow">
+    <PageHeading eyebrow="Private application" title={statusOnly ? 'Your application.' : 'Apply to the circle.'}
+      description="Tell the Toronto curators a little about your work. Creators at every stage are welcome, with no follower minimum." />
+    {status && <Panel title={statuses[status][0]} description={statuses[status][1]}>
+      {membership?.publicReason && <Copy>{membership.publicReason}</Copy>}
+      {application && !form && <Copy className="muted">Submitted {dateTime(application.submittedAt, me.profile?.timezone)}.</Copy>}
+      {status === 'admitted' && <LinkButton to="/circle">Open the circle <ArrowRight size={17} aria-hidden /></LinkButton>}
+    </Panel>}
+    {needsProfile && <Panel title="Start with your profile"><Copy>Tell us what you make and what you’d like to meet people for.</Copy>
+      <LinkButton to="/onboarding">Complete your profile <ArrowRight size={17} aria-hidden /></LinkButton></Panel>}
+    {form && <ApplicationForm key={application?.version ?? 'new'} application={application} circleId={me.circle?.id ?? membership?.circleId}
+      onDone={() => navigate('/application', true)} />}
+    {membership && ['waitlisted', 'under_review', 'rejected'].includes(membership.status) && <WithdrawMembership membership={membership} />}
+  </Block>;
+}
+
+function ApplicationForm({ application, circleId, onDone }: { application?: Application | null; circleId?: string; onDone: () => void }) {
+  const action = useAction();
+  const [validation, setValidation] = useState('');
+  if (!circleId) return <Empty title="Applications aren’t open yet" description="The founding curators are setting up their Toronto circle." />;
+  return <Panel title={application ? 'Update your application' : 'Tell us what you’re working on'}>
+    <Form className="form" onSubmit={form => {
+      const effortStatement = stringValue(form, 'effortStatement');
+      const sourceLinks = inputList(form.get('links'), '\n');
+      setValidation('');
+      if (sourceLinks.length > 3 || sourceLinks.some(url => !/^https?:\/\//i.test(url))) {
+        setValidation('Add up to three full HTTP or HTTPS links.');
+        return;
+      }
+      void action.mutate<ApplicationStatus>(application ? '/applications/me' : '/applications', application ? 'PUT' : 'POST',
+        application ? { expectedVersion: application.version, effortStatement, sourceLinks } : { circleId, effortStatement, sourceLinks },
+        'Application submitted to the curators.').then(result => { if (result) onDone(); });
+    }}>
+      <Field label="Effort statement" hint="What have you made or tried, and what are you looking for from the circle?">
+        <Input name="effortStatement" required maxLength={2000} rows={5} defaultValue={application?.effortStatement} />
+      </Field>
+      <Field label="Source links (optional)" hint="Up to three links, one per line. The curators can open them as references.">
+        <Input name="links" rows={3} maxLength={6200} defaultValue={application?.sourceLinks.join('\n')} />
+      </Field>
+      <Button type="submit" disabled={action.busy}>{application ? 'Resubmit application' : 'Submit private application'}</Button>
+      <Feedback busy={action.busy} success={action.success} error={validation || action.error} />
+    </Form>
+  </Panel>;
+}
+
+function WithdrawMembership({ membership }: { membership: Membership }) {
+  const action = useAction();
+  return <Disclosure className="disclosure panel" title="Withdraw application">
+    <Copy>Withdrawing removes it from the review queue.</Copy>
+    <Button tone="danger" disabled={action.busy} onClick={() => void action.mutate('/memberships/withdraw', 'POST',
+      { circleId: membership.circleId, expectedVersion: membership.version }, 'Application withdrawn.')}>Withdraw my application</Button>
+    <Feedback {...action} />
+  </Disclosure>;
+}
+

@@ -2,17 +2,22 @@
   "expo": {
     "name": "StanConnect",
     "slug": "stanconnect",
+    "scheme": "stanconnect",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.leonsilicon.stanconnect"
+      "bundleIdentifier": "com.leonsilicon.stanconnect",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
+      "blockedPermissions": ["android.permission.WRITE_CONTACTS"],
       "adaptiveIcon": {
-        "backgroundColor": "#5733AD",
+        "backgroundColor": "#6355FF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -20,12 +25,21 @@
       "package": "com.leonsilicon.stanconnect"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-router",
+      "expo-video",
+      ["expo-contacts", {
+        "contactsPermission": "Allow Stan Connect to add the contacts you choose to your creator map."
+      }],
+      "./scripts/with-local-app-name.js"
     ],
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#FAF9F5"
+    },
+    "web": {
+      "favicon": "./assets/stan-connect-mark.png"
     }
   }
 }

@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "studio-montage",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "montage.leonsilicon.com", "custom_domain": true }],
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "secrets": { "required": ["MONTAGE_API_KEY", "CLERK_CLIENT"] },
+  "browser": { "binding": "BROWSER" },
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "studio-montages" }],
+  "workflows": [
+    {
+      "binding": "MONTAGE",
+      "name": "studio-montage",
+      "class_name": "MontageWorkflow"
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "ReelFetcher",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./instagram/Dockerfile" } }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "JOBS", "class_name": "MontageJob" },
+      { "name": "REELS", "class_name": "ReelFetcher" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MontageJob", "ReelFetcher"] }]
+}

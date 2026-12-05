@@ -1,0 +1,12 @@
+{
+  "name": "studio-montage",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/puppeteer": "2.0.0",
+    "hash-wasm": "4.13.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

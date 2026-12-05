@@ -2,6 +2,9 @@
 
 # dependencies
 node_modules/
+__pycache__/
+.wrangler/
+.dev.vars
 
 # Expo
 .expo/
@@ -42,3 +45,15 @@ yarn-error.*
 
 # Local StanConnect accounts and meetups
 /server/data/
+
+# Local provider credentials, Supabase CLI state and private pilot inputs
+.env
+.env.*
+!.env.example
+!*.env.example
+/web/supabase/.temp/
+/web/supabase/.branches/
+/private-pilot/
+/operator-inputs/
+/.playwright-cli/
+/.camoufox-browser/

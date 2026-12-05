@@ -1,0 +1,58 @@
+project_id = "stanconnect"
+
+[api]
+enabled = true
+port = 58321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 58322
+shadow_port = 58320
+major_version = 15
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 58323
+
+[inbucket]
+enabled = true
+port = 58324
+
+[storage]
+enabled = false
+
+[analytics]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:8081"
+additional_redirect_urls = ["http://127.0.0.1:8081"]
+jwt_expiry = 3600
+enable_signup = true
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1m"
+otp_length = 6
+otp_expiry = 600
+
+[auth.email.template.magic_link]
+subject = "Your Stan Connect sign-in code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.confirmation]
+subject = "Your Stan Connect verification code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.email_change]
+subject = "Your Stan Connect verification code"
+content_path = "./supabase/templates/otp.html"

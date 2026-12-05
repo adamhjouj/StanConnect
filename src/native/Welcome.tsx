@@ -1,0 +1,78 @@
+import { Button } from 'heroui-native/button';
+import { Spinner } from 'heroui-native/spinner';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
+import { useRead, useRuntime } from '../circle/runtime';
+import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
+import { ArrowRight } from '../ui/icons';
+import { buttonFeedback } from '../ui/nativeMotion';
+import { ConnectionGlobe } from './ConnectionGlobe';
+
+export function Welcome({ me }: { me?: Me }) {
+  const { instagram, startInstagramFor, navigate, accountPath } = useRuntime();
+  const { width, height } = useWindowDimensions();
+  const { data } = useRead<CircleDirectory>(me?.membership?.status === 'admitted' ? '/circle' : null);
+  const globeSize = Math.min(390, Math.max(200, height * 0.41), width - 48);
+  const titleSize = width < 370 ? 49 : 57;
+  const busy = instagram.phase === 'starting';
+  const error = instagram.phase === 'error' ? instagram.message : null;
+
+  return <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}
+    showsVerticalScrollIndicator={false}>
+    <View style={styles.page}>
+      <View style={styles.header}>
+        <BrandLockup compact />
+      </View>
+
+      <View style={styles.hero}>
+        <View style={styles.intro}>
+          <Text accessibilityRole="header" style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.03 }]}>
+            Find your{'\n'}<Text style={styles.titleAccent}>people.</Text>
+          </Text>
+          <Text style={styles.description}>Meet local creators through the people who inspire your work.</Text>
+        </View>
+
+        <ConnectionGlobe size={globeSize} count={data?.completedMeetings} />
+      </View>
+
+      <View style={styles.actions}>
+        {error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
+        {me ? <Button size="lg" className="h-auto min-h-14 py-2" animation={buttonFeedback}
+          onPress={() => navigate(accountPath(me.destination))}>
+          <Button.Label className="shrink text-center">Open my account</Button.Label><ArrowRight size={18} color="white" aria-hidden />
+        </Button> : <>
+          <Button size="lg" className="h-auto min-h-14 py-2" animation={buttonFeedback} isDisabled={busy}
+            accessibilityState={{ busy, disabled: busy }}
+            accessibilityLabel={busy ? 'Opening Instagram' : 'Continue with Instagram'} onPress={() => startInstagramFor()}>
+            {busy ? <Spinner color="white" size="sm" /> : <InstagramMark />}
+            <Button.Label className="shrink text-center">{busy ? 'Opening Instagram…' : 'Continue with Instagram'}</Button.Label>
+          </Button>
+          <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}>
+            <Button.Label className="shrink text-center text-accent">Sign in with email</Button.Label>
+          </Button>
+        </>}
+      </View>
+    </View>
+  </ScrollView>;
+}
+
+function InstagramMark() {
+  return <View aria-hidden className="size-5 items-center justify-center rounded-[5px] border-2 border-white">
+    <View className="size-2 rounded-full border-2 border-white" />
+    <View className="absolute right-0.5 top-0.5 size-0.5 rounded-full bg-white" />
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  page: { width: '100%', maxWidth: 560, alignSelf: 'center', flexGrow: 1, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 8, gap: 22 },
+  header: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 22 },
+  intro: { alignSelf: 'stretch', alignItems: 'flex-start', gap: 11 },
+  title: { ...brandTypeface, color: '#191635', letterSpacing: -2.9 },
+  titleAccent: { color: '#5141ca' },
+  description: { maxWidth: 335, color: '#625d72', fontSize: 16, lineHeight: 23 },
+  actions: { gap: 5 },
+  error: { color: '#af3152', paddingBottom: 5, fontSize: 14, lineHeight: 20 },
+});

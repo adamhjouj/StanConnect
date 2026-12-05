@@ -1,0 +1,11 @@
+{
+  "name": "@stanconnect/dev",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "_dev": "./_dev.mjs"
+  },
+  "dependencies": {
+    "mprocs": "0.9.6"
+  }
+}

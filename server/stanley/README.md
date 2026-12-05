@@ -1,0 +1,57 @@
+# Personal Stanley API
+
+Call `https://stanleyapi.leonsilicon.com` from a trusted backend to ask Stanley a question and get the answer as text. The Cloudflare Worker calls the owner's verified Jaws Beeper device through a private binding. It prefers the pinned Telegram chat and falls back to the pinned WhatsApp chat when Telegram is unconfigured, the prompt exceeds Telegram's length limit, or the transport confirms that Telegram could not accept the message.
+
+## Ask Stanley
+
+Set `STANLEY_API_KEY` in the caller's environment or in the ignored `.env.stanley.local` file. Run these commands from the repository root.
+
+```sh
+bun run stanley:ask
+bun run stanley:ask "Based on my latest videos at <profile URL>, find up to three creators based in the City of Toronto. Give me their profiles, a public source for each location and something we could talk about in person."
+```
+
+The default research prompt asks for up to three creators based in the City of Toronto. Each suggestion needs public evidence of their current city, a specific similarity to one of your videos and a technique you could ask them about in person. Include your handle or the video links so Stanley can identify your work.
+
+The TypeScript client polls for the reply and returns its text. Persist and reuse a UUID for a logical request if the calling backend retries it.
+
+```ts
+import { askStanley } from './server/stanley/ask';
+
+const answer = await askStanley('Which creators use a storytelling style like my latest videos?', {
+  apiKey: process.env.STANLEY_API_KEY!,
+  requestId,
+});
+```
+
+## HTTP interface
+
+Every `/v1/` endpoint requires `Authorization: Bearer <STANLEY_API_KEY>`.
+
+```sh
+request_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+curl -sS https://stanleyapi.leonsilicon.com/v1/requests \
+  -H "Authorization: Bearer $STANLEY_API_KEY" \
+  -H "Idempotency-Key: $request_id" \
+  -H 'Content-Type: application/json' \
+  --data '{"prompt":"Which creators use a storytelling style like my latest videos?"}'
+curl -sS "https://stanleyapi.leonsilicon.com/v1/requests/$request_id" \
+  -H "Authorization: Bearer $STANLEY_API_KEY"
+```
+
+- `GET /health` checks the Worker. `GET /v1/status` returns the first reachable channel in `network` after checking the pinned chat with Jaws.
+- `POST /v1/requests` accepts a `prompt` of up to 6,000 characters and an `Idempotency-Key` UUID v4. Set `"allowFallback": false` to request Telegram only. A pending request returns HTTP 202 and includes `Location` and `Retry-After` headers.
+- `GET /v1/requests/{id}` returns `{"id":"…","status":"completed","answer":"…","network":"telegram"}` when Stanley replies. A request becomes `failed` if neither channel can accept it and `timed_out` if no matched reply arrives within five minutes. Requests and answers expire after seven days.
+- One prompt can be active at a time. Retry `stanley_busy` with the same idempotency key after the indicated delay. Reusing a key with different text returns `key_reused`.
+- Stanley can reply with a unique reference on the final line or quote the outgoing message. The API strips the reference from the answer. If delivery is uncertain, the Worker keeps checking the original channel to avoid sending the prompt twice.
+
+## Deploy
+
+The Worker configuration lives in [worker/wrangler.jsonc](worker/wrangler.jsonc). It binds to the `JawsAccount` Durable Object in the existing `jaws` Worker. That deployment must export the `stanley` RPC and its verified Beeper device must have access to the DM. Beeper credentials stay in Jaws.
+
+Set `STANLEY_API_KEY` for callers and pin the WhatsApp DM with the Worker secrets `STANLEY_CHAT_ID` and `STANLEY_PEER_ID`. To enable the preferred channel, connect Telegram to Beeper Cloud, open Stanley’s direct chat from Stanley’s Integrations page, and set `STANLEY_TELEGRAM_CHAT_ID` and `STANLEY_TELEGRAM_PEER_ID` to that chat’s exact Beeper room ID and Stanley participant ID. Deploy with Wrangler using the same Cloudflare account as Jaws.
+
+```sh
+wrangler types --config server/stanley/worker/wrangler.jsonc server/stanley/worker/worker-configuration.d.ts
+wrangler deploy --config server/stanley/worker/wrangler.jsonc
+```

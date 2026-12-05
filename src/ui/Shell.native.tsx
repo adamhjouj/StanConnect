@@ -1,0 +1,73 @@
+import { Button } from 'heroui-native/button';
+import { Typography } from 'heroui-native/text';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRuntime } from '../circle/runtime';
+import { Welcome } from '../native/Welcome';
+import { BrandLockup } from './BrandLockup';
+import { ChevronLeft } from './icons';
+import { buttonFeedback } from './nativeMotion';
+import type { ShellProps } from './Shell';
+
+export { Welcome as Landing };
+
+const memberNav = [
+  { label: 'Circle', path: '/circle' },
+  { label: 'This round', path: '/rounds' },
+  { label: 'Connections', path: '/connections' },
+  { label: 'Profile', path: '/profile' },
+  { label: 'Curator', path: '/curator' },
+];
+
+export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, children }: ShellProps) {
+  const { navigate, accountPath } = useRuntime();
+  const admitted = me?.membership?.status === 'admitted';
+  const placement = me?.destination === '/placement';
+  const nav = admitted || me?.curator ? memberNav.filter(item =>
+    (item.path !== '/curator' || me?.curator) && (item.path !== '/connections' || admitted)) : [
+    { label: placement ? 'Find a group' : 'Application', path: placement ? '/placement' : me?.destination ?? '/onboarding' },
+    { label: 'Profile', path: '/profile' },
+  ];
+  if (path === '/') return <SafeAreaView style={styles.grow}>{children}</SafeAreaView>;
+  if (fullScreen) return <View style={styles.grow}>{children}</View>;
+
+  return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
+    {!tab && <View className="border-b border-border bg-background">
+      <View className="min-h-14 flex-row items-center gap-1 px-3">
+        {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
+          onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color="#5141ca" aria-hidden /></Button>}
+        <Button variant="ghost" className="min-h-11 shrink px-2" animation={buttonFeedback}
+          accessibilityLabel="Stan Connect home" onPress={() => navigate('/')}><BrandLockup compact /></Button>
+        <View className="flex-1" />
+        {me && (publicPage || invite) && <Button variant="secondary" size="sm" className="min-h-11" animation={buttonFeedback}
+          onPress={() => navigate(accountPath(me.destination))}>
+          <Button.Label>My account</Button.Label>
+        </Button>}
+      </View>
+      {me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal showsHorizontalScrollIndicator={false}
+        contentContainerClassName="items-center gap-1 px-4 pb-2">
+        {nav.map(item => {
+          const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
+          return <Button key={item.path} size="sm" className="min-h-11" animation={buttonFeedback}
+            variant={selected ? 'secondary' : 'ghost'} accessibilityState={{ selected }}
+            onPress={() => navigate(item.path)}><Button.Label>{item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}</Button.Label></Button>;
+        })}
+      </ScrollView>}
+    </View>}
+    <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior={tab ? 'automatic' : undefined}
+        automaticallyAdjustsScrollIndicatorInsets contentContainerStyle={styles.content}
+        contentContainerClassName="mx-auto w-full max-w-2xl px-5 pb-8 pt-5">
+        {!publicPage && me?.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  page: { flex: 1, backgroundColor: '#faf9f5' },
+  content: { gap: 18 },
+});

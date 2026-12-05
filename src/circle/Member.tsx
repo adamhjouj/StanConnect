@@ -1,0 +1,448 @@
+import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, ShieldCheck, UsersRound } from '../ui/icons';
+import { useEffect, useState } from 'react';
+import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
+import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
+import { AccountEmailForm, SignOut } from './Admission';
+import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
+import { Block, Copy, Disclosure } from '../ui/Content';
+import { Field, FieldGroup, Form, Input, Option, Select, Toggle } from '../ui/Form';
+import { confirmAction, copyInvitation, pageVisible } from '../ui/environment';
+import type { FormValues } from '../ui/primitives.types';
+
+type Reference = { evidenceId: string; quote: string };
+type Summary = {
+  status?: string;
+  origin?: 'ai' | 'template';
+  result?: { claims: { text: string; evidence: Reference[] }[]; limitations: string[] };
+  inputHash?: string;
+  approvedAt?: string | null;
+  version?: number;
+  sources?: { id: string; kind: string; sourceUrl: string | null }[];
+};
+
+function SummaryText({ value }: { value: Summary }) {
+  const summary = value.result ?? (('claims' in value ? value : null) as Summary['result']);
+  if (!summary) return <Copy className="muted">A summary is not available yet.</Copy>;
+  return <Block className="stack">
+    {value.origin && <Chip>{value.origin === 'ai' ? 'AI-assisted summary' : 'From your profile'}</Chip>}
+    {summary.claims?.map(claim => <Block key={claim.text}><Copy>{claim.text}</Copy><EvidenceChips evidence={claim.evidence ?? []} sources={value.sources} /></Block>)}
+    {summary.limitations?.map(note => <Copy key={note} className="muted">{note}</Copy>)}
+  </Block>;
+}
+
+export function ProfilePage({ me, onboarding = false }: { me: Me; onboarding?: boolean }) {
+  const [savedNotice, setSavedNotice] = useState('');
+  return <Block className="narrow">
+    <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
+      title={onboarding ? 'Tell us what you make.' : 'Profile'}
+      description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
+    {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
+    {(me.membership?.status === 'admitted' || me.curator)
+      ? <Link to="/web">Open your web</Link>
+      : me.instagramHandle && <Link to="/creator-map">Open your web</Link>}
+    {onboarding && <Panel className="info-panel" description={<><ShieldCheck size={17} aria-hidden /> Your sharing choices</>}>
+      <Copy>Circle members can see the card you share. Pair-only excerpts stay with your match. Curators can review material for moderation and audited troubleshooting.</Copy>
+      <Copy>Pilot retention is 30 days for raw messages and evidence snapshots and 90 days for minimal match and safety records.</Copy>
+    </Panel>}
+    <Feedback success={savedNotice} />
+    <ProfileForm key={me.profile?.version ?? 0} me={me} onboarding={onboarding} onSaved={setSavedNotice} />
+    <Panel title="Supplied excerpts" description="Optional. Add up to three captions, transcript excerpts or notes you wrote. These are the sources that can support introductions.">
+      {me.evidence.map(evidence => <EvidenceEditor key={`${evidence.id}:${evidence.revision}`} evidence={evidence} />)}
+      {me.evidence.length < 3 && <EvidenceEditor key={me.evidence.map(evidence => evidence.id).join(':')} />}
+    </Panel>
+    {!onboarding && <>
+      <CreatorSummary value={me.summary as Summary | null} />
+      <Panel title="Account and privacy">
+        <Disclosure className="disclosure" title="Your account ID"><Copy>Share this ID privately with a curator for a founding admission.</Copy>
+          <Copy as="code">{me.userId}</Copy></Disclosure>
+        {me.circle && <ReportForm circleId={me.circle.id} category="deletion" label="Request account deletion" />}
+        {me.hasVerifiedEmail === false ? <Disclosure className="disclosure" title="Add a recovery email">
+          <Copy>Add an email to sign in again after signing out or switching devices.</Copy>
+          <AccountEmailForm />
+        </Disclosure> : <SignOut />}
+      </Panel>
+    </>}
+  </Block>;
+}
+
+function ProfileForm({ me, onboarding, onSaved }: { me: Me; onboarding: boolean; onSaved: (notice: string) => void }) {
+  const { invitation, navigate, accountPath } = useRuntime();
+  const action = useAction();
+  const [notice, setNotice] = useState('');
+  const { profile, settings } = me;
+  const currentZone = profile?.timezone ?? TORONTO;
+  const zones = [TORONTO, 'America/Halifax', 'America/Winnipeg', 'America/Edmonton', 'America/Vancouver', 'UTC'];
+  if (!zones.includes(currentZone)) zones.push(currentZone);
+  async function submit(data: FormValues, next: string | null) {
+    setNotice('');
+    onSaved('');
+    const stages = ['emerging', 'building', 'established'];
+    const tags = (key: string) => [...new Set(inputList(data.get(key)).map(tag => tag.toLowerCase()))];
+    const stage = stringValue(data, 'stage');
+    const field = (key: string) => stringValue(data, key);
+    const followerCount = field('followerCount') ? Number(field('followerCount')) : null;
+    const body: ProfileInput = {
+      expectedVersion: profile?.version ?? 0,
+      displayName: field('displayName'), bio: field('bio'), city: field('city'),
+      timezone: field('timezone'), links: inputList(data.get('links'), '\n'),
+      nicheTags: tags('nicheTags'), formatTags: tags('formatTags'),
+      stage: stages.includes(stage) ? stage as ProfileInput['stage'] : null,
+      strengthTags: tags('strengthTags'), needTags: tags('needTags'),
+      cardShare: data.has('cardShare'), aiConsent: data.has('aiConsent'), pairEvidenceConsent: data.has('pairEvidenceConsent'),
+      followerCount, followerReportedAt: followerCount === null ? null :
+        followerCount === settings?.followerCount && settings?.followerReportedAt ? settings.followerReportedAt : new Date().toISOString(),
+      travelNote: field('travelNote') || null,
+    };
+    if (!body.city && (!onboarding || next !== 'draft')) {
+      setNotice('Enter the city where you’re based.');
+      return;
+    }
+    const tagLists = [body.nicheTags, body.formatTags, body.strengthTags, body.needTags];
+    if (tagLists.some(items => items.length > 5 || items.some(item => item.length > 40))) {
+      setNotice('Enter at most five tags per field, up to 40 characters each.');
+      return;
+    }
+    if (body.links.length > 3 || body.links.some(url => !/^https?:\/\//i.test(url))) {
+      setNotice('Enter up to three complete HTTP or HTTPS links.');
+      return;
+    }
+    if (onboarding && next === 'complete' && (!body.displayName || !body.bio || !body.stage ||
+      !(body.nicheTags.length || body.formatTags.length) || !body.strengthTags.length || !body.needTags.length || !body.cardShare)) {
+      setNotice('Add your name, bio, stage, at least one niche or format, a strength and a need. Choose to share your card with the circle.');
+      return;
+    }
+    const saved = await action.mutate<Me>('/me/profile', 'PUT', body);
+    if (saved) onSaved(onboarding && next === 'draft' ? 'Draft saved.' : 'Profile saved.');
+    if (saved && onboarding && next === 'complete') {
+      if (saved.settings?.profileComplete) navigate(invitation() ?? accountPath(saved.destination));
+      else setNotice('Your draft is saved. Complete the profile fields and circle sharing to continue.');
+    }
+  }
+  return <Panel title="Profile essentials" description="Your bio and tags help people decide what to talk about.">
+    <Form className="form" onSubmit={submit}>
+      <Block className="grid two">
+        <Field label="Display name"><Input name="displayName" autoComplete="name" placeholder="Your name" maxLength={80} defaultValue={profile?.displayName} /></Field>
+        <Field label="Creator stage"><Select name="stage" defaultValue={profile?.stage ?? ''}><Option value="">Choose your stage</Option>
+          {['emerging', 'building', 'established'].map(stage => <Option key={stage} value={stage}>{titleCase(stage)}</Option>)}
+        </Select></Field>
+      </Block>
+      <Field label="Short bio"><Input name="bio" placeholder="What do you make, and what do you care about?" rows={4} maxLength={500} defaultValue={profile?.bio} /></Field>
+      <Field label="Social and portfolio links (optional)" hint="Add up to three links, one per line.">
+        <Input name="links" rows={3} maxLength={6200} defaultValue={profile?.links.join('\n')} placeholder="https://" />
+      </Field>
+      <Block className="grid two">
+        <Field label="City" hint="Weekly matches are for Toronto-based creators.">
+          <Input name="city" maxLength={profileCityLimit} defaultValue={profile?.city} />
+        </Field>
+        <Field label="Timezone"><Select name="timezone" defaultValue={currentZone}>{zones.map(zone => <Option key={zone}>{zone}</Option>)}</Select></Field>
+      </Block>
+      <Block className="grid two">
+        <Field label="Niches" hint="Comma-separated, up to five"><Input name="nicheTags" placeholder="Design, food" defaultValue={profile?.nicheTags.join(', ')} /></Field>
+        <Field label="Formats" hint="Comma-separated, up to five"><Input name="formatTags" placeholder="Short video, newsletter" defaultValue={profile?.formatTags.join(', ')} /></Field>
+        <Field label="Strengths" hint="What could you share with someone?"><Input name="strengthTags" placeholder="Editing, lighting" defaultValue={profile?.strengthTags.join(', ')} /></Field>
+        <Field label="Needs and interests" hint="What would you like help with or make next?"><Input name="needTags" placeholder="Storytelling, interviewing" defaultValue={profile?.needTags.join(', ')} /></Field>
+      </Block>
+      <Disclosure className="disclosure" title="Optional private details">
+        <Block className="form">
+          <Field label="Self-reported follower count"><Input name="followerCount" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1"
+            defaultValue={settings?.followerCount ?? ''} /></Field>
+          <Field label="Travel note"><Input name="travelNote" maxLength={500} rows={2} defaultValue={settings?.travelNote ?? ''} /></Field>
+        </Block>
+      </Disclosure>
+      <FieldGroup className="consent-stack" title="Sharing choices">
+        <Toggle name="cardShare" defaultChecked={profile?.cardShare}>Share my profile card with admitted members of the circle.</Toggle>
+        <Toggle name="pairEvidenceConsent" defaultChecked={settings?.pairEvidenceConsent}>Allow selected work excerpts to be shared with my match.</Toggle>
+        <Toggle name="aiConsent" defaultChecked={settings?.aiConsent}>Allow AI to use my shared text for summaries and introduction reasons.</Toggle>
+        <Copy as="small">Withdrawing a sharing permission can end current participation. AI is optional.</Copy>
+      </FieldGroup>
+      <Block className="actions">
+        <Button type="submit" value="complete" disabled={action.busy}>{onboarding ? 'Complete profile' : 'Save profile'} <ArrowRight size={16} color="#fff" aria-hidden /></Button>
+        {onboarding && <Button type="submit" value="draft" tone="secondary" disabled={action.busy}>Save draft</Button>}
+      </Block>
+      <Feedback busy={action.busy} success={action.success} error={notice || action.error} />
+    </Form>
+  </Panel>;
+}
+
+function EvidenceEditor({ evidence }: { evidence?: Evidence }) {
+  const action = useAction();
+  return <Disclosure className="disclosure" title={<>{evidence ? `${titleCase(evidence.kind)} · ${evidence.text.slice(0, 38)}${evidence.text.length > 38 ? '…' : ''}` : 'Add an excerpt'}</>}>
+    <Form className="form" onSubmit={data => {
+      const body = {
+        kind: stringValue(data, 'kind'), text: stringValue(data, 'text'), sourceUrl: stringValue(data, 'sourceUrl') || null,
+        pairShare: data.has('pairShare'), circleShare: data.has('circleShare'),
+      };
+      void action.mutate(evidence ? `/me/evidence/${evidence.id}` : '/me/evidence', evidence ? 'PUT' : 'POST',
+        evidence ? { ...body, expectedRevision: evidence.revision } : body, 'Excerpt saved.');
+    }}>
+      <Field label="Type"><Select name="kind" defaultValue={evidence?.kind ?? 'caption'}>
+        <Option value="caption">Caption</Option><Option value="transcript">Transcript excerpt</Option><Option value="profile_note">Creator note</Option>
+      </Select></Field>
+      <Field label="Excerpt"><Input name="text" rows={4} maxLength={2000} defaultValue={evidence?.text} required /></Field>
+      <Field label="Source link (optional)"><Input name="sourceUrl" type="url" maxLength={2048} defaultValue={evidence?.sourceUrl ?? ''} /></Field>
+      <Toggle name="pairShare" defaultChecked={evidence?.pairShare ?? true}>Share with a matched creator when pair sharing is enabled.</Toggle>
+      <Toggle name="circleShare" defaultChecked={evidence?.circleShare}>Also display this excerpt on my circle profile.</Toggle>
+      <Block className="actions"><Button type="submit" disabled={action.busy}>Save excerpt</Button>
+        {evidence && <Button tone="danger" disabled={action.busy} onClick={async () => {
+          if (await confirmAction('Remove this excerpt and withdraw its sharing permissions?')) {
+            void action.mutate(`/me/evidence/${evidence.id}`, 'DELETE', { expectedRevision: evidence.revision }, 'Excerpt removed.');
+          }
+        }}>Remove excerpt</Button>}</Block>
+      <Feedback {...action} />
+    </Form>
+  </Disclosure>;
+}
+
+function CreatorSummary({ value }: { value: Summary | null }) {
+  const action = useAction();
+  const { refresh } = useRuntime();
+  const generating = value?.status === 'generating';
+  useEffect(() => {
+    if (!generating) return;
+    const timer = setInterval(() => { if (pageVisible()) refresh(); }, 5000);
+    return () => clearInterval(timer);
+  }, [generating, refresh]);
+  return <Panel title="Profile summary" description="Review your summary before sharing it on your circle card.">
+    {value && <SummaryText value={value} />}
+    {value?.approvedAt && <Copy className="muted">Approved for your circle card.</Copy>}
+    {generating && <Copy role="status" className="muted">Preparing your summary.</Copy>}
+    <Block className="actions">
+      {!generating && !value?.approvedAt && value?.inputHash && value.version && <Button disabled={action.busy}
+        onClick={() => void action.mutate('/me/summary/approve', 'POST', { inputHash: value.inputHash, expectedVersion: value.version },
+          'Summary approved.')}>Approve summary</Button>}
+      <Button tone="secondary" disabled={action.busy || generating} onClick={() => void action.mutate('/me/summary', 'POST', value ? { retry: true } : {},
+        'Summary requested.')}>{value ? 'Refresh summary' : 'Prepare summary'}</Button>
+    </Block>
+    <Feedback {...action} />
+  </Panel>;
+}
+
+export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: boolean }) {
+  const read = useRead<CircleDirectory>('/circle');
+  if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
+  if (!read.data) return <Loading />;
+  const { circle, currentRound, members } = read.data;
+  const zone = me.profile?.timezone ?? circle.timezone;
+  const group = me.membership?.inspirationHandle;
+  const visibleMembers = group ? members.filter(member => read.data?.groupMemberIds?.includes(member.userId)) : members;
+  const showPeople = visibleMembers.some(member => member.userId !== me.userId);
+  return <>
+    <PageHeading eyebrow={roundOnly ? 'Creator circle' : `Creator circle · ${circle.city}`}
+      title={roundOnly ? 'This round.' : group ? `@${group} creator group` : circle.name}
+      description={roundOnly ? 'Make time for a new introduction when it works for you.'
+        : group ? `Meet Toronto creators in ${circle.name} who share this inspiration.`
+        : `A private circle for Toronto creators with ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
+    <Panel title={currentRound ? 'Current round' : 'No round is open'} className="feature-panel"
+      description={currentRound ? `Opt-in cutoff ${dateTime(currentRound.optInCutoff, zone)}` : 'Curators open each round when the circle is ready.'}>
+      {currentRound && <Block className="actions"><LinkButton to={`/rounds/${currentRound.id}`}>Open this round <ArrowRight size={17} aria-hidden /></LinkButton></Block>}
+    </Panel>
+    {!roundOnly && (showPeople ? <Block as="section" className="stack"><Copy as="h2">{group ? 'Creators in your group' : 'Creators in your circle'}</Copy><Block className="grid three">
+      {visibleMembers.map(member => <Link key={member.userId} to={member.userId === me.userId ? '/profile' : `/circle/members/${member.userId}`} className="member-card panel">
+        <Avatar name={member.displayName} />
+        <Copy as="h3">{member.displayName}</Copy>
+        <Copy className="muted">{member.provenance.label}</Copy>
+        <Tags values={[...new Set([...member.nicheTags, ...member.formatTags])]} />
+        {member.completedMeeting && <Copy className="badge-row"><Award size={16} aria-hidden /> Mutually reported meeting</Copy>}
+      </Link>)}
+    </Block></Block> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'Your founding circle is being formed'}
+      description="Member profiles will appear here when they join and choose to share their card.">
+      {me.membership?.status === 'admitted' && <LinkButton to="/connections" secondary>View connections & invites</LinkButton>}
+    </Empty>)}
+  </>;
+}
+
+export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
+  const read = useRead<MemberDetail>(`/circle/members/${memberId}`);
+  const data = read.data;
+  if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
+  if (!data) return <Loading />;
+  return <Block className="narrow">
+    <PageHeading back="/circle" eyebrow="Creator circle" title={data.displayName} />
+    <Panel className="stack">
+      <Block className="profile-intro"><Avatar name={data.displayName} large /><Block>
+        {data.city && <Copy className="badge-row"><MapPin size={16} aria-hidden /> {data.city}</Copy>}
+        {data.stage && <Chip>{titleCase(data.stage)}</Chip>}
+        <Copy className="muted">{data.provenance.label}</Copy>
+        {data.completedMeeting && <Copy className="badge-row"><Award size={16} aria-hidden /> Mutually reported meeting</Copy>}</Block></Block>
+      <Copy>{data.bio}</Copy>
+      <Tags values={[...new Set([...data.nicheTags, ...data.formatTags])]} />
+      <Block className="grid two"><Block><Copy as="h3">Can share</Copy><Tags values={data.strengthTags} /></Block><Block><Copy as="h3">Interested in</Copy><Tags values={data.needTags} /></Block></Block>
+      {data.links.length > 0 && <Block><Copy as="h3">Creator references</Copy><Block className="tags">{data.links.map(url => <SourceLink key={url} url={url} />)}</Block></Block>}
+    </Panel>
+    {data.summary !== null && <Panel title="Approved summary"><SummaryText value={data.summary as Summary} /></Panel>}
+    {data.evidence.length > 0 && <Panel title="Circle-shared excerpts">
+      {data.evidence.map(excerpt => <Block key={excerpt.id}><Copy as="h3">{titleCase(excerpt.kind)}</Copy><Copy as="blockquote">{excerpt.text}</Copy>
+        <SourceLink url={excerpt.sourceUrl}>Source reference</SourceLink></Block>)}
+    </Panel>}
+    {data.userId !== me.userId && me.circle && <Panel title="Existing connection">
+      {data.connection?.status === 'active' || data.connection?.status === 'pending'
+        ? <><Copy>{data.connection.status === 'active' ? 'You’ve both acknowledged this connection.' : 'An acknowledgement is pending.'}</Copy><LinkButton to="/connections" secondary>Manage connections</LinkButton></>
+        : <AssertConnection member={data} />}
+      <ReportForm circleId={me.circle.id} subjectId={data.userId} />
+    </Panel>}
+  </Block>;
+}
+
+function AssertConnection({ member }: { member: MemberDetail }) {
+  const action = useAction();
+  const [knows, setKnows] = useState(false);
+  const [attributionConsent, setAttribution] = useState(false);
+  return <Block className="form">
+    <Toggle checked={knows} onValueChange={checked => setKnows(checked)}>I already know {member.displayName} personally.</Toggle>
+    <Toggle checked={attributionConsent} onValueChange={checked => setAttribution(checked)}>Allow attribution if we both agree.</Toggle>
+    <Block><Button disabled={!knows || action.busy} onClick={() => void action.mutate('/connections', 'POST',
+      { memberId: member.userId, knows: true, attributionConsent }, 'Acknowledgement requested.')}>Request acknowledgement</Button></Block>
+    <Feedback {...action} />
+  </Block>;
+}
+
+type ReportCategory = 'safety' | 'incorrect_evidence' | 'attendance_correction' | 'deletion' | 'other';
+
+export function ReportForm({ circleId, subjectId, matchId, category, label }: {
+  circleId: string; subjectId?: string; matchId?: string; category?: ReportCategory; label?: string;
+}) {
+  const action = useAction();
+  const [sent, setSent] = useState(false);
+  return <Disclosure className="disclosure" title={label ?? 'Report or block privately'}>
+    {sent ? <Copy role="status" className="feedback success">Your report was sent privately to the curators.</Copy> : <Form className="form" onSubmit={data => {
+      void action.mutate('/reports', 'POST', {
+        circleId, subjectId: subjectId ?? null, matchId: matchId ?? null, category: category ?? stringValue(data, 'category'),
+        note: stringValue(data, 'note'), block: data.has('block'),
+      }, 'Report submitted.').then(result => { if (result) setSent(true); });
+    }}>
+      {!category && <Field label="Category"><Select name="category">
+        <Option value="safety">Safety</Option><Option value="incorrect_evidence">Incorrect introduction reason</Option>
+        {matchId && <Option value="attendance_correction">Attendance correction</Option>}<Option value="other">Other</Option>
+      </Select></Field>}
+      <Field label={category === 'deletion' ? 'Deletion request' : 'Private note'} hint="Only the curators can see what you write here.">
+        <Input name="note" rows={3} required maxLength={2000} />
+      </Field>
+      {(subjectId || matchId) && (!category || category === 'safety') && <Toggle name="block">Also block this person and cancel any active match with them.</Toggle>}
+      <Block><Button type="submit" tone="secondary" disabled={action.busy}>Send private request</Button></Block>
+      <Feedback {...action} />
+    </Form>}
+  </Disclosure>;
+}
+
+type Invite = Connections['invites'][number];
+type IssuedInvite = { link: string | null; linkReissueRequired: boolean };
+
+export function ConnectionsPage({ me }: { me: Me }) {
+  const read = useRead<Connections>('/connections');
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [linkError, setLinkError] = useState(false);
+  const data = read.data;
+  if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
+  if (!data) return <Loading />;
+  const { allowance } = data;
+  const circleId = me.membership?.circleId ?? me.circle?.id;
+  function issued(result?: IssuedInvite) {
+    if (!result) return;
+    setLink(result.link);
+    setCopied(false);
+    setLinkError(result.linkReissueRequired && !result.link);
+  }
+  return <>
+    <PageHeading eyebrow="Your circle" title="Connections & invites." description="Record people you already know or invite a creator you know personally." />
+    <Block className="columns">
+      <Block className="stack">
+        <Panel title="Personal invitations" description={me.membership?.inspirationHandle
+          ? `Invite someone you know to the @${me.membership.inspirationHandle} creator group. Each unused link reserves an invite until it expires or is revoked.`
+          : 'Redeemed invitations use an allowance slot. Unused links reserve one until expiry or revocation.'}>
+          <Block as="dl" className="metrics"><Block><Copy as="dt">Used</Copy><Block as="dd">{allowance.used}</Block></Block><Block><Copy as="dt">Reserved</Copy><Block as="dd">{allowance.reserved}</Block></Block>
+            <Block><Copy as="dt">Available</Copy><Block as="dd">{allowance.available}</Block></Block></Block>
+          {circleId && (allowance.available > 0 ? <InviteForm circleId={circleId} onIssue={issued} />
+            : <Copy className="muted">There’s no available invitation capacity right now.</Copy>)}
+          {linkError && <Copy role="status" className="feedback">This link was already issued. Reissue it below if you need a fresh copy.</Copy>}
+          {link && <Block className="link-box"><Field label="Copy the invitation link now" hint="This link is only shown here. Share it personally with the intended recipient.">
+            <Input value={link} readOnly selectOnFocus />
+          </Field><Button tone="secondary" onClick={async () => {
+            const copied = await copyInvitation(link);
+            setCopied(copied);
+            if (!copied) setLinkError(false);
+          }}><CopyIcon size={16} aria-hidden /> {copied ? 'Link copied' : 'Copy invitation link'}</Button></Block>}
+        </Panel>
+        <Panel title="Your sent invitations">
+          {data.invites.length > 0 ? data.invites.map(invite =>
+            <InviteRow key={invite.id} invite={invite} onIssue={issued} zone={me.profile?.timezone} onRevoke={() => setLink(null)} />)
+            : <Copy className="muted">You haven’t sent any invitations yet.</Copy>}
+        </Panel>
+      </Block>
+      <Panel title="Known connections" description="Attribution is possible only after two people acknowledge the relationship and agree to share it.">
+        {data.connections.length ? data.connections.map(connection => <ConnectionRow key={connection.id} connection={connection} />)
+          : <Copy className="muted">No connections to review. You can request an acknowledgement on a member’s profile.</Copy>}
+      </Panel>
+    </Block>
+  </>;
+}
+
+function InviteForm({ circleId, onIssue }: { circleId: string; onIssue: (result?: IssuedInvite) => void }) {
+  const action = useAction();
+  return <Form className="form" onSubmit={data => {
+    void action.mutate<IssuedInvite>('/invites', 'POST', {
+      circleId, recipientEmail: stringValue(data, 'recipientEmail'), knows: true, attributionConsent: data.has('attributionConsent'),
+    }, 'Invitation prepared.').then(onIssue);
+  }}>
+    <Field label="Recipient’s email"><Input required type="email" name="recipientEmail" placeholder="creator@example.com" maxLength={254} /></Field>
+    <Toggle required name="knows">I know this person personally.</Toggle>
+    <Toggle name="attributionConsent">Allow this connection to be named when we both agree.</Toggle>
+    <Button type="submit" disabled={action.busy}><Link2 size={17} aria-hidden /> Create invitation link</Button>
+    <Feedback {...action} />
+  </Form>;
+}
+
+export function InviteRow({ invite, onIssue, onRevoke, zone }: {
+  invite: Invite; onIssue: (result?: IssuedInvite) => void; onRevoke?: () => void; zone?: string;
+}) {
+  const action = useAction();
+  return <Block className="list-row">
+    <Block className="spread"><Copy as="strong">{invite.recipientEmail}</Copy><Chip>{titleCase(invite.status)}</Chip></Block>
+    <Copy className="muted">{invite.status === 'redeemed' && invite.redeemedAt ? 'Redeemed ' + dateTime(invite.redeemedAt, zone)
+      : 'Expires ' + dateTime(invite.expiresAt, zone)}</Copy>
+    {['issued', 'expired', 'revoked'].includes(invite.status) && <Block className="actions">
+      <Button tone="secondary" disabled={action.busy} onClick={async () => {
+        if (await confirmAction('Issue a new link for this recipient? The previous link will stop working.')) {
+          void action.mutate<IssuedInvite>(`/invites/${invite.id}/reissue`, 'POST',
+            { expectedStatus: invite.status }, 'New invitation link created.').then(onIssue);
+        }
+      }}>Reissue link</Button>
+      {invite.status === 'issued' && <Button tone="ghost" disabled={action.busy} onClick={async () => {
+        if (await confirmAction('Revoke this unused invitation?')) void action.mutate(`/invites/${invite.id}/revoke`, 'POST',
+          { expectedStatus: invite.status }, 'Invitation revoked.').then(result => { if (result) onRevoke?.(); });
+      }}>Revoke</Button>}
+    </Block>}
+    <Feedback {...action} />
+  </Block>;
+}
+
+function ConnectionRow({ connection }: { connection: Connections['connections'][number] }) {
+  const action = useAction();
+  const [checked, setChecked] = useState(false);
+  const path = `/connections/${connection.id}`;
+  const expectedVersion = connection.version;
+  return <Block className="list-row">
+    <Block className="spread"><Link to={`/circle/members/${connection.member.userId}`}>{connection.member.displayName}</Link>
+      <Chip>{titleCase(connection.status)}</Chip></Block>
+    {connection.status === 'pending' && !connection.acknowledged && <Block className="form">
+      <Copy>Do you already know each other?</Copy>
+      <Toggle checked={checked} onValueChange={checked => setChecked(checked)}>Allow attribution if we both agree.</Toggle>
+      <Block className="actions"><Button disabled={action.busy} onClick={() => void action.mutate(`${path}/respond`, 'POST',
+        { expectedVersion, action: 'acknowledge', attributionConsent: checked }, 'Connection acknowledged.')}>I know this person</Button>
+        <Button tone="secondary" disabled={action.busy} onClick={() => void action.mutate(`${path}/respond`, 'POST',
+          { expectedVersion, action: 'decline', attributionConsent: false }, 'Request declined.')}>Decline</Button></Block>
+    </Block>}
+    {connection.status === 'pending' && connection.acknowledged && <Copy className="muted">Waiting for their acknowledgement.</Copy>}
+    {connection.status === 'active' && <Toggle checked={connection.attributionConsent} disabled={action.busy}
+      onValueChange={checked => void action.mutate(path, 'PUT', { expectedVersion, action: 'set_attribution', attributionConsent: checked },
+        'Attribution preference updated.')}>Allow my connection to be named.</Toggle>}
+    {['pending', 'active'].includes(connection.status) && connection.acknowledged &&
+      <Button tone="ghost" disabled={action.busy} onClick={async () => {
+        if (await confirmAction('Withdraw your acknowledgement for this connection?')) {
+          void action.mutate(path, 'PUT', { expectedVersion, action: 'withdraw' }, 'Connection withdrawn.');
+        }
+      }}>Withdraw acknowledgement</Button>}
+    <Feedback {...action} />
+  </Block>;
+}
+

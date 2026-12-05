@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+export const contactSearchInput = z.strictObject({
+  name: z.string().trim().min(1).max(100).regex(/^[\p{L}\p{M} .,'’\p{Pd}]+$/u).regex(/\p{L}/u),
+});
+
+const sites = {
+  'instagram.com': { platform: 'Instagram', profile: /^\/[a-z0-9._]{1,30}\/?$/i, reserved: /^(accounts|about|developer|direct|explore|p|reel|reels|stories|tv)$/i },
+  'tiktok.com': { platform: 'TikTok', profile: /^\/@[a-z0-9._]{1,24}\/?$/i },
+  'youtube.com': { platform: 'YouTube', profile: /^\/(?:@[\p{L}\p{N}_.-]+|channel\/UC[\w-]+)\/?$/u },
+  'x.com': { platform: 'X', profile: /^\/[a-z0-9_]{1,15}\/?$/i, reserved: /^(home|explore|search|intent|share|i|settings|login|signup|tos|privacy|hashtag|messages|notifications)$/i },
+  'linkedin.com': { platform: 'LinkedIn', profile: /^\/in\/[a-z0-9_-]+\/?$/i },
+  'threads.com': { platform: 'Threads', profile: /^\/@[a-z0-9._]{1,30}\/?$/i },
+} as const;
+
+type SocialHost = keyof typeof sites;
+export type SocialProfile = { platform: (typeof sites)[SocialHost]['platform']; account: string; url: string };
+export const socialSearchDomains = [...Object.keys(sites), 'twitter.com', 'threads.net'];
+
+export function socialProfile(value: string): SocialProfile | null {
+  if (value.length > 512) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
+    let host = url.hostname.replace(/^www\./, '');
+    if (host === 'twitter.com') host = 'x.com';
+    if (host === 'threads.net') host = 'threads.com';
+    if (!Object.hasOwn(sites, host)) return null;
+    const site = sites[host as SocialHost];
+    const path = decodeURIComponent(url.pathname).replace(/\/$/, '');
+    const account = path.split('/').at(-1)!;
+    if (!site.profile.test(path) || ('reserved' in site && site.reserved.test(account))) return null;
+    const canonicalPath = path.startsWith('/channel/') ? path : path.toLowerCase();
+    return { platform: site.platform, account, url: `https://${host}${canonicalPath}` };
+  } catch {
+    return null;
+  }
+}
+
+export function socialProfiles(urls: string[]): SocialProfile[] {
+  const profiles = new Map<string, SocialProfile>();
+  for (const url of urls) {
+    const profile = socialProfile(url);
+    if (profile) profiles.set(profile.url, profile);
+  }
+  return [...profiles.values()];
+}
