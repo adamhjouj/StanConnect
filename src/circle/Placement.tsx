@@ -14,7 +14,7 @@ import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './run
 
 const maxPicks = 12;
 const maxSuggestions = 100; // The suggestions API accepts up to 100 handles to exclude.
-const colors = { ink: '#1f1d2b', muted: '#625d72', accent: '#5141ca', soft: '#efebfa', line: '#e5e0ec', page: '#faf9f5' };
+const colors = { ink: '#1f1d2b', muted: '#625d72', accent: '#5141ca', soft: '#f1f1f3', line: '#e6e6e9', page: '#f7f7f8' };
 
 type Pick = { handle: string; avatar?: string | null };
 

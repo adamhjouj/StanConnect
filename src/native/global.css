@@ -9,19 +9,19 @@
 @layer theme {
   :root {
     @variant light {
-      --background: #faf9f5;
+      --background: #f7f7f8;
       --foreground: #191635;
       --surface: #ffffff;
-      --surface-secondary: #f5f2fc;
-      --default: #efebfa;
+      --surface-secondary: #f1f1f3;
+      --default: #f1f1f3;
       --default-foreground: #3b3164;
       --muted: #625d72;
       --accent: #5141ca;
       --accent-foreground: #ffffff;
-      --border: #e5e0ec;
-      --field-background: #f8f6fc;
+      --border: #e6e6e9;
+      --field-background: #ffffff;
       --field-foreground: #191635;
-      --field-border: #e3ddec;
+      --field-border: #dcdce0;
       --success: #21664e;
       --danger: #af3152;
       --danger-foreground: #ffffff;

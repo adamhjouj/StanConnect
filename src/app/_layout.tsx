@@ -9,8 +9,7 @@ const navigate = (path: string, replace: boolean) => {
 
 export default function RootLayout() {
   const path = usePathname();
-  const statusBarStyle = path === '/web' || path === '/creator-map' ? 'light' : 'dark';
   return <App navigation={{ path, navigate }}>
-    <Stack screenOptions={{ headerShown: false, statusBarStyle, contentStyle: { backgroundColor: '#faf9f5' } }} />
+    <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#f7f7f8' } }} />
   </App>;
 }

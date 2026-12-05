@@ -68,6 +68,6 @@ export function Shell({ path, me, publicPage, invite, tab, back, fullScreen, chi
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  page: { flex: 1, backgroundColor: '#faf9f5' },
+  page: { flex: 1, backgroundColor: '#f7f7f8' },
   content: { gap: 18 },
 });

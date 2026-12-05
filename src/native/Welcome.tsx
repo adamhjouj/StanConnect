@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
 import { useState } from 'react';
@@ -50,13 +49,7 @@ export function Welcome({ me }: { me?: Me }) {
         onPress={() => navigate(accountPath(me.destination))}>
         <Button.Label className="shrink text-center">Open my account</Button.Label><ArrowRight size={18} color="white" aria-hidden />
       </Button> : <>
-        <Button size="lg" className="h-auto min-h-14 overflow-hidden py-2" style={styles.instagramButton} isDisabled={busy}
-          animation={{
-            ...buttonFeedback,
-            highlight: { backgroundColor: { value: '#65134f' }, opacity: { value: [0, 0.18] } },
-          }}
-          background={<LinearGradient colors={['#9229bc', '#bf176f', '#bd384f']}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+        <Button size="lg" className="h-auto min-h-14 py-2" isDisabled={busy} animation={buttonFeedback}
           accessibilityState={{ busy, disabled: busy }}
           accessibilityLabel={busy ? 'Opening Instagram' : 'Continue with Instagram'} onPress={() => startInstagramFor()}>
           {busy ? <Spinner color="white" size="sm" /> : <InstagramMark />}
@@ -90,5 +83,4 @@ const styles = StyleSheet.create({
   descriptionItalic: { fontStyle: 'italic' },
   descriptionUnderline: { textDecorationLine: 'underline' },
   actions: { gap: 5 },
-  instagramButton: { backgroundColor: '#bf176f' },
 });

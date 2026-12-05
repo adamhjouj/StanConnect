@@ -49,7 +49,7 @@ export function CreatorMapScreen({
     : status?.status === 'ready' && !result?.matches.length ? 'Stanley hasn’t found any close matches yet.' : null;
 
   return <View style={styles.screen}>
-    {active && Platform.OS !== 'web' && <StatusBar style="light" />}
+    {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
     <CreatorGraph people={people} top={upperInset + 85} bottom={lowerInset + (onContinue ? 94 : 62)}
       camera={camera} selected={selection?.id} focus={focus} onSelect={onSelect} />
     <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 20, right: right + 20 }]}>
@@ -58,7 +58,7 @@ export function CreatorMapScreen({
         {onAdd && <Pressable accessibilityRole="button" accessibilityLabel="Link contact"
           accessibilityState={{ busy: adding, disabled: adding }} disabled={adding} onPress={onAdd}
           style={({ pressed }) => [styles.add, (pressed || adding) && styles.mutedPress]}>
-          <UserRoundPlus size={17} color="#15253c" aria-hidden />
+          <UserRoundPlus size={17} color="#ffffff" aria-hidden />
           <Text style={styles.addText}>Link contact</Text>
         </Pressable>}
       </View>
@@ -68,7 +68,7 @@ export function CreatorMapScreen({
       </View>
       {contactError ? <View style={styles.notice}>
         <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
-        <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#f1ebff" /></IconButton>
+        <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
       </View> : null}
     </View>
     <View pointerEvents="box-none" style={[styles.bottom, { bottom: lowerInset, left: left + 15, right: right + 15 }]}>
@@ -76,7 +76,7 @@ export function CreatorMapScreen({
         <View pointerEvents="box-none" style={styles.messages}>
           {!selection && (message || onConnect) ? <View style={styles.notice}>
             {onConnect ? <Pressable accessibilityRole="button" onPress={onConnect} style={linkStyle}>
-              <Text style={styles.link}>Connect Instagram</Text><ArrowRight size={16} color="#adf0fc" />
+              <Text style={styles.link}>Connect Instagram</Text><ArrowRight size={16} color="#5141ca" />
             </Pressable> : <>
               {status?.status === 'pending' && !networkError
                 ? <ActivityIndicator size="small" color={webColors.creator} />
@@ -92,9 +92,9 @@ export function CreatorMapScreen({
           </Text>}
         </View>
         <View style={styles.controls}>
-          <IconButton label="Zoom in" onPress={() => camera.current?.zoom(1.3)}><Plus size={19} color="#f1ebff" /></IconButton>
-          <IconButton label="Zoom out" onPress={() => camera.current?.zoom(1 / 1.3)}><Minus size={19} color="#f1ebff" /></IconButton>
-          <IconButton label="Reset view" onPress={() => { onSelect(); camera.current?.reset(); }}><Focus size={18} color="#adf0fc" /></IconButton>
+          <IconButton label="Zoom in" onPress={() => camera.current?.zoom(1.3)}><Plus size={19} color="#625d72" /></IconButton>
+          <IconButton label="Zoom out" onPress={() => camera.current?.zoom(1 / 1.3)}><Minus size={19} color="#625d72" /></IconButton>
+          <IconButton label="Reset view" onPress={() => { onSelect(); camera.current?.reset(); }}><Focus size={18} color="#5141ca" /></IconButton>
         </View>
       </View>
       {selection && <View style={styles.detail}>
@@ -109,7 +109,7 @@ export function CreatorMapScreen({
                 : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
             </Text>
           </View>
-          <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#f1ebff" /></IconButton>
+          <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#625d72" /></IconButton>
         </View>
         {selection.kind === 'creator' && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
           <Text style={styles.detailBody}>{selection.profile.reason}</Text>
@@ -118,7 +118,7 @@ export function CreatorMapScreen({
         </ScrollView>}
         {selection.kind === 'creator' && <Pressable accessibilityRole="link" style={linkStyle}
           onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
-          <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#adf0fc" />
+          <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
         </Pressable>}
         {selection.kind === 'you' && result?.lane && <ScrollView style={styles.detailScroll}>
           <Text style={styles.detailBody}>{result.lane}</Text>
@@ -134,7 +134,7 @@ export function CreatorMapScreen({
       </View>}
       {onContinue && <Pressable accessibilityRole="button" onPress={onContinue}
         style={({ pressed }) => [styles.continue, pressed && styles.mutedPress]}>
-        <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#141b32" />
+        <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#ffffff" />
       </Pressable>}
     </View>
   </View>;
@@ -165,7 +165,7 @@ function ContactProfiles({ profiles, search, onSearch, onToggle, disabled }: {
     {search?.status !== 'loading' && search?.status !== 'invalid-name' && onSearch && <>
       <Text style={styles.noticeBody}>Search shares this contact’s name with OpenAI.</Text>
       <Pressable accessibilityRole="button" onPress={onSearch} style={linkStyle}>
-        <Text style={styles.link}>Find public socials</Text><ArrowRight size={16} color="#adf0fc" />
+        <Text style={styles.link}>Find public socials</Text><ArrowRight size={16} color="#5141ca" />
       </Pressable>
     </>}
   </ScrollView>;
@@ -177,7 +177,7 @@ function SocialRow({ profile, action, onToggle, disabled }: {
   return <View style={styles.socialRow}>
     <Pressable accessibilityRole="link" style={({ pressed }) => [linkStyle({ pressed }), styles.socialLink]}
       onPress={() => void Linking.openURL(profile.url).catch(() => {})}>
-      <Text style={[styles.link, styles.profileLabel]} numberOfLines={1}>{profile.platform} · {profile.account}</Text><ArrowUpRight size={15} color="#adf0fc" />
+      <Text style={[styles.link, styles.profileLabel]} numberOfLines={1}>{profile.platform} · {profile.account}</Text><ArrowUpRight size={15} color="#5141ca" />
     </Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={`${action} ${profile.platform} profile ${profile.account}`}
       accessibilityState={{ disabled }} disabled={disabled} onPress={() => onToggle?.(profile)}
@@ -205,49 +205,49 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, overflow: 'hidden', backgroundColor: '#0c0e21' },
+  screen: { flex: 1, overflow: 'hidden', backgroundColor: '#f7f7f8' },
   header: { position: 'absolute', gap: 13 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontWeight: '800', fontSize: 37, letterSpacing: -1.8, color: '#f8f4ff', flexShrink: 1 },
+  title: { fontWeight: '800', fontSize: 37, letterSpacing: -1.8, color: '#191635', flexShrink: 1 },
   add: { minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 7, paddingHorizontal: 13, backgroundColor: '#b4f2db' },
-  addText: { color: '#15253c', fontWeight: '700', fontSize: 13 },
+    gap: 7, paddingHorizontal: 13, backgroundColor: '#5141ca' },
+  addText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#343652', borderWidth: 1,
-    borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#181a32' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
+    borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ffffff' },
   legendLine: { flexDirection: 'row', gap: 2, width: 16 },
   dash: { width: 4, height: 2, borderRadius: 1 },
   solidLine: { width: 16, height: 2, borderRadius: 1 },
-  legendText: { color: '#e1dff3', fontSize: 12, fontWeight: '600' },
+  legendText: { color: '#3f3d4a', fontSize: 12, fontWeight: '600' },
   bottom: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   bottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 },
   messages: { flex: 1, alignItems: 'flex-start', gap: 8 },
-  controls: { flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderColor: '#3b3d5f', backgroundColor: '#191c36' },
+  controls: { flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderColor: '#e6e6e9', backgroundColor: '#ffffff' },
   icon: { justifyContent: 'center', alignItems: 'center', width: 44, height: 44, borderRadius: 13 },
-  pressed: { backgroundColor: '#343657' },
+  pressed: { backgroundColor: '#f1f1f3' },
   mutedPress: { opacity: 0.72 },
-  hint: { color: '#c5c5e3', fontSize: 11, padding: 6, borderRadius: 7, overflow: 'hidden', backgroundColor: '#121529' },
+  hint: { color: '#625d72', fontSize: 11, padding: 6, borderRadius: 7, overflow: 'hidden', backgroundColor: '#ffffff' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,
-    minHeight: 44, borderWidth: 1, borderColor: '#37395a', borderRadius: 14, backgroundColor: '#191c36' },
-  noticeBody: { flexShrink: 1, color: '#e0dff4', fontSize: 12, lineHeight: 17 },
-  detail: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 12, borderWidth: 1, borderColor: '#494b6e',
-    borderRadius: 18, backgroundColor: '#20223e', gap: 7 },
+    minHeight: 44, borderWidth: 1, borderColor: '#e6e6e9', borderRadius: 14, backgroundColor: '#ffffff' },
+  noticeBody: { flexShrink: 1, color: '#3f3d4a', fontSize: 12, lineHeight: 17 },
+  detail: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 12, borderWidth: 1, borderColor: '#e6e6e9',
+    borderRadius: 18, backgroundColor: '#ffffff', gap: 7 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   identityText: { flex: 1, gap: 3 },
-  name: { color: '#fbf7ff', fontWeight: '700', fontSize: 18 },
+  name: { color: '#191635', fontWeight: '700', fontSize: 18 },
   category: { fontSize: 12, fontWeight: '600' },
   detailScroll: { maxHeight: 128 },
   profileScroll: { maxHeight: 166 },
   socialRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   socialLink: { flex: 1, minWidth: 0 },
   profileLabel: { flexShrink: 1 },
-  detailBody: { color: '#eeedf7', fontSize: 14, lineHeight: 19 },
+  detailBody: { color: '#3f3d4a', fontSize: 14, lineHeight: 19 },
   topics: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 5 },
-  topic: { color: '#ecdfff', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, overflow: 'hidden',
-    backgroundColor: '#373051', fontSize: 11 },
+  topic: { color: '#3f3d4a', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, overflow: 'hidden',
+    backgroundColor: '#f1f1f3', fontSize: 11 },
   connect: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5 },
-  link: { color: '#adf0fc', fontWeight: '700', fontSize: 13 },
+  link: { color: '#5141ca', fontWeight: '700', fontSize: 13 },
   continue: { width: '100%', maxWidth: 560, alignSelf: 'center', minHeight: 49, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 14, backgroundColor: '#bdf2fd', paddingHorizontal: 12, paddingVertical: 8 },
-  continueText: { color: '#141b32', fontWeight: '800', fontSize: 14, flexShrink: 1, textAlign: 'center' },
+    gap: 8, borderRadius: 14, backgroundColor: '#5141ca', paddingHorizontal: 12, paddingVertical: 8 },
+  continueText: { color: '#ffffff', fontWeight: '800', fontSize: 14, flexShrink: 1, textAlign: 'center' },
 });

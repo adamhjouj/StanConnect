@@ -12,9 +12,9 @@ export type WebPerson =
   | { id: string; kind: 'contact'; profile: MapProfile; contact: WebContact; linkedAvatar?: string };
 
 export const webColors = {
-  you: '#a5f0ff',
-  creator: '#d0b8ff',
-  contact: '#97eed0',
+  you: '#191635',
+  creator: '#5141ca',
+  contact: '#77737f',
 };
 
 export function personLabel(person: WebPerson) {
