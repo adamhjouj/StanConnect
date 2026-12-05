@@ -115,8 +115,10 @@
   padding: 13px 16px;
   border: 1px solid transparent;
   border-radius: 12px;
-  /* Instagram's own gradient. The orange stays in the corner so the white label sits on pink and purple. */
-  background: linear-gradient(45deg, #f58529, #dd2a7b 28%, #8134af 72%, #515bd4);
+  /* A band of light, resting off the left edge, over Instagram's own gradient. The orange stays in the corner so the white label sits on pink and purple. */
+  background:
+    linear-gradient(110deg, rgb(255 255 255 / 0) 44%, rgb(255 255 255 / .35) 50%, rgb(255 255 255 / 0) 56%) 100% 0 / 250% 100% no-repeat,
+    linear-gradient(45deg, #f58529, #dd2a7b 28%, #8134af 72%, #515bd4);
   color: #fff;
   font: inherit;
   font-size: 15px;
@@ -125,6 +127,7 @@
   text-align: center;
   cursor: pointer;
   transition: filter 150ms ease, transform 150ms ease;
+  animation: instagram-welcome-shimmer 3.6s linear infinite;
 }
 
 @media (hover: hover) {
@@ -139,6 +142,7 @@
 
 .instagram-welcome__continue[aria-disabled='true'] {
   cursor: wait;
+  animation: none;
 }
 
 .instagram-welcome__continue:focus-visible,
@@ -291,6 +295,12 @@
 
 @keyframes instagram-welcome-spin {
   to { transform: rotate(1turn); }
+}
+
+/* The band rests, then crosses the button. Only the band's layer is wider than the button, so only it moves. */
+@keyframes instagram-welcome-shimmer {
+  0%, 65% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
