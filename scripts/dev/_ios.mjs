@@ -37,6 +37,10 @@ function main() {
 
   process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
   const expoCli = fileURLToPath(new URL('../../node_modules/expo/bin/cli', import.meta.url));
+  // Expo run:ios only applies config plugins when the native project is missing.
+  execFileSync(process.execPath, [expoCli, 'prebuild', '--platform', 'ios', '--no-clean', '--no-install'], {
+    stdio: 'inherit',
+  });
   process.execve(process.execPath, [
     process.execPath, expoCli, 'run:ios', '--device', matches[0].identifier, '--no-bundler',
   ]);
