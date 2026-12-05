@@ -7,6 +7,7 @@ import { OnboardingPage } from './Onboarding';
 import { nativeHome } from './onboardingProgress';
 import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
+import { DemoContext } from '../ui/BrandLockup';
 import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
@@ -193,7 +194,9 @@ function CircleSessionProvider({ configured, native, nativeSignedIn, children }:
   const inCircle = Boolean(read.data?.membership?.status === 'admitted' || read.data?.curator);
   const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
   const signedIn = !anon && (nativeSignedIn ?? Boolean(read.data));
-  return <SessionContext value={{ read, configured, native, inCircle, signedIn, anon }}>{children}</SessionContext>;
+  return <SessionContext value={{ read, configured, native, inCircle, signedIn, anon }}>
+    <DemoContext value={!!read.data?.circle?.isDemo}>{children}</DemoContext>
+  </SessionContext>;
 }
 
 export function useCircleSession() {

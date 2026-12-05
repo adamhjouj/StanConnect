@@ -6,7 +6,8 @@ import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTim
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
-import { RoundButton, Wordmark } from '../circle/MemberTabs';
+import { RoundButton } from '../circle/MemberTabs';
+import { ConnectTitle } from '../ui/BrandLockup';
 import { ArrowRight, ArrowUpRight, Ellipsis, Focus, MapPin, Sparkles, X } from '../ui/icons';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
@@ -120,7 +121,7 @@ export function CreatorMapScreen({
         <View style={[styles.topBar, { marginTop: top, paddingLeft: left + 16, paddingRight: right + 16 }]}>
           {/* The More menu has nothing in it yet. */}
           <RoundButton label="More" icon={Ellipsis} onPress={() => {}} />
-          <Wordmark />
+          <ConnectTitle />
           <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Sparkles} onPress={() => {
             if (asking) onDismissAsk();
             else resize(false);

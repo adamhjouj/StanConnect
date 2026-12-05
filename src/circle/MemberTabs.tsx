@@ -15,7 +15,7 @@ import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type WebPerson } from '../creator-map/people';
-import { brandMark, brandTypeface } from '../ui/BrandLockup';
+import { ConnectTitle } from '../ui/BrandLockup';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
@@ -46,10 +46,6 @@ const styles = StyleSheet.create({
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
   topSide: { flexDirection: 'row', gap: 8 },
-  lockup: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  // The mark stands in for the O: sized to the capitals and nudged onto their optical centre.
-  mark: { width: 17, height: 17, marginHorizontal: 1.5, marginTop: 1 },
-  wordmark: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: '#142658' },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // Without Liquid Glass, a white disc stands in.
   roundFrosted: { backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#dcdce0',
@@ -331,7 +327,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         <RoundButton label="New Inspo Group" icon={Plus} disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
         <RoundButton label="Search Inspo Groups" icon={Search} onPress={() => navigate('/feed/search')} />
       </View>
-      <Wordmark />
+      <ConnectTitle />
       <View style={styles.topSide}>
         <RoundButton label="Messages" icon={MessagesSquare} onPress={() => navigate('/feed/messages')} />
         <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell}
@@ -347,7 +343,6 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       contentContainerClassName="mx-auto w-full max-w-2xl gap-2 pb-8"
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => { read.refresh(); notices.refresh(); }} />}>
       <View className="gap-[18px] bg-surface px-5 pb-6 pt-4">
-        {!!me.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
         {canFollow && <View className="gap-5">
           <View className="flex-row items-center justify-between">
             <Typography weight="bold">Your week</Typography>
@@ -404,16 +399,6 @@ export function HomeScreen({ me, active, page }: { me: Me; active: boolean; page
   if (first === 'new-group' && !second) return <NewGroupScreen active={active} />;
   if (first === 'stanley' && !second) return <StanleyScreen me={me} active={active} />;
   return <Pushed title="Not found"><NotFound /></Pushed>;
-}
-
-/** CONNECT with the Stan mark as its O, centred between a top bar's buttons. */
-export function Wordmark() {
-  return <View style={styles.lockup} accessible accessibilityRole="header" accessibilityLabel="Stan Connect">
-    {/* A logo, so it keeps its size: the mark is fixed and the bar has no room to grow. */}
-    <Text style={styles.wordmark} allowFontScaling={false}>C</Text>
-    <Image source={brandMark} style={styles.mark} />
-    <Text style={styles.wordmark} allowFontScaling={false}>NNECT</Text>
-  </View>;
 }
 
 /** One row of any list: who it is, what happened and when. A press tints the row instead of fading it. */

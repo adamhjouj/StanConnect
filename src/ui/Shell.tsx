@@ -76,7 +76,6 @@ export function Shell({ path, me, publicPage, invite, fullScreen, children }: Sh
       </div>
     </header>
     <main id="main" className={`main-content ${path === '/' ? 'landing-main' : ''}${fullScreen ? ' full-screen-main' : ''}`} tabIndex={-1}>
-      {!fullScreen && !publicPage && me?.circle?.isDemo && <p className="feedback">Isolated test circle · synthetic data</p>}
       {children}
     </main>
   </div>;

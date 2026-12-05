@@ -1,6 +1,5 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { Button } from 'heroui-native/button';
-import { Typography } from 'heroui-native/text';
 import { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,7 +66,6 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
         contentInsetAdjustmentBehavior={tab ? 'automatic' : undefined}
         automaticallyAdjustsScrollIndicatorInsets contentContainerStyle={styles.content}
         contentContainerClassName="mx-auto w-full max-w-2xl px-5 pb-8 pt-5">
-        {!publicPage && me?.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
