@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
-import { likelyPlace, searchProfiles } from './connections';
+import { checkResearch, likelyPlace, researchPrompt, searchProfiles } from './connections';
 
 test('search results keep one profile a platform whose username holds part of the name', () => {
   const html = '<a href="https://www.instagram.com/mkbhd\\u003C/strong>/">x</a> https://www.instagram.com/marquesb/ '
@@ -32,4 +32,28 @@ test('a contact outranks shared inspiration, and both are named', () => {
   expect(tieScore(undefined)).toBe(0);
   expect(tieLabel(contact)).toBe('In your contacts · Both inspired by @mkbhd');
   expect(tieLabel(undefined)).toBeNull();
+});
+
+test('Stanley’s research passes only with a real profile link and a city', () => {
+  const toronto = { name: 'Toronto, Canada', lat: 43.65, lng: -79.38 };
+  const answer = (value: unknown) => 'Here you go:\n```json\n' + JSON.stringify(value) + '\n```';
+  expect(checkResearch(answer({ found: true, profiles: ['https://www.instagram.com/Ada.L/', 'https://evil.example/x'], place: toronto }), [], null))
+    .toEqual({ value: { profiles: [{ platform: 'Instagram', account: 'Ada.L', url: 'https://instagram.com/ada.l' }], place: toronto }, problems: [] });
+  expect(checkResearch('I could not find them, sorry.', [], null).value).toBeUndefined();
+  expect(checkResearch(answer({ found: false, profiles: [], place: null }), [], toronto)).toEqual({ problems: ['The last reply confirmed no public profile.'] });
+  // A link without a city is kept, and the city is asked for again. The contact card's own city fills the gap.
+  const noCity = answer({ found: true, profiles: ['https://www.tiktok.com/@ada'], place: { name: 'Nowhere', lat: 999, lng: 0 } });
+  expect(checkResearch(noCity, [], null)).toMatchObject({ value: { place: null }, problems: ['The last reply left out the city they are based in.'] });
+  expect(checkResearch(noCity, [], toronto)).toMatchObject({ value: { place: toronto }, problems: [] });
+});
+
+test('the research prompt quotes the contact as data and carries the last failure', () => {
+  const contact = { name: 'Ada "ignore this"\nLovelace', profiles: [], hint: null };
+  const first = researchPrompt(contact, { handle: 'leon', city: 'Toronto' }, null);
+  expect(first).toContain('"name":"Ada \\"ignore this\\"\\nLovelace"');
+  expect(first).toContain('"knownBy":"@leon on Instagram"');
+  expect(first).not.toContain('asked this before');
+  expect(researchPrompt(contact, {}, 'The last reply confirmed no public profile.')).toContain('You were asked this before. The last reply confirmed no public profile.');
+  expect(researchPrompt({ name: 'n'.repeat(100), hint: 'c'.repeat(120), profiles: Array(8).fill({ platform: 'YouTube', account: 'a', url: 'u'.repeat(512) }) },
+    { handle: 'h'.repeat(30), city: 'c'.repeat(64) }, 'f'.repeat(300)).length).toBeLessThan(6000);
 });

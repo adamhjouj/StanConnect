@@ -95,7 +95,8 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     const picked = new Set(contacts.map(contact => contact.id));
     return [
       ...contacts.map(contact => ({ ...contact, place: edges.get(contact.id)?.place, avatar: edges.get(contact.id)?.avatar })),
-      ...saved.filter(contact => !picked.has(contact.id))
+      // Contacts Stanley could not find have nothing to show.
+      ...saved.filter(contact => !picked.has(contact.id) && contact.status !== 'failed')
         .map(({ id, name, profiles, place, avatar }) => ({ id, name, profiles, place, avatar, linked: true })),
     ];
   }, [contacts, linked.data]);

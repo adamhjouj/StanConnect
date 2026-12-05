@@ -1,10 +1,29 @@
-import { contactBatches } from '../../web/lib/contracts/contacts';
+import { contactBatches, researchLimit, type LinkContact } from '../../web/lib/contracts/contacts';
 import { readAllContacts } from './allContacts';
+
+type Request = (path: string, method: string, body: unknown) => Promise<unknown>;
 
 export const linkContactsConsent = 'Link all your contacts? Their names, saved links and cities are sent to Stan CONNECT, and each name is searched on Brave Search and Bluesky to find public socials.';
 
-export async function linkAddressBook(request: (path: string, method: string, body: unknown) => Promise<unknown>) {
+async function addressBook() {
   const contacts = await readAllContacts();
   if (!contacts) throw new Error('Allow contacts access in Settings to link your contacts.');
-  for (const batch of contactBatches(contacts)) await request('/me/contacts', 'POST', { contacts: batch });
+  return contacts;
+}
+
+/** Links contacts as Contact Edges. With `research`, Stanley looks each one up instead of the quick web lookup. */
+export async function linkContacts(request: Request, contacts: LinkContact[], research = false) {
+  for (const batch of contactBatches(contacts)) await request('/me/contacts', 'POST', { contacts: batch, ...(research && { research }) });
+}
+
+export async function linkAddressBook(request: Request) {
+  await linkContacts(request, await addressBook());
+}
+
+/** The contacts onboarding offers: the top of the address book by name. */
+// ponytail: Stanley takes one prompt at a time, so only these few are offered. Page through the rest once he has a queue of his own.
+export async function topContacts() {
+  const contacts = (await addressBook()).sort((a, b) => a.name.localeCompare(b.name)).slice(0, researchLimit);
+  if (!contacts.length) throw new Error('Your address book has no named contacts.');
+  return contacts;
 }

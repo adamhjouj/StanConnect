@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { LinkContact } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
 import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
 import { readOnboarding, saveOnboarding } from '../auth';
-import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
+import { researchContacts } from '../creator-map/contactResearch';
+import { topContacts } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
-import { confirmAction } from '../ui/environment';
+import { Toggle } from '../ui/Form';
 import { Button, Feedback, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { AccountEmailForm, StanleyCharacter } from './Admission';
 import { ProfilePage } from './Member';
@@ -36,6 +38,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   const action = useAction();
   const [progress, setProgress] = useState(initial);
   const [draftError, setDraftError] = useState('');
+  // The contacts step: the contacts offered to Stanley, all selected until the member unticks some.
+  const [offered, setOffered] = useState<LinkContact[]>();
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const inspirations = useRef(progress.inspirations);
   const admitted = me.membership?.status === 'admitted';
   const member = admitted || me.curator;
@@ -102,16 +107,30 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
         <Button tone="secondary" disabled={action.busy} onClick={() => next('contacts', 'telegram')}>Continue with Telegram</Button>
         <Button tone="ghost" disabled={action.busy} onClick={() => next('contacts')}>Skip for now</Button>
       </>}
-      {step === 'contacts' && <>
+      {step === 'contacts' && (offered ? <>
+        <PageHeading eyebrow="Onboarding" title="Choose who Stanley looks up"
+          description="Stanley researches each contact you keep selected and adds the ones he finds to your Network. Their names, saved links and cities are sent to Stan CONNECT and to Stanley." />
+        <Panel description={`For now Stanley takes the first ${offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t find someone.`}>
+          {offered.map(contact => <Toggle key={contact.id} checked={picked.has(contact.id)} disabled={action.busy}
+            onValueChange={on => setPicked(current => new Set(on ? [...current, contact.id] : [...current].filter(id => id !== contact.id)))}>
+            {contact.name}
+          </Toggle>)}
+        </Panel>
+        <Button disabled={action.busy || !picked.size} onClick={() => void action.run(async () => {
+          await researchContacts(request, offered.filter(contact => picked.has(contact.id)));
+          await advance(afterContacts);
+        })}>{`Add ${picked.size} contact${picked.size === 1 ? '' : 's'}`}</Button>
+        <Button tone="secondary" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
+      </> : <>
         <PageHeading eyebrow="Onboarding" title="Connect your contacts"
           description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet." />
         {canPickContacts && <Button disabled={action.busy} onClick={() => void action.run(async () => {
-          if (!await confirmAction(linkContactsConsent)) return;
-          await linkAddressBook(request);
-          await advance(afterContacts);
-        })}>Link contacts</Button>}
+          const contacts = await topContacts();
+          setOffered(contacts);
+          setPicked(new Set(contacts.map(contact => contact.id)));
+        })}>Choose contacts</Button>}
         <Button tone="secondary" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
-      </>}
+      </>)}
       {step === 'profile' && (me.settings?.profileComplete ? <>
         <PageHeading eyebrow="Onboarding" title="Your profile is ready" />
         <Button disabled={action.busy} onClick={() => next(afterProfile)}>Continue</Button>

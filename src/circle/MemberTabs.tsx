@@ -11,6 +11,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
   type NetworkActivityFeed } from '../../web/lib/contracts/feed';
+import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
@@ -209,9 +210,14 @@ function videoNotices(inspo: Inspo): Notice[] {
 function useNotices(me: Me, active: boolean, inspo: Inspo) {
   const { navigate } = useRuntime();
   const inbox = useRead<Inbox>(active ? '/inbox' : null);
+  const linked = useRead<ContactEdges>(active ? '/me/contacts' : null);
   const conversations = useConversations(inbox.data);
   const notices: Notice[] = [
     ...introNotices(inbox.data, navigate),
+    ...(linked.data?.contacts ?? []).flatMap(contact => contact.status === 'failed' && contact.finishedAt ? [{
+      id: `contact:${contact.id}`, at: contact.finishedAt, name: 'Stanley', actor: 'Stanley', action: `couldn’t find ${contact.name}`,
+      body: 'He searched more than once and found no public profile he could confirm.', open: () => navigate('/web'),
+    }] : []),
     ...(conversations ?? []).flatMap(conversation => {
       const last = conversation.last;
       return last && last.authorId !== me.userId ? [{

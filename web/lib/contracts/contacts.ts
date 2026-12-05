@@ -11,16 +11,25 @@ const contact = z.strictObject({
   /** The city on the contact card, when it has an address. */
   city: z.string().trim().min(1).max(120).optional(),
 });
+/** How many contacts one person can have waiting on Stanley. He takes one prompt at a time, for everyone. */
+export const researchLimit = 8;
 // The API reads at most 16 KB a request, so the device links its address book a batch at a time.
-export const contactsLinkInput = z.strictObject({ contacts: z.array(contact).min(1).max(40) });
+export const contactsLinkInput = z.strictObject({
+  contacts: z.array(contact).min(1).max(40),
+  /** Stanley researches these contacts, up to `researchLimit`. Without it they get the quick web lookup. */
+  research: z.boolean().optional(),
+});
 /** Unlinks one contact, or every contact when `id` is left out. */
 export const contactsUnlinkInput = z.strictObject({ id: id.optional() });
 
 export type LinkContact = z.infer<typeof contact>;
-/** A Contact Edge: someone in your address book. `pending` until the background worker has looked them up. */
+/**
+ * A Contact Edge: someone in your address book. `pending` until the background worker has looked them up, or
+ * `researching` while Stanley does. `failed` when Stanley gave up; `pushed` says a push already told you so.
+ */
 export type ContactEdge = {
   id: string; name: string; handle: string | null; profiles: SocialProfile[]; place: Place | null; avatar: string | null;
-  status: 'pending' | 'ready';
+  status: 'pending' | 'researching' | 'ready' | 'failed'; finishedAt: string | null; pushed: boolean;
 };
 export type ContactEdges = { total: number; done: number; contacts: ContactEdge[] };
 

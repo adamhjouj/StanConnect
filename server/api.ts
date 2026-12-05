@@ -297,9 +297,10 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         }
         if (isContacts) {
           if (!connections) throw gatewayFailure({ code: 'setup_required' });
-          const data = request.method === 'GET' ? await connections.read(actor)
-            : request.method === 'POST' ? await connections.link(actor, body.contacts as LinkContact[])
-            : await connections.unlink(actor, body.id as string | undefined);
+          const via = stanley && { connection: stanley, owner: { handle: account.instagramHandle, city: account.profile?.city } };
+          const data = request.method === 'GET' ? await connections.read(actor, via)
+            : request.method === 'POST' ? await connections.link(actor, body.contacts as LinkContact[], via, body.research === true)
+            : await connections.unlink(actor, body.id as string | undefined, via);
           return Response.json({ data }, { headers });
         }
         if (isNetworkActivity) {

@@ -2,11 +2,13 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useMeetTab } from '../../circle/Meet';
 import { useCircleSession } from '../../circle/StanConnect';
 import { useStanleyAgent } from '../../circle/StanleyChat';
+import { useContactResearch } from '../../creator-map/contactResearch';
 
 export default function MemberLayout() {
   const { inCircle, read, signedIn } = useCircleSession();
   const meetBadge = useMeetTab(inCircle && read.data?.membership?.status === 'admitted');
   useStanleyAgent(read.data);
+  useContactResearch(read.data?.userId);
   // Like Strava, the map comes first and is where members land.
   return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}
     hidden={!signedIn} minimizeBehavior="never">

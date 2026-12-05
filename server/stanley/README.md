@@ -24,6 +24,12 @@ const answer = await askStanley('Which creators use a storytelling style like my
 });
 ```
 
+## Harness
+
+Stanley answers in free text and can miss the question, so [harness.ts](harness.ts) never trusts one answer. `pursue` sends a prompt, checks the answer, and sends what failed the check back in the next prompt, up to `MAX_ATTEMPTS` times. The caller saves the attempt count between prompts, and request IDs come from the job and the attempt number, so a restarted API resumes the same attempt without prompting Stanley twice.
+
+Contact research in [connections.ts](../connections.ts) runs on it. A contact passes with one real profile link and a city. When every attempt fails, the contact is marked `failed` and the member gets a notification.
+
 ## HTTP interface
 
 Every `/v1/` endpoint requires `Authorization: Bearer <STANLEY_API_KEY>`.

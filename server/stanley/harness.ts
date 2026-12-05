@@ -1,0 +1,68 @@
+import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './ask';
+
+/** How many prompts one job gets before the harness gives up. */
+export const MAX_ATTEMPTS = 3;
+
+/** What a check makes of one answer. A `value` that still has problems is usable, and kept if Stanley never does better. */
+export type Checked<T> = { value?: T; problems: string[] };
+/** Saved between attempts: how many prompts have been used, and what was wrong with the last answer. */
+export type Progress = { attempts: number; note: string | null };
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Sends one prompt, or picks up the one already sent under this ID, and waits for the answer. Null when Stanley never gave one. */
+export async function settle(connection: StanleyConnection, id: string, prompt: string): Promise<string | null> {
+  // Stanley takes one prompt at a time and up to five minutes on each, so waiting behind other prompts is normal.
+  const deadline = Date.now() + 30 * 60_000;
+  while (Date.now() < deadline) {
+    try {
+      let result = await stanleyRequest(connection, id, undefined, 15_000);
+      if (result.httpStatus === 404 && result.job.error === 'not_found') result = await stanleyRequest(connection, id, prompt, 15_000);
+      const { ok, httpStatus, job } = result;
+      if (ok && job.id === id) {
+        if (job.status === 'completed') return typeof job.answer === 'string' ? job.answer : null;
+        // Stanley's API marks a request failed or timed out once and never changes it.
+        if (job.status !== 'pending') return null;
+      } else if (httpStatus < 500 && httpStatus !== 429 && job.error !== 'stanley_busy') {
+        // A rejected request stays rejected under the same ID.
+        return null;
+      }
+    } catch {
+      // A dropped connection. The same ID never sends the prompt twice.
+    }
+    await sleep(5_000);
+  }
+  return null;
+}
+
+/**
+ * The harness around Stanley. He answers in free text over a chat app, so he can miss the question, skip the format
+ * or not answer at all, and no single answer is trusted. Each answer is checked. What failed the check goes back to
+ * him in the next prompt, until an answer passes or the attempts run out.
+ *
+ * `save` runs before every retry and request IDs come from the scope and the attempt number, so after a restart the
+ * job resumes on the same attempt and Stanley is not sent the same prompt twice.
+ */
+export async function pursue<T>(job: {
+  connection: StanleyConnection;
+  /** Names this job among all of Stanley's requests. */
+  scope: string;
+  progress: Progress;
+  /** Builds the prompt. `feedback` is what was wrong with the last answer, or null on the first attempt. */
+  prompt: (feedback: string | null) => string;
+  check: (answer: string) => Checked<T> | Promise<Checked<T>>;
+  save: (progress: Progress) => Promise<void>;
+  ask?: typeof settle;
+}): Promise<{ value: T } | { value?: undefined; reason: string }> {
+  let { attempts, note } = job.progress;
+  for (;;) {
+    const id = stanleyRequestId(job.connection.apiKey, `${job.scope}:${attempts}`);
+    const answer = await (job.ask ?? settle)(job.connection, id, job.prompt(note));
+    const checked: Checked<T> = answer === null ? { problems: ['The last request got no reply.'] } : await job.check(answer);
+    if (checked.value !== undefined && !checked.problems.length) return { value: checked.value };
+    attempts += 1;
+    note = (checked.problems.join(' ') || 'The last reply could not be used.').slice(0, 300);
+    if (attempts >= MAX_ATTEMPTS) return checked.value !== undefined ? { value: checked.value } : { reason: note };
+    await job.save({ attempts, note });
+  }
+}
