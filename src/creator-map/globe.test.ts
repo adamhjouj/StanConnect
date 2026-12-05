@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createGlobeScene, TORONTO } from '../globe/scene';
+import { createGlobeScene, landMask, TORONTO } from '../globe/scene';
 import { clusterPeople, type WebPerson } from './people';
 
 const creator = (handle: string, lng: number, lat: number): WebPerson =>
@@ -54,4 +54,14 @@ test('drags tumble the globe all the way round any way and a flight sets it upri
   expect(centered.x).toBeCloseTo(0.5, 2);
   expect(centered.y).toBeCloseTo(0.5, 2);
   globe.dispose();
+});
+
+test('the land mask covers land and leaves seas and great lakes clear', () => {
+  const mask = landMask();
+  const { data, width, height } = mask.image;
+  const land = (longitude: number, latitude: number) =>
+    data[Math.floor((latitude + 90) / 180 * height) * width + Math.floor((longitude + 180) / 360 * width)] > 0;
+  expect([TORONTO, [-60, -85], [20, 0], [100, 60]].map(place => land(place[0], place[1]))).toEqual([true, true, true, true]);
+  expect([[-40, 30], [0, 89], [-87.5, 47.7], [180, 0]].map(place => land(place[0], place[1]))).toEqual([false, false, false, false]);
+  mask.dispose();
 });

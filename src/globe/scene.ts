@@ -1,7 +1,7 @@
 import {
-  BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group,
-  MathUtils, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, Quaternion, RingGeometry, Scene, ShaderMaterial, Shape,
-  SphereGeometry, TubeGeometry, Vector3,
+  BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, DataTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
+  Group, LinearFilter, MathUtils, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, Quaternion, RedFormat,
+  RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Shape, SphereGeometry, TubeGeometry, Vector3,
 } from 'three';
 import geography from './geography.json';
 
@@ -13,13 +13,17 @@ const ENDPOINTS = [
   [103.82, 1.35], [23.73, 37.98],
 ] as const;
 const INK = '#4651d4';
+const LAND = '#f1f0fa';
 const COLORS = ['#4a5cff', '#9d5cff'];
 const NORTH = new Vector3(0, 0, 1);
 const PREVIEW_ROUTES = 9;
 const FIELD_OF_VIEW = 35;
 const CAMERA_DISTANCE = 4.74;
 const TAU = Math.PI * 2;
-// The see-through globe draws its lines first, then writes the near hemisphere's depth so routes behind it stay hidden.
+// The mark goes first so land drawn over it hides it. Land writes its depth so far-side lines stay hidden behind it.
+// The see-through globe draws its lines next, then writes the near hemisphere's depth so routes behind it stay hidden.
+const MARK_ORDER = -2;
+const LAND_ORDER = -1;
 const OCCLUDER_ORDER = 1;
 const ROUTE_ORDER = 2;
 
@@ -119,6 +123,50 @@ function outlines(lines: readonly number[][], halfWidth: number, front: number, 
   }));
 }
 
+/** Land as a red mask, from 180°W and the south pole. */
+export function landMask() {
+  const rows = geography.land;
+  const width = rows.length * 2;
+  const data = new Uint8Array(width * rows.length);
+  rows.forEach((edges, row) => {
+    for (let i = 0; i < edges.length; i += 2) data.fill(255, row * width + edges[i], row * width + edges[i + 1]);
+  });
+  const mask = new DataTexture(data, width, rows.length, RedFormat);
+  mask.wrapS = RepeatWrapping;
+  mask.magFilter = mask.minFilter = LinearFilter;
+  mask.needsUpdate = true;
+  return mask;
+}
+
+function land() {
+  // Only the near side is drawn, so land covers the mark while water and the far side stay see-through.
+  const mesh = new Mesh(new SphereGeometry(1.004, 128, 64), new ShaderMaterial({
+    transparent: true,
+    uniforms: { mask: { value: landMask() }, tint: { value: new Color(LAND) } },
+    vertexShader: `
+      varying vec3 surface;
+      void main() {
+        surface = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D mask;
+      uniform vec3 tint;
+      varying vec3 surface;
+      void main() {
+        vec2 place = vec2(atan(surface.x, surface.z) / 6.28319 + 0.5, atan(surface.y, length(surface.xz)) / 3.14159 + 0.5);
+        float land = smoothstep(0.3, 0.7, texture2D(mask, place).r);
+        if (land == 0.0) discard;
+        gl_FragColor = vec4(tint, 0.92 * land);
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+  mesh.renderOrder = LAND_ORDER;
+  return mesh;
+}
+
 function rim() {
   // The silhouette of a sphere seen from the camera is a circle on a plane facing it.
   const radius = 1.014;
@@ -205,7 +253,7 @@ function stanMark() {
   }).translate(0, 0, -depth / 2).scale(MARK_SCALE, MARK_SCALE, MARK_SCALE);
   const mark = new Mesh(geometry, markMaterial());
   mark.rotation.set(-0.1, 0.21, 0);
-  mark.renderOrder = -1;
+  mark.renderOrder = MARK_ORDER;
   return mark;
 }
 
@@ -356,7 +404,8 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
     outlines(geography.borders, 0.0024, 0.42, 0.09),
     outlines(geography.lakeShorelines, 0.0022, 0.42, 0.09),
   ];
-  const world = new Group().add(occluder, ...lines);
+  const ground = land();
+  const world = new Group().add(ground, occluder, ...lines);
   world.rotation.y = MathUtils.degToRad(44);
   const mark = stanMark();
   // The mark stays at the scene origin while the world rotates on its own axis.
@@ -490,6 +539,9 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
         }
       });
     },
-    dispose() { release(scene); },
+    dispose() {
+      ground.material.uniforms.mask.value.dispose();
+      release(scene);
+    },
   };
 }
