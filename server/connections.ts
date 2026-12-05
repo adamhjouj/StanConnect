@@ -282,10 +282,11 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
 
     /**
      * Saves a Contact Edge for each contact and starts looking them up. Contacts already linked keep what was found.
-     * With `stanley`, he researches them instead of the quick web lookup, and contacts past `researchLimit` are left out.
+     * With `stanley`, a configured Stanley researches up to `researchLimit` contacts.
      */
     async link(user: string, contacts: LinkContact[], via?: Research, stanley = false) {
-      const status = stanley && via ? 'researching' : 'pending';
+      if (stanley && !via) throw gatewayFailure({ code: 'setup_required' });
+      const status = stanley ? 'researching' : 'pending';
       const count = async (match: Record<string, string>) => {
         const { count, error } = await edges().select('key', { count: 'exact', head: true }).match({ user_id: user, kind: 'contact', ...match });
         if (error) throw gatewayFailure(error);

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { formatInvite, gatewayFailure, gatewayRoute, idempotencyKey } from '../web/lib/contracts/gateway';
 import { pairTemplate, parseEvidenceInput, promptVersion, schemaVersion, sourcesFor, type Operation } from '../web/lib/ai/evidence';
@@ -455,6 +457,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
 }
 
 if (import.meta.main) {
+  if (Bun.env.APP_ENV === 'local' && existsSync('.env.stanley.local')) loadEnvFile('.env.stanley.local');
   const config = apiConfig(Bun.env);
   const handle = createApi(config);
   Bun.serve({ hostname: config.hostname, port: config.port, maxRequestBodySize: 16_384, fetch(request, server) {

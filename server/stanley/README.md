@@ -6,6 +6,8 @@ Call `https://stanleyapi.leonsilicon.com` from a trusted backend to ask Stanley 
 
 Set `STANLEY_API_KEY` in the caller's environment or in the ignored `.env.stanley.local` file. Run these commands from the repository root.
 
+When `APP_ENV=local`, the Stan Connect API also loads `.env.stanley.local` at startup. Values already set in the API environment take precedence.
+
 ```sh
 bun run stanley:ask
 bun run stanley:ask "Based on my latest videos at <profile URL>, find up to three creators based in the City of Toronto. Give me their profiles, a public source for each location and something we could talk about in person."

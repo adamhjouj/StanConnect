@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import { createClient } from '@supabase/supabase-js';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
-import { checkResearch, likelyPlace, researchPrompt, searchProfiles } from './connections';
+import { checkResearch, createConnections, likelyPlace, researchPrompt, searchProfiles } from './connections';
 
 test('search results keep one profile a platform whose username holds part of the name', () => {
   const html = '<a href="https://www.instagram.com/mkbhd\\u003C/strong>/">x</a> https://www.instagram.com/marquesb/ '
@@ -56,4 +57,14 @@ test('the research prompt quotes the contact as data and carries the last failur
   expect(researchPrompt(contact, {}, 'The last reply confirmed no public profile.')).toContain('You were asked this before. The last reply confirmed no public profile.');
   expect(researchPrompt({ name: 'n'.repeat(100), hint: 'c'.repeat(120), profiles: Array(8).fill({ platform: 'YouTube', account: 'a', url: 'u'.repeat(512) }) },
     { handle: 'h'.repeat(30), city: 'c'.repeat(64) }, 'f'.repeat(300)).length).toBeLessThan(6000);
+});
+
+test('a Stanley contact import requires a configured Stanley before writing any edges', async () => {
+  const admin = createClient('http://127.0.0.1:1', 'test-service-key');
+  const from = spyOn(admin, 'from');
+  const connections = createConnections({ admin, lookup: async () => null });
+
+  await expect(connections.link('member', [{ id: 'contact-1', name: 'Ada Lovelace' }], undefined, true))
+    .rejects.toMatchObject({ code: 'setup_required', status: 503 });
+  expect(from).not.toHaveBeenCalled();
 });
