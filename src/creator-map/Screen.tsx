@@ -5,7 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
-import { ArrowRight, ArrowUpRight, Focus, MapPin, Sparkles, UserRoundPlus, X } from '../ui/icons';
+import { ArrowRight, ArrowUpRight, Focus, MapPin, Sparkles, X } from '../ui/icons';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
@@ -17,7 +17,7 @@ type ScreenProps = {
   status: CreatorMapStatus | undefined;
   networkError: boolean;
   contactError: string;
-  adding: boolean;
+  updatingContact: boolean;
   contactSearch?: ContactSearch;
   selection?: WebPerson;
   ask: AskState;
@@ -25,7 +25,6 @@ type ScreenProps = {
   onContinue?: () => void;
   onConnect?: () => void;
   onRetry: () => void;
-  onAdd?: () => void;
   onRemove?: () => void;
   onSearch?: () => void;
   onToggleSocial?: (profile: SocialProfile) => void;
@@ -36,8 +35,8 @@ type ScreenProps = {
 };
 
 export function CreatorMapScreen({
-  people, active, status, networkError, contactError, adding, contactSearch, selection, ask, nextLabel, onContinue, onConnect,
-  onRetry, onAdd, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk,
+  people, active, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue, onConnect,
+  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk,
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
   const [view, setView] = useState<readonly [number, number] | null>(null);
@@ -48,8 +47,6 @@ export function CreatorMapScreen({
     setFlownTo(askPlace);
     if (askPlace) setView([askPlace.lng, askPlace.lat]);
   }
-  const creators = people.filter(person => person.kind === 'creator').length;
-  const contacts = people.filter(person => person.kind === 'contact').length;
   const found = people.filter(person => person.kind === 'found').length;
   const result = status?.status === 'ready' ? status.result : undefined;
   const place = !selection || selection.kind === 'you' ? null : selection.kind === 'contact' ? selection.contact.place : selection.profile.place;
@@ -67,19 +64,10 @@ export function CreatorMapScreen({
       onSelect={onSelect} onFocus={setView} />
     <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
       <AskConnect state={ask} onAsk={onAsk} onDismiss={onDismissAsk} />
-      <View pointerEvents="box-none" style={styles.headingRow}>
-        <View pointerEvents="none" style={styles.legend}>
-          <Legend color={webColors.creator} count={creators} label="Inspired" />
-          <Legend color={webColors.contact} count={contacts} label="Contacts" />
-          {found > 0 && <Legend color={webColors.found} count={found} label="Found" />}
-        </View>
-        {onAdd && <Pressable accessibilityRole="button" accessibilityLabel="Link contact"
-          accessibilityState={{ busy: adding, disabled: adding }} disabled={adding} onPress={onAdd}
-          style={({ pressed }) => [styles.add, (pressed || adding) && styles.mutedPress]}>
-          <UserRoundPlus size={17} color="#ffffff" aria-hidden />
-          <Text style={styles.addText}>Link contact</Text>
-        </Pressable>}
-      </View>
+      {found > 0 && <View pointerEvents="none" style={styles.legendItem}>
+        <View style={[styles.dot, { backgroundColor: webColors.found }]} />
+        <Text style={styles.legendText}>Found <Text style={{ color: webColors.found }}>{found}</Text></Text>
+      </View>}
       {contactError ? <View style={styles.notice}>
         <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
         <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
@@ -147,9 +135,9 @@ export function CreatorMapScreen({
       </ScrollView>}
       {selection.kind === 'contact' && <>
         <ContactProfiles profiles={selection.contact.profiles ?? []} search={contactSearch} onSearch={onSearch}
-          onToggle={onToggleSocial} disabled={adding} />
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: adding || contactSearch?.status === 'loading' }}
-          disabled={adding || contactSearch?.status === 'loading'} onPress={onRemove} style={linkStyle}>
+          onToggle={onToggleSocial} disabled={updatingContact} />
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: updatingContact || contactSearch?.status === 'loading' }}
+          disabled={updatingContact || contactSearch?.status === 'loading'} onPress={onRemove} style={linkStyle}>
           <Text style={styles.link}>Unlink contact</Text>
         </Pressable>
       </>}
@@ -234,13 +222,6 @@ function SocialRow({ profile, action, onToggle, disabled }: {
   </View>;
 }
 
-function Legend({ color, count, label }: { color: string; count: number; label: string }) {
-  return <View style={styles.legendItem}>
-    <View style={[styles.dot, { backgroundColor: color }]} />
-    <Text style={styles.legendText}>{label} <Text style={{ color }}>{count}</Text></Text>
-  </View>;
-}
-
 function IconButton({ label, children, onPress }: { label: string; children: ReactNode; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     style={({ pressed }) => [styles.icon, pressed && styles.pressed]}>{children}</Pressable>;
@@ -253,12 +234,7 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: '#f7f7f8' },
   header: { position: 'absolute', gap: 10 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  add: { minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 7, paddingHorizontal: 13, backgroundColor: '#5141ca' },
-  addText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
-  legend: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
+  legendItem: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
     borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ffffff' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: '#3f3d4a', fontSize: 12, fontWeight: '600' },

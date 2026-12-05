@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import { contactSearchInput, socialProfiles, type SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import type { AskCreators, AskPlace, CreatorMapStatus, CreatorMatch } from '../../web/lib/contracts/creator-map';
@@ -8,7 +7,7 @@ import type { AskState } from '../creator-map/AskConnect';
 import { contactPhotoUri } from '../creator-map/contactPhotos';
 import { loadContacts, saveContact, toggleContactSocial } from '../creator-map/contacts';
 import { unnamedContact, type ContactSearch, type WebContact, type WebPerson } from '../creator-map/people';
-import { canPickContacts, pickContact } from '../creator-map/pickContact';
+import { canPickContacts } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
 import { Loading } from '../ui/Kit';
@@ -25,7 +24,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   const [contactError, setContactError] = useState('');
   const [contacts, setContacts] = useState(noContacts);
   const [searches, setSearches] = useState<Record<string, ContactSearch | undefined>>({});
-  const [adding, setAdding] = useState(false);
+  const [updatingContact, setUpdatingContact] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [ask, setAsk] = useState<AskState>({ status: 'idle' });
   const [found, setFound] = useState(noMatches);
@@ -143,35 +142,23 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     }
   }
 
-  async function changeContact(remove?: WebContact) {
-    if (contactAction.current || (remove && pendingSearches.current.has(remove.id))) return;
+  async function removeContact(contact: WebContact) {
+    if (contactAction.current || pendingSearches.current.has(contact.id)) return;
     contactAction.current = true;
-    setAdding(true);
+    setUpdatingContact(true);
     setContactError('');
     try {
-      const contact = remove ?? await pickContact();
-      if (!contact) return;
-      const linked = contacts.find(entry => entry.id === contact.id);
-      if (!remove?.linked) setContacts(await saveContact(userId, contact, Boolean(remove)));
-      // The server keeps the Contact Edge, so matching sees it and the lookup can place it on the globe.
-      const edge = remove ? request('/me/contacts', 'DELETE', { id: contact.id })
-        : request('/me/contacts', 'POST', { contacts: [{ id: contact.id, name: contact.name.slice(0, 100),
-          urls: (contact.profiles ?? []).map(profile => profile.url).slice(0, 8) }] });
-      if (remove?.linked) await edge;
+      if (!contact.linked) setContacts(await saveContact(userId, contact, true));
+      const edge = request('/me/contacts', 'DELETE', { id: contact.id });
+      if (contact.linked) await edge;
       void edge.then(refreshLinked, () => {});
-      if (remove) setSearches(previous => ({ ...previous, [remove.id]: undefined }));
-      setSelected(remove ? undefined : `contact:${contact.id}`);
-      if (!remove && !linked && contact.name !== unnamedContact && contactSearchInput.safeParse({ name: contact.name }).success) {
-        Alert.alert('Find public socials?', 'Search shares this contact’s name with OpenAI to find public profiles.', [
-          { text: 'Skip', style: 'cancel' },
-          { text: 'Search', onPress: () => void findSocials(contact) },
-        ]);
-      }
+      setSearches(previous => ({ ...previous, [contact.id]: undefined }));
+      setSelected(undefined);
     } catch {
-      setContactError(remove ? 'That contact couldn’t be removed. Try again.' : 'That contact couldn’t be added. Try again.');
+      setContactError('That contact couldn’t be removed. Try again.');
     } finally {
       contactAction.current = false;
-      setAdding(false);
+      setUpdatingContact(false);
     }
   }
 
@@ -198,7 +185,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   async function toggleSocial(contact: WebContact, profile: SocialProfile) {
     if (contactAction.current) return;
     contactAction.current = true;
-    setAdding(true);
+    setUpdatingContact(true);
     setContactError('');
     try {
       setContacts(await toggleContactSocial(userId, contact.id, profile));
@@ -206,22 +193,21 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
       setContactError('That profile couldn’t be updated. Try again.');
     } finally {
       contactAction.current = false;
-      setAdding(false);
+      setUpdatingContact(false);
     }
   }
 
   if (onboarding && !handle) return <Loading />;
   return <CreatorMapScreen people={people} active={active} status={handle ? status : undefined}
-    networkError={networkError} contactError={contactError} adding={adding} selection={selection} ask={ask}
+    networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
     onAsk={query => void askConnect(query)}
     onDismissAsk={() => { asking.current++; setAsk({ status: 'idle' }); }}
     onClearError={() => setContactError('')}
     onSelect={person => setSelected(person?.id)}
-    onAdd={canPickContacts ? () => void changeContact() : undefined}
     contactSearch={selection?.kind === 'contact' ? searches[selection.contact.id] : undefined}
     onSearch={selection?.kind === 'contact' && !selection.contact.linked && selection.contact.name !== unnamedContact ? () => void findSocials(selection.contact) : undefined}
     onToggleSocial={selection?.kind === 'contact' && !selection.contact.linked ? profile => void toggleSocial(selection.contact, profile) : undefined}
-    onRemove={selection?.kind === 'contact' ? () => void changeContact(selection.contact) : undefined}
+    onRemove={selection?.kind === 'contact' ? () => void removeContact(selection.contact) : undefined}
     onConnect={!handle && instagram.phase !== 'starting' ? () => startInstagramFor('/web') : undefined}
     nextLabel={next === '/onboarding' || next === '/profile' ? 'Continue to profile' : 'Continue'}
     onContinue={onboarding ? () => { clearReturnPath(); navigate(next, true); } : undefined}
