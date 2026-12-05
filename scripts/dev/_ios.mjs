@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -37,13 +41,22 @@ function main() {
 
   process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
   const expoCli = fileURLToPath(new URL('../../node_modules/expo/bin/cli', import.meta.url));
-  // Expo run:ios only applies config plugins when the native project is missing.
-  execFileSync(process.execPath, [expoCli, 'prebuild', '--platform', 'ios', '--no-clean', '--no-install'], {
-    stdio: 'inherit',
-  });
-  process.execve(process.execPath, [
-    process.execPath, expoCli, 'run:ios', '--device', matches[0].identifier, '--no-bundler',
-  ]);
+  const xcodeBin = fileURLToPath(new URL('./ios-bin', import.meta.url));
+  const derivedDataRoot = join(homedir(), 'Library/Developer/Xcode/DerivedData');
+  const checkoutId = createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16);
+  const derivedData = join(derivedDataRoot, `StanConnect-device-${checkoutId}`);
+  mkdirSync(derivedDataRoot, { recursive: true });
+
+  // Keep prebuild and install under the same lock as the compile. Prebuild reapplies
+  // config plugins even when the native project already exists.
+  process.execve('/usr/bin/lockf', [
+    'lockf', '-k', `${derivedData}.lock`, '/bin/sh', '-ec', `
+      "$1" "$2" prebuild --platform ios --no-clean --no-install
+      STANCONNECT_IOS_XCODEBUILD=$(command -v xcodebuild)
+      export STANCONNECT_IOS_XCODEBUILD
+      PATH="$4:$PATH" exec "$1" "$2" run:ios --device "$3" --no-bundler
+    `, 'stanconnect-ios', process.execPath, expoCli, matches[0].identifier, xcodeBin,
+  ], { ...process.env, STANCONNECT_IOS_DERIVED_DATA: derivedData });
 }
 
 try {

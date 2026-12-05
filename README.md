@@ -14,6 +14,8 @@ The earlier device-local prototype and its SQLite API are documented in Git hist
 
 Run `bun install --frozen-lockfile` from the repo root. Connect your iPhone to your Mac and run `vpx _ios` to build and install the StanConnect development app. If several iOS devices are connected, use `vpx _ios --device <name-or-UDID>`.
 
+The phone command keeps a separate Xcode DerivedData cache for each checkout, so it can build alongside a simulator build. If you run `vpx _ios` twice in the same checkout, the second run waits for the first to finish.
+
 Run `vpx _dev` from an interactive terminal to start Metro and the local Bun API in mprocs. Press **Ctrl+C** to stop both. Run `vpx _dev --force` to replace a running StanConnect session, and add `--clear` when you want to clear Metro's cache.
 
 Scan the Metro QR code with your phone on the same Wi-Fi. Once the StanConnect development build is installed, JavaScript and TypeScript edits appear through Fast Refresh. Use `vpx _dev --metro-only` when developing against a hosted API. See the [phone setup](web/README.md#develop-on-a-phone) for the one-time install and backend URLs.

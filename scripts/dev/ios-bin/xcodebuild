@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# Expo does not expose -derivedDataPath. Scheme builds use the phone command's
+# private cache, and queries such as xcodebuild -version keep their original arguments.
+has_scheme=false
+for arg in "$@"; do
+  case "$arg" in
+    -derivedDataPath) exec "$STANCONNECT_IOS_XCODEBUILD" "$@" ;;
+    -scheme) has_scheme=true ;;
+  esac
+done
+
+if [ "$has_scheme" = true ]; then
+  set -- "$@" -derivedDataPath "$STANCONNECT_IOS_DERIVED_DATA"
+fi
+exec "$STANCONNECT_IOS_XCODEBUILD" "$@"
