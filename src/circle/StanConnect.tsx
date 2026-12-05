@@ -7,7 +7,7 @@ import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
 import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
-import { HomePage, InboxPage, InspoPage } from './MemberTabs';
+import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
 import { CirclePage, ConnectionsPage, MemberPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
 import { RequestError, RuntimeProvider, isInvitePath, safePath, unwrap, useRead, useRuntime, type AuthGateway, type Gateway } from './runtime';
@@ -248,6 +248,10 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   else if (native && path === '/feed') {
     fullScreen = true;
     screen = <HomePage me={me} active={active} />;
+  }
+  else if (native && first === 'feed' && second) {
+    fullScreen = true;
+    screen = <HomeScreen me={me} active={active} page={path.slice('/feed/'.length)} />;
   }
   else if (native && path === '/inspo') screen = <InspoPage me={me} active={active} />;
   else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;

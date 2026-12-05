@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, Stack } from 'expo-router';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Input as HeroInput } from 'heroui-native/input';
 import { Typography } from 'heroui-native/text';
@@ -15,8 +16,8 @@ import { InstagramVideo } from './InstagramVideo';
 import { useMatchMessages } from './Rounds';
 import { StanleyThinking } from './Stanley';
 import { Field, Form, Input } from '../ui/Form';
-import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowRight, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
+import { ArrowRight, Bell, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, UsersRound, X, type LucideIcon } from '../ui/icons';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { dateOnly, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -41,7 +42,6 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d', borderWidth: 2, borderColor: '#faf9f5' },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  sheetTitle: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '700', color: '#1d1b26' },
   bubble: { maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   ownBubble: { alignSelf: 'flex-end', backgroundColor: '#5141ca', borderBottomRightRadius: 6 },
   theirBubble: { alignSelf: 'flex-start', backgroundColor: '#efebfa', borderBottomLeftRadius: 6 },
@@ -54,7 +54,6 @@ type Activity = { group: CreatorGroup; post: CreatorPost };
 type InboxMatch = Inbox['matches'][number];
 type Conversation = { match: InboxMatch; last: RoundMessage | null; canMessage: boolean };
 type Notice = { id: string; at: string; title: string; body: string; name: string; avatar?: string | null; open: () => void };
-type SheetKind = 'add' | 'search' | 'messages' | 'notifications';
 const seenKey = 'stan-connect:notifications-seen';
 const partnerName = (match: InboxMatch) => match.partnerName ?? 'A creator';
 
@@ -158,85 +157,68 @@ function useConversations(inbox: Inbox | undefined) {
   return conversations;
 }
 
-export function HomePage({ me, active }: { me: Me; active: boolean }) {
+function feedActivities(feed: CreatorFeed | undefined): Activity[] {
+  return (feed?.followed ?? []).flatMap(group => groupVideos(group).map(post => ({ group, post })))
+    .sort((first, second) => Date.parse(second.post.publishedAt) - Date.parse(first.post.publishedAt));
+}
+
+/** Recent introductions, messages from matches and Inspo Group videos, newest first. */
+function useNotices(me: Me, active: boolean, inspo: Inspo) {
   const { navigate } = useRuntime();
-  const inspo = useInspo(active);
-  const { read } = inspo;
   const inbox = useRead<Inbox>(active ? '/inbox' : null);
   const conversations = useConversations(inbox.data);
-  const [sheet, setSheet] = useState<{ kind: SheetKind; open: boolean }>({ kind: 'notifications', open: false });
-  const [chat, setChat] = useState<Conversation>();
-  const afterClose = useRef<() => void>(undefined);
-  const [seen, setSeen] = useState<number>();
-  useEffect(() => {
-    AsyncStorage.getItem(seenKey).then(value => setSeen(Number(value) || 0), () => setSeen(0));
-  }, []);
-
-  const activities = (read.data?.followed ?? []).flatMap(group => groupVideos(group).map(post => ({ group, post })))
-    .sort((first, second) => Date.parse(second.post.publishedAt) - Date.parse(first.post.publishedAt));
-  const canFollow = me.membership?.status === 'admitted';
-  const filling = read.data?.followed.filter(populating) ?? [];
-
-  const openSheet = (kind: SheetKind) => {
-    setChat(undefined);
-    setSheet({ kind, open: true });
-    if (kind !== 'notifications') return;
-    const now = Date.now();
-    setSeen(now);
-    void AsyncStorage.setItem(seenKey, String(now)).catch(() => {});
-  };
-  const closeSheet = () => {
-    setSheet(current => ({ ...current, open: false }));
-    if (chat) inbox.refresh();
-  };
-  // iOS can't present another sheet while this one is still dismissing.
-  const thenOpen = (next: () => void) => {
-    closeSheet();
-    if (Platform.OS === 'ios') afterClose.current = next;
-    else next();
-  };
-  const openChat = (conversation: Conversation) => { setChat(conversation); setSheet({ kind: 'messages', open: true }); };
-
   const notices: Notice[] = [
     ...(inbox.data?.matches ?? []).filter(match => match.status === 'offered').map(match => ({
       id: `intro:${match.id}`, at: match.createdAt, name: partnerName(match), title: 'New introduction',
       body: `You’ve been introduced to ${partnerName(match)}. Respond to meet for coffee.`,
-      open: () => thenOpen(() => navigate(`/matches/${match.id}`)),
+      open: () => navigate(`/matches/${match.id}`),
     })),
     ...(conversations ?? []).flatMap(conversation => {
       const last = conversation.last;
       return last && last.authorId !== me.userId ? [{
         id: `message:${last.id}`, at: last.createdAt, name: partnerName(conversation.match),
-        title: `New message from ${partnerName(conversation.match)}`, body: last.text, open: () => openChat(conversation),
+        title: `New message from ${partnerName(conversation.match)}`, body: last.text,
+        open: () => navigate(`/feed/messages/${conversation.match.id}`),
       }] : [];
     }),
-    ...activities.slice(0, 20).map(activity => ({
+    ...feedActivities(inspo.read.data).slice(0, 20).map(activity => ({
       id: `video:${activity.group.handle}:${activity.post.id}`, at: activity.post.publishedAt,
       name: activity.group.handle, avatar: activity.group.avatar,
       title: `New video from @${activity.group.handle}`, body: activityTitle(activity),
-      open: () => thenOpen(() => inspo.open(activity.group.handle)),
+      open: () => inspo.open(activity.group.handle),
     })),
   ].sort((first, second) => Date.parse(second.at) - Date.parse(first.at)).slice(0, 30);
-  const unread = seen === undefined ? 0 : notices.filter(notice => Date.parse(notice.at) > seen).length;
+  return { notices, loading: !inbox.data || !inspo.read.data, refresh: inbox.refresh };
+}
 
-  const titles: Record<SheetKind, string> = {
-    add: 'New Inspo Group', search: 'Search', messages: chat ? partnerName(chat.match) : 'Messages', notifications: 'Notifications',
-  };
+export function HomePage({ me, active }: { me: Me; active: boolean }) {
+  const { navigate } = useRuntime();
+  const inspo = useInspo(active);
+  const { read } = inspo;
+  const notices = useNotices(me, active, inspo);
+  const [seen, setSeen] = useState<number>();
+  useEffect(() => {
+    if (active) AsyncStorage.getItem(seenKey).then(value => setSeen(Number(value) || 0), () => setSeen(0));
+  }, [active]);
+  const unread = seen === undefined ? 0 : notices.notices.filter(notice => Date.parse(notice.at) > seen).length;
+  const activities = feedActivities(read.data);
+  const canFollow = me.membership?.status === 'admitted';
+  const filling = read.data?.followed.filter(populating) ?? [];
 
   return <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
     <View style={styles.topBar}>
       <View style={styles.topSide}>
-        <RoundButton label="New Inspo Group" icon={Plus} disabled={!canFollow} onPress={() => openSheet('add')} />
-        <RoundButton label="Search Inspo Groups" icon={Search} onPress={() => openSheet('search')} />
+        <RoundButton label="New Inspo Group" icon={Plus} disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
+        <RoundButton label="Search Inspo Groups" icon={Search} onPress={() => navigate('/feed/search')} />
       </View>
       <View style={styles.lockup} accessible accessibilityRole="header" accessibilityLabel="Stan Connect">
         <Image source={brandMark} style={styles.mark} />
         <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>CONNECT</Text>
       </View>
       <View style={styles.topSide}>
-        <RoundButton label="Messages" icon={MessagesSquare} onPress={() => openSheet('messages')} />
+        <RoundButton label="Messages" icon={MessagesSquare} onPress={() => navigate('/feed/messages')} />
         <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell}
-          onPress={() => openSheet('notifications')}>
+          onPress={() => navigate('/feed/notifications')}>
           {unread > 0 && <View style={styles.badge} pointerEvents="none">
             <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
           </View>}
@@ -245,7 +227,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
     </View>
     <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
       contentContainerClassName="mx-auto w-full max-w-2xl gap-[18px] px-5 pb-8 pt-5"
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { read.refresh(); inbox.refresh(); }} />}>
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { read.refresh(); notices.refresh(); }} />}>
       {!!me.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
       {canFollow && <Link to="/rounds" className="panel">
         <View className="flex-row items-center gap-3">
@@ -271,29 +253,36 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       </View>}
       {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
         description={canFollow ? 'Join a creator’s Inspo Group to see their new videos here.' : undefined}>
-        {canFollow && <Button onClick={() => openSheet('add')}>Join an Inspo Group</Button>}
+        {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
       </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
         description="When creators in your Inspo Groups post a video, it shows up here." /> :
         <View className="gap-3">{activities.map(activity => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`}
           activity={activity} inspo={inspo} onOpenGroup={() => inspo.open(activity.group.handle)} />)}</View>)}
     </ScrollView>
-    <Sheet visible={sheet.open} title={titles[sheet.kind]} onClose={closeSheet}
-      onBack={sheet.kind === 'messages' && chat ? () => { setChat(undefined); inbox.refresh(); } : undefined}
-      onDismiss={() => { const next = afterClose.current; afterClose.current = undefined; next?.(); }}>
-      {sheet.kind === 'add' && <ScrollView contentContainerClassName="gap-4 px-5 pb-6 pt-4" keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets>
-        <Typography color="muted">Each group follows one creator. Stanley pulls their latest videos into your Home feed.</Typography>
-        <JoinGroup inspo={inspo} onJoined={closeSheet} />
-        <Feedback busy={inspo.action.busy} error={inspo.action.error} />
-      </ScrollView>}
-      {sheet.kind === 'search' && <GroupSearch groups={read.data?.followed ?? []} homeGroup={read.data?.homeGroup ?? null}
-        onPick={handle => thenOpen(() => inspo.open(handle))} onAdd={canFollow ? () => openSheet('add') : undefined} />}
-      {sheet.kind === 'messages' && (chat ? <Chat key={chat.match.id} conversation={chat} me={me} />
-        : <Conversations conversations={conversations} inbox={inbox} me={me} onOpen={setChat} />)}
-      {sheet.kind === 'notifications' && <Notifications notices={notices} loading={!inbox.data || !read.data} />}
-    </Sheet>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
   </SafeAreaView>;
+}
+
+/** Screens pushed inside the Home tab: /feed/notifications, /feed/messages[/:matchId], /feed/search, /feed/new-group. */
+export function HomeScreen({ me, active, page }: { me: Me; active: boolean; page: string }) {
+  const [first, second, third] = page.split('/');
+  if (first === 'notifications' && !second) return <NotificationsScreen me={me} active={active} />;
+  if (first === 'messages' && !second) return <MessagesScreen me={me} active={active} />;
+  if (first === 'messages' && second && /^[0-9a-f-]{36}$/i.test(second) && !third) return <ChatScreen key={second} me={me} matchId={second} />;
+  if (first === 'search' && !second) return <SearchScreen me={me} active={active} />;
+  if (first === 'new-group' && !second) return <NewGroupScreen active={active} />;
+  return <Pushed title="Not found"><NotFound /></Pushed>;
+}
+
+function Pushed({ title, padded = true, children }: { title: string; padded?: boolean; children: ReactNode }) {
+  return <>
+    <Stack.Screen options={{ title }} />
+    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
+      contentContainerClassName={padded ? 'mx-auto w-full max-w-2xl gap-4 px-5 pb-8 pt-4' : 'pb-8 pt-2'}>
+      {children}
+    </ScrollView>
+  </>;
 }
 
 function RoundButton({ label, icon: Icon, onPress, disabled, children }: {
@@ -304,23 +293,6 @@ function RoundButton({ label, icon: Icon, onPress, disabled, children }: {
     <Icon size={21} color="#142658" strokeWidth={2.2} aria-hidden />
     {children}
   </Pressable>;
-}
-
-function Sheet({ visible, title, onClose, onBack, onDismiss, children }: {
-  visible: boolean; title: string; onClose: () => void; onBack?: () => void; onDismiss: () => void; children: ReactNode;
-}) {
-  const reduceMotion = useReducedMotion();
-  return <Modal visible={visible} animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
-    allowSwipeDismissal onRequestClose={onClose} onDismiss={onDismiss}>
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']} accessibilityViewIsModal>
-      <View className="flex-row items-center gap-3 px-4 py-3">
-        <RoundButton label={onBack ? 'Back to messages' : 'Close'} icon={ChevronLeft} onPress={onBack ?? onClose} />
-        <Text style={styles.sheetTitle} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-        <View className="size-11" />
-      </View>
-      {children}
-    </SafeAreaView>
-  </Modal>;
 }
 
 function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: () => void }) {
@@ -346,122 +318,150 @@ function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: () => void }) 
   </>;
 }
 
-function GroupSearch({ groups, homeGroup, onPick, onAdd }: {
-  groups: CreatorGroup[]; homeGroup: string | null; onPick: (handle: string) => void; onAdd?: () => void;
-}) {
+function NewGroupScreen({ active }: { active: boolean }) {
+  const { navigate } = useRuntime();
+  const inspo = useInspo(active);
+  return <Pushed title="New Inspo Group">
+    <Typography color="muted">Each group follows one creator. Stanley pulls their latest videos into your Home feed.</Typography>
+    <JoinGroup inspo={inspo} onJoined={() => { if (router.canGoBack()) router.back(); else navigate('/feed', true); }} />
+    <Feedback busy={inspo.action.busy} error={inspo.action.error} />
+  </Pushed>;
+}
+
+function SearchScreen({ me, active }: { me: Me; active: boolean }) {
+  const inspo = useInspo(active);
   const [query, setQuery] = useState('');
+  const canFollow = me.membership?.status === 'admitted';
+  const groups = inspo.read.data?.followed ?? [];
   const term = query.trim().replace(/^@/, '').toLowerCase();
   const results = groups.filter(group => group.handle.toLowerCase().includes(term) || group.knownFor?.toLowerCase().includes(term));
-  return <ScrollView contentContainerClassName="gap-4 px-5 pb-6 pt-1" keyboardShouldPersistTaps="handled"
-    keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
-    <HeroInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" autoFocus autoCapitalize="none"
-      autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" accessibilityLabel="Search your Inspo Groups"
-      onSubmitEditing={() => { if (results[0]) onPick(results[0].handle); }} variant="primary" className="focus:border-accent" />
-    {groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
-      description="Join a creator’s Inspo Group, then search it here.">
-      {onAdd && <Button onClick={onAdd}>Join an Inspo Group</Button>}
-    </Empty> : results.length === 0 ? <Typography color="muted" className="text-center">No Inspo Groups match “{query.trim()}”.</Typography>
-      : <View role="list" className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {results.map((group, index) => <GroupRow key={group.handle} group={group} home={homeGroup === group.handle}
-          separated={index > 0} onOpen={() => onPick(group.handle)} />)}
-      </View>}
-  </ScrollView>;
+  return <>
+    <Pushed title="Search">
+      <HeroInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" autoFocus autoCapitalize="none"
+        autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" accessibilityLabel="Search your Inspo Groups"
+        onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} variant="primary" className="focus:border-accent" />
+      {!!inspo.read.error && <ReadError error={inspo.read.error} retry={inspo.read.refresh} />}
+      {!inspo.read.error && !inspo.read.data ? <Loading /> : groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
+        description="Join a creator’s Inspo Group, then search it here.">
+        {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
+      </Empty> : results.length === 0 ? <Typography color="muted" className="text-center">No Inspo Groups match “{query.trim()}”.</Typography>
+        : <View role="list" className="overflow-hidden rounded-2xl border border-border bg-surface">
+          {results.map((group, index) => <GroupRow key={group.handle} group={group} home={inspo.read.data?.homeGroup === group.handle}
+            separated={index > 0} onOpen={() => inspo.open(group.handle)} />)}
+        </View>}
+    </Pushed>
+    <SelectedGroup inspo={inspo} canFollow={canFollow} />
+  </>;
 }
 
-function Conversations({ conversations, inbox, me, onOpen }: {
-  conversations?: Conversation[]; inbox: ReturnType<typeof useRead<Inbox>>; me: Me; onOpen: (conversation: Conversation) => void;
-}) {
-  if (inbox.error) return <View className="px-5"><ReadError error={inbox.error} retry={inbox.refresh} /></View>;
-  if (!conversations) return <Loading />;
-  if (!conversations.length) return <View className="px-5"><Empty icon={MessagesSquare} title="No conversations yet"
-    description="When you accept an introduction, you can message that creator here." /></View>;
-  return <ScrollView contentContainerClassName="pb-6">
-    {conversations.map((conversation, index) => {
-      const { match, last } = conversation;
-      return <View key={match.id}>
-        {index > 0 && <View style={styles.rowDivider} />}
-        <Pressable accessibilityRole="button" accessibilityHint="Opens chat" onPress={() => onOpen(conversation)}
-          style={({ pressed }) => [styles.groupRow, pressed && styles.groupRowPressed]}>
-          <Avatar name={partnerName(match)} />
-          <View className="min-w-0 flex-1 gap-0.5">
-            <View className="flex-row items-baseline justify-between gap-2">
-              <Typography weight="semibold" numberOfLines={1} className="min-w-0 flex-1">{partnerName(match)}</Typography>
-              {last && <Typography type="body-xs" color="muted">{listTime(last.createdAt)}</Typography>}
+function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
+  const { navigate } = useRuntime();
+  const inbox = useRead<Inbox>(active ? '/inbox' : null);
+  const conversations = useConversations(inbox.data);
+  return <Pushed title="Messages" padded={false}>
+    {inbox.error ? <View className="px-5"><ReadError error={inbox.error} retry={inbox.refresh} /></View>
+      : !conversations ? <Loading /> : !conversations.length ? <View className="px-5"><Empty icon={MessagesSquare}
+        title="No conversations yet" description="When you accept an introduction, you can message that creator here." /></View>
+      : conversations.map((conversation, index) => {
+        const { match, last } = conversation;
+        return <View key={match.id}>
+          {index > 0 && <View style={styles.rowDivider} />}
+          <Pressable accessibilityRole="button" accessibilityHint="Opens chat" onPress={() => navigate(`/feed/messages/${match.id}`)}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.groupRowPressed]}>
+            <Avatar name={partnerName(match)} />
+            <View className="min-w-0 flex-1 gap-0.5">
+              <View className="flex-row items-baseline justify-between gap-2">
+                <Typography weight="semibold" numberOfLines={1} className="min-w-0 flex-1">{partnerName(match)}</Typography>
+                {last && <Typography type="body-xs" color="muted">{listTime(last.createdAt)}</Typography>}
+              </View>
+              <Typography type="body-sm" color="muted" numberOfLines={2}>
+                {last ? `${last.authorId === me.userId ? 'You: ' : ''}${last.text}` : 'Say hello'}
+              </Typography>
             </View>
-            <Typography type="body-sm" color="muted" numberOfLines={2}>
-              {last ? `${last.authorId === me.userId ? 'You: ' : ''}${last.text}` : 'Say hello'}
-            </Typography>
-          </View>
-          <ChevronRight size={17} color="#625d72" aria-hidden />
-        </Pressable>
-      </View>;
-    })}
-  </ScrollView>;
+            <ChevronRight size={17} color="#625d72" aria-hidden />
+          </Pressable>
+        </View>;
+      })}
+  </Pushed>;
 }
 
-function Chat({ conversation, me }: { conversation: Conversation; me: Me }) {
-  const { messages, error, loaded, canSend, retry, send, action } = useMatchMessages(conversation.match.id, conversation.canMessage);
+function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
+  const inbox = useRead<Inbox>('/inbox');
+  const match = inbox.data?.matches.find(item => item.id === matchId);
+  const name = match ? partnerName(match) : 'Messages';
+  // The server reports whether this thread accepts new messages.
+  const { messages, error, loaded, canSend, retry, send, action } = useMatchMessages(matchId, true);
   const [draft, setDraft] = useState('');
   const [offset, setOffset] = useState(0);
   const box = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  const name = partnerName(conversation.match);
   const submit = async () => {
     const text = draft.trim();
     if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
   };
-  // The sheet sits below the top of the window; KeyboardAvoidingView needs that offset.
-  return <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
-    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
-      <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
-        accessibilityLabel={`Messages with ${name}`} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
-        {!loaded && !error && <Loading />}
-        {error && <View className="gap-2"><Feedback error={error} /><Button tone="secondary" onClick={retry}>Retry messages</Button></View>}
-        {loaded && !messages.length && <Typography color="muted" className="py-6 text-center">Say hello to {name}.</Typography>}
-        {messages.map((message, index) => {
-          const own = message.authorId === me.userId;
-          const previous = messages[index - 1];
-          const stamp = !previous || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 30 * 60_000;
-          return <View key={message.id} className="gap-1.5">
-            {stamp && <Typography type="body-xs" color="muted" className="mt-2 text-center">{postedAt(message.createdAt)}</Typography>}
-            <View style={[styles.bubble, own ? styles.ownBubble : styles.theirBubble]}
-              accessibilityLabel={`${own ? 'You' : name}: ${message.text}`}>
-              <Typography style={own ? { color: '#fff' } : undefined}>{message.text}</Typography>
-            </View>
-          </View>;
-        })}
-      </ScrollView>
-      {action.error ? <View className="px-4 pb-2"><Feedback error={action.error} /></View> : null}
-      {canSend ? <View style={styles.composer}>
-        <View className="min-w-0 flex-1">
-          <HeroInput value={draft} onChangeText={setDraft} placeholder={`Message ${name}`} maxLength={1000} multiline
-            accessibilityLabel="Message" variant="primary" className="max-h-32 focus:border-accent" />
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={action.busy || !draft.trim()} onPress={submit}
-          style={({ pressed }) => [styles.send, (pressed || action.busy || !draft.trim()) && { opacity: 0.5 }]}>
-          <SendHorizontal size={19} color="#fff" aria-hidden />
-        </Pressable>
-      </View> : <Typography type="body-sm" color="muted" className="px-5 py-3 text-center">
-        Messaging is closed for this introduction.
-      </Typography>}
-    </KeyboardAvoidingView>
-  </View>;
+  return <SafeAreaView className="flex-1" edges={['bottom']}>
+    <Stack.Screen options={{ title: name }} />
+    {/* KeyboardAvoidingView measures against the window, below the navigation header. */}
+    <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
+        <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
+          accessibilityLabel={`Messages with ${name}`} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
+          {!loaded && !error && <Loading />}
+          {error && <View className="gap-2"><Feedback error={error} /><Button tone="secondary" onClick={retry}>Retry messages</Button></View>}
+          {loaded && !messages.length && <Typography color="muted" className="py-6 text-center">Say hello to {name}.</Typography>}
+          {messages.map((message, index) => {
+            const own = message.authorId === me.userId;
+            const previous = messages[index - 1];
+            const stamp = !previous || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 30 * 60_000;
+            return <View key={message.id} className="gap-1.5">
+              {stamp && <Typography type="body-xs" color="muted" className="mt-2 text-center">{postedAt(message.createdAt)}</Typography>}
+              <View style={[styles.bubble, own ? styles.ownBubble : styles.theirBubble]}
+                accessibilityLabel={`${own ? 'You' : name}: ${message.text}`}>
+                <Typography style={own ? { color: '#fff' } : undefined}>{message.text}</Typography>
+              </View>
+            </View>;
+          })}
+        </ScrollView>
+        {action.error ? <View className="px-4 pb-2"><Feedback error={action.error} /></View> : null}
+        {loaded && (canSend ? <View style={styles.composer}>
+          <View className="min-w-0 flex-1">
+            <HeroInput value={draft} onChangeText={setDraft} placeholder={`Message ${name}`} maxLength={1000} multiline
+              accessibilityLabel="Message" variant="primary" className="max-h-32 focus:border-accent" />
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={action.busy || !draft.trim()} onPress={submit}
+            style={({ pressed }) => [styles.send, (pressed || action.busy || !draft.trim()) && { opacity: 0.5 }]}>
+            <SendHorizontal size={19} color="#fff" aria-hidden />
+          </Pressable>
+        </View> : <Typography type="body-sm" color="muted" className="px-5 py-3 text-center">
+          Messaging is closed for this introduction.
+        </Typography>)}
+      </KeyboardAvoidingView>
+    </View>
+  </SafeAreaView>;
 }
 
-function Notifications({ notices, loading }: { notices: Notice[]; loading: boolean }) {
-  if (!notices.length) return loading ? <Loading /> : <View className="px-5"><Empty icon={Bell} title="No notifications yet"
-    description="Introductions, messages and new videos from your Inspo Groups show up here." /></View>;
-  return <ScrollView contentContainerClassName="pb-6">
-    {notices.map(notice => <Pressable key={notice.id} accessibilityRole="button" onPress={notice.open}
-      className="flex-row gap-4 px-5 py-3.5 active:opacity-70">
-      <CreatorAvatar group={{ handle: notice.name, avatar: notice.avatar }} />
-      <View className="min-w-0 flex-1 gap-1">
-        <Typography weight="bold" numberOfLines={2}>{notice.title}</Typography>
-        <Typography numberOfLines={3}>{notice.body}</Typography>
-        <Typography type="body-sm" color="muted">{postedAt(notice.at)}</Typography>
-      </View>
-    </Pressable>)}
-  </ScrollView>;
+function NotificationsScreen({ me, active }: { me: Me; active: boolean }) {
+  const inspo = useInspo(active);
+  const { notices, loading } = useNotices(me, active, inspo);
+  useEffect(() => {
+    if (active) void AsyncStorage.setItem(seenKey, String(Date.now())).catch(() => {});
+  }, [active]);
+  return <>
+    <Pushed title="Notifications" padded={false}>
+      {!notices.length ? loading ? <Loading /> : <View className="px-5"><Empty icon={Bell} title="No notifications yet"
+        description="Introductions, messages and new videos from your Inspo Groups show up here." /></View>
+        : notices.map(notice => <Pressable key={notice.id} accessibilityRole="button" onPress={notice.open}
+          className="flex-row gap-4 px-5 py-3.5 active:opacity-70">
+          <CreatorAvatar group={{ handle: notice.name, avatar: notice.avatar }} />
+          <View className="min-w-0 flex-1 gap-1">
+            <Typography weight="bold" numberOfLines={2}>{notice.title}</Typography>
+            <Typography numberOfLines={3}>{notice.body}</Typography>
+            <Typography type="body-sm" color="muted">{postedAt(notice.at)}</Typography>
+          </View>
+        </Pressable>)}
+    </Pushed>
+    <SelectedGroup inspo={inspo} canFollow={me.membership?.status === 'admitted'} />
+  </>;
 }
 
 export function InspoPage({ me, active }: { me: Me; active: boolean }) {
