@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute, Group, LineCurve3,
-  MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
+  BufferGeometry, CatmullRomCurve3, Color, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group,
+  MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, RingGeometry, Scene, ShaderMaterial, Shape, SphereGeometry,
   TubeGeometry, Vector3,
 } from 'three';
 import geography from './geography.json';
@@ -23,18 +23,7 @@ const TAU = Math.PI * 2;
 const OCCLUDER_ORDER = 1;
 const ROUTE_ORDER = 2;
 
-// The Stan "$" fitted to the 2D mark on its 400 px artboard (y down), centred on the glyph's point of symmetry.
-// Each half is a hook, a stroke into an arc and back out. The lower half is the upper one turned 180 degrees.
-const MARK = {
-  artboard: 400,
-  stroke: 26.42,
-  arc: { x: -10.36, y: -37.86, radius: 46.09, start: -0.958, sweep: -3.084 },
-  head: 32.37,
-  tail: 40.85,
-  tick: { x: -3.26, top: -109.08 },
-};
-const MARK_SCALE = 0.94 / MARK.artboard;
-const STROKE_RADIUS = MARK.stroke / 2 * MARK_SCALE;
+const MARK_SCALE = 1.32 / 400;
 
 function point(longitude: number, latitude: number, radius = 1) {
   const lat = MathUtils.degToRad(latitude);
@@ -120,13 +109,13 @@ function rim() {
   return ring;
 }
 
-function markOutlineMaterial() {
+function markMaterial() {
   return new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
-      shade: { value: new Color('#4838b7') },
-      highlight: { value: new Color('#8978e8') },
+      shade: { value: new Color('#5242b5') },
+      highlight: { value: new Color('#aaa0ea') },
     },
     vertexShader: `
       varying vec3 eyeNormal;
@@ -147,68 +136,47 @@ function markOutlineMaterial() {
         vec3 n = normalize(eyeNormal);
         vec3 view = normalize(-eyePosition);
         float facing = max(dot(n, view), 0.0);
-        float outline = 1.0 - smoothstep(0.04, 0.82, facing);
-        float light = dot(n, normalize(vec3(-0.65, 0.8, 0.35))) * 0.5 + 0.5;
-        gl_FragColor = vec4(mix(shade, highlight, light), outline * 0.88);
+        float light = dot(n, normalize(vec3(-0.5, 0.65, 0.65))) * 0.5 + 0.5;
+        float opacity = 0.16 + 0.075 * (1.0 - facing);
+        gl_FragColor = vec4(mix(shade, highlight, light), opacity);
         #include <colorspace_fragment>
       }
     `,
   });
 }
 
-function segment(from: Vector3, to: Vector3) {
-  const steps = Math.max(1, Math.round(from.distanceTo(to) / 4));
-  return Array.from({ length: steps }, (_, i) => from.clone().lerp(to, i / steps));
-}
-
-function stroke(points: Vector3[]) {
-  const first = points[0];
-  const last = points[points.length - 1];
-  const curve = points.length > 2 ? new CatmullRomCurve3(points, false, 'centripetal') : new LineCurve3(first, last);
-  const tube = new TubeGeometry(curve, Math.max(2, points.length * 2), STROKE_RADIUS, 20, false);
-  const capAxis = new Vector3(0, 1, 0);
-  const caps = [first, last].map((end, index) => {
-    const outward = curve.getTangentAt(index).multiplyScalar(index === 0 ? -1 : 1);
-    const rotation = new Quaternion().setFromUnitVectors(capAxis, outward);
-    return new SphereGeometry(STROKE_RADIUS, 20, 10, 0, TAU, 0, Math.PI / 2)
-      .applyQuaternion(rotation).translate(end.x, end.y, end.z);
-  });
-  return [tube, ...caps];
-}
-
-function markGeometries() {
-  const { x, y, radius, start, sweep } = MARK.arc;
-  const turn = Math.sign(sweep);
-  const end = start + sweep;
-  const onArc = (angle: number) => new Vector3(x + radius * Math.cos(angle), y + radius * Math.sin(angle), 0);
-  const head = onArc(start).addScaledVector(new Vector3(turn * Math.sin(start), -turn * Math.cos(start), 0), MARK.head);
-  const tail = onArc(end).addScaledVector(new Vector3(-turn * Math.sin(end), turn * Math.cos(end), 0), MARK.tail);
-  const arcSteps = Math.round(Math.abs(sweep) * radius / 4);
-  const hook = [
-    ...segment(head, onArc(start)),
-    ...Array.from({ length: arcSteps }, (_, i) => onArc(start + sweep * i / arcSteps)),
-    ...segment(onArc(end), tail),
-    tail,
-  ];
-  // The tick ends on the arc's centre line, inside the stroke it joins.
-  const tick = [
-    new Vector3(MARK.tick.x, MARK.tick.top, 0),
-    new Vector3(MARK.tick.x, y - Math.sqrt(radius ** 2 - (MARK.tick.x - x) ** 2), 0),
-  ];
-  const turned = (points: Vector3[]) => points.map(p => p.clone().negate());
-  return [hook, turned(hook), tick, turned(tick)]
-    .flatMap(points => stroke(points.map(p => new Vector3(p.x * MARK_SCALE, -p.y * MARK_SCALE, 0))));
-}
-
 function stanMark() {
-  const material = markOutlineMaterial();
-  const mark = new Group();
-  for (const geometry of markGeometries()) {
-    const stroke = new Mesh(geometry, material);
-    // Composite the outline behind the globe's geography and routes.
-    stroke.renderOrder = -1;
-    mark.add(stroke);
+  // The two symmetric halves and their ticks are one closed contour on the mark's 400 px artboard.
+  const half = [
+    [-26, 0, -64, 16, -64, 43],
+    [-64, 69, -44, 86, -18, 87],
+    [-17, 87, -16, 89, -16, 91],
+    [-16, 97, -16, 102, -16, 108],
+    [-16, 116, -10, 122, -2, 122],
+    [6, 122, 12, 116, 12, 108],
+    [12, 101, 12, 94, 12, 88],
+    [12, 85, 13, 84, 16, 83],
+    [29, 79, 42, 68, 52, 57],
+    [58, 51, 57, 43, 51, 37],
+    [45, 32, 37, 33, 31, 39],
+    [17, 52, 4, 61, -13, 61],
+    [-27, 61, -38, 54, -38, 43],
+    [-38, 30, -10, 24, 8, 12],
+  ];
+  const profile = new Shape().moveTo(-8, -12);
+  for (const direction of [1, -1]) {
+    for (const [x1, y1, x2, y2, x, y] of half) {
+      profile.bezierCurveTo(x1 * direction, y1 * direction, x2 * direction, y2 * direction, x * direction, y * direction);
+    }
   }
+  profile.closePath();
+  const depth = 10;
+  const geometry = new ExtrudeGeometry(profile, {
+    depth, curveSegments: 10, bevelThickness: 4, bevelSize: 3, bevelSegments: 3,
+  }).translate(0, 0, -depth / 2).scale(MARK_SCALE, MARK_SCALE, MARK_SCALE);
+  const mark = new Mesh(geometry, markMaterial());
+  mark.rotation.set(-0.1, 0.21, 0);
+  mark.renderOrder = -1;
   return mark;
 }
 
