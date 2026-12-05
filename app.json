@@ -29,7 +29,6 @@
       "expo-secure-store",
       "expo-router",
       "expo-video",
-      "expo-notifications",
       ["expo-location", {
         "locationWhenInUsePermission": "Stan CONNECT uses your location to tell you about creators worth meeting near you, including when you travel."
       }],

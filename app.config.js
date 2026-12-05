@@ -1,6 +1,18 @@
+const { withEntitlementsPlist } = require('expo/config-plugins');
+
 module.exports = ({ config }) => {
-  if (process.env.STANCONNECT_APP_VARIANT !== 'staging') {
-    return config;
+  const staging = process.env.STANCONNECT_APP_VARIANT === 'staging';
+  const plugins = [
+    ...config.plugins,
+    ['expo-notifications', { enableRemoteNotifications: staging }],
+  ];
+
+  if (!staging) {
+    // Incremental prebuild can retain APNs from a previous build, which wildcard profiles cannot sign.
+    return withEntitlementsPlist({ ...config, plugins }, (config) => {
+      delete config.modResults['aps-environment'];
+      return config;
+    });
   }
 
   return {
@@ -10,7 +22,7 @@ module.exports = ({ config }) => {
       bundleIdentifier: 'store.stan.staging',
     },
     plugins: [
-      ...config.plugins,
+      ...plugins,
       // Keep Metro launch links on the local development build.
       ['expo-dev-client', { addGeneratedScheme: false }],
     ],
