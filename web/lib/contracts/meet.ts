@@ -7,13 +7,16 @@ export const meetSettingsInput = z.strictObject({
   calendar: z.strictObject({ ticket: z.uuid(), verifier: z.string().min(43).max(128) }).optional(),
 });
 export const meetCalendarInput = z.strictObject({ challenge: z.string().regex(/^[a-f0-9]{64}$/) });
-export const meetPlaceInput = z.strictObject({ name: z.string().min(1).max(80), heart: z.boolean() });
+/** `heart` locks the spot the moment both people heart it; `like` only counts once you've both swiped the whole deck. */
+export const meetPlaceInput = z.strictObject({ name: z.string().min(1).max(80), vote: z.enum(['heart', 'like', 'pass']) });
+export const meetSuggestInput = z.strictObject({ name: z.string().trim().min(2).max(80) });
 export const meetTimesInput = z.strictObject({
   ranking: z.array(z.number().int().min(0).max(9)).min(1).max(10).refine(list => new Set(list).size === list.length),
 });
 
 export type MeetIdea = { title: string; detail: string };
-export type MeetPlace = { name: string; address: string; why: string; mapsUrl: string };
+/** `address` and `why` are empty on a spot someone typed in; `suggestedBy` names them. */
+export type MeetPlace = { name: string; address: string; why: string; mapsUrl: string; suggestedBy?: string };
 
 export type MeetPitch = {
   video: 'pending' | 'ready' | 'unavailable';
@@ -24,9 +27,9 @@ export type MeetPitch = {
 export type MeetPlan = {
   status: 'scheduling' | 'choosing' | 'planned' | 'failed';
   startAt: string | null;
-  /** The spot you both hearted. */
+  /** The spot you're meeting at: locked the moment you both heart it. */
   place: MeetPlace | null;
-  /** Spots Stanley found that you haven't swiped yet. */
+  /** Spots Connectly found or your match suggested that you haven't swiped yet. */
   deck: MeetPlace[];
   /** Hour-long slots both calendars have free. */
   times: string[];

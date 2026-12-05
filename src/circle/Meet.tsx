@@ -2,20 +2,23 @@ import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { LinearGradient } from 'expo-linear-gradient';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { Typography } from 'heroui-native/text';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
+import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Meet, MeetPlace, MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { CalendarDays, Handshake, Heart, MapPin, Play, Sparkles, X } from '../ui/icons';
+import { ArrowUp, CalendarDays, Handshake, Heart, MapPin, Play, Sparkles, ThumbsDown, ThumbsUp } from '../ui/icons';
 import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
+import { MeetReveal } from './MeetReveal';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
@@ -152,6 +155,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     {data.matches.map(match => <Panel key={match.userId}>
       <Person name={match.name} handle={match.handle} />
       <MatchPlan match={match} ready={Boolean(ready)} />
+      {match.plan?.place && <MeetReveal id={match.userId} partner={match.name} place={match.plan.place} />}
     </Panel>)}
 
     {data.received.map(item => <Panel key={item.userId}>
@@ -200,9 +204,9 @@ function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: bo
     {plan.place ? <>
       <View className="flex-row items-center gap-2">
         <MapPin size={16} color="#625d72" aria-hidden />
-        <Typography className="min-w-0 flex-1">{plan.place.name}, {plan.place.address}</Typography>
+        <Typography className="min-w-0 flex-1">{[plan.place.name, plan.place.address].filter(Boolean).join(', ')}</Typography>
       </View>
-      <Typography type="body-sm" color="muted">{plan.place.why}</Typography>
+      {plan.place.why ? <Typography type="body-sm" color="muted">{plan.place.why}</Typography> : null}
       <SourceLink url={plan.place.mapsUrl}>Open in Maps</SourceLink>
     </> : <Typography color="muted">Choose a café together.</Typography>}
   </View>;
@@ -214,7 +218,9 @@ function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: bo
     : `You both want to meet. Connect your calendar so Connectly can find a time.`}</Typography>;
 }
 
-/** Swipe spots until you both heart the same one, then rank the times. */
+type Vote = 'heart' | 'like' | 'pass';
+
+/** Swipe spots; the first one you both heart is where you're meeting. Then rank the times. */
 function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetPlan }) {
   const { request, refresh } = useRuntime();
   const times = useAction();
@@ -224,31 +230,38 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
   const deck = plan.deck.filter(spot => !gone.includes(spot.name));
   const top = deck[0];
 
-  // One swipe at a time: the server rewrites this person's whole list of hearts.
-  const swipe = (name: string, heart: boolean) => {
-    setGone(list => [...list, name]);
+  // One request at a time: the server rewrites this person's whole list of votes.
+  const send = (task: () => Promise<unknown>, undo: () => void) => {
     setError('');
-    queue.current = queue.current
-      .then(() => request<Meet>(`/meet/${match.userId}/place`, 'PUT', { name, heart }))
-      .then(() => {}, cause => { setGone(list => list.filter(item => item !== name)); setError(errorMessage(cause)); })
-      .finally(refresh);
+    queue.current = queue.current.then(task).then(() => {}, cause => { undo(); setError(errorMessage(cause)); }).finally(refresh);
   };
+  const vote = (name: string, choice: Vote) => {
+    setGone(list => [...list, name]);
+    send(() => request<Meet>(`/meet/${match.userId}/place`, 'PUT', { name, vote: choice }),
+      () => setGone(list => list.filter(item => item !== name)));
+  };
+  const suggest = (name: string) => new Promise<boolean>(resolve => send(async () => {
+    await request<Meet>(`/meet/${match.userId}/suggest`, 'POST', { name });
+    resolve(true);
+  }, () => resolve(false)));
 
   return <View className="gap-4">
     {plan.place ? <Animated.View entering={ZoomIn.springify().reduceMotion(ReduceMotion.System)} style={styles.match}>
       <View className="flex-row items-center gap-2">
-        <Heart size={18} color={PINK} fill={PINK} aria-hidden />
-        <Typography weight="semibold" className="min-w-0 flex-1">It’s a match! You and {match.name} both hearted</Typography>
+        <Sparkles size={18} color={PURPLE} aria-hidden />
+        <Typography weight="semibold" className="min-w-0 flex-1">It’s set. You and {match.name} are meeting at</Typography>
       </View>
       <Typography.Heading type="h4">{plan.place.name}</Typography.Heading>
-      <Typography type="body-sm" color="muted">{plan.place.address}</Typography>
+      {plan.place.address ? <Typography type="body-sm" color="muted">{plan.place.address}</Typography> : null}
       <SourceLink url={plan.place.mapsUrl}>Open in Maps</SourceLink>
-    </Animated.View>
-      : top ? <SpotCard key={top.name} spot={top} more={deck.length > 1} onSwipe={heart => swipe(top.name, heart)}
-        label={`Heart the spots that are a vibe. ${deck.length} left.`} />
-      : <Typography color="muted">{plan.deck.length > deck.length ? 'Checking for a match…'
-        : plan.partner.swiped ? `Connectly couldn’t find spots this time. Choose a café with ${match.name}.`
-        : `Your hearts are in. If ${match.name} hearts one of them too, it’s the spot.`}</Typography>}
+    </Animated.View> : <>
+      {top ? <SpotCard key={top.name} spot={top} more={deck.length > 1} onVote={choice => vote(top.name, choice)}
+        label={`Double-tap the one you love. If ${match.name} hearts it too, you’re meeting there.`} />
+        : <Typography color="muted">{plan.deck.length > deck.length ? 'Checking for a match…'
+          : plan.partner.swiped ? `Connectly couldn’t find spots this time. Suggest one to ${match.name} below.`
+          : `Your picks are in. If ${match.name} hearts one you hearted, it’s the spot.`}</Typography>}
+      <SuggestBar partner={match.name} onSuggest={suggest} />
+    </>}
     {(plan.place || !top) && (plan.ranking
       ? <Typography color="muted">{plan.partner.ranked ? 'You both ranked your times.' : `Your times are in. Waiting for ${match.name} to rank theirs.`}</Typography>
       : <TimeRanker times={plan.times} busy={times.busy}
@@ -257,17 +270,32 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
   </View>;
 }
 
-const PINK = '#e0407b';
-const fly = { duration: 200, reduceMotion: ReduceMotion.System };
+const PURPLE = '#5141ca';
+const NOPE = '#e8553f';
+const YES = '#2fae66';
+const motion = ReduceMotion.System;
+const fly = { duration: 220, reduceMotion: motion };
+// Each spot gets its own colour, the same on every phone, since there are no photos to show.
+const tones = [['#7a6cf5', '#2a1f6b'], ['#f2853f', '#5c1d16'], ['#33aec2', '#0f2c3d'], ['#ec5a8f', '#3b1238'], ['#9cc95a', '#1d3a1a']] as const;
+const toneOf = (name: string) => tones[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % tones.length];
 
-function SpotCard({ spot, label, more, onSwipe }: { spot: MeetPlace; label: string; more: boolean; onSwipe: (heart: boolean) => void }) {
+function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: string; more: boolean; onVote: (vote: Vote) => void }) {
   const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const pop = useSharedValue(0);
   const done = useSharedValue(false);
-  const fling = (heart: boolean) => {
+  // Thumbs up flies right, pass flies left, and a heart pops on the card before it lifts away.
+  const fling = (vote: Vote) => {
     'worklet';
     if (done.value) return;
     done.value = true;
-    x.value = withTiming(heart ? 480 : -480, fly, () => scheduleOnRN(onSwipe, heart));
+    const finish = () => scheduleOnRN(onVote, vote);
+    if (vote === 'heart') {
+      pop.value = withTiming(1, { duration: 320, reduceMotion: motion });
+      y.value = withDelay(380, withTiming(-720, fly, finish));
+    } else {
+      x.value = withTiming(vote === 'like' ? 480 : -480, fly, finish);
+    }
   };
   // Sideways drags swipe the card; vertical ones still scroll the page.
   const pan = usePanGesture({
@@ -275,45 +303,98 @@ function SpotCard({ spot, label, more, onSwipe }: { spot: MeetPlace; label: stri
     failOffsetY: [-14, 14],
     onUpdate: ({ translationX }) => { x.value = translationX; },
     onDeactivate: ({ translationX, velocityX }) => {
-      if (Math.abs(translationX) > 110 || Math.abs(velocityX) > 900) fling(translationX + velocityX * 0.1 > 0);
-      else x.value = withSpring(0, { reduceMotion: ReduceMotion.System });
+      if (Math.abs(translationX) > 110 || Math.abs(velocityX) > 900) fling(translationX + velocityX * 0.1 > 0 ? 'like' : 'pass');
+      else x.value = withSpring(0, { reduceMotion: motion });
     },
   });
-  const card = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { rotate: `${x.value / 24}deg` }] }));
-  const vibe = useAnimatedStyle(() => ({ opacity: Math.min(Math.max(x.value / 90, 0), 1) }));
+  const doubleTap = useTapGesture({ numberOfTaps: 2, onActivate: () => fling('heart') });
+  const gesture = useSimultaneousGestures(pan, doubleTap);
+  const card = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }, { rotate: `${x.value / 24}deg` }] }));
+  const yes = useAnimatedStyle(() => ({ opacity: Math.min(Math.max(x.value / 90, 0), 1) }));
   const nope = useAnimatedStyle(() => ({ opacity: Math.min(Math.max(-x.value / 90, 0), 1) }));
+  const heart = useAnimatedStyle(() => ({
+    opacity: interpolate(pop.value, [0, 0.15], [0, 1], 'clamp'),
+    transform: [{ scale: interpolate(pop.value, [0, 0.6, 1], [0.3, 1.25, 1]) }],
+  }));
+  const [from, to] = toneOf(spot.name);
 
   return <View className="gap-4">
     <Typography type="body-sm" color="muted">{label}</Typography>
     <View>
       {more && <View style={[styles.card, styles.under]} />}
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.card, card]} accessible accessibilityLabel={`${spot.name}, ${spot.address}. ${spot.why}`}>
-          <Typography.Heading type="h4">{spot.name}</Typography.Heading>
-          <View className="flex-row items-center gap-2">
-            <MapPin size={15} color="#625d72" aria-hidden />
-            <Typography type="body-sm" color="muted" className="min-w-0 flex-1">{spot.address}</Typography>
+      <GestureDetector gesture={gesture}>
+        <Animated.View style={[styles.card, card]} accessible accessibilityHint="Double-tap to heart"
+          accessibilityLabel={[spot.name, spot.address, spot.why].filter(Boolean).join('. ')}>
+          <LinearGradient colors={[from, to, '#0c0a18']} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
+          <View style={styles.watermark} pointerEvents="none"><MapPin size={180} color="rgba(255,255,255,0.09)" aria-hidden /></View>
+          <View style={styles.chip}>
+            <Typography type="body-sm" weight="semibold" style={styles.light}>
+              {spot.suggestedBy ? `Suggested by ${spot.suggestedBy}` : 'Connectly’s pick'}
+            </Typography>
           </View>
-          <Typography>{spot.why}</Typography>
-          <Animated.View style={[styles.stamp, { left: 14, borderColor: PINK }, vibe]} pointerEvents="none">
-            <Heart size={22} color={PINK} fill={PINK} aria-hidden />
+          <View style={styles.body}>
+            <Typography.Heading type="h3" numberOfLines={2} style={styles.light}>{spot.name}</Typography.Heading>
+            {spot.address ? <View className="flex-row items-center gap-1.5">
+              <MapPin size={14} color="rgba(255,255,255,0.75)" aria-hidden />
+              <Typography type="body-sm" numberOfLines={1} className="min-w-0 flex-1" style={styles.soft}>{spot.address}</Typography>
+            </View> : null}
+            {spot.why ? <Typography numberOfLines={3} style={styles.soft}>{spot.why}</Typography> : null}
+          </View>
+          <Animated.View style={[styles.stamp, { left: 16, backgroundColor: YES }, yes]} pointerEvents="none">
+            <ThumbsUp size={22} color="#fff" aria-hidden />
           </Animated.View>
-          <Animated.View style={[styles.stamp, { right: 14, borderColor: '#625d72' }, nope]} pointerEvents="none">
-            <X size={22} color="#625d72" aria-hidden />
+          <Animated.View style={[styles.stamp, { right: 16, backgroundColor: NOPE }, nope]} pointerEvents="none">
+            <ThumbsDown size={22} color="#fff" aria-hidden />
+          </Animated.View>
+          <Animated.View style={[styles.pop, heart]} pointerEvents="none">
+            <Heart size={110} color="#fff" fill="#fff" aria-hidden />
           </Animated.View>
         </Animated.View>
       </GestureDetector>
     </View>
-    <View className="flex-row justify-center gap-8">
-      <Pressable accessibilityRole="button" accessibilityLabel={`Pass on ${spot.name}`} onPress={() => fling(false)} style={styles.round}>
-        <X size={26} color="#625d72" aria-hidden />
+    <View className="flex-row items-center justify-center gap-6">
+      <Pressable accessibilityRole="button" accessibilityLabel={`Thumbs down on ${spot.name}`} onPress={() => fling('pass')}
+        style={({ pressed }) => [styles.round, { backgroundColor: NOPE }, pressed && styles.pressed]}>
+        <ThumbsDown size={26} color="#fff" aria-hidden />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Heart ${spot.name}`} onPress={() => fling(true)}
-        style={[styles.round, { backgroundColor: PINK, borderColor: PINK }]}>
-        <Heart size={26} color="#fff" fill="#fff" aria-hidden />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Heart ${spot.name}`} onPress={() => fling('heart')}
+        style={({ pressed }) => [styles.round, styles.big, { backgroundColor: PURPLE }, pressed && styles.pressed]}>
+        <Heart size={30} color="#fff" fill="#fff" aria-hidden />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Thumbs up on ${spot.name}`} onPress={() => fling('like')}
+        style={({ pressed }) => [styles.round, { backgroundColor: YES }, pressed && styles.pressed]}>
+        <ThumbsUp size={26} color="#fff" aria-hidden />
       </Pressable>
     </View>
   </View>;
+}
+
+// Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
+const liquid = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+/** A Liquid Glass field: the typed spot lands on top of the other person's cards, already hearted by you. */
+function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name: string) => Promise<boolean> }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ready = text.trim().length >= 2 && !busy;
+  const submit = async () => {
+    if (!ready) return;
+    setBusy(true);
+    if (await onSuggest(text.trim())) setText('');
+    setBusy(false);
+  };
+  return <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={[styles.suggest, !liquid && styles.frosted]}>
+    <MapPin size={18} color={PURPLE} aria-hidden />
+    <TextInput value={text} onChangeText={setText} onSubmitEditing={() => void submit()} editable={!busy} maxLength={80}
+      placeholder="Suggest a place…" placeholderTextColor="#77737f" accessibilityLabel="Suggest a place"
+      accessibilityHint={`Adds it to ${partner}’s cards, hearted by you`}
+      returnKeyType="send" submitBehavior="blurAndSubmit" style={styles.suggestInput} />
+    {busy ? <ActivityIndicator color={PURPLE} style={styles.send} />
+      : ready && <Pressable accessibilityRole="button" accessibilityLabel="Suggest" onPress={() => void submit()}
+        style={({ pressed }) => [styles.send, styles.sendOn, pressed && styles.pressed]}>
+        <ArrowUp size={18} color="#fff" aria-hidden />
+      </Pressable>}
+  </GlassView>;
 }
 
 function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean; onSubmit: (ranking: number[]) => void }) {
@@ -339,16 +420,31 @@ function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean;
 
 const styles = StyleSheet.create({
   card: {
-    gap: 10, minHeight: 190, padding: 20, paddingTop: 56, borderRadius: 20, borderWidth: 1, borderColor: '#e7e4ef',
-    backgroundColor: '#fff', shadowColor: '#1d1a2b', shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3,
+    height: 420, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 28, backgroundColor: '#0c0a18',
+    shadowColor: '#1d1a2b', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6,
   },
-  under: { position: 'absolute', left: 10, right: 10, top: 8, bottom: -8, opacity: 0.6 },
-  stamp: { position: 'absolute', top: 14, width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  under: { position: 'absolute', left: 12, right: 12, top: 10, bottom: -10, opacity: 0.35 },
+  watermark: { position: 'absolute', top: 36, right: -28, transform: [{ rotate: '12deg' }] },
+  chip: { position: 'absolute', top: 16, left: 16, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(12,10,24,0.55)' },
+  body: { gap: 6, padding: 22 },
+  light: { color: '#fff' },
+  soft: { color: 'rgba(255,255,255,0.78)' },
+  stamp: { position: 'absolute', top: 64, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  pop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   round: {
-    width: 60, height: 60, borderRadius: 30, borderWidth: 1, borderColor: '#e7e4ef', backgroundColor: '#fff',
-    alignItems: 'center', justifyContent: 'center',
+    width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#1d1a2b', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
   },
-  match: { gap: 6, padding: 16, borderRadius: 16, backgroundColor: '#fdecf3' },
+  big: { width: 72, height: 72, borderRadius: 36 },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
+  suggest: { minHeight: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 6 },
+  // Without Liquid Glass, a frosted white stands in.
+  frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(25, 22, 53, 0.12)', boxShadow: '0 6px 24px rgba(25, 22, 53, 0.12)' },
+  suggestInput: { flex: 1, minHeight: 44, color: '#191635', fontSize: 16, fontWeight: '500', borderWidth: 0, outlineWidth: 0 },
+  send: { width: 40, height: 40 },
+  sendOn: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: PURPLE },
+  match: { gap: 6, padding: 16, borderRadius: 16, backgroundColor: '#f3f1fc' },
   time: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#e7e4ef' },
   picked: { borderColor: '#5141ca', backgroundColor: '#f3f1fc' },
   rank: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#c9c5d6', alignItems: 'center', justifyContent: 'center' },

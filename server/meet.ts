@@ -27,7 +27,7 @@ type Pair = { from: Card; to: Card };
 type Stored = { name?: string; handle?: string | null; ideas?: MeetIdea[] | null; montageId?: string | null } & Partial<Omit<MeetPitch, 'ideas'>>;
 type Row = { circle_id: string; from_user: string; to_user: string; created_at: string; passed_at: string | null; pitch: Stored };
 type Settings = { user_id: string; calendar_token: string | null; origin: string | null };
-type Votes = { hearts?: string[]; passes?: string[]; ranking?: number[] };
+type Votes = { hearts?: string[]; likes?: string[]; passes?: string[]; ranking?: number[] };
 type Plan = {
   a: string; b: string; status: MeetPlan['status']; start_at: string | null; place: MeetPlace | null;
   places: MeetPlace[]; times: string[]; a_votes: Votes; b_votes: Votes; updated_at: string;
@@ -52,14 +52,21 @@ export function freeSlots(busy: Busy[], from: number, count = 5, days = 7): numb
   return free.length <= count ? free : Array.from({ length: count }, (_, index) => free[Math.floor(index * free.length / count)]);
 }
 
-const swiped = (votes: Votes, name: string) => Boolean(votes.hearts?.includes(name) || votes.passes?.includes(name));
+const swiped = (votes: Votes, name: string) => [votes.hearts, votes.likes, votes.passes].some(list => list?.includes(name));
+const hearted = (votes: Votes, name: string) => Boolean(votes.hearts?.includes(name));
+const keen = (votes: Votes, name: string) => hearted(votes, name) || Boolean(votes.likes?.includes(name));
 
 /**
- * The first spot both people hearted, and the future time whose worse rank between them is best (unranked times rank last).
- * `noMatch` means both swiped the whole deck without a shared heart.
+ * The spot: the first one both people hearted, the moment they do. Thumbs-ups only count once both swiped the whole deck,
+ * shared hearts first. The time: the future one whose worse rank between them is best (unranked times rank last).
+ * `noMatch` means both swiped the whole deck without a spot they both wanted.
  */
 export function settle(places: MeetPlace[], times: string[], a: Votes, b: Votes, now = Date.now()) {
-  const place = places.find(spot => a.hearts?.includes(spot.name) && b.hearts?.includes(spot.name)) ?? null;
+  const done = places.length > 0 && places.every(spot => swiped(a, spot.name) && swiped(b, spot.name));
+  const hearts = (spot: MeetPlace) => Number(hearted(a, spot.name)) + Number(hearted(b, spot.name));
+  const place = places.find(spot => hearted(a, spot.name) && hearted(b, spot.name))
+    ?? (done ? places.filter(spot => keen(a, spot.name) && keen(b, spot.name)).sort((x, y) => hearts(y) - hearts(x))[0] : undefined)
+    ?? null;
   const rank = (votes: Votes, index: number) => {
     const at = votes.ranking?.indexOf(index) ?? -1;
     return at < 0 ? times.length : at;
@@ -68,7 +75,7 @@ export function settle(places: MeetPlace[], times: string[], a: Votes, b: Votes,
     .map((at, index) => ({ at, worst: Math.max(rank(a, index), rank(b, index)), total: rank(a, index) + rank(b, index) }))
     .filter(option => Date.parse(option.at) > now)
     .sort((x, y) => x.worst - y.worst || x.total - y.total || Date.parse(x.at) - Date.parse(y.at))[0]?.at ?? null : null;
-  const noMatch = places.length > 0 && !place && places.every(spot => swiped(a, spot.name) && swiped(b, spot.name));
+  const noMatch = done && !place;
   return { place, time, noMatch };
 }
 
@@ -97,7 +104,7 @@ function templateIdeas({ from, to }: Pair): MeetIdea[] {
 }
 
 const spot = (name: string, address: string, why: string): MeetPlace =>
-  ({ name, address, why, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}` });
+  ({ name, address, why, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address || 'Toronto, ON'}`)}` });
 // ponytail: demo deck around Stan's office, dealt first to every pair. Delete it after the demo to go back to searching between both people.
 const demoSpots = [
   spot('Lazy Barista', '157 Queens Quay E, Toronto, ON', 'A tiny waterfront counter steps from Sugar Beach, made for a coffee and a stroll by the lake.'),
@@ -265,7 +272,7 @@ export function createMeet(config: MeetConfig) {
       'Heart the spots that are a vibe and rank the times that suit you.')));
   }
 
-  /** Locks the plan once both hearted the same spot and ranked their times, or deals fresh spots when no heart matched. */
+  /** Locks the spot the moment both heart it, the plan once both ranked their times, or deals fresh spots when nothing matched. */
   async function advance(circle: string, a: string, b: string, names: Record<string, string>) {
     const key = { circle_id: circle, a, b };
     const { data } = await plans().select(planColumns).match(key).maybeSingle();
@@ -276,7 +283,7 @@ export function createMeet(config: MeetConfig) {
     if (noMatch) {
       const claim = await plans().update({ status: 'scheduling', updated_at: now() }).match({ ...key, status: 'choosing' }).select('a');
       if (claim.data?.length) void (async () => {
-        const skip = [...new Set([row.a_votes, row.b_votes].flatMap(votes => [...votes.hearts ?? [], ...votes.passes ?? []]))];
+        const skip = [...new Set([row.a_votes, row.b_votes].flatMap(votes => [...votes.hearts ?? [], ...votes.likes ?? [], ...votes.passes ?? []]))];
         const { data: settings } = await admin.from('meet_settings').select('user_id,origin').in('user_id', [a, b]);
         const origins = [a, b].map(id => (settings as Settings[] | null)?.find(item => item.user_id === id)?.origin ?? '');
         const places = await findPlaces(origins, skip).catch(() => []);
@@ -285,6 +292,11 @@ export function createMeet(config: MeetConfig) {
         await advance(circle, a, b, names);
       })().catch(() => {});
       return;
+    }
+    if (place && !row.place && !time) {
+      const locked = await plans().update({ place, updated_at: now() }).match({ ...key, status: 'choosing' }).is('place', null).select('a');
+      if (locked.data?.length) await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me],
+        `It’s set. You’re meeting ${names[other] ?? 'your match'} at ${place.name}`, 'You both picked it. Now rank the times that suit you.')));
     }
     if (!time || (!place && row.places.length)) return;
     const settled = await plans().update({ status: 'planned', start_at: time, place, updated_at: now() })
@@ -295,11 +307,28 @@ export function createMeet(config: MeetConfig) {
       `${localWhen.format(Date.parse(time))}${where}. You both picked it.`)));
   }
 
+  /** This pair's plan while they're still choosing, and which side of it is this person's. */
+  async function choosing(ctx: MeetActor, other: string) {
+    const [a, b] = ctx.actor < other ? [ctx.actor, other] : [other, ctx.actor];
+    const key = { circle_id: ctx.circle, a, b };
+    const [pair, theirs, saved] = await Promise.all([
+      admin.rpc('sc_meet_pair', { p_circle: ctx.circle, p_from: a, p_to: b }),
+      wants().select('pitch').match({ circle_id: ctx.circle, from_user: other, to_user: ctx.actor }).maybeSingle(),
+      plans().select(planColumns).match(key).maybeSingle(),
+    ]);
+    if (pair.error || theirs.error || saved.error) throw gatewayFailure(pair.error ?? theirs.error ?? saved.error);
+    const row = saved.data as Plan | null;
+    if (!pair.data || !theirs.data || !row) throw gatewayFailure({ code: 'not_found' });
+    if (row.status !== 'choosing') throw gatewayFailure({ code: 'state_conflict' });
+    const names = { [ctx.actor]: ctx.name, [other]: (theirs.data.pitch as Stored).name ?? 'your match' };
+    return { key, side: ctx.actor === a ? 'a_votes' as const : 'b_votes' as const, row, names };
+  }
+
   function planView(saved: Plan, actor: string): MeetPlan {
     const [mine, theirs] = actor === saved.a ? [saved.a_votes, saved.b_votes] : [saved.b_votes, saved.a_votes];
-    const { place } = settle(saved.places, saved.times, mine, theirs);
+    const place = saved.place ?? settle(saved.places, saved.times, mine, theirs).place;
     return {
-      status: saved.status, startAt: saved.start_at, place: saved.place ?? place,
+      status: saved.status, startAt: saved.start_at, place,
       deck: saved.status === 'choosing' && !place ? saved.places.filter(spot => !swiped(mine, spot.name)) : [],
       times: saved.times, ranking: mine.ranking ?? null,
       partner: { swiped: saved.places.every(spot => swiped(theirs, spot.name)), ranked: Boolean(theirs.ranking) },
@@ -396,36 +425,45 @@ export function createMeet(config: MeetConfig) {
       return read(ctx);
     },
 
-    /** Records a heart or pass on a spot, or this person's time ranking, then settles the plan if both have chosen. */
-    async vote(ctx: MeetActor, other: string, input: { name: string; heart: boolean } | { ranking: number[] }) {
-      const [a, b] = ctx.actor < other ? [ctx.actor, other] : [other, ctx.actor];
-      const key = { circle_id: ctx.circle, a, b };
-      const [pair, theirs, saved] = await Promise.all([
-        admin.rpc('sc_meet_pair', { p_circle: ctx.circle, p_from: a, p_to: b }),
-        wants().select('pitch').match({ circle_id: ctx.circle, from_user: other, to_user: ctx.actor }).maybeSingle(),
-        plans().select(planColumns).match(key).maybeSingle(),
-      ]);
-      if (pair.error || theirs.error || saved.error) throw gatewayFailure(pair.error ?? theirs.error ?? saved.error);
-      const row = saved.data as Plan | null;
-      if (!pair.data || !theirs.data || !row) throw gatewayFailure({ code: 'not_found' });
-      if (row.status !== 'choosing') throw gatewayFailure({ code: 'state_conflict' });
-      const side = ctx.actor === a ? 'a_votes' : 'b_votes';
+    /** Records a heart, thumbs-up or pass on a spot, or this person's time ranking, then settles the plan if both have chosen. */
+    async vote(ctx: MeetActor, other: string, input: { name: string; vote: 'heart' | 'like' | 'pass' } | { ranking: number[] }) {
+      const { key, side, row, names } = await choosing(ctx, other);
       const mine = row[side];
       let next: Votes;
       if ('ranking' in input) {
         if (input.ranking.some(index => index >= row.times.length)) throw gatewayFailure({ code: 'invalid_input' });
         next = { ...mine, ranking: input.ranking };
       } else {
-        if (!row.places.some(spot => spot.name === input.name)) throw gatewayFailure({ code: 'state_conflict' });
+        if (row.place || !row.places.some(spot => spot.name === input.name)) throw gatewayFailure({ code: 'state_conflict' });
         const without = (list?: string[]) => (list ?? []).filter(name => name !== input.name);
-        next = { ...mine, hearts: [...without(mine.hearts), ...input.heart ? [input.name] : []],
-          passes: [...without(mine.passes), ...input.heart ? [] : [input.name]] };
+        next = { ...mine, hearts: without(mine.hearts), likes: without(mine.likes), passes: without(mine.passes) };
+        next[({ heart: 'hearts', like: 'likes', pass: 'passes' } as const)[input.vote]]!.push(input.name);
       }
       // ponytail: read-modify-write of this person's own side; the app sends one swipe at a time.
       const written = await plans().update({ [side]: next }).match({ ...key, status: 'choosing' });
       if (written.error) throw gatewayFailure(written.error);
-      const theirName = (theirs.data.pitch as Stored).name ?? 'your match';
-      await advance(ctx.circle, a, b, { [ctx.actor]: ctx.name, [other]: theirName });
+      await advance(ctx.circle, key.a, key.b, names);
+      return read(ctx);
+    },
+
+    /** Puts a spot this person typed on top of the other person's deck, already hearted by them: one heart back and it's set. */
+    async suggest(ctx: MeetActor, other: string, typed: string) {
+      const name = clean(typed, 80);
+      if (name.length < 2) throw gatewayFailure({ code: 'invalid_input' });
+      const { key, side, row, names } = await choosing(ctx, other);
+      if (row.place) throw gatewayFailure({ code: 'state_conflict' });
+      const existing = row.places.find(place => place.name.toLowerCase() === name.toLowerCase());
+      if (existing) return this.vote(ctx, other, { name: existing.name, vote: 'heart' });
+      // ponytail: caps the deck so one person can't flood it; raise it if people hit it.
+      if (row.places.length >= 20) throw gatewayFailure({ code: 'state_conflict' });
+      const mine = row[side];
+      const written = await plans().update({ places: [{ ...spot(name, '', ''), suggestedBy: ctx.name }, ...row.places],
+        [side]: { ...mine, hearts: [...mine.hearts ?? [], name] }, updated_at: new Date().toISOString() })
+        .match({ ...key, status: 'choosing' }).is('place', null).select('a');
+      if (written.error) throw gatewayFailure(written.error);
+      if (!written.data?.length) throw gatewayFailure({ code: 'state_conflict' });
+      void push([other], `${ctx.name} suggested ${name}`, 'Heart it too and you’re meeting there.').catch(() => {});
+      await advance(ctx.circle, key.a, key.b, names);
       return read(ctx);
     },
 

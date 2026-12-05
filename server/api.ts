@@ -297,6 +297,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           const data = request.method === 'GET' ? await meet.read(ctx)
             : path[1] === 'settings' ? await meet.settings(ctx, body as Parameters<typeof meet.settings>[1])
             : path[1] === 'calendar' ? meet.calendarUrl(ctx, body.challenge as string)
+            : path[2] === 'suggest' ? await meet.suggest(ctx, path[1], body.name as string)
             : path[2] ? await meet.vote(ctx, path[1], body as Parameters<typeof meet.vote>[2])
             : await meet.want(ctx, path[1], body.want === true);
           return Response.json({ data }, { headers });
