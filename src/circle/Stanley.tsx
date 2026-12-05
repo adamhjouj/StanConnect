@@ -65,6 +65,14 @@ export function StanleyThinking({ label }: { label: string }) {
   </View>;
 }
 
+/** Stanley's still face, for buttons and chat. */
+export function StanleyFace() {
+  return <View style={[styles.head, styles.face]} accessible={false}>
+    <View style={styles.eyes}>{[0, 1].map(key => <View key={key} style={styles.eye}><View style={styles.pupil} /></View>)}</View>
+    <View style={styles.smile} />
+  </View>;
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   stage: { width: 72, height: 78, alignItems: 'center', justifyContent: 'flex-end' },
@@ -77,6 +85,7 @@ const styles = StyleSheet.create({
   eyes: { flexDirection: 'row', gap: 8 },
   eye: { width: 12, height: 14, borderRadius: 6, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   pupil: { width: 6, height: 7, borderRadius: 3, backgroundColor: ink },
+  face: { width: 44, height: 40, borderRadius: 14 },
   smile: { width: 14, height: 7, borderBottomLeftRadius: 7, borderBottomRightRadius: 7, borderWidth: 2, borderTopWidth: 0, borderColor: '#ffffff' },
   lens: { position: 'absolute', bottom: 4, right: 10, alignItems: 'center' },
   glass: { width: 20, height: 20, borderRadius: 10, borderWidth: 3, borderColor: ink, backgroundColor: 'rgba(189, 239, 255, 0.55)' },

@@ -14,7 +14,8 @@ import { brandMark, brandTypeface } from '../ui/BrandLockup';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { InstagramVideo } from './InstagramVideo';
 import { useMatchMessages } from './Rounds';
-import { StanleyThinking } from './Stanley';
+import { StanleyFace, StanleyThinking } from './Stanley';
+import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
 import { ArrowRight, Bell, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, UsersRound, X, type LucideIcon } from '../ui/icons';
@@ -229,6 +230,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       contentContainerClassName="mx-auto w-full max-w-2xl gap-[18px] px-5 pb-8 pt-5"
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => { read.refresh(); notices.refresh(); }} />}>
       {!!me.circle?.isDemo && <Typography type="body-sm" color="muted">Isolated test circle · synthetic data</Typography>}
+      {!!me.instagramHandle && <StanleyButton />}
       {canFollow && <Link to="/rounds" className="panel">
         <View className="flex-row items-center gap-3">
           <View style={styles.matchIcon}><Coffee size={20} color="#5141ca" aria-hidden /></View>
@@ -271,6 +273,7 @@ export function HomeScreen({ me, active, page }: { me: Me; active: boolean; page
   if (first === 'messages' && second && /^[0-9a-f-]{36}$/i.test(second) && !third) return <ChatScreen key={second} me={me} matchId={second} />;
   if (first === 'search' && !second) return <SearchScreen me={me} active={active} />;
   if (first === 'new-group' && !second) return <NewGroupScreen active={active} />;
+  if (first === 'stanley' && !second) return <StanleyScreen me={me} active={active} />;
   return <Pushed title="Not found"><NotFound /></Pushed>;
 }
 
@@ -435,6 +438,54 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
         </View> : <Typography type="body-sm" color="muted" className="px-5 py-3 text-center">
           Messaging is closed for this introduction.
         </Typography>)}
+      </KeyboardAvoidingView>
+    </View>
+  </SafeAreaView>;
+}
+
+function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
+  const { notes, asks } = useStanley();
+  const [draft, setDraft] = useState('');
+  const [offset, setOffset] = useState(0);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const answering = asks.some(item => item.input.kind === 'chat');
+  useEffect(() => { if (active) markStanleySeen(); }, [active, notes.length]);
+  const submit = () => {
+    const message = draft.trim();
+    if (!message || answering) return;
+    setDraft('');
+    void askStanley(me.userId, { kind: 'chat', message, city: stanleyCity(),
+      history: notes.slice(-6).map(item => ({ from: item.from, text: item.text.slice(0, 600) })) }, message);
+  };
+  return <SafeAreaView className="flex-1" edges={['bottom']}>
+    <Stack.Screen options={{ title: 'Stanley' }} />
+    <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
+        <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
+          accessibilityLabel="Messages with Stanley" onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
+          <View className="items-center gap-2 py-4">
+            <StanleyFace />
+            <Typography type="body-sm" color="muted" className="text-center">
+              Stanley reads your posts to find creators worth meeting. Ask about your content, your profile or who to meet.
+            </Typography>
+          </View>
+          {notes.map(item => <View key={item.id} style={[styles.bubble, item.from === 'me' ? styles.ownBubble : styles.theirBubble]}
+            accessibilityLabel={`${item.from === 'me' ? 'You' : 'Stanley'}: ${item.text}`}>
+            <Typography style={item.from === 'me' ? { color: '#fff' } : undefined}>{item.text}</Typography>
+          </View>)}
+          {asks.length > 0 && <StanleyThinking label={answering ? 'Thinking' : 'Working on it'} />}
+        </ScrollView>
+        <View style={styles.composer}>
+          <View className="min-w-0 flex-1">
+            <HeroInput value={draft} onChangeText={setDraft} placeholder="Message Stanley" maxLength={1000} multiline
+              accessibilityLabel="Message" variant="primary" className="max-h-32 focus:border-accent" />
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={answering || !draft.trim()} onPress={submit}
+            style={({ pressed }) => [styles.send, (pressed || answering || !draft.trim()) && { opacity: 0.5 }]}>
+            <SendHorizontal size={19} color="#fff" aria-hidden />
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </View>
   </SafeAreaView>;

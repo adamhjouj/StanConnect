@@ -43,9 +43,10 @@ export function useMeetTab(enabled: boolean) {
 
   useEffect(() => {
     const id = last?.notification.request.identifier;
-    if (!enabled || !id || opened.current === id || last.notification.request.content.data?.path !== '/meet') return;
+    const path = last?.notification.request.content.data?.path;
+    if (!enabled || !id || opened.current === id || (path !== '/meet' && path !== '/feed/stanley')) return;
     opened.current = id;
-    navigate('/meet');
+    navigate(path);
   }, [enabled, last, navigate]);
 
   useEffect(() => {

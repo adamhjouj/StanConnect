@@ -33,7 +33,8 @@ export function PlacementPage({ me }: { me: Me }) {
   useEffect(() => {
     if (joined) {
       refresh();
-      navigate(accountPath('/circle'), true);
+      // New members land on their profile, where Stanley fills it in and asks for location.
+      navigate('/profile', true);
     } else if (!eligible) {
       navigate(invite ?? accountPath(me.destination), true);
     }

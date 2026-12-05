@@ -35,7 +35,8 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   const displayName = me.profile?.displayName;
   const destination = accountPath(me.destination);
   const target = onboarding ? returnPath() ?? invitation() : null;
-  const next = target && target !== '/creator-map' ? target : destination;
+  // Members land on their profile first, where Stanley fills it in and asks for location.
+  const next = target && target !== '/creator-map' ? target : me.destination === '/circle' ? '/profile' : destination;
 
   useEffect(() => {
     if (onboarding && !handle) navigate(destination, true);
@@ -194,7 +195,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     onToggleSocial={selection?.kind === 'contact' ? profile => void toggleSocial(selection.contact, profile) : undefined}
     onRemove={selection?.kind === 'contact' ? () => void changeContact(selection.contact) : undefined}
     onConnect={!handle && instagram.phase !== 'starting' ? () => startInstagramFor('/web') : undefined}
-    nextLabel={next === '/onboarding' ? 'Continue to profile' : 'Continue'}
+    nextLabel={next === '/onboarding' || next === '/profile' ? 'Continue to profile' : 'Continue'}
     onContinue={onboarding ? () => { clearReturnPath(); navigate(next, true); } : undefined}
     onRetry={() => {
       setNetworkError(false);

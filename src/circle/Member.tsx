@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
+import { StanleyCard } from './StanleyChat';
 import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, FieldGroup, Form, Input, Option, Select, Toggle } from '../ui/Form';
@@ -37,6 +38,7 @@ export function ProfilePage({ me, onboarding = false }: { me: Me; onboarding?: b
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
+    {!onboarding && <StanleyCard me={me} />}
     {(me.membership?.status === 'admitted' || me.curator)
       ? <Link to="/web">Open your web</Link>
       : me.instagramHandle && <Link to="/creator-map">Open your web</Link>}

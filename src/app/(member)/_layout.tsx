@@ -2,10 +2,12 @@ import { Slot } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useMeetTab } from '../../circle/Meet';
 import { useCircleSession } from '../../circle/StanConnect';
+import { useStanleyAgent } from '../../circle/StanleyChat';
 
 export default function MemberLayout() {
   const { inCircle, read } = useCircleSession();
   const meetBadge = useMeetTab(inCircle && read.data?.membership?.status === 'admitted');
+  useStanleyAgent(read.data);
   if (!inCircle) return <Slot />;
   return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}>
     <NativeTabs.Trigger name="feed">
