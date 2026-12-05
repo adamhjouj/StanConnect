@@ -69,6 +69,36 @@ test('drags tumble the globe all the way round any way and a flight sets it upri
   globe.dispose();
 });
 
+test('two fingers twist the globe and the spin keeps its way across the view however it was left', () => {
+  const globe = createGlobeScene(1);
+  globe.resize(400, 400);
+  globe.focus(TORONTO);
+  for (let frame = 0; frame < 60; frame++) globe.advance(1 / 30);
+  // A quarter turn clockwise carries a place above the middle round to its right.
+  globe.twist(Math.PI / 2);
+  const north = globe.project(TORONTO[0], TORONTO[1] + 5);
+  expect(north.x).toBeGreaterThan(0.55);
+  expect(north.y).toBeCloseTo(0.5, 2);
+
+  globe.focus(null);
+  for (let frame = 0; frame < 60; frame++) globe.advance(1 / 30);
+  for (const [x, y, roll] of [[0, 0, 0], [0.1, 0.5, 2], [-0.4, -0.3, -1]]) {
+    globe.drag(x, y);
+    globe.twist(roll);
+    let front: [number, number] = [0, 0];
+    for (let lng = -180; lng < 180; lng += 5) for (let lat = -85; lat < 90; lat += 5) {
+      if (globe.project(lng, lat).facing > globe.project(...front).facing) front = [lng, lat];
+    }
+    const before = globe.project(...front);
+    globe.advance(0.05);
+    const after = globe.project(...front);
+    // Whatever faces the viewer moves right and barely up or down.
+    expect(after.x).toBeGreaterThan(before.x);
+    expect(Math.abs(after.y - before.y)).toBeLessThan((after.x - before.x) / 2);
+  }
+  globe.dispose();
+});
+
 test('the land mask covers land and leaves seas and great lakes clear', () => {
   const mask = landMask();
   const { data, width, height } = mask.image;

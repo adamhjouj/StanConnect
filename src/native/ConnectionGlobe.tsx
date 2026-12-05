@@ -1,7 +1,7 @@
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, Image, StyleSheet, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import { WebGLRenderer } from 'three';
 import { createGlobeScene, type GlobeScene } from '../globe/scene';
 import { Globe } from '../ui/icons';
@@ -74,15 +74,27 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
   const [rendered, setRendered] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [active, setActive] = useState(AppState.currentState !== 'background');
-  const [dragging, setDragging] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const [twisting, setTwisting] = useState(false);
+  const dragging = panning || twisting;
   // Swipes in any direction tumble the globe.
   const pan = usePanGesture({
     runOnJS: true,
     minDistance: 8,
-    onActivate: () => { globe?.scene.hold(true); setDragging(true); },
+    onActivate: () => setPanning(true),
     onUpdate: ({ changeX, changeY }) => globe?.scene.drag(changeX / Math.min(size, height), changeY / Math.min(size, height)),
-    onFinalize: () => { globe?.scene.hold(false); setDragging(false); },
+    onFinalize: () => setPanning(false),
   });
+  // Two fingers turning roll it, to set it straight again.
+  const twist = useRotationGesture({
+    runOnJS: true,
+    onActivate: () => setTwisting(true),
+    onUpdate: ({ rotationChange }) => globe?.scene.twist(rotationChange),
+    onFinalize: () => setTwisting(false),
+  });
+  const gesture = useSimultaneousGestures(pan, twist);
+  // Spinning waits until both gestures have let go, so lifting one of two fingers keeps the globe in hand.
+  useEffect(() => { globe?.scene.hold(dragging); }, [globe, dragging]);
   // A drag redraws even when reduced motion has stopped the spin.
   const moving = active && !paused && (dragging || animate || !reduceMotion);
   const framed = useEffectEvent((scene: GlobeScene) => onFrame?.(scene));
@@ -124,7 +136,7 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
       if (timer !== undefined) clearInterval(timer);
     };
   }, [count, failed, globe, moving, reduceMotion]);
-  return <GestureDetector gesture={pan}><View collapsable={false} aria-hidden style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
+  return <GestureDetector gesture={gesture}><View collapsable={false} aria-hidden style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
     {(!rendered || failed) && (count === undefined
       ? <Image source={poster} resizeMode="contain" style={styles.poster} />
       : <Globe aria-hidden size={Math.min(size, height) * 0.56} color="#8d93d6" strokeWidth={0.55} />)}

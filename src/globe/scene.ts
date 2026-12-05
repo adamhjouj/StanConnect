@@ -392,8 +392,9 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
   camera.position.z = CAMERA_DISTANCE;
   const scene = new Scene();
 
-  // Drags tumble the whole globe like a trackball, so it turns any way, not only around its axis.
-  const tumble = new Group();
+  // The spin turns inside the tilted axis and the tumble sits inside the spin. However a drag leaves the globe facing,
+  // it keeps spinning the same way across the view.
+  const turn = new Group();
   const axis = new Group();
   axis.rotation.set(TILT_X, 0, TILT_Z);
   const occluder = new Mesh(new SphereGeometry(1, 64, 48), new MeshBasicMaterial({ colorWrite: false, transparent: true }));
@@ -405,10 +406,10 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
   ];
   const ground = land();
   const world = new Group().add(ground, occluder, ...lines);
-  world.rotation.y = MathUtils.degToRad(44);
+  turn.rotation.y = MathUtils.degToRad(44);
   const mark = stanMark();
-  // The mark stays at the scene origin while the world rotates on its own axis.
-  scene.add(rim(), mark, tumble.add(axis.add(world)));
+  // The mark stays at the scene origin while the world rotates around it.
+  scene.add(rim(), mark, axis.add(turn.add(world)));
 
   const hub = routeLayer(marker(0.012, '#3445ff'), marker(0.024, '#4a5cff', 0.3));
   hub.position.copy(point(...TORONTO, 1.018));
@@ -425,12 +426,13 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
   // Flights blend from where the globe was shown toward a place, or back to the spin.
   let aim: View | null = null;
   let from: View | null = null;
-  let shown: View = { yaw: world.rotation.y, pitch: TILT_X, tilt: TILT_Z, zoom: 1 };
+  let shown: View = { yaw: turn.rotation.y, pitch: TILT_X, tilt: TILT_Z, zoom: 1 };
   let flight = 1;
   const probe = new Vector3();
   const sight = new Vector3();
   const pivot = new Vector3();
   const nudge = new Quaternion();
+  const frame = new Quaternion();
   // Where the tumble started when a flight to a place began; the flight turns it back upright.
   let unwind: Quaternion | null = null;
 
@@ -438,6 +440,13 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
     // Give Toronto longer at the front without interrupting the full rotation.
     const turn = (spin * spinRate) % TAU;
     return { yaw: MathUtils.degToRad(44) + offset + turn - 0.49 * Math.sin(turn), pitch: TILT_X, tilt: TILT_Z, zoom: 1 };
+  }
+
+  // Drags tumble the whole globe like a trackball: it turns about an axis fixed in the view, whichever way it faces.
+  function tumble(x: number, y: number, z: number, angle: number) {
+    if (!angle) return;
+    pivot.set(x, y, z).normalize().applyQuaternion(frame.copy(axis.quaternion).multiply(turn.quaternion).invert());
+    world.quaternion.premultiply(nudge.setFromAxisAngle(pivot, angle));
   }
 
   return {
@@ -451,16 +460,14 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
     // Spinning pauses while held and resumes from wherever the globe was let go.
     hold(value: boolean) { held = value; },
     // Distances are fractions of the view's shorter side; y grows downward. The surface under the finger follows it.
-    drag(x: number, y = 0) {
-      const angle = Math.hypot(x, y) * DRAG_TURN / (aim?.zoom ?? 1);
-      if (!angle) return;
-      tumble.quaternion.premultiply(nudge.setFromAxisAngle(pivot.set(y, x, 0).normalize(), angle));
-    },
+    drag(x: number, y = 0) { tumble(y, x, 0, Math.hypot(x, y) * DRAG_TURN / (aim?.zoom ?? 1)); },
+    /** Rolls the globe about the line of sight, clockwise in radians, to set it straight again. */
+    twist(angle: number) { tumble(0, 0, 1, -angle); },
     /** Flies to a [longitude, latitude] and holds it there, or back to spinning with null. */
     focus(place: readonly [number, number] | null) {
       from = shown;
       flight = 0;
-      unwind = place ? tumble.quaternion.clone() : null;
+      unwind = place ? world.quaternion.clone() : null;
       if (place) {
         aim = { yaw: -MathUtils.degToRad(place[0]), pitch: MathUtils.degToRad(place[1]), tilt: 0, zoom: FOCUS_ZOOM };
         search.group.position.copy(point(place[0], place[1], 1.012));
@@ -507,10 +514,10 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
         zoom: MathUtils.lerp(from.zoom, target.zoom, t),
       } : target;
       if (unwind) {
-        tumble.quaternion.slerpQuaternions(unwind, UPRIGHT, t);
+        world.quaternion.slerpQuaternions(unwind, UPRIGHT, t);
         if (flight === 1) unwind = null;
       }
-      world.rotation.y = shown.yaw;
+      turn.rotation.y = shown.yaw;
       axis.rotation.set(shown.pitch, 0, shown.tilt);
       camera.fov = MathUtils.radToDeg(2 * Math.atan(lens / shown.zoom));
       camera.updateProjectionMatrix();

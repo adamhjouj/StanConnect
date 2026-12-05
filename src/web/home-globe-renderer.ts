@@ -13,7 +13,7 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
   let inViewport = true;
   let pixelRatioLimit = 1.75;
   let slowFrames = 0;
-  let drag: { x: number; y: number } | undefined;
+  const pointers = new Map<number, { x: number; y: number }>();
 
   function stop() {
     window.cancelAnimationFrame(frame);
@@ -54,23 +54,31 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
 
   function onPointerDown(event: PointerEvent) {
     canvas.setPointerCapture(event.pointerId);
-    drag = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     globe.hold(true);
   }
   function onPointerMove(event: PointerEvent) {
-    if (!drag) return;
-    const side = Math.min(canvas.clientWidth, canvas.clientHeight);
-    globe.drag((event.clientX - drag.x) / side, (event.clientY - drag.y) / side);
-    drag = { x: event.clientX, y: event.clientY };
+    const last = pointers.get(event.pointerId);
+    if (!last) return;
+    // Each finger carries its share, so two moving together drag as one.
+    const side = Math.min(canvas.clientWidth, canvas.clientHeight) * pointers.size;
+    globe.drag((event.clientX - last.x) / side, (event.clientY - last.y) / side);
+    // A finger swinging around another rolls the globe, to set it straight again.
+    for (const [id, other] of pointers) {
+      if (id === event.pointerId) continue;
+      globe.twist(Math.atan2(event.clientY - other.y, event.clientX - other.x) - Math.atan2(last.y - other.y, last.x - other.x));
+      break;
+    }
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     // Reduced motion stops the loop, so draw the drag frame by frame.
     if (motion.matches) {
       stop();
       frame = window.requestAnimationFrame(draw);
     }
   }
-  function onPointerRelease() {
-    drag = undefined;
-    globe.hold(false);
+  function onPointerRelease(event: PointerEvent) {
+    pointers.delete(event.pointerId);
+    if (!pointers.size) globe.hold(false);
   }
 
   function onContextLost(event: Event) {
