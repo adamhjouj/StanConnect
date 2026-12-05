@@ -207,7 +207,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
   const provider = config.openAiKey && config.model && admin ? openAiProvider(config.openAiKey, config.model) : null;
   const searchContacts = config.openAiKey && config.contactSearchModel
     ? createContactSearch(config.openAiKey, config.contactSearchModel) : null;
-  const feed = createCreatorFeed(config.discovery, config.stanley);
+  const { feed, activity } = createCreatorFeed(config.discovery, config.stanley);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
   const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
     avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
@@ -279,7 +279,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isAsk = path[0] === 'me' && path[1] === 'ask';
       const isContacts = path[0] === 'me' && path[1] === 'contacts';
       const isAvatar = path[0] === 'me' && path[1] === 'avatar';
-      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isContacts || isAvatar || isSuggestions || isAsk || isStanley) {
+      const isNetworkActivity = path[0] === 'me' && path[1] === 'network-activity';
+      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch
+        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -298,6 +300,19 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           const data = request.method === 'GET' ? await connections.read(actor)
             : request.method === 'POST' ? await connections.link(actor, body.contacts as LinkContact[])
             : await connections.unlink(actor, body.id as string | undefined);
+          return Response.json({ data }, { headers });
+        }
+        if (isNetworkActivity) {
+          if (!admin || !connections) throw gatewayFailure({ code: 'setup_required' });
+          const circle = account.circle?.id;
+          const [handles, groups] = await Promise.all([
+            connections.instagramHandles(actor),
+            circle && (account.membership?.status === 'admitted' || account.curator)
+              ? admin.rpc('sc_creator_feed', { p_actor: actor, p_circle: circle })
+              : null,
+          ]);
+          if (groups && (groups.error || !groups.data)) throw gatewayFailure(groups.error);
+          const data = await activity([...handles, ...(groups?.data?.followed ?? [])], account.instagramHandle ?? null);
           return Response.json({ data }, { headers });
         }
         if (isAsk) {

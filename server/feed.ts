@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CreatorFeed, CreatorGroup, CreatorPost } from '../web/lib/contracts/feed';
+import type { CreatorFeed, CreatorGroup, CreatorPost, NetworkActivityFeed } from '../web/lib/contracts/feed';
 import { instagramCdnUrl } from './instagram';
 import { askStanley, type StanleyConnection } from './stanley/ask';
 
@@ -38,11 +38,14 @@ const answer = z.object({
   })).max(6).default([]),
 });
 
-const newest = (first: Post, second: Post) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt);
+type Dated = Pick<Post, 'publishedAt'>;
+const newest = (first: Dated, second: Dated) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt);
 const cacheKey = (post: Post) => `${post.id}:${Bun.hash(post.caption ?? '')}`;
 const unavailable: Preview = { status: 'unavailable' };
 const pending: Preview = { status: 'pending' };
 const emptyMedia = { avatar: null, latestReel: null, posts: [] };
+const mediaCapacity = 2500;
+const networkConcurrency = 8;
 
 export async function latestPosts(config: DiscoveryConfig, handle: string, fetchMedia: typeof fetch): Promise<Omit<Media, 'status'>> {
   const url = new URL(`https://graph.facebook.com/${config.version}/${config.accountId}`);
@@ -104,11 +107,11 @@ export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanle
     if (inFlight) return inFlight;
     const request = latestPosts(discovery, handle, fetchMedia).then(data => {
       const value = { ...data, status: 'ready' } as const;
-      remember(media, handle, value, 15 * 60_000, 300);
+      remember(media, handle, value, 15 * 60_000, mediaCapacity);
       return value;
     }, (): Media => {
       const value: Media = { ...(saved?.value ?? emptyMedia), status: 'unavailable' };
-      remember(media, handle, value, 2 * 60_000, 300);
+      remember(media, handle, value, 2 * 60_000, mediaCapacity);
       return value;
     });
     loading.set(handle, request);
@@ -162,7 +165,34 @@ export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanle
     return { ...post, preview: post.video ? cachedPreview(post) ?? (stanley ? pending : unavailable) : null };
   }
 
-  return async function feed(groups: GroupList): Promise<CreatorFeed> {
+  async function activity(handles: string[], ownHandle: string | null): Promise<NetworkActivityFeed> {
+    if (!discovery) return { status: 'unconfigured', videos: [] };
+    const network = [...new Set(handles.map(handle => handle.toLowerCase()))]
+      .filter(handle => handle !== ownHandle?.toLowerCase() && /^[a-z0-9._]{1,30}$/.test(handle));
+    const now = Date.now();
+    // The first request can return cached posts while the open tab polls for the rest.
+    const batch = network.filter(handle => !loading.has(handle) && (media.get(handle)?.until ?? 0) <= now)
+      .slice(0, Math.max(0, networkConcurrency - loading.size));
+    if (batch.length) await Promise.race([Promise.all(batch.map(load)), Bun.sleep(1500)]);
+    const recent = now - 30 * 86_400_000;
+    const videos = network.flatMap(handle => {
+      const value = media.get(handle)?.value;
+      if (!value) return [];
+      return value.posts.filter(post => Date.parse(post.publishedAt) >= recent)
+        .map(({ id, url, publishedAt, caption }) => ({ id, url, publishedAt, caption, handle, avatar: value.avatar }));
+    }).sort(newest);
+    const seen = new Set<string>();
+    return {
+      status: network.some(handle => (media.get(handle)?.until ?? 0) <= now) ? 'pending' : 'ready',
+      videos: videos.filter(({ url }) => {
+        if (seen.has(url)) return false;
+        seen.add(url);
+        return true;
+      }).slice(0, 50),
+    };
+  }
+
+  async function feed(groups: GroupList): Promise<CreatorFeed> {
     const followed = await Promise.all(groups.followed.map(async handle => {
       // A new Inspo Group shows as populating while its posts finish loading in the background.
       const result = await Promise.race([load(handle), Bun.sleep(1500).then((): Media => ({ ...emptyMedia, status: 'pending' }))]);
@@ -190,5 +220,6 @@ export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanle
       latestReel: group.latestReel ? withPreview(group.latestReel) : null,
       posts: group.posts.map(withPreview),
     })) };
-  };
+  }
+  return { feed, activity };
 }

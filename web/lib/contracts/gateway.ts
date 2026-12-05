@@ -41,6 +41,7 @@ const routes: Route[] = [
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
   { method: 'GET', path: 'me/avatar' },
   { method: 'GET', path: 'me/contacts' },
+  { method: 'GET', path: 'me/network-activity' },
   { method: 'POST', path: 'me/contacts', input: contactsLinkInput },
   { method: 'DELETE', path: 'me/contacts', input: contactsUnlinkInput },
   { method: 'POST', path: 'me/ask/place', input: askPlaceInput, readOnly: true },

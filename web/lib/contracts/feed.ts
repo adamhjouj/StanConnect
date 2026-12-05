@@ -65,6 +65,16 @@ export type CreatorFeed = {
   discover: string[];
 };
 
+export type NetworkVideo = Pick<CreatorPost, 'id' | 'url' | 'publishedAt' | 'caption'> & {
+  handle: string;
+  avatar: string | null;
+};
+
+export type NetworkActivityFeed = {
+  status: 'ready' | 'pending' | 'unconfigured';
+  videos: NetworkVideo[];
+};
+
 export type Inbox = {
   matches: (MatchSummary & { createdAt: string; partnerName: string | null })[];
 };

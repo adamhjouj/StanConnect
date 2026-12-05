@@ -68,6 +68,34 @@ test('streamed JSON rejects malformed, non-JSON and oversized bodies', async () 
   await expect(boundedJson(make(JSON.stringify({ value: 'a'.repeat(16_384) })))).rejects.toMatchObject({ code: 'invalid_input' });
 });
 
+test('network activity uses only the authenticated member’s contact and inspiration edges', async () => {
+  const kinds: string[] = [];
+  const backend = Bun.serve({ port: 0, hostname: '127.0.0.1', async fetch(request) {
+    const target = new URL(request.url);
+    if (target.pathname === '/auth/v1/user') {
+      return Response.json({ id: member, email: 'creator@example.test', email_confirmed_at: '2026-12-05T10:00:00Z' });
+    }
+    if (target.pathname === '/rest/v1/rpc/sc_api') return Response.json({ data: { userId: member } });
+    expect(target.pathname).toBe('/rest/v1/connection_edges');
+    expect(target.searchParams.get('user_id')).toBe(`eq.${member}`);
+    kinds.push(target.searchParams.get('kind') ?? '');
+    return Response.json([]);
+  } });
+  try {
+    const handle = createApi(apiConfig({ APP_BASE_URL: app, EXPO_PUBLIC_SUPABASE_URL: backend.url.origin,
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'public-test-key', SUPABASE_SECRET_KEY: 'service-test-key' }));
+    const headers = { Authorization: 'Bearer one.two.three' };
+    const path = '/api/me/network-activity';
+    expect((await handle(new Request(url(path)))).status).toBe(401);
+    expect((await handle(new Request(url(path + '?userId=' + requestKey), { headers }))).status).toBe(422);
+    const response = await handle(new Request(url(path), { headers }));
+    expect(await response.json()).toEqual({ data: { status: 'unconfigured', videos: [] } });
+    expect(kinds.sort()).toEqual(['eq.contact', 'eq.inspo']);
+  } finally {
+    backend.stop(true);
+  }
+});
+
 test('Bun HTTP gateway checks origin and Supabase verified identity before a user-session RPC', async () => {
   const calls: string[] = [];
   let onboarding: unknown;

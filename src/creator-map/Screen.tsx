@@ -35,7 +35,7 @@ type ScreenProps = {
   onAsk: (query: string) => void;
   onDismissAsk: () => void;
   /** The list under the globe. `focus` flies to a person and opens their details; `scroll` lets the list shrink the globe. */
-  feed?: (stage: { focus: (person: WebPerson) => void; scroll: ScrollViewProps }) => ReactNode;
+  feed?: (stage: { focus: (person: WebPerson, videoUrl?: string) => void; scroll: ScrollViewProps }) => ReactNode;
 };
 
 const BAR = 64;
@@ -50,6 +50,7 @@ export function CreatorMapScreen({
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
   const [view, setView] = useState<readonly [number, number] | null>(null);
+  const [focusedVideo, setFocusedVideo] = useState<string>();
   // Fly to each place Connectly finds, once.
   const askPlace = ask.status === 'searching' || ask.status === 'done' ? ask.place : null;
   const [flownTo, setFlownTo] = useState(askPlace);
@@ -96,13 +97,18 @@ export function CreatorMapScreen({
     // list can't flicker between sizes as it bounces. Drive it from the scroll offset if that ever feels sticky.
     onScrollEndDrag: event => { if (small && dragFrom.value <= 0 && event.nativeEvent.contentOffset.y <= 0) resize(false); },
   };
-  const focus = (person: WebPerson) => {
+  const select = (person?: WebPerson) => {
+    setFocusedVideo(undefined);
+    onSelect(person);
+  };
+  const focus = (person: WebPerson, videoUrl?: string) => {
     resize(false);
     setView(personPlace(person));
+    setFocusedVideo(videoUrl);
     onSelect(person);
   };
   const globe = <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
-    onSelect={onSelect} onFocus={setView} />;
+    onSelect={select} onFocus={setView} />;
 
   return <View style={styles.screen}>
     {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
@@ -136,7 +142,7 @@ export function CreatorMapScreen({
             <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}><Text style={styles.link}>Retry</Text></Pressable>
           </View> : <View />}
           {view && <View style={styles.controls}>
-            <IconButton label="Show the whole globe" onPress={() => { onSelect(); setView(null); }}>
+            <IconButton label="Show the whole globe" onPress={() => { select(); setView(null); }}>
               <Focus size={18} color="#5141ca" />
             </IconButton>
           </View>}
@@ -170,7 +176,7 @@ export function CreatorMapScreen({
           </Pressable>}
         </View> : null}
         {view && <View style={styles.controls}>
-          <IconButton label="Show the whole globe" onPress={() => { onSelect(); setView(null); }}>
+          <IconButton label="Show the whole globe" onPress={() => { select(); setView(null); }}>
             <Focus size={18} color="#5141ca" />
           </IconButton>
         </View>}
@@ -181,7 +187,7 @@ export function CreatorMapScreen({
       </Pressable>}
     </View> : null}
     </>}
-    {selection && <Sheet onClose={() => onSelect()} header={<View style={styles.identity}>
+    {selection && <Sheet onClose={() => select()} header={<View style={styles.identity}>
       <MapAvatar person={selection} size={56} />
       <View style={styles.identityText}>
         <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>
@@ -193,11 +199,15 @@ export function CreatorMapScreen({
             : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
         </Text>
       </View>
-      <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#625d72" /></IconButton>
+      <IconButton label="Close details" onPress={() => select()}><X size={20} color="#625d72" /></IconButton>
     </View>}>
       {!!place && <View style={styles.place}>
         <MapPin size={15} color="#625d72" aria-hidden /><Text style={styles.noticeBody}>{place.name}</Text>
       </View>}
+      {focusedVideo && <Pressable accessibilityRole="link" style={linkStyle}
+        onPress={() => void Linking.openURL(focusedVideo).catch(() => {})}>
+        <Text style={styles.link}>Watch video on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
+      </Pressable>}
       {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
         <Text style={styles.detailBody}>{selection.profile.reason}</Text>
         {selection.profile.topics.length > 0 && <View style={styles.topics}>{selection.profile.topics.map((topic, index) =>
@@ -211,7 +221,7 @@ export function CreatorMapScreen({
         <Text style={styles.nearTitle}>Also in {place.name} <Text style={styles.nearCount}>{near.length}</Text></Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nearList}>
           {near.slice(0, 20).map(person => <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={personLabel(person)}
-            accessibilityHint="Shows their details" onPress={() => onSelect(person)}
+            accessibilityHint="Shows their details" onPress={() => select(person)}
             style={({ pressed }) => [styles.nearPerson, pressed && styles.mutedPress]}>
             <MapAvatar person={person} size={44} />
             <Text numberOfLines={1} style={styles.nearName}>{personLabel(person)}</Text>

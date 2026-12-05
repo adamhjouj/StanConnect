@@ -6,15 +6,18 @@ import { Button as HeroButton } from 'heroui-native/button';
 import { Input as HeroInput } from 'heroui-native/input';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox } from '../../web/lib/contracts/feed';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
+  type NetworkActivityFeed } from '../../web/lib/contracts/feed';
 import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
+import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type WebPerson } from '../creator-map/people';
 import { brandMark, brandTypeface } from '../ui/BrandLockup';
 import { Block, Copy, Disclosure } from '../ui/Content';
+import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -72,7 +75,7 @@ type InboxMatch = Inbox['matches'][number];
 type Conversation = { match: InboxMatch; last: RoundMessage | null; canMessage: boolean };
 /** `actor` did `action`; `name` labels the avatar, and `handle` finds them on the globe. */
 type Notice = { id: string; at: string; actor: string; action: string; body: string; name: string; avatar?: string | null;
-  handle?: string; open: () => void };
+  handle?: string; videoUrl?: string; open: () => void };
 const seenKey = 'stan-connect:notifications-seen';
 const partnerName = (match: InboxMatch) => match.partnerName ?? 'A creator';
 
@@ -248,41 +251,59 @@ function useGroupPosts(feed: CreatorFeed | undefined, enabled: boolean) {
 
 /** Under the globe: what people across your network are doing, newest first. Items whose person is on the globe fly to them. */
 export function NetworkFeed({ me, active, people, onFocus, scroll }: {
-  me: Me; active: boolean; people: WebPerson[]; onFocus: (person: WebPerson) => void; scroll?: ScrollViewProps;
+  me: Me; active: boolean; people: WebPerson[]; onFocus: (person: WebPerson, videoUrl?: string) => void; scroll?: ScrollViewProps;
 }) {
   const { navigate } = useRuntime();
-  const { bottom } = useSafeAreaInsets();
-  const inspo = useInspo(active);
-  const inbox = useRead<Inbox>(active ? '/inbox' : null);
+  const { bottom } = useMapInsets();
   const canFollow = me.membership?.status === 'admitted';
+  const canReadGroups = canFollow || Boolean(me.curator);
+  const inspo = useInspo(active && canReadGroups);
+  const inbox = useRead<Inbox>(active && canReadGroups ? '/inbox' : null);
+  const network = useRead<NetworkActivityFeed>(active ? '/me/network-activity' : null);
+  const { data, error, refresh } = network;
+  useEffect(() => {
+    if (!active || !data || data.status === 'unconfigured') return;
+    const timer = setInterval(() => { if (pageVisible()) refresh(); }, data.status === 'pending' ? 4000 : 60_000);
+    return () => clearInterval(timer);
+  }, [active, data, refresh]);
   const posts = useGroupPosts(inspo.read.data, active && canFollow);
+  const networkVideos: Notice[] = (data?.videos ?? []).map(video => ({
+    id: `video:${video.handle}:${video.id}`, at: video.publishedAt, name: video.handle, avatar: video.avatar, handle: video.handle,
+    actor: `@${video.handle}`, action: 'posted a new video', body: video.caption ?? '', videoUrl: video.url,
+    open: () => void Linking.openURL(video.url).catch(() => {}),
+  }));
+  const networkIds = new Set(networkVideos.map(video => video.id));
   const items: Notice[] = [
     ...introNotices(inbox.data, navigate),
-    ...videoNotices(inspo),
+    ...networkVideos,
+    ...videoNotices(inspo).filter(video => !networkIds.has(video.id)),
     ...posts.map(post => ({ id: `post:${post.id}`, at: post.createdAt, name: post.name, actor: post.name,
       action: `posted in @${post.handle}`, body: post.text, open: () => inspo.open(post.handle) })),
   ].sort(newestNotice).slice(0, 40);
   const others = people.length - 1;
+  const loading = (!data && !error) || data?.status === 'pending'
+    || (canReadGroups && !inspo.read.data && !inspo.read.error);
+  const refreshFeed = () => { refresh(); inspo.read.refresh(); inbox.refresh(); };
 
   return <>
     <ScrollView {...scroll} className="flex-1" contentContainerStyle={{ paddingBottom: bottom + 16 }}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { inspo.read.refresh(); inbox.refresh(); }} />}>
+      refreshControl={<RefreshControl refreshing={false} onRefresh={refreshFeed} />}>
       <View style={styles.listHeader}>
         <Typography weight="semibold" accessibilityRole="header">Your network</Typography>
         {others > 0 && <Typography type="body-sm" color="muted" style={styles.figures}>
           {others} {others === 1 ? 'person' : 'people'}
         </Typography>}
       </View>
-      {inspo.read.error ? <View className="px-4"><ReadError error={inspo.read.error} retry={inspo.read.refresh} /></View>
-        : !inspo.read.data ? <Loading />
-        : !items.length ? <Typography color="muted" className="px-4 py-2">
+      {!items.length ? loading ? <Loading />
+        : error || inspo.read.error ? <View className="px-4"><ReadError error={error ?? inspo.read.error} retry={refreshFeed} /></View>
+        : <Typography color="muted" className="px-4 py-2">
           Nothing yet. New videos, group posts and introductions from across your network show up here.
         </Typography>
         : items.map((notice, index) => {
           const person = findPerson(people, { handle: notice.handle, name: notice.name });
           return <Row key={notice.id} separated={index > 0} name={notice.name} avatar={notice.avatar} detail={notice.body}
             meta={ago(notice.at)} pin={!!person} label={`${notice.actor} ${notice.action}. ${notice.body}`}
-            hint={person ? 'Shows them on the globe' : undefined} onPress={person ? () => onFocus(person) : notice.open}
+            hint={person ? 'Shows them on the globe' : undefined} onPress={person ? () => onFocus(person, notice.videoUrl) : notice.open}
             title={<><Typography weight="semibold">{notice.actor}</Typography> {notice.action}</>} />;
         })}
     </ScrollView>

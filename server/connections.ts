@@ -162,6 +162,20 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
   return {
     read,
 
+    async instagramHandles(user: string) {
+      const [contacts, inspirations] = await Promise.all([
+        edges().select('handle,profiles').match({ user_id: user, kind: 'contact' }).order('key').limit(MAX_CONTACTS),
+        edges().select('handle').match({ user_id: user, kind: 'inspo' }).order('key').limit(MAX_CONTACTS),
+      ]);
+      if (contacts.error || inspirations.error) throw gatewayFailure(contacts.error ?? inspirations.error);
+      return [...inspirations.data.flatMap(({ handle }) => handle ? [handle] : []),
+        ...contacts.data.flatMap(({ handle, profiles }) => {
+          const saved = (profiles as SocialProfile[]).filter(profile => profile.platform === 'Instagram')
+            .map(profile => profile.account.toLowerCase());
+          return handle ? [handle, ...saved] : saved;
+        })];
+    },
+
     /** Saves a Contact Edge for each contact and starts looking them up. Contacts already linked keep what was found. */
     async link(user: string, contacts: LinkContact[]) {
       const { count, error: countError } = await edges().select('key', { count: 'exact', head: true }).match({ user_id: user, kind: 'contact' });
