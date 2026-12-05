@@ -11,6 +11,7 @@ import { canPickContacts } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
 import { Loading } from '../ui/Kit';
+import { NetworkFeed } from './MemberTabs';
 import { errorMessage, RequestError, useRead, useRuntime } from './runtime';
 
 const noContacts: WebContact[] = [];
@@ -137,7 +138,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
       setAsk({ status: 'done', query, place, count: creators.length });
     } catch (error) {
       if (attempt !== asking.current) return;
-      const message = error instanceof RequestError && error.code === 'setup_required' ? 'Ask Connect isn’t set up yet.' : errorMessage(error);
+      const message = error instanceof RequestError && error.code === 'setup_required' ? 'Connectly isn’t set up yet.' : errorMessage(error);
       setAsk({ status: 'error', query, message });
     }
   }
@@ -199,6 +200,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
 
   if (onboarding && !handle) return <Loading />;
   return <CreatorMapScreen people={people} active={active} onboarding={onboarding} status={handle ? status : undefined}
+    feed={onboarding ? undefined : ({ focus, scroll }) => <NetworkFeed me={me} active={active} people={people} onFocus={focus} scroll={scroll} />}
     networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
     onAsk={query => void askConnect(query)}
     onDismissAsk={() => { asking.current++; setAsk({ status: 'idle' }); }}

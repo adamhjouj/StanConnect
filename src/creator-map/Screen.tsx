@@ -1,15 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { ActivityIndicator, Animated, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  useWindowDimensions, type ScrollViewProps } from 'react-native';
+import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
-import { ArrowRight, ArrowUpRight, Focus, MapPin, Sparkles, X } from '../ui/icons';
+import { RoundButton, Wordmark } from '../circle/MemberTabs';
+import { ArrowRight, ArrowUpRight, Ellipsis, Focus, MapPin, Sparkles, X } from '../ui/icons';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
-import { personLabel, webColors, type ContactSearch, type WebPerson } from './people';
+import { nearby, personLabel, personPlace, webColors, type ContactSearch, type WebPerson } from './people';
 
 type ScreenProps = {
   people: WebPerson[];
@@ -32,15 +34,23 @@ type ScreenProps = {
   onSelect: (person?: WebPerson) => void;
   onAsk: (query: string) => void;
   onDismissAsk: () => void;
+  /** The list under the globe. `focus` flies to a person and opens their details; `scroll` lets the list shrink the globe. */
+  feed?: (stage: { focus: (person: WebPerson) => void; scroll: ScrollViewProps }) => ReactNode;
 };
+
+const BAR = 64;
+// The globe's height once the feed is scrolled.
+const SMALL = 112;
+// People this close, in degrees, count as being in the same place.
+const SAME_PLACE = 0.6;
 
 export function CreatorMapScreen({
   people, active, onboarding, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue,
-  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk,
+  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed,
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
   const [view, setView] = useState<readonly [number, number] | null>(null);
-  // Fly to each place Ask Connect finds, once.
+  // Fly to each place Connectly finds, once.
   const askPlace = ask.status === 'searching' || ask.status === 'done' ? ask.place : null;
   const [flownTo, setFlownTo] = useState(askPlace);
   if (askPlace !== flownTo) {
@@ -58,11 +68,83 @@ export function CreatorMapScreen({
     : status?.status === 'unavailable' ? 'Creator suggestions are unavailable.'
     : status?.status === 'ready' && !result?.matches.length ? 'Stanley hasn’t found any close matches yet.' : null;
   const showNotice = !selection && message && (onboarding || (!networkError && status?.status === 'failed'));
+  const near = selection && place ? nearby(people, selection, SAME_PLACE) : [];
+
+  // With a feed, the globe sits under the top bar and shrinks once the feed is scrolled.
+  const { height: windowHeight } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const [small, setSmall] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const shrink = useSharedValue(0);
+  const dragFrom = useSharedValue(0);
+  const globeHeight = Math.round(Math.min(Math.max(windowHeight * 0.42, 240), 440));
+  const barBottom = top + BAR;
+  // The GL surface keeps its size and is scaled, so shrinking never rebuilds it.
+  const stageStyle = useAnimatedStyle(() => ({ height: barBottom + globeHeight - (globeHeight - SMALL) * shrink.value }));
+  const globeStyle = useAnimatedStyle(() => ({ transform: [
+    { translateY: -(globeHeight - SMALL) / 2 * shrink.value }, { scale: 1 - (1 - SMALL / globeHeight) * shrink.value }] }));
+  const fade = useAnimatedStyle(() => ({ opacity: 1 - shrink.value }));
+  const resize = (next: boolean) => {
+    setSmall(next);
+    shrink.value = withTiming(next ? 1 : 0, { duration: reduceMotion ? 0 : 260 });
+  };
+  const scroll: ScrollViewProps = {
+    scrollEventThrottle: 16,
+    onScrollBeginDrag: event => { dragFrom.value = event.nativeEvent.contentOffset.y; },
+    onScroll: event => { if (!small && event.nativeEvent.contentOffset.y > 24) resize(true); },
+    // ponytail: the globe comes back on a pull down from the top (or a tap on it), not on reaching the top, so a short
+    // list can't flicker between sizes as it bounces. Drive it from the scroll offset if that ever feels sticky.
+    onScrollEndDrag: event => { if (small && dragFrom.value <= 0 && event.nativeEvent.contentOffset.y <= 0) resize(false); },
+  };
+  const focus = (person: WebPerson) => {
+    resize(false);
+    setView(personPlace(person));
+    onSelect(person);
+  };
+  const globe = <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
+    onSelect={onSelect} onFocus={setView} />;
 
   return <View style={styles.screen}>
     {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
-    <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
-      onSelect={onSelect} onFocus={setView} />
+    {feed ? <>
+      <Reanimated.View style={[styles.stage, stageStyle]}>
+        <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}>{globe}</Reanimated.View>
+        {small && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={() => resize(false)}
+          style={[StyleSheet.absoluteFill, { top: barBottom }]} />}
+        <View style={[styles.topBar, { marginTop: top, paddingLeft: left + 16, paddingRight: right + 16 }]}>
+          {/* The More menu has nothing in it yet. */}
+          <RoundButton label="More" icon={Ellipsis} onPress={() => {}} />
+          <Wordmark />
+          <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Sparkles} onPress={() => {
+            if (asking) onDismissAsk();
+            else resize(false);
+            setAsking(!asking);
+          }} />
+        </View>
+        {(asking || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: barBottom + 4, left: left + 16, right: right + 16 }]}>
+          {asking && <AskConnect state={ask} autoFocus onAsk={onAsk} onDismiss={onDismissAsk} />}
+          {contactError ? <View style={styles.notice}>
+            <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
+            <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
+          </View> : null}
+        </View> : null}
+        {(view || showNotice) ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
+          style={[styles.bottom, styles.bottomRow, { bottom: 12, left: left + 16, right: right + 16 }, fade]}>
+          {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
+            <Sparkles size={16} color={webColors.creator} />
+            <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
+            <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}><Text style={styles.link}>Retry</Text></Pressable>
+          </View> : <View />}
+          {view && <View style={styles.controls}>
+            <IconButton label="Show the whole globe" onPress={() => { onSelect(); setView(null); }}>
+              <Focus size={18} color="#5141ca" />
+            </IconButton>
+          </View>}
+        </Reanimated.View> : null}
+      </Reanimated.View>
+      <View style={styles.feed}>{feed({ focus, scroll })}</View>
+    </> : <>
+    {globe}
     {(onboarding || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: upperInset, left: left + 16, right: right + 16 }]}>
       {onboarding && <>
         <AskConnect state={ask} onAsk={onAsk} onDismiss={onDismissAsk} />
@@ -98,6 +180,7 @@ export function CreatorMapScreen({
         <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#ffffff" />
       </Pressable>}
     </View> : null}
+    </>}
     {selection && <Sheet onClose={() => onSelect()} header={<View style={styles.identity}>
       <MapAvatar person={selection} size={56} />
       <View style={styles.identityText}>
@@ -106,7 +189,7 @@ export function CreatorMapScreen({
         </Text>
         <Text style={[styles.category, { color: webColors[selection.kind] }]}>
           {selection.kind === 'creator' || selection.kind === 'found'
-            ? `@${selection.profile.handle} · ${selection.kind === 'found' ? 'Found by Connect' : 'Inspired contact'}`
+            ? `@${selection.profile.handle} · ${selection.kind === 'found' ? 'Found by Connectly' : 'Inspired contact'}`
             : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
         </Text>
       </View>
@@ -124,6 +207,17 @@ export function CreatorMapScreen({
         onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
         <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
       </Pressable>}
+      {near.length > 0 && !!place && <View style={styles.near}>
+        <Text style={styles.nearTitle}>Also in {place.name} <Text style={styles.nearCount}>{near.length}</Text></Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nearList}>
+          {near.slice(0, 20).map(person => <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={personLabel(person)}
+            accessibilityHint="Shows their details" onPress={() => onSelect(person)}
+            style={({ pressed }) => [styles.nearPerson, pressed && styles.mutedPress]}>
+            <MapAvatar person={person} size={44} />
+            <Text numberOfLines={1} style={styles.nearName}>{personLabel(person)}</Text>
+          </Pressable>)}
+        </ScrollView>
+      </View>}
       {selection.kind === 'you' && result?.lane && <ScrollView style={styles.detailScroll}>
         <Text style={styles.detailBody}>{result.lane}</Text>
       </ScrollView>}
@@ -227,6 +321,17 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: '#f7f7f8' },
+  stage: { overflow: 'hidden' },
+  globe: { position: 'absolute', left: 0, right: 0 },
+  topBar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#ffffff',
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e6e6e9' },
+  near: { gap: 8 },
+  nearTitle: { color: '#191635', fontSize: 13, fontWeight: '600' },
+  nearCount: { color: '#625d72', fontWeight: '400', fontVariant: ['tabular-nums'] },
+  nearList: { gap: 12 },
+  nearPerson: { width: 64, alignItems: 'center', gap: 4 },
+  nearName: { maxWidth: 64, color: '#3f3d4a', fontSize: 11 },
   header: { position: 'absolute', gap: 10 },
   legendItem: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
     borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ffffff' },

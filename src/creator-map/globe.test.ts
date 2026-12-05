@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createGlobeScene, landMask, TORONTO } from '../globe/scene';
-import { clusterPeople, type WebPerson } from './people';
+import { clusterPeople, findPerson, nearby, type WebPerson } from './people';
 
 const creator = (handle: string, lng: number, lat: number): WebPerson =>
   ({ id: handle, kind: 'creator', profile: { handle, reason: '', topics: [], place: { name: handle, lng, lat } } });
@@ -12,6 +12,19 @@ test('people in one area share a cluster and the unplaced join Toronto', () => {
   expect(clusters.map(cluster => cluster.people.map(person => person.id)))
     .toEqual([['you', 'mississauga'], ['la'], ['fiji', 'samoa']]);
   expect(clusters[0].place).toEqual(TORONTO);
+});
+
+test('a feed item finds its person by handle or name, and the people near them', () => {
+  const maya: WebPerson = { id: 'creator:maya', kind: 'creator', profile: { handle: 'maya', name: 'Maya Chen', reason: '', topics: [], place: { name: 'LA', lng: -118.24, lat: 34.05 } } };
+  const sam: WebPerson = { id: 'contact:1', kind: 'contact', profile: { handle: '', name: 'Sam Lee' },
+    contact: { id: '1', name: 'Sam Lee', place: { name: 'Santa Monica', lng: -118.49, lat: 34.02 },
+      profiles: [{ platform: 'Instagram', account: 'samlee', url: 'https://www.instagram.com/samlee/' }] } };
+  const people = [{ id: 'you', kind: 'you', profile: { handle: 'maya' } } as WebPerson, maya, sam];
+  expect(findPerson(people, { handle: '@Maya' })).toBe(maya);
+  expect(findPerson(people, { handle: 'samlee' })).toBe(sam);
+  expect(findPerson(people, { name: 'sam lee' })).toBe(sam);
+  expect(findPerson(people, { handle: 'nobody', name: 'No One' })).toBeUndefined();
+  expect(nearby(people, maya, 0.6)).toEqual([sam]);
 });
 
 test('focusing flies a place to the middle of the view and spinning resumes from there', () => {
