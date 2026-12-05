@@ -375,12 +375,10 @@ function Attendance({ detail, zone, now }: { detail: MatchDetail; zone: string; 
   </Panel>;
 }
 
-function Messages({ matchId, me, partnerName, canMessage, zone }: {
-  matchId: string; me: string; partnerName?: string; canMessage: boolean; zone: string;
-}) {
+/** Polls a match thread: the latest page first, then newer messages. */
+export function useMatchMessages(matchId: string, canMessage: boolean) {
   const { request } = useRuntime();
   const [messages, setMessages] = useState<RoundMessage[]>([]);
-  const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [permission, setPermission] = useState(canMessage);
@@ -438,8 +436,23 @@ function Messages({ matchId, me, partnerName, canMessage, zone }: {
     void poll();
     return () => { active = false; stopWatching(); if (timer !== undefined) clearTimeout(timer); };
   }, [request, path, retry, canMessage, merge]);
+  const send = (text: string) => action.run(async () => {
+    if (messageId.current?.text !== text) messageId.current = { text, id: requestUuid() };
+    const id = messageId.current.id;
+    merge([await request<RoundMessage>(path, 'POST', { text, clientMessageId: id }, id)]);
+    messageId.current = null;
+    return true;
+  });
+  return { messages, error, loaded, canSend: permission && canMessage, retry: () => setRetry(value => value + 1), send, action };
+}
+
+function Messages({ matchId, me, partnerName, canMessage, zone }: {
+  matchId: string; me: string; partnerName?: string; canMessage: boolean; zone: string;
+}) {
+  const { messages, error, loaded, canSend, retry, send, action } = useMatchMessages(matchId, canMessage);
+  const [draft, setDraft] = useState('');
   return <Panel title="Private messages" description="Only the pair and curators with audited troubleshooting access can read this thread.">
-    {error && <Block className="actions"><Feedback error={error} /><Button tone="secondary" onClick={() => setRetry(value => value + 1)}>Retry messages</Button></Block>}
+    {error && <Block className="actions"><Feedback error={error} /><Button tone="secondary" onClick={retry}>Retry messages</Button></Block>}
     <MessageThread count={messages.length}>
       {!loaded && !error && <Copy role="status">Loading messages…</Copy>}
       {loaded && !messages.length && <Copy className="muted"><MessageCircle size={17} aria-hidden /> No messages yet.</Copy>}
@@ -448,17 +461,9 @@ function Messages({ matchId, me, partnerName, canMessage, zone }: {
         <Copy>{message.text}</Copy><Copy as="time" dateTime={message.createdAt}>{dateTime(message.createdAt, zone)}</Copy>
       </Block>)}
     </MessageThread>
-    {permission && canMessage ? <MessageComposer><Form className="composer" onSubmit={() => {
+    {canSend ? <MessageComposer><Form className="composer" onSubmit={async () => {
       const text = draft.trim();
-      if (!text) return;
-      void action.run(async () => {
-        if (messageId.current?.text !== text) messageId.current = { text, id: requestUuid() };
-        const id = messageId.current.id;
-        const message = await request<RoundMessage>(path, 'POST', { text, clientMessageId: id }, id);
-        merge([message]);
-        setDraft(current => current.trim() === text ? '' : current);
-        messageId.current = null;
-      });
+      if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
     }}>
       <Field label="Message"><Input name="message" rows={2} value={draft} maxLength={1000}
         placeholder="Say hello or share a detail about the plan" onValueChange={value => setDraft(value)} /></Field>

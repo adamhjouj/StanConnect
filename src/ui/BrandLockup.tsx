@@ -2,11 +2,11 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 export const brandTypeface = { fontFamily: 'PlusJakartaSans_800ExtraBold', fontWeight: 'normal' } as const;
 
-const mark = require('../../assets/stan-connect-mark.png');
+export const brandMark = require('../../assets/stan-connect-mark.png');
 
 export function BrandLockup({ compact = false }: { compact?: boolean }) {
   return <View style={styles.lockup}>
-    <Image source={mark} accessible={false} style={compact ? styles.smallMark : styles.mark} />
+    <Image source={brandMark} accessible={false} style={compact ? styles.smallMark : styles.mark} />
     <Text numberOfLines={1} style={[styles.wordmark, compact && styles.smallWordmark]}>Stan CONNECT</Text>
   </View>;
 }

@@ -245,7 +245,10 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
     fullScreen = true;
     screen = <CreatorMapPage me={me} active={active} onboarding={path === '/creator-map'} />;
   }
-  else if (native && path === '/feed') screen = <HomePage me={me} active={active} />;
+  else if (native && path === '/feed') {
+    fullScreen = true;
+    screen = <HomePage me={me} active={active} />;
+  }
   else if (native && path === '/inspo') screen = <InspoPage me={me} active={active} />;
   else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;
   else if (path === '/circle') screen = <CirclePage me={me} />;
