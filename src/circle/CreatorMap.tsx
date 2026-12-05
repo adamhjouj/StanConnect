@@ -17,7 +17,7 @@ const noContacts: WebContact[] = [];
 const noMatches: CreatorMatch[] = [];
 
 export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; active: boolean; onboarding?: boolean }) {
-  const { request, navigate, accountPath, invitation, returnPath, clearReturnPath, instagram, startInstagramFor } = useRuntime();
+  const { request, navigate, accountPath, invitation, returnPath, clearReturnPath } = useRuntime();
   const [status, setStatus] = useState<CreatorMapStatus>({ status: 'pending' });
   const [retry, setRetry] = useState<{ retryOf?: string }>();
   const [networkError, setNetworkError] = useState(false);
@@ -198,7 +198,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   }
 
   if (onboarding && !handle) return <Loading />;
-  return <CreatorMapScreen people={people} active={active} status={handle ? status : undefined}
+  return <CreatorMapScreen people={people} active={active} onboarding={onboarding} status={handle ? status : undefined}
     networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
     onAsk={query => void askConnect(query)}
     onDismissAsk={() => { asking.current++; setAsk({ status: 'idle' }); }}
@@ -208,7 +208,6 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     onSearch={selection?.kind === 'contact' && !selection.contact.linked && selection.contact.name !== unnamedContact ? () => void findSocials(selection.contact) : undefined}
     onToggleSocial={selection?.kind === 'contact' && !selection.contact.linked ? profile => void toggleSocial(selection.contact, profile) : undefined}
     onRemove={selection?.kind === 'contact' ? () => void removeContact(selection.contact) : undefined}
-    onConnect={!handle && instagram.phase !== 'starting' ? () => startInstagramFor('/web') : undefined}
     nextLabel={next === '/onboarding' || next === '/profile' ? 'Continue to profile' : 'Continue'}
     onContinue={onboarding ? () => { clearReturnPath(); navigate(next, true); } : undefined}
     onRetry={() => {
