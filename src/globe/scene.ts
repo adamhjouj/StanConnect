@@ -146,32 +146,37 @@ function markMaterial() {
 }
 
 function stanMark() {
-  // The two symmetric halves and their ticks are one closed contour on the mark's 400 px artboard.
-  const half = [
-    [-26, 0, -64, 16, -64, 43],
-    [-64, 69, -44, 86, -18, 87],
-    [-17, 87, -16, 89, -16, 91],
-    [-16, 97, -16, 102, -16, 108],
-    [-16, 116, -10, 122, -2, 122],
-    [6, 122, 12, 116, 12, 108],
-    [12, 101, 12, 94, 12, 88],
-    [12, 85, 13, 84, 16, 83],
-    [29, 79, 42, 68, 52, 57],
-    [58, 51, 57, 43, 51, 37],
-    [45, 32, 37, 33, 31, 39],
-    [17, 52, 4, 61, -13, 61],
-    [-27, 61, -38, 54, -38, 43],
-    [-38, 30, -10, 24, 8, 12],
+  // One hook and its stem, traced around the center of the Stan mark's 400 px artboard.
+  const hook = [
+    [5, 123, 11, 117, 11, 110],
+    [11, 105, 11, 99, 11, 94],
+    [20, 91, 28, 87, 36, 80],
+    [41, 76, 47, 71, 52, 67],
+    [58, 62, 59, 54, 54, 49],
+    [49, 43, 41, 43, 35, 48],
+    [29, 53, 23, 58, 17, 63],
+    [9, 70, 2, 72, -7, 72],
+    [-27, 72, -43, 56, -43, 38],
+    [-43, 26, -37, 16, -28, 9],
+    [-18, 2, -8, -6, 2, -13],
+    [8, -18, 10, -26, 5, -32],
+    [0, -38, -8, -39, -14, -34],
+    [-24, -26, -35, -18, -45, -10],
+    [-61, 2, -70, 19, -70, 38],
+    [-70, 68, -47, 92, -16, 97],
+    [-16, 101, -16, 106, -16, 110],
+    [-16, 117, -10, 123, -2, 123],
   ];
-  const profile = new Shape().moveTo(-8, -12);
-  for (const direction of [1, -1]) {
-    for (const [x1, y1, x2, y2, x, y] of half) {
+  const profiles = [1, -1].map(direction => {
+    const profile = new Shape().moveTo(-2 * direction, 123 * direction);
+    for (const [x1, y1, x2, y2, x, y] of hook) {
       profile.bezierCurveTo(x1 * direction, y1 * direction, x2 * direction, y2 * direction, x * direction, y * direction);
     }
-  }
-  profile.closePath();
+    return profile.closePath();
+  });
+  // Extrude both contours without bridging the gap between them.
   const depth = 10;
-  const geometry = new ExtrudeGeometry(profile, {
+  const geometry = new ExtrudeGeometry(profiles, {
     depth, curveSegments: 10, bevelThickness: 4, bevelSize: 3, bevelSegments: 3,
   }).translate(0, 0, -depth / 2).scale(MARK_SCALE, MARK_SCALE, MARK_SCALE);
   const mark = new Mesh(geometry, markMaterial());

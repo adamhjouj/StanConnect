@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -12,8 +13,9 @@ export function Welcome({ me }: { me?: Me }) {
   const { instagram, startInstagramFor, navigate, accountPath } = useRuntime();
   const { width, height } = useWindowDimensions();
   const { data } = useRead<CircleDirectory>(me?.membership?.status === 'admitted' ? '/circle' : null);
-  const globeSize = Math.min(390, Math.max(200, height * 0.41), width - 48);
-  const titleSize = width < 370 ? 49 : 57;
+  const contentWidth = width - 48;
+  const globeSize = Math.min(390, Math.max(200, height * 0.41), contentWidth);
+  const titleSize = Math.min(53, contentWidth / 6.6);
   const busy = instagram.phase === 'starting';
   const error = instagram.phase === 'error' ? instagram.message : null;
 
@@ -27,9 +29,13 @@ export function Welcome({ me }: { me?: Me }) {
       <View style={styles.hero}>
         <View style={styles.intro}>
           <Text accessibilityRole="header" style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.03 }]}>
-            Find your{'\n'}<Text style={styles.titleAccent}>people.</Text>
+            Meet your{'\n'}<Text style={styles.titleAccent}>Content Twin.</Text>
           </Text>
-          <Text style={styles.description}>Meet local creators through the people who inspire your work.</Text>
+          <Text style={styles.description}>
+            Find <Text style={styles.descriptionBold}>new creator friends</Text> <Text style={styles.descriptionItalic}>through</Text>{' '}
+            <Text style={styles.descriptionBold}>{'the\u00a0creators'}</Text> that{' '}
+            <Text style={styles.descriptionUnderline}>inspire you both</Text>.
+          </Text>
         </View>
 
         <ConnectionGlobe size={globeSize} count={data?.completedMeetings} />
@@ -41,7 +47,13 @@ export function Welcome({ me }: { me?: Me }) {
           onPress={() => navigate(accountPath(me.destination))}>
           <Button.Label className="shrink text-center">Open my account</Button.Label><ArrowRight size={18} color="white" aria-hidden />
         </Button> : <>
-          <Button size="lg" className="h-auto min-h-14 py-2" animation={buttonFeedback} isDisabled={busy}
+          <Button size="lg" className="h-auto min-h-14 overflow-hidden py-2" style={styles.instagramButton} isDisabled={busy}
+            animation={{
+              ...buttonFeedback,
+              highlight: { backgroundColor: { value: '#65134f' }, opacity: { value: [0, 0.18] } },
+            }}
+            background={<LinearGradient colors={['#9229bc', '#bf176f', '#bd384f']}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />}
             accessibilityState={{ busy, disabled: busy }}
             accessibilityLabel={busy ? 'Opening Instagram' : 'Continue with Instagram'} onPress={() => startInstagramFor()}>
             {busy ? <Spinner color="white" size="sm" /> : <InstagramMark />}
@@ -69,10 +81,14 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 560, alignSelf: 'center', flexGrow: 1, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 8, gap: 22 },
   header: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 22 },
-  intro: { alignSelf: 'stretch', alignItems: 'flex-start', gap: 11 },
-  title: { ...brandTypeface, color: '#191635', letterSpacing: -2.9 },
+  intro: { alignSelf: 'stretch', alignItems: 'center', gap: 11 },
+  title: { ...brandTypeface, color: '#191635', letterSpacing: -2.5, textAlign: 'center' },
   titleAccent: { color: '#5141ca' },
-  description: { maxWidth: 335, color: '#625d72', fontSize: 16, lineHeight: 23 },
+  description: { maxWidth: 335, color: '#625d72', fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  descriptionBold: { fontWeight: '700' },
+  descriptionItalic: { fontStyle: 'italic' },
+  descriptionUnderline: { textDecorationLine: 'underline' },
   actions: { gap: 5 },
+  instagramButton: { backgroundColor: '#bf176f' },
   error: { color: '#af3152', paddingBottom: 5, fontSize: 14, lineHeight: 20 },
 });
