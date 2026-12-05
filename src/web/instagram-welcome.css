@@ -61,7 +61,8 @@
 }
 
 .home-globe__poster { object-fit: contain; }
-.home-globe__canvas { opacity: 0; }
+.home-globe__canvas { opacity: 0; pointer-events: auto; touch-action: pan-y; cursor: grab; }
+.home-globe__canvas:active { cursor: grabbing; }
 .home-globe__canvas[data-rendered] { opacity: 1; transition: opacity 240ms ease-out; }
 .home-globe__canvas[data-rendered] + .home-globe__poster { opacity: 0; transition: opacity 240ms ease-out; }
 

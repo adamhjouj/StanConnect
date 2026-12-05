@@ -1,6 +1,7 @@
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, Image, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { WebGLRenderer } from 'three';
 import { createGlobeScene } from '../globe/scene';
 import { Globe } from '../ui/icons';
@@ -28,6 +29,8 @@ function createGlobe(gl: ExpoWebGLRenderingContext) {
   let presented = false;
 
   return {
+    hold: globe.hold,
+    drag: globe.drag,
     draw(delta: number, count?: number) {
       globe.advance(delta, count);
       renderer.render(globe.scene, globe.camera);
@@ -57,6 +60,18 @@ export function ConnectionGlobe({ count, size }: { count?: number; size: number 
   const [rendered, setRendered] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [active, setActive] = useState(AppState.currentState !== 'background');
+  const [dragging, setDragging] = useState(false);
+  // Horizontal swipes turn the globe; vertical ones still scroll the page.
+  const pan = usePanGesture({
+    runOnJS: true,
+    activeOffsetX: [-8, 8],
+    failOffsetY: [-12, 12],
+    onActivate: () => { globe?.hold(true); setDragging(true); },
+    onUpdate: ({ changeX }) => globe?.drag(changeX / size),
+    onFinalize: () => { globe?.hold(false); setDragging(false); },
+  });
+  // A drag redraws even when reduced motion has stopped the spin.
+  const moving = active && (dragging || !reduceMotion);
 
   function onContextCreate(context: ExpoWebGLRenderingContext) {
     setRendered(false);
@@ -84,18 +99,18 @@ export function ConnectionGlobe({ count, size }: { count?: number; size: number 
       previous = now;
     };
     const initialFrame = requestAnimationFrame(draw);
-    const timer = active && !reduceMotion ? setInterval(draw, 1000 / 30) : undefined;
+    const timer = moving ? setInterval(draw, 1000 / 30) : undefined;
     return () => {
       cancelAnimationFrame(initialFrame);
       if (timer !== undefined) clearInterval(timer);
     };
-  }, [active, count, failed, globe, reduceMotion]);
-  return <View collapsable={false} aria-hidden pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+  }, [count, failed, globe, moving]);
+  return <GestureDetector gesture={pan}><View collapsable={false} aria-hidden style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
     {(!rendered || failed) && (count === undefined
       ? <Image source={poster} resizeMode="contain" style={styles.poster} />
       : <Globe aria-hidden size={size * 0.56} color="#8d93d6" strokeWidth={0.55} />)}
     {!failed && <GLView key={size} collapsable={false} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />}
-  </View>;
+  </View></GestureDetector>;
 }
 
 const styles = StyleSheet.create({ poster: { position: 'absolute', width: '100%', height: '100%' } });

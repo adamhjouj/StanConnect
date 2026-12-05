@@ -24,6 +24,8 @@ const OCCLUDER_ORDER = 1;
 const ROUTE_ORDER = 2;
 
 const MARK_SCALE = 1.32 / 400;
+// The globe spans about a third of the view, so this keeps the dragged surface under the finger.
+const DRAG_TURN = 3;
 
 function point(longitude: number, latitude: number, radius = 1) {
   const lat = MathUtils.degToRad(latitude);
@@ -261,6 +263,9 @@ export function createGlobeScene() {
   const routes = ENDPOINTS.map(connection);
   world.add(hub, ...routes.map(route => route.objects));
   let elapsed = 0;
+  let spin = 0;
+  let dragged = 0;
+  let held = false;
 
   return {
     scene, camera,
@@ -270,11 +275,16 @@ export function createGlobeScene() {
       camera.fov = MathUtils.radToDeg(2 * Math.atan(scale));
       camera.updateProjectionMatrix();
     },
+    // Spinning pauses while held and resumes from wherever the globe was let go.
+    hold(value: boolean) { held = value; },
+    // Distance is a fraction of the view's width.
+    drag(distance: number) { dragged += distance * DRAG_TURN; },
     advance(delta: number, count?: number) {
       elapsed += delta;
+      if (!held) spin += delta;
       // Give Toronto longer at the front without interrupting the full rotation.
-      const turn = (elapsed * 0.148) % TAU;
-      world.rotation.y = MathUtils.degToRad(44) + turn - 0.49 * Math.sin(turn);
+      const turn = (spin * 0.148) % TAU;
+      world.rotation.y = MathUtils.degToRad(44) + dragged + turn - 0.49 * Math.sin(turn);
       const routeCount = Math.min(count ?? PREVIEW_ROUTES, ENDPOINTS.length);
       hub.visible = routeCount > 0;
       routes.forEach(({ objects, pulse, ring, path, trail }, index) => {

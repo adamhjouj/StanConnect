@@ -13,6 +13,7 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
   let inViewport = true;
   let pixelRatioLimit = 1.75;
   let slowFrames = 0;
+  let dragX: number | undefined;
 
   function stop() {
     window.cancelAnimationFrame(frame);
@@ -51,6 +52,26 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
     frame = window.requestAnimationFrame(draw);
   }
 
+  function onPointerDown(event: PointerEvent) {
+    canvas.setPointerCapture(event.pointerId);
+    dragX = event.clientX;
+    globe.hold(true);
+  }
+  function onPointerMove(event: PointerEvent) {
+    if (dragX === undefined) return;
+    globe.drag((event.clientX - dragX) / Math.min(canvas.clientWidth, canvas.clientHeight));
+    dragX = event.clientX;
+    // Reduced motion stops the loop, so draw the drag frame by frame.
+    if (motion.matches) {
+      stop();
+      frame = window.requestAnimationFrame(draw);
+    }
+  }
+  function onPointerRelease() {
+    dragX = undefined;
+    globe.hold(false);
+  }
+
   function onContextLost(event: Event) {
     event.preventDefault();
     contextLost = true;
@@ -73,6 +94,9 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
   document.addEventListener('visibilitychange', sync);
   canvas.addEventListener('webglcontextlost', onContextLost);
   canvas.addEventListener('webglcontextrestored', onContextRestored);
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('lostpointercapture', onPointerRelease);
   sync();
 
   return () => {
@@ -83,6 +107,9 @@ export function mountHomeGlobe(canvas: HTMLCanvasElement, context: WebGL2Renderi
     document.removeEventListener('visibilitychange', sync);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('lostpointercapture', onPointerRelease);
     delete canvas.dataset.rendered;
     globe.dispose();
     renderer.dispose();
