@@ -7,8 +7,12 @@ export default function MemberLayout() {
   if (!inCircle) return <Slot />;
   return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}>
     <NativeTabs.Trigger name="feed">
-      <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
-      <NativeTabs.Trigger.Icon sf={{ default: 'rectangle.stack', selected: 'rectangle.stack.fill' }} md="dynamic_feed" />
+      <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+    </NativeTabs.Trigger>
+    <NativeTabs.Trigger name="inspo">
+      <NativeTabs.Trigger.Label>Inspo</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger.Icon sf={{ default: 'sparkles.rectangle.stack', selected: 'sparkles.rectangle.stack.fill' }} md="video_library" />
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="web" disableAutomaticContentInsets>
       <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>

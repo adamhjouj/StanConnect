@@ -1,23 +1,13 @@
-import { createHmac } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { PlacementStatus } from '../web/lib/contracts/placement';
-import { stanleyRequest, type StanleyConnection } from './stanley/ask';
+import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './stanley/ask';
 
 type Job = { status: 'pending'; requestId: string; inspirations: string[];
   input: { niches: string[]; formats: string[]; existingGroups: string[] } };
 
 function projection(job: Job | PlacementStatus): PlacementStatus {
   return 'inspirations' in job ? { status: job.status, inspirations: job.inspirations } : { status: job.status };
-}
-
-function placementRequestId(apiKey: string, actor: string, attemptId: string) {
-  // Stanley requires UUID v4 and uses one request namespace for every app member.
-  const bytes = createHmac('sha256', apiKey).update(`creator-placement:${actor}:${attemptId}`).digest();
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = bytes.subarray(0, 16).toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export async function placementChoice(connection: StanleyConnection, job: Job): Promise<string | null | undefined> {
@@ -52,7 +42,7 @@ export async function creatorPlacement(admin: SupabaseClient, connection: Stanle
   if (!connection) return { status: 'unconfigured' };
   const { data, error } = await admin.rpc('sc_placement_job', { p_user: actor,
     ...(attempt?.inspirations && {
-      p_request: placementRequestId(connection.apiKey, actor, attempt.requestId), p_inspirations: attempt.inspirations,
+      p_request: stanleyRequestId(connection.apiKey, `creator-placement:${actor}:${attempt.requestId}`), p_inspirations: attempt.inspirations,
     }) });
   if (error || !data) throw gatewayFailure(error ?? { code: 'unavailable' });
   const job = data as Job | PlacementStatus;

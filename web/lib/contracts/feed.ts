@@ -23,9 +23,10 @@ export type CreatorPost = {
 export type CreatorGroup = {
   handle: string;
   avatar?: string | null;
+  knownFor?: string | null;
   latestReel?: CreatorPost | null;
   posts: CreatorPost[];
-  mediaStatus: 'ready' | 'unavailable' | 'unconfigured';
+  mediaStatus: 'pending' | 'ready' | 'unavailable' | 'unconfigured';
 };
 
 export type CreatorFeed = {

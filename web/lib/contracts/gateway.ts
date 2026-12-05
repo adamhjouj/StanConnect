@@ -4,7 +4,7 @@ import { roundSchemas } from './round';
 import { ApiError } from '../../../src/api/errors';
 import { followInput } from './feed';
 import { placementInput } from './placement';
-import { creatorMapInput } from './creator-map';
+import { creatorMapInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
 
 type Route = { method: string; path: string; input?: z.ZodType | null; readOnly?: boolean };
@@ -33,6 +33,7 @@ const routes: Route[] = [
   { method: 'GET', path: 'me/placement' },
   { method: 'POST', path: 'me/placement', input: placementInput },
   { method: 'POST', path: 'me/creator-map', input: creatorMapInput },
+  { method: 'POST', path: 'me/inspo-suggestions', input: inspoSuggestionsInput },
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
   { method: 'GET', path: 'circle/members' },
   { method: 'GET', path: 'feed' },
@@ -95,7 +96,7 @@ const failures: Record<string, [number, string]> = {
   state_conflict: [409, 'This action is unavailable in the current state.'],
   idempotency_conflict: [409, 'This request key was used with different input.'],
   cap_exhausted: [409, 'Your invitation allowance is currently full.'],
-  follow_limit: [409, 'You can follow up to 12 additional creator groups.'],
+  follow_limit: [409, 'You can join up to 12 additional Inspo Groups.'],
   link_reissue_required: [409, 'Reissue the invitation to get a fresh link.'],
   invitation_invalid: [410, 'This invitation is unavailable. Check that you used the email address it was sent to.'],
   invalid_input: [422, 'Check the request fields and try again.'],

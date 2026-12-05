@@ -1,4 +1,15 @@
+import { createHmac } from 'node:crypto';
+
 export type StanleyConnection = { apiKey: string; baseUrl?: string };
+
+/** Stanley requires UUID v4 and shares one request namespace across members, so scope IDs by purpose and actor. */
+export function stanleyRequestId(apiKey: string, scope: string) {
+  const bytes = createHmac('sha256', apiKey).update(scope).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export async function stanleyRequest(options: StanleyConnection, id: string, prompt?: string, timeout = 30_000) {
   const base = options.baseUrl ?? 'https://stanleyapi.leonsilicon.com';

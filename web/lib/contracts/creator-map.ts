@@ -10,3 +10,12 @@ export type CreatorMapStatus =
   | { status: 'unavailable' | 'pending'; avatar?: string | null }
   | { status: 'failed'; attemptId: string; avatar?: string | null }
   | { status: 'ready'; result: CreatorMapResult };
+
+// The Idempotency-Key names a page of suggestions; repeat it with the same body to poll that page.
+export const inspoSuggestionsInput = z.strictObject({
+  exclude: z.array(z.string().regex(/^[a-z0-9._]{1,30}$/)).max(100),
+});
+
+export type InspoSuggestions =
+  | { status: 'pending' | 'failed' | 'unavailable' }
+  | { status: 'ready'; suggestions: CreatorMatch[] };

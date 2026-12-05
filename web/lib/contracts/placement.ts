@@ -6,7 +6,7 @@ export const instagramHandleInput = z.string().trim().max(100).transform(value =
   .replace(/^@/, '')).pipe(handle);
 
 export const placementInput = z.strictObject({
-  inspirations: z.array(instagramHandleInput).min(1).max(3).transform(values => [...new Set(values)]).optional(),
+  inspirations: z.array(instagramHandleInput).min(1).max(12).transform(values => [...new Set(values)]).optional(),
 });
 
 export type PlacementStatus =

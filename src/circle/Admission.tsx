@@ -191,7 +191,7 @@ export function Invitation({ path, me, showAppLink }: { path: string; me: Me | u
   return <Block className="auth-layout">
     <PageHeading eyebrow="Personal invitation" title="There’s room at the table."
       description={inspection ? `${inspection.inviter.displayName} invited you to ${inspection.inspirationHandle
-        ? `the @${inspection.inspirationHandle} creator group` : inspection.circle.name}.`
+        ? `the @${inspection.inspirationHandle} Inspo Group` : inspection.circle.name}.`
         : me ? undefined : 'Connect your Instagram to view your invitation to a private Toronto creator circle.'} />
     {!me && <Panel className="auth-panel">
       <Block className="actions">

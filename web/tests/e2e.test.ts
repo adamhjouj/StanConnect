@@ -333,9 +333,11 @@ test("Instagram onboarding places creators with a shared inspiration and invites
 
   async function place(browser: FixtureBrowser, inspirations: string, reload = false) {
     await browser.command("run-code", `async page => {
-      await page.locator('[name=inspirations]').fill(${JSON.stringify(inspirations)});
+      const search = page.getByTestId('inspo-search');
+      await search.fill(${JSON.stringify(inspirations)});
+      await search.press('Enter');
     }`);
-    await browser.pressMutation("Find my group", "/me/placement");
+    await browser.pressMutation("Continue", "/me/placement");
     await browser.command("run-code", `async page => {
       ${reload ? 'await page.reload();' : ''}
       await ${heading}.waitFor({timeout:30000});

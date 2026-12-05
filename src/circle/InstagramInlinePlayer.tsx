@@ -1,13 +1,9 @@
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Block, Copy } from '../ui/Content';
 import { Button } from '../ui/Kit';
-
-const styles = StyleSheet.create({
-  frame: { width: '100%', maxWidth: 270, alignSelf: 'center', borderRadius: 12, overflow: 'hidden' },
-  video: { width: '100%', aspectRatio: 9 / 16, backgroundColor: '#131316' },
-});
+import { videoFrame } from './InstagramVideo';
 
 export default function InstagramInlinePlayer({ url, openInstagramPlayer }: { url: string; openInstagramPlayer?: () => Promise<void> }) {
   const player = useVideoPlayer(url, instance => instance.play());
@@ -17,8 +13,8 @@ export default function InstagramInlinePlayer({ url, openInstagramPlayer }: { ur
     {openInstagramPlayer && <Button onClick={() => void openInstagramPlayer()}>Play with Instagram</Button>}
   </Block>;
 
-  return <View style={styles.frame}>
-    <VideoView player={player} nativeControls playsInline contentFit="contain" style={styles.video}
+  return <View style={videoFrame.frame}>
+    <VideoView player={player} nativeControls playsInline contentFit="cover" style={{ width: '100%', height: '100%' }}
       fullscreenOptions={{ enable: true }} accessibilityLabel="Instagram video player" />
   </View>;
 }

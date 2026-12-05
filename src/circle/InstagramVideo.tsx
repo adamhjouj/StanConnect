@@ -1,22 +1,28 @@
 import { requireOptionalNativeModule } from 'expo';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
 import { lazy, Suspense, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { CreatorPost } from '../../web/lib/contracts/feed';
-import { Block, Copy } from '../ui/Content';
+import { Copy } from '../ui/Content';
 import { Button, SourceLink } from '../ui/Kit';
 import { Play } from '../ui/icons';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
 const inlineSupported = Platform.OS === 'web' || Boolean(requireOptionalNativeModule('ExpoVideo'));
 
+export const videoFrame = StyleSheet.create({
+  frame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: '#131316', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(19, 19, 22, 0.45)' },
+  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.22)' },
+});
+
 function instagramEmbedUrl(permalink: string) {
   const path = /^https:\/\/(?:www\.)?instagram\.com\/(p|reel|tv)\/([\w-]{1,64})\/?$/i.exec(permalink);
   return path ? `https://www.instagram.com/${path[1].toLowerCase()}/${path[2]}/embed/` : null;
 }
 
-export function InstagramVideo({ post, playing, onPlay, onStop }: {
-  post: CreatorPost; playing: boolean; onPlay: () => void; onStop: () => void;
+export function InstagramVideo({ post, poster, playing, onPlay, onStop }: {
+  post: CreatorPost; poster?: string | null; playing: boolean; onPlay: () => void; onStop: () => void;
 }) {
   const embed = instagramEmbedUrl(post.url);
   const videoUrl = inlineSupported ? post.videoUrl : null;
@@ -37,17 +43,19 @@ export function InstagramVideo({ post, playing, onPlay, onStop }: {
     }
   }
 
-  return <Block>
-    {playing && videoUrl && <Suspense fallback={<Copy role="status">Loading video…</Copy>}>
+  return <View>
+    {playing && videoUrl ? <Suspense fallback={<View style={videoFrame.frame}><ActivityIndicator color="#fff" /></View>}>
       <InlineVideo url={videoUrl} openInstagramPlayer={embed ? openInstagramPlayer : undefined} />
-    </Suspense>}
-    <Block className="actions">
-      {playing && videoUrl ? <Button tone="secondary" onClick={onStop}>Close player</Button> :
-        (videoUrl || embed) && <Button onClick={videoUrl ? onPlay : () => void openInstagramPlayer()}>
-          <Play size={16} color="#fff" aria-hidden />Play in app
-        </Button>}
+    </Suspense> : (videoUrl || embed) && <Pressable accessibilityRole="button" accessibilityLabel="Play video"
+      onPress={videoUrl ? onPlay : () => void openInstagramPlayer()} style={videoFrame.frame}>
+      {poster && <Image source={{ uri: poster }} blurRadius={40} resizeMode="cover" style={StyleSheet.absoluteFill} aria-hidden />}
+      <View style={videoFrame.shade} />
+      <View style={videoFrame.play}><Play size={30} color="#fff" fill="#fff" aria-hidden /></View>
+    </Pressable>}
+    <View className="flex-row flex-wrap items-center px-2">
+      {playing && videoUrl && <Button tone="ghost" onClick={onStop}>Close player</Button>}
       <SourceLink url={post.url}>Watch on Instagram</SourceLink>
-    </Block>
-    {embedError && <Copy role="alert">The Instagram player couldn’t open. Use Watch on Instagram to try again.</Copy>}
-  </Block>;
+    </View>
+    {embedError && <Copy role="alert" className="px-4 pb-3">The Instagram player couldn’t open. Use Watch on Instagram to try again.</Copy>}
+  </View>;
 }

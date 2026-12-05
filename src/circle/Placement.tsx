@@ -1,11 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { CreatorMatch, InspoSuggestions } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
-import type { PlacementStatus } from '../../web/lib/contracts/placement';
-import { Block, Copy } from '../ui/Content';
-import { Field, Form, Input } from '../ui/Form';
-import { Button, Feedback, Link, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
+import { instagramHandleInput, type PlacementStatus } from '../../web/lib/contracts/placement';
+import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
-import { errorMessage, inputList, useAction, useRead, useRuntime } from './runtime';
+import { Check, Plus, Search, Sparkles, X } from '../ui/icons';
+import { Link, Loading, ReadError } from '../ui/Kit';
+import { StanleyThinking } from './Stanley';
+import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './runtime';
+
+const maxPicks = 12;
+const maxSuggestions = 100; // The suggestions API accepts up to 100 handles to exclude.
+const colors = { ink: '#1f1d2b', muted: '#625d72', accent: '#5141ca', soft: '#efebfa', line: '#e5e0ec', page: '#faf9f5' };
+
+type Pick = { handle: string; avatar?: string | null };
 
 export function PlacementPage({ me }: { me: Me }) {
   const { request, refresh, navigate, accountPath, invitation } = useRuntime();
@@ -55,31 +65,274 @@ export function PlacementPage({ me }: { me: Me }) {
   if (!eligible || joined) return <Loading />;
   if (!state && read.error) return <ReadError error={read.error} retry={read.refresh} />;
   if (!state) return <Loading />;
-  const answer = 'inspirations' in state ? state.inspirations.map(handle => '@' + handle).join(', ') : '';
-  return <Block className="narrow">
-    <PageHeading eyebrow="Creator group" title="Who inspires your videos?"
-      description="Find Toronto creators who learn from the same people you do." />
-    <Panel className="auth-panel">
-      {pending ? <>
-        <Copy role="status">Stanley is finding your group. You can come back to this screen while Stanley works.</Copy>
-        <Feedback busy={!pollError} error={pollError} />
-      </> : state.status === 'ready' || state.status === 'failed' ? <>
-        {state.status === 'failed' && <Feedback error="Stanley couldn’t place you in a group. You can try again or apply to the circle." />}
-        <Form key={answer} className="form" onSubmit={data => void action.run(async () => {
-          const inspirations = inputList(String(data.get('inspirations') ?? '').replaceAll('\n', ','));
-          if (inspirations.length < 1 || inspirations.length > 3) throw new Error('Enter one to three Instagram handles or profile links.');
-          const next = await request<PlacementStatus>('/me/placement', 'POST', { inspirations });
-          setProgress(next);
-        })}>
-          <Field label="Creator inspirations" hint="Up to three Instagram handles or profile links, separated by commas.">
-            <Input name="inspirations" defaultValue={answer} placeholder="@creator" maxLength={310} rows={2} required />
-          </Field>
-          <Copy as="small">Stanley uses these handles and your profile’s niche and format tags to choose a group. Other members in your group can see the selected handle.</Copy>
-          <Button type="submit" disabled={action.busy}>Find my group</Button>
-          <Feedback {...action} />
-        </Form>
-      </> : <Copy>Group placement is unavailable right now.</Copy>}
+  const inspirations = 'inspirations' in state ? state.inspirations : [];
+
+  // The web app has no safe-area provider; its page header already sits above this screen.
+  const Frame = Platform.OS === 'web' ? View : SafeAreaView;
+  return <Frame style={styles.page}>
+    {pending ? <ScrollView contentContainerStyle={styles.content}>
+      <Heading title="Creating your Inspo Groups"
+        description="Stanley is choosing your home group. Then each creator gets an Inspo Group with their latest videos." />
+      <StanleyThinking label="Finding your group" />
+      <View style={styles.chips}>{inspirations.map(handle => <Chip key={handle} pick={{ handle }} />)}</View>
+      <Text style={styles.muted}>You can leave this screen while Stanley works.</Text>
+      {pollError ? <Text role="alert" style={styles.error}>{pollError}</Text> : null}
+    </ScrollView> : state.status === 'ready' || state.status === 'failed' ? <InspoPicker initial={inspirations}
+      failed={state.status === 'failed'} busy={action.busy} error={action.error}
+      onContinue={inspirations => void action.run(async () => {
+        setProgress(await request<PlacementStatus>('/me/placement', 'POST', { inspirations }));
+      })} /> : <View style={styles.content}>
+      <Heading title="Who inspires your videos?" description="Group placement is unavailable right now." />
       <Link to="/apply">Apply to the circle instead</Link>
-    </Panel>
-  </Block>;
+    </View>}
+  </Frame>;
 }
+
+function InspoPicker({ initial, failed, busy, error, onContinue }: {
+  initial: string[]; failed: boolean; busy: boolean; error: string; onContinue: (handles: string[]) => void;
+}) {
+  const { request } = useRuntime();
+  const [query, setQuery] = useState('');
+  const [picks, setPicks] = useState<Pick[]>(() => initial.map(handle => ({ handle })));
+  const [suggestions, setSuggestions] = useState<CreatorMatch[]>([]);
+  const [page, setPage] = useState<{ id: string; exclude: string[] } | null>(() => ({ id: requestUuid(), exclude: [] }));
+  const [end, setEnd] = useState<'failed' | 'unavailable' | 'exhausted' | null>(null);
+  const shown = useRef(new Set<string>());
+  const viewport = useRef({ height: 0, offset: 0, content: 0 });
+
+  // Each page is one Stanley request. Poll it with the same key until Stanley replies.
+  useEffect(() => {
+    if (!page) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      if (pageVisible()) {
+        try {
+          const result = await request<InspoSuggestions>('/me/inspo-suggestions', 'POST', { exclude: page!.exclude }, page!.id);
+          if (!active) return;
+          if (result.status !== 'pending') {
+            const added = result.status === 'ready' ? result.suggestions.filter(item => !shown.current.has(item.handle)) : [];
+            added.forEach(item => shown.current.add(item.handle));
+            setSuggestions(list => [...list, ...added]);
+            setEnd(result.status === 'ready' ? added.length ? null : 'exhausted' : result.status);
+            setPage(null);
+            return;
+          }
+        } catch {
+          if (!active) return;
+        }
+      }
+      timer = setTimeout(poll, 4000);
+    }
+    void poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [page, request]);
+
+  const search = query.trim().toLowerCase().replace(/^@/, '');
+  const visible = search ? suggestions.filter(item => [item.handle, item.name ?? '', item.reason]
+    .some(text => text.toLowerCase().includes(search))) : suggestions;
+  const typed = handlesIn(query);
+  const typedNew = typed.length === 1 && !picks.some(pick => pick.handle === typed[0])
+    && !visible.some(item => item.handle === typed[0]) ? typed[0] : null;
+  const full = picks.length >= maxPicks;
+
+  function askStanley() {
+    if (page || suggestions.length >= maxSuggestions) return;
+    setEnd(null);
+    setPage({ id: requestUuid(), exclude: [...new Set([...shown.current, ...picks.map(pick => pick.handle)])].slice(0, maxSuggestions) });
+  }
+
+  // Infinite scroll: near the bottom of the list, Stanley is asked for more creators automatically.
+  function checkEnd() {
+    const { height, offset, content } = viewport.current;
+    if (!search && !end && height > 0 && offset + height >= content - 400) askStanley();
+  }
+
+  function add(items: Pick[]) {
+    setPicks(list => items.reduce((next, item) => next.length >= maxPicks || next.some(pick => pick.handle === item.handle)
+      ? next : [...next, item], list));
+  }
+  const remove = (handle: string) => setPicks(list => list.filter(pick => pick.handle !== handle));
+  const avatarFor = (handle: string) => suggestions.find(item => item.handle === handle)?.avatar;
+  function submitQuery() {
+    if (!typed.length) return;
+    add(typed.map(handle => ({ handle, avatar: avatarFor(handle) })));
+    setQuery('');
+  }
+
+  return <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" scrollEventThrottle={100}
+      onLayout={event => { viewport.current.height = event.nativeEvent.layout.height; checkEnd(); }}
+      onContentSizeChange={(_, height) => { viewport.current.content = height; checkEnd(); }}
+      onScroll={({ nativeEvent }) => {
+        viewport.current = { height: nativeEvent.layoutMeasurement.height, offset: nativeEvent.contentOffset.y,
+          content: nativeEvent.contentSize.height };
+        checkEnd();
+      }}>
+      <Heading eyebrow="Inspo Groups" title="Who inspires your videos?"
+        description={`Pick up to ${maxPicks} creators you learn from. Each one becomes an Inspo Group with their latest videos.`} />
+      {failed && <Text role="alert" style={[styles.notice, styles.error]}>
+        Stanley couldn’t place you in a group. Change your picks and try again.
+      </Text>}
+
+      <View style={styles.search}>
+        <Search size={18} color={colors.muted} aria-hidden />
+        <TextInput testID="inspo-search" value={query} onChangeText={setQuery} onSubmitEditing={submitQuery}
+          placeholder="Search or type an Instagram handle" placeholderTextColor="#8c879a" accessibilityLabel="Search or add an Instagram handle"
+          autoCapitalize="none" autoCorrect={false} autoComplete="off" returnKeyType="done" maxLength={310}
+          submitBehavior="submit" style={styles.searchInput} />
+        {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery('')}>
+          <X size={18} color={colors.muted} aria-hidden />
+        </Pressable> : null}
+      </View>
+
+      {picks.length > 0 && <View style={styles.chips} accessibilityLabel="Selected creators">
+        {picks.map(pick => <Chip key={pick.handle} pick={pick} onRemove={() => remove(pick.handle)} />)}
+      </View>}
+
+      {typedNew && <Pressable accessibilityRole="button" disabled={full} onPress={submitQuery}
+        style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed, full && styles.disabled]}>
+        <Photo handle={typedNew} size={44} />
+        <View style={styles.grow}>
+          <Text style={styles.name} numberOfLines={1}>Add @{typedNew}</Text>
+          <Text style={styles.muted} numberOfLines={1}>{full ? `You can pick up to ${maxPicks} creators.` : 'Instagram creator'}</Text>
+        </View>
+        <Plus size={20} color={colors.accent} aria-hidden />
+      </Pressable>}
+
+      <View style={styles.sectionHeading}>
+        <Sparkles size={16} color={colors.accent} aria-hidden />
+        <Text accessibilityRole="header" style={styles.section}>Suggested</Text>
+        <Text style={styles.muted}>by Stanley</Text>
+      </View>
+      {visible.length > 0 && <View style={styles.card}>
+        {visible.map((item, index) => {
+          const selected = picks.some(pick => pick.handle === item.handle);
+          return <Pressable key={item.handle} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: full && !selected }}
+            accessibilityLabel={`${item.name ? `${item.name}, ` : ''}@${item.handle}. ${item.reason}`}
+            disabled={full && !selected} onPress={() => selected ? remove(item.handle) : add([{ handle: item.handle, avatar: item.avatar }])}
+            style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.pressed]}>
+            <Photo handle={item.handle} uri={item.avatar} size={48} />
+            <View style={styles.grow}>
+              <Text style={styles.name} numberOfLines={1}>{item.name || `@${item.handle}`}</Text>
+              {item.name ? <Text style={styles.handle} numberOfLines={1}>@{item.handle}</Text> : null}
+              <Text style={styles.reason} numberOfLines={2}>{item.reason}</Text>
+            </View>
+            <View style={[styles.toggle, selected && styles.toggleOn]}>
+              {selected ? <Check size={16} color="#ffffff" aria-hidden /> : <Plus size={16} color={colors.accent} aria-hidden />}
+            </View>
+          </Pressable>;
+        })}
+      </View>}
+      {search && !visible.length && !typedNew && !page && <Text style={styles.muted}>No suggestions match “{query.trim()}”.</Text>}
+
+      {page ? <StanleyThinking label="Finding suggestions" />
+        : end === 'unavailable' ? <Text style={styles.muted}>Suggestions are unavailable right now. Type a handle above.</Text>
+          : end && suggestions.length < maxSuggestions ? <View style={styles.endRow}>
+            <Text style={[styles.muted, styles.grow]}>{end === 'failed' ? 'Stanley couldn’t find suggestions this time.' : 'Stanley has no new suggestions.'}</Text>
+            <Pressable accessibilityRole="button" onPress={askStanley} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+              <Text style={styles.secondaryText}>Ask again</Text>
+            </Pressable>
+          </View> : null}
+
+      <View style={styles.links}>
+        <Link to="/profile">Edit your profile</Link>
+        <Link to="/apply">Apply to the circle instead</Link>
+      </View>
+    </ScrollView>
+
+    <View style={styles.bar}>
+      {error ? <Text role="alert" style={styles.error}>{error}</Text> : null}
+      <View style={styles.barRow}>
+        <Text style={[styles.muted, styles.grow]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}
+          disabled={!picks.length || busy} onPress={() => onContinue(picks.map(pick => pick.handle))}
+          style={({ pressed }) => [styles.primary, (!picks.length || busy) && styles.disabled, pressed && styles.primaryPressed]}>
+          <Text style={styles.primaryText}>{busy ? 'Creating…' : 'Continue'}</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.fine}>Members of your group can see the creator Stanley places you with.</Text>
+    </View>
+  </KeyboardAvoidingView>;
+}
+
+/** Handles typed or pasted into search, separated by commas or spaces. */
+function handlesIn(text: string) {
+  return [...new Set(text.split(/[\s,]+/).flatMap(part => {
+    const parsed = instagramHandleInput.safeParse(part);
+    return parsed.success ? [parsed.data] : [];
+  }))];
+}
+
+function Heading({ eyebrow, title, description }: { eyebrow?: string; title: string; description: string }) {
+  return <View style={styles.heading}>
+    {eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
+    <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+    <Text style={styles.description}>{description}</Text>
+  </View>;
+}
+
+function Photo({ handle, uri, size }: { handle: string; uri?: string | null; size: number }) {
+  const [failed, setFailed] = useState(false);
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  return <View aria-hidden style={[styles.photo, round]}>
+    <Text style={[styles.initial, { fontSize: size * 0.4 }]}>{handle.charAt(0).toUpperCase()}</Text>
+    {uri && !failed ? <Image source={{ uri }} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, round]} /> : null}
+  </View>;
+}
+
+function Chip({ pick, onRemove }: { pick: Pick; onRemove?: () => void }) {
+  return <View style={styles.chip}>
+    <Photo handle={pick.handle} uri={pick.avatar} size={24} />
+    <Text style={styles.chipText} numberOfLines={1}>@{pick.handle}</Text>
+    {onRemove && <Pressable accessibilityRole="button" accessibilityLabel={`Remove @${pick.handle}`} hitSlop={10} onPress={onRemove}>
+      <X size={15} color={colors.muted} aria-hidden />
+    </Pressable>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.page },
+  content: { width: '100%', maxWidth: 672, alignSelf: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  grow: { flex: 1, minWidth: 0 },
+  heading: { gap: 6 },
+  eyebrow: { color: colors.accent, fontSize: 14, fontWeight: '600' },
+  title: { ...brandTypeface, color: '#142658', fontSize: 30, lineHeight: 36, letterSpacing: -0.9 },
+  description: { color: colors.muted, fontSize: 16, lineHeight: 23 },
+  muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  error: { color: '#a32346', fontSize: 14, lineHeight: 20 },
+  notice: { padding: 12, borderRadius: 12, backgroundColor: '#fbedf1' },
+  search: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 14,
+    borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.ink, fontSize: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4,
+    borderRadius: 999, backgroundColor: colors.soft },
+  chipText: { flexShrink: 1, color: colors.accent, fontSize: 14, fontWeight: '600' },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  section: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  card: { overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  pressed: { backgroundColor: colors.soft },
+  disabled: { opacity: 0.5 },
+  photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.soft },
+  initial: { color: colors.accent, fontWeight: '700' },
+  name: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  handle: { color: colors.muted, fontSize: 13 },
+  reason: { color: colors.muted, fontSize: 14, lineHeight: 19, marginTop: 2 },
+  toggle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.accent },
+  toggleOn: { backgroundColor: colors.accent },
+  endRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  secondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.soft },
+  secondaryText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+  links: { gap: 4, marginTop: 8 },
+  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#ffffff' },
+  barRow: { width: '100%', maxWidth: 632, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  primary: { minHeight: 50, minWidth: 140, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, borderRadius: 999,
+    backgroundColor: colors.accent },
+  primaryPressed: { backgroundColor: '#4234b0' },
+  primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
+  fine: { width: '100%', maxWidth: 632, alignSelf: 'center', color: colors.muted, fontSize: 12, lineHeight: 16 },
+});

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { CreatorMapResult, CreatorMapStatus } from '../web/lib/contracts/creator-map';
+import type { CreatorMapResult, CreatorMapStatus, InspoSuggestions } from '../web/lib/contracts/creator-map';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
-import { stanleyRequest, type StanleyConnection } from './stanley/ask';
+import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './stanley/ask';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const handle = z.string().trim().toLowerCase().transform(value => value.replace(/^@/, ''))
@@ -84,4 +84,45 @@ export async function creatorMap(admin: SupabaseClient | null, connection: Stanl
   const finished = await admin.rpc('sc_creator_map_finish', { p_user: actor, p_request: requestId, p_result: result });
   if (finished.error || !finished.data) throw gatewayFailure(finished.error);
   return projection(finished.data as Job, avatar, lookup);
+}
+
+export function inspoSuggestionsPrompt(subject: string, exclude: string[]) {
+  return [
+    `Which creators would inspire the Instagram videos of @${subject} (https://www.instagram.com/${subject}/)?`,
+    'Look at their recent public content. Suggest up to five other real creators they could learn from, with similar subjects, formats or storytelling.',
+    ...(exclude.length ? [`Do not suggest any of these accounts: ${exclude.map(handle => '@' + handle).join(', ')}.`] : []),
+    'Confirm each creator’s current Instagram handle. Skip accounts you cannot verify. Never invent a handle or include the subject.',
+    'Return one JSON object: {"lane":null, "matches":[{"handle":"instagram_handle", "name":"public display name or null", "reason":"what this creator makes, in one short sentence up to 120 characters", "topics":["up to 3 short topics, each up to 32 characters"]}]}',
+    'Use an empty matches array if you found no one new. Use no prose outside the JSON and the required request reference.',
+  ].join('\n');
+}
+
+/** One page of inspiration suggestions from Stanley. The first page reuses the member's creator map when it has matches. */
+export async function inspoSuggestions(admin: SupabaseClient | null, connection: StanleyConnection | undefined, actor: string,
+  subject: string, page: string, exclude: string[], lookup: InstagramAvatarLookup): Promise<InspoSuggestions> {
+  if (!connection) return { status: 'unavailable' };
+  if (!exclude.length) {
+    const map = await creatorMap(admin, connection, actor, subject, undefined, lookup);
+    if (map.status === 'pending') return { status: 'pending' };
+    if (map.status === 'ready' && map.result.matches.length) return { status: 'ready', suggestions: map.result.matches };
+  }
+  const id = stanleyRequestId(connection.apiKey, `inspo-suggestions:${actor}:${page}`);
+  try {
+    let response = await stanleyRequest(connection, id, undefined, 4_000);
+    if (response.httpStatus === 404 && response.job.error === 'not_found') {
+      response = await stanleyRequest(connection, id, inspoSuggestionsPrompt(subject, exclude), 4_000);
+    }
+    const { job, ok, httpStatus } = response;
+    if (httpStatus >= 500 || httpStatus === 429 || job.error === 'stanley_busy' || (ok && job.status === 'pending')) {
+      return { status: 'pending' };
+    }
+    const parsed = ok && job.id === id && job.status === 'completed' && typeof job.answer === 'string'
+      ? parseCreatorMatches(job.answer, subject) : null;
+    if (!parsed) return { status: 'failed' };
+    const skip = new Set(exclude);
+    return { status: 'ready', suggestions: await Promise.all(parsed.matches.filter(match => !skip.has(match.handle))
+      .map(async match => ({ ...match, avatar: await lookup(match.handle) }))) };
+  } catch {
+    return { status: 'pending' };
+  }
 }

@@ -228,7 +228,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
   const showPeople = visibleMembers.some(member => member.userId !== me.userId);
   return <>
     <PageHeading eyebrow={roundOnly ? 'Creator circle' : `Creator circle · ${circle.city}`}
-      title={roundOnly ? 'This round.' : group ? `@${group} creator group` : circle.name}
+      title={roundOnly ? 'This round.' : group ? `@${group} Inspo Group` : circle.name}
       description={roundOnly ? 'Make time for a new introduction when it works for you.'
         : group ? `Meet Toronto creators in ${circle.name} who share this inspiration.`
         : `A private circle for Toronto creators with ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
@@ -348,7 +348,7 @@ export function ConnectionsPage({ me }: { me: Me }) {
     <Block className="columns">
       <Block className="stack">
         <Panel title="Personal invitations" description={me.membership?.inspirationHandle
-          ? `Invite someone you know to the @${me.membership.inspirationHandle} creator group. Each unused link reserves an invite until it expires or is revoked.`
+          ? `Invite someone you know to the @${me.membership.inspirationHandle} Inspo Group. Each unused link reserves an invite until it expires or is revoked.`
           : 'Redeemed invitations use an allowance slot. Unused links reserve one until expiry or revocation.'}>
           <Block as="dl" className="metrics"><Block><Copy as="dt">Used</Copy><Block as="dd">{allowance.used}</Block></Block><Block><Copy as="dt">Reserved</Copy><Block as="dd">{allowance.reserved}</Block></Block>
             <Block><Copy as="dt">Available</Copy><Block as="dd">{allowance.available}</Block></Block></Block>

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { creatorMap, parseCreatorMatches } from '../../server/creatorMap';
+import { creatorMap, inspoSuggestions, parseCreatorMatches } from '../../server/creatorMap';
 import { createInstagramAvatarLookup } from '../../server/instagramAvatar';
 import { creatorPlacement, placementChoice } from '../../server/placement';
 import { placementInput } from '../lib/contracts/placement';
@@ -11,6 +11,9 @@ test('placement accepts Instagram handles and profile links and normalizes dupli
   expect(placementInput.safeParse({ inspirations: ['https://example.test/tech.creator'] }).success).toBe(false);
   expect(placementInput.safeParse({ inspirations: ['https://instagr.am/p/a-post/'] }).success).toBe(false);
   expect(placementInput.safeParse({ inspirations: ['creator'], group: 'a-forged-choice' }).success).toBe(false);
+  const many = Array.from({ length: 13 }, (_, index) => `creator${index}`);
+  expect(placementInput.safeParse({ inspirations: many.slice(0, 12) }).success).toBe(true);
+  expect(placementInput.safeParse({ inspirations: many }).success).toBe(false);
 });
 
 test('placement resumes the same Stanley request and accepts only an eligible inspiration', async () => {
@@ -116,6 +119,39 @@ test('the creator map polls a reserved Stanley request and reuses its persisted 
     expect(result).toEqual({ ...answer, avatar: null });
     server.stop();
     expect(await creatorMap(admin, connection, actor, handle, undefined, lookup)).toEqual(ready);
+  } finally {
+    server.stop();
+  }
+});
+
+test('inspo suggestions start from the creator map, then ask Stanley for new creators per page', async () => {
+  const actor = crypto.randomUUID();
+  const page = crypto.randomUUID();
+  const match = { handle: 'another.builder', name: null, reason: 'Builds apps on camera.', topics: [] };
+  const lookup = async (username: string) => `https://scontent.cdninstagram.com/${username}.jpg`;
+  const map = { lane: null, avatar: null, matches: [match] };
+  const admin = { rpc: async () => ({ data: { status: 'ready', handle: 'student.builds', result: map } }) } as unknown as SupabaseClient;
+  const prompts: string[] = [];
+  let answer = { lane: null, matches: [match, { ...match, handle: 'new.builder' }] };
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(request) {
+    if (request.method === 'GET') return Response.json({ error: 'not_found' }, { status: 404 });
+    prompts.push((await request.json()).prompt);
+    return Response.json({ id: request.headers.get('Idempotency-Key'), status: 'completed', answer: JSON.stringify(answer) });
+  } });
+  const connection = { apiKey: 'test', baseUrl: server.url.origin };
+  try {
+    expect(await inspoSuggestions(admin, connection, actor, 'student.builds', page, [], lookup))
+      .toEqual({ status: 'ready', suggestions: [{ ...match, avatar: await lookup(match.handle) }] });
+    expect(prompts).toEqual([]);
+
+    const next = await inspoSuggestions(admin, connection, actor, 'student.builds', page, ['another.builder'], lookup);
+    expect(next).toEqual({ status: 'ready', suggestions: [{ ...match, handle: 'new.builder', avatar: await lookup('new.builder') }] });
+    expect(prompts[0]).toContain('@student.builds');
+    expect(prompts[0]).toContain('Do not suggest any of these accounts: @another.builder.');
+
+    answer = { lane: null, matches: [{ ...match, handle: 'https://example.com' }] };
+    expect(await inspoSuggestions(admin, connection, actor, 'student.builds', crypto.randomUUID(), ['x'], lookup)).toEqual({ status: 'failed' });
+    expect(await inspoSuggestions(admin, undefined, actor, 'student.builds', page, [], lookup)).toEqual({ status: 'unavailable' });
   } finally {
     server.stop();
   }

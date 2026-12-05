@@ -6,7 +6,7 @@ import { createInstagram, instagramConfig, instagramRoute } from './instagram';
 import { createInstagramAvatarLookup, type InstagramAvatarLookup } from './instagramAvatar';
 import { createCreatorFeed, type DiscoveryConfig } from './feed';
 import { creatorPlacement } from './placement';
-import { creatorMap } from './creatorMap';
+import { creatorMap, inspoSuggestions } from './creatorMap';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import type { StanleyConnection } from './stanley/ask';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
@@ -225,7 +225,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const path = route.path;
       const isCreatorMap = path[0] === 'me' && path[1] === 'creator-map';
       const isContactSearch = path[0] === 'me' && path[1] === 'contact-socials';
-      if (path[0] === 'feed' || path[0] === 'inbox' || isCreatorMap || isContactSearch) {
+      const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
+      if (path[0] === 'feed' || path[0] === 'inbox' || isCreatorMap || isContactSearch || isSuggestions) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -234,6 +235,13 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });
           const data = await searchContacts(actor, body.name as string, request.signal);
           return Response.json({ data }, { headers });
+        }
+        if (isSuggestions) {
+          const data = account.instagramHandle
+            ? await inspoSuggestions(admin, config.stanley, actor, account.instagramHandle.toLowerCase(), requestKey!,
+              body.exclude as string[], avatarLookup)
+            : { status: 'unavailable' };
+          return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isCreatorMap) {
           const data = account.instagramHandle
