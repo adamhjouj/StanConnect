@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { memberEndpoints } from './member';
 import { roundSchemas } from './round';
 import { ApiError } from '../../../src/api/errors';
-import { followInput } from './feed';
+import { followInput, groupCheckinInput, groupInput, groupPostInput } from './feed';
 import { placementInput } from './placement';
 import { askCreatorsInput, askPlaceInput, creatorMapInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
@@ -47,6 +47,9 @@ const routes: Route[] = [
   { method: 'GET', path: 'circle/members' },
   { method: 'GET', path: 'feed' },
   { method: 'PUT', path: 'feed/follow', input: followInput },
+  { method: 'GET', path: 'feed/leaderboard', input: groupInput },
+  { method: 'POST', path: 'feed/post', input: groupPostInput },
+  { method: 'POST', path: 'feed/checkin', input: groupCheckinInput },
   { method: 'GET', path: 'inbox' },
   { method: 'GET', path: 'meet' },
   { method: 'PUT', path: 'meet/settings', input: meetSettingsInput },

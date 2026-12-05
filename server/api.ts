@@ -5,6 +5,7 @@ import { generate, openAiProvider, type Provider } from '../web/lib/ai/provider'
 import { createInstagram, instagramConfig, instagramRoute } from './instagram';
 import { createInstagramAvatarLookup, type InstagramAvatarLookup } from './instagramAvatar';
 import { createCreatorFeed, type DiscoveryConfig } from './feed';
+import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
@@ -344,6 +345,19 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           ...(request.method === 'PUT' ? { p_handle: body.handle, p_following: body.following } : {}),
         });
         if (groups.error || !groups.data) throw gatewayFailure(groups.error);
+        if (path[1] && path[1] !== 'follow') {
+          // The leaderboard is for admitted members of this Inspo Group.
+          const handle = body.handle as string;
+          if (!account.circle?.id || account.membership?.status !== 'admitted' || !(groups.data.followed as string[]).includes(handle)) {
+            throw gatewayFailure({ code: 'forbidden' });
+          }
+          const board = createLeaderboard(admin);
+          const ctx = { actor, circle: account.circle.id as string, name: account.profile?.displayName || 'A creator' };
+          const data = path[1] === 'leaderboard' ? await board.read(ctx, handle)
+            : path[1] === 'post' ? await board.post(ctx, handle, body.text as string, requestKey!)
+            : await board.checkin(ctx, handle, { lat: body.lat as number, lng: body.lng as number });
+          return Response.json({ data }, { headers });
+        }
         return Response.json({ data: await feed(groups.data) }, { headers });
       }
       if (path.length === 2 && path[0] === 'me' && path[1] === 'placement') {

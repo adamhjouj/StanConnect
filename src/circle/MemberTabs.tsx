@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Input as HeroInput } from 'heroui-native/input';
@@ -7,7 +8,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { CreatorFeed, CreatorGroup, CreatorPost, Inbox } from '../../web/lib/contracts/feed';
+import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox } from '../../web/lib/contracts/feed';
 import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { brandMark, brandTypeface } from '../ui/BrandLockup';
@@ -18,9 +19,9 @@ import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowRight, Bell, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { ArrowRight, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
 import { buttonFeedback } from '../ui/nativeMotion';
-import { dateOnly, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
+import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TORONTO });
 const shortDate = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', timeZone: TORONTO });
@@ -631,11 +632,12 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
   const { navigate } = useRuntime();
   const reduceMotion = useReducedMotion();
   const { read, action, follow, selected, setSelected } = inspo;
+  const [board, setBoard] = useState(false);
   const group = read.data?.followed.find(item => item.handle === selected);
   if (!group) return null;
   const home = read.data?.homeGroup === group.handle;
   const videos = groupVideos(group);
-  const close = () => { setSelected(undefined); inspo.setPlaying(undefined); };
+  const close = () => { setSelected(undefined); inspo.setPlaying(undefined); setBoard(false); };
 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
@@ -651,7 +653,18 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
           <X size={20} color="#5141ca" aria-hidden />
         </HeroButton>
       </View>
-      <ScrollView contentContainerClassName="gap-3 px-5 pb-6 pt-4">
+      {board ? <GroupBoard handle={group.handle} onBack={() => setBoard(false)} />
+      : <ScrollView contentContainerClassName="gap-3 px-5 pb-6 pt-4">
+        {canFollow && <Pressable accessibilityRole="button" accessibilityHint="Opens this week’s leaderboard"
+          onPress={() => { inspo.setPlaying(undefined); setBoard(true); }}
+          className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 active:opacity-70">
+          <View style={styles.matchIcon}><Trophy size={20} color="#5141ca" aria-hidden /></View>
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Typography weight="semibold">Weekly leaderboard</Typography>
+            <Typography type="body-sm" color="muted">Post in the group and meet up in person to earn XP.</Typography>
+          </View>
+          <ChevronRight size={17} color="#625d72" aria-hidden />
+        </Pressable>}
         {populating(group) && <View className="gap-1">
           <StanleyThinking label="Populating Inspo Group" />
           <Copy className="muted">{populatingStatus(group)}…</Copy>
@@ -667,9 +680,95 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
           }}>Leave Inspo Group</Button>}
         </Block>
         <Feedback busy={action.busy} error={action.error} />
-      </ScrollView>
+      </ScrollView>}
     </SafeAreaView>
   </Modal>;
+}
+
+/** An Inspo Group's weekly leaderboard: post in the group or check in beside another member to earn XP. */
+function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) {
+  const { request } = useRuntime();
+  const read = useRead<GroupLeaderboard>(`/feed/leaderboard?handle=${encodeURIComponent(handle)}`);
+  const action = useAction();
+  const [draft, setDraft] = useState('');
+  const [note, setNote] = useState('');
+  const board = read.data;
+
+  const post = async () => {
+    const text = draft.trim();
+    setNote('');
+    if (text && await action.mutate<GroupLeaderboard>('/feed/post', 'POST', { handle, text })) setDraft('');
+  };
+  const checkIn = async () => {
+    setNote('');
+    const result = await action.run(async () => {
+      if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Allow location to check in at a meetup.');
+      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      return request<GroupCheckin>('/feed/checkin', 'POST', { handle, lat: coords.latitude, lng: coords.longitude }, requestUuid());
+    });
+    if (!result) return;
+    read.refresh();
+    setNote(result.met.length ? `You met up with ${result.met.join(' and ')}. +${groupXp.meetup} XP each.`
+      : result.nearby ? 'You’ve already earned today’s meetup XP with everyone here.'
+      : `You’re checked in. Have another group member check in beside you within ${groupXp.minutes} minutes.`);
+  };
+
+  return <ScrollView contentContainerClassName="gap-4 px-5 pb-6 pt-3" keyboardShouldPersistTaps="handled"
+    keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
+    <Pressable accessibilityRole="button" accessibilityLabel="Back to videos" hitSlop={8} onPress={onBack}
+      className="flex-row items-center gap-1 self-start active:opacity-70">
+      <ChevronLeft size={18} color="#5141ca" aria-hidden />
+      <Typography weight="semibold" className="text-accent">Videos</Typography>
+    </Pressable>
+    <View className="gap-1">
+      <Typography type="h3" accessibilityRole="header">This week’s leaderboard</Typography>
+      <Typography type="body-sm" color="muted">
+        +{groupXp.post} XP for each of your first {groupXp.dailyPosts} posts a day. +{groupXp.meetup} XP each when you meet a
+        group member in person.{board ? ` Resets ${shortDate.format(Date.parse(board.resetsAt))}.` : ''}
+      </Typography>
+    </View>
+    {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
+    {!read.error && !board && <Loading />}
+    {board && (board.entries.length === 0
+      ? <Typography color="muted">No XP yet this week. Post or meet up to take first place.</Typography>
+      : <View role="list" className="overflow-hidden rounded-2xl border border-border bg-surface">
+        {board.entries.map((entry, index) => <View key={entry.userId}>
+          {index > 0 && <View style={styles.rowDivider} />}
+          <View className="flex-row items-center gap-3 px-3 py-2.5" accessible
+            accessibilityLabel={`${index + 1}. ${entry.name}, ${entry.xp} XP`}>
+            <Typography weight="bold" color="muted" className="w-6 text-center">{index + 1}</Typography>
+            <Avatar name={entry.name} />
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Typography weight="semibold" numberOfLines={1}>{entry.name}{entry.userId === board.me ? ' (you)' : ''}</Typography>
+              <Typography type="body-sm" color="muted" numberOfLines={1}>
+                {[entry.posts && `${entry.posts} post${entry.posts > 1 ? 's' : ''}`,
+                  entry.meetups && `${entry.meetups} meetup${entry.meetups > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
+              </Typography>
+            </View>
+            <Typography weight="bold">{entry.xp} XP</Typography>
+          </View>
+        </View>)}
+      </View>)}
+    <View className="gap-2">
+      <Button disabled={action.busy} onClick={() => void checkIn()}>Check in at a meetup</Button>
+      <Typography type="body-sm" color="muted">
+        {note || `When two members check in within ${groupXp.metres} m of each other, your locations verify the meetup. A location is deleted after ${groupXp.minutes} minutes.`}
+      </Typography>
+    </View>
+    <View className="gap-2">
+      <HeroInput value={draft} onChangeText={setDraft} placeholder={`Post to the @${handle} group`} maxLength={500} multiline
+        accessibilityLabel="Post" variant="primary" className="max-h-32 focus:border-accent" />
+      <Button tone="secondary" disabled={action.busy || !draft.trim()} onClick={() => void post()}>Post</Button>
+    </View>
+    <Feedback busy={action.busy} error={action.error} />
+    {board?.posts.map(item => <View key={item.id} className="gap-1 rounded-2xl border border-border bg-surface px-4 py-3">
+      <View className="flex-row items-baseline justify-between gap-2">
+        <Typography weight="semibold" numberOfLines={1} className="min-w-0 flex-1">{item.name}</Typography>
+        <Typography type="body-xs" color="muted">{item.xp ? `+${item.xp} XP · ` : ''}{postedAt(item.createdAt)}</Typography>
+      </View>
+      <Typography>{item.text}</Typography>
+    </View>)}
+  </ScrollView>;
 }
 
 export function InboxPage({ me, active }: { me: Me; active: boolean }) {
