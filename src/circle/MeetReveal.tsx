@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import { brandTypeface } from '../ui/BrandLockup';
-import { Loading, NotFound, ReadError } from '../ui/Kit';
+import { Button, Loading, NotFound, ReadError } from '../ui/Kit';
 import { useRead } from './runtime';
 
 const STAR = 'M12 1C12.8 7.5 16.5 11.2 23 12C16.5 12.8 12.8 16.5 12 23C11.2 16.5 7.5 12.8 1 12C7.5 11.2 11.2 7.5 12 1Z';
@@ -34,10 +34,11 @@ const serif = Platform.select({
 export function MeetRevealPage({ userId, onClose }: { userId: string; onClose: () => void }) {
   const { data, error, refresh } = useRead<Meet>('/meet');
   const match = data?.matches.find(item => item.userId === userId);
-  const content = error ? <ReadError error={error} retry={refresh} /> :
-    !data ? <Loading /> : <NotFound />;
   return match?.plan?.place ? <Reveal partner={match.name} place={match.plan.place} onClose={onClose} />
-    : <SafeAreaView style={styles.screen}>{content}</SafeAreaView>;
+    : <SafeAreaView className="flex-1 gap-4 px-5 py-4">
+      <Button tone="secondary" onClick={onClose}>Back to Meet</Button>
+      {error ? <ReadError error={error} retry={refresh} /> : data ? <NotFound /> : <Loading />}
+    </SafeAreaView>;
 }
 
 function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace; onClose: () => void }) {

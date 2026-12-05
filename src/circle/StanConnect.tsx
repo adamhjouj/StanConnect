@@ -211,7 +211,8 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   const showTabs = Boolean(tab && signedIn);
   // On a phone, Welcome is only for people who are signed out. Anyone signed in goes straight to their account.
   const holdWelcome = native && configured && path === '/' && !anon;
-  const homeTarget = holdWelcome && read.current && me ? invitation() ?? nativeHome(me) : null;
+  const homeTarget = holdWelcome && read.current && signedIn
+    ? invitation() ?? (me ? nativeHome(me) : '/web') : null;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :
