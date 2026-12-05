@@ -82,7 +82,7 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
         const token = await jobs().beginExport();
         const sessionToken = await studioToken(this.env);
         const resume = await jobs().settled();
-        const origin = 'https://montage.leonsilicon.com';
+        const origin = 'https://montage.typefloat.com';
         try {
           return await exportMontage(this.env, {
             editorUrl: project.editorUrl,

@@ -1,9 +1,11 @@
 import { Slot } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useMeetTab } from '../../circle/Meet';
 import { useCircleSession } from '../../circle/StanConnect';
 
 export default function MemberLayout() {
-  const { inCircle } = useCircleSession();
+  const { inCircle, read } = useCircleSession();
+  const meetBadge = useMeetTab(inCircle && read.data?.membership?.status === 'admitted');
   if (!inCircle) return <Slot />;
   return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}>
     <NativeTabs.Trigger name="feed">
@@ -11,16 +13,13 @@ export default function MemberLayout() {
       <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="inspo">
-      <NativeTabs.Trigger.Label>Inspo</NativeTabs.Trigger.Label>
-      <NativeTabs.Trigger.Icon sf={{ default: 'sparkles.rectangle.stack', selected: 'sparkles.rectangle.stack.fill' }} md="video_library" />
+      <NativeTabs.Trigger.Label>Groups</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger.Icon sf={{ default: 'person.3', selected: 'person.3.fill' }} md="groups" />
     </NativeTabs.Trigger>
-    <NativeTabs.Trigger name="web" disableAutomaticContentInsets>
-      <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
-      <NativeTabs.Trigger.Icon sf="point.3.connected.trianglepath.dotted" md="hub" />
-    </NativeTabs.Trigger>
-    <NativeTabs.Trigger name="inbox">
-      <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
-      <NativeTabs.Trigger.Icon sf={{ default: 'tray', selected: 'tray.fill' }} md="inbox" />
+    <NativeTabs.Trigger name="meet">
+      <NativeTabs.Trigger.Label>Meet</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger.Icon sf={{ default: 'hand.wave', selected: 'hand.wave.fill' }} md="handshake" />
+      <NativeTabs.Trigger.Badge hidden={!meetBadge}>{String(meetBadge)}</NativeTabs.Trigger.Badge>
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="profile">
       <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>

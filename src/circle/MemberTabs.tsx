@@ -473,7 +473,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   return <>
     <View className="gap-1">
       <View className="flex-row items-center justify-between gap-3">
-        <PageHeading title="Inspo" />
+        <PageHeading title="Groups" />
         <View className="flex-row items-center gap-1">
           <RefreshButton onPress={read.refresh} />
           {canFollow && <HeroButton variant="secondary" isIconOnly className="size-11" animation={buttonFeedback}

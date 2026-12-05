@@ -28,6 +28,7 @@
       "expo-secure-store",
       "expo-router",
       "expo-video",
+      "expo-notifications",
       ["expo-contacts", {
         "contactsPermission": "Allow Stan CONNECT to add the contacts you choose to your creator map."
       }],

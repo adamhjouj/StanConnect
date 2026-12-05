@@ -10,12 +10,12 @@ Every `/v1/` route except the finished-video download and the Studio export uplo
 
 ```sh
 request_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
-curl -sS https://montage.leonsilicon.com/v1/montages \
+curl -sS https://montage.typefloat.com/v1/montages \
   -H "Authorization: Bearer $MONTAGE_API_KEY" \
   -H "Idempotency-Key: $request_id" \
   -H 'Content-Type: application/json' \
   --data '{"links":["https://www.instagram.com/reel/DcLA633pvGy/"],"name":"Parth Jairam"}'
-curl -sS "https://montage.leonsilicon.com/v1/montages/$request_id" \
+curl -sS "https://montage.typefloat.com/v1/montages/$request_id" \
   -H "Authorization: Bearer $MONTAGE_API_KEY"
 ```
 
@@ -36,7 +36,7 @@ The MP4 exists only after that in-browser export. Until then the status stays be
 
 ## Deploy
 
-This Worker is not deployed by the TestFlight workflow. Deploy it with Wrangler from this directory, using the same Cloudflare account as `stanley-api`.
+This Worker is not deployed by the TestFlight workflow. Deploy it with Wrangler from this directory, on the Cloudflare account that hosts the `typefloat.com` zone.
 
 ```sh
 bun install --cwd server/studio/worker
@@ -49,4 +49,4 @@ bunx wrangler deploy --config server/studio/worker/wrangler.jsonc
 
 Required secrets: `MONTAGE_API_KEY` and `CLERK_CLIENT` (the Clerk `__client` cookie). `STANLEY_STUDIO_TOKEN` can stand in for the Clerk cookie. `INSTAGRAM_SESSIONID` is optional and only needed when anonymous downloads start failing. Each file passed to `wrangler secret put` is the raw secret: no `NAME=` prefix and no trailing newline. Do not commit those files.
 
-The public host is `montage.leonsilicon.com`.
+The public host is `montage.typefloat.com`.

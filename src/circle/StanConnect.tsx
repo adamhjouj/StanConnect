@@ -8,6 +8,7 @@ import { CuratorPage } from './Curator';
 import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
+import { MeetPage } from './Meet';
 import { CirclePage, ConnectionsPage, MemberPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
 import { RequestError, RuntimeProvider, isInvitePath, safePath, unwrap, useRead, useRuntime, type AuthGateway, type Gateway } from './runtime';
@@ -203,7 +204,7 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :
-    ['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/web', '/inbox'].some(base => path === base || path.startsWith(base + '/')) && !inCircle;
+    ['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/web', '/inbox'].some(base => path === base || path.startsWith(base + '/')) && !inCircle;
   // Sign-in, admission and profile completion can change the next screen on the server.
   // Keep the destination while the matching session revision loads.
   const awaitingSession = configured && ((!me && !read.error) || (!read.current && (blocked || anon || path === '/placement')));
@@ -255,6 +256,7 @@ export function CircleScreen({ path, back, tab, active = true }: { path: string;
   }
   else if (native && path === '/inspo') screen = <InspoPage me={me} active={active} />;
   else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;
+  else if (native && path === '/meet') screen = <MeetPage me={me} active={active} />;
   else if (path === '/circle') screen = <CirclePage me={me} />;
   else if (first === 'circle' && second === 'members' && third && pageId.test(third) && !fourth) screen = <MemberPage me={me} memberId={third} />;
   else if (path === '/connections') screen = <ConnectionsPage me={me} />;

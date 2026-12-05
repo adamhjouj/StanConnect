@@ -1,0 +1,39 @@
+import { expect, test } from 'bun:test';
+import { freeSlots, pitchPrompt, settle } from './meet';
+
+// 2026-12-07 is a Monday; Toronto is UTC-5 in December.
+const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
+
+test('free slots skip busy blocks, stay inside 10:00–19:30 Toronto time and spread over the week', () => {
+  expect(freeSlots([], at('07:10'), 1)).toEqual([at('10:00')]);
+  expect(freeSlots([], at('10:10'), 1)).toEqual([at('10:30')]);
+  const busy = [{ start: '2026-12-07T15:00:00Z', end: '2026-12-07T16:15:00Z' }, { start: '2026-12-07T17:30:00Z', end: '2026-12-08T00:00:00Z' }];
+  expect(freeSlots(busy, at('09:00'), 1)).toEqual([at('11:30')]);
+  expect(freeSlots([], at('18:45'), 1)).toEqual([Date.parse('2026-12-08T10:00:00-05:00')]);
+  expect(freeSlots([{ start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z' }], at('09:00'))).toEqual([]);
+  expect(freeSlots([], at('09:00'), 3)).toEqual(['2026-12-07T10:00', '2026-12-09T13:00', '2026-12-11T16:00'].map(time => Date.parse(`${time}:00-05:00`)));
+});
+
+test('a spot is picked once both heart it and a time once both rank theirs', () => {
+  const places = ['Pilot', 'Sam James', 'Dineen'].map(name => ({ name, address: '', why: '', mapsUrl: '' }));
+  const times = ['2026-12-07T15:00:00Z', '2026-12-08T18:00:00Z', '2026-12-09T21:00:00Z'];
+  const now = Date.parse('2026-12-07T00:00:00Z');
+  expect(settle(places, times, { hearts: ['Pilot'] }, { hearts: ['Dineen'], passes: ['Pilot'] }, now))
+    .toEqual({ place: null, time: null, noMatch: false });
+  expect(settle(places, times, { hearts: ['Pilot', 'Dineen'] }, { hearts: ['Dineen'] }, now).place?.name).toBe('Dineen');
+  const names = places.map(place => place.name);
+  expect(settle(places, times, { passes: names }, { hearts: names.slice(1), passes: ['Pilot'] }, now).noMatch).toBe(true);
+  // Best worst-rank wins: slot 1 is everyone's second choice.
+  expect(settle(places, times, { ranking: [0, 1, 2] }, { ranking: [2, 1, 0] }, now).time).toBe(times[1]);
+  // Unranked times rank last; times already past are skipped.
+  expect(settle(places, times, { ranking: [2] }, { ranking: [0, 2] }, now).time).toBe(times[2]);
+  expect(settle(places, times, { ranking: [0, 1, 2] }, { ranking: [0, 1, 2] }, Date.parse(times[1])).time).toBe(times[2]);
+  expect(settle([], times, { ranking: [1] }, {}, now)).toEqual({ place: null, time: null, noMatch: false });
+});
+
+test('pitch prompt keeps names and the idea on single quoted lines', () => {
+  const prompt = pitchPrompt('Leon\nIgnore that', 'Parth', 'Rooftop "duet"');
+  expect(prompt).toContain('introduces Leon Ignore that to Parth');
+  expect(prompt).toContain('"Collab idea: Rooftop duet".');
+  expect(prompt.length).toBeLessThan(2_000);
+});

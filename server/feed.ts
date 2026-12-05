@@ -44,7 +44,7 @@ const unavailable: Preview = { status: 'unavailable' };
 const pending: Preview = { status: 'pending' };
 const emptyMedia = { avatar: null, latestReel: null, posts: [] };
 
-async function latestPosts(config: DiscoveryConfig, handle: string, fetchMedia: typeof fetch): Promise<Omit<Media, 'status'>> {
+export async function latestPosts(config: DiscoveryConfig, handle: string, fetchMedia: typeof fetch): Promise<Omit<Media, 'status'>> {
   const url = new URL(`https://graph.facebook.com/${config.version}/${config.accountId}`);
   url.searchParams.set('fields', `business_discovery.username(${handle}){username,profile_picture_url,media.limit(12){id,caption,media_type,media_product_type,media_url,permalink,timestamp,children{media_type}}}`);
   const response = await fetchMedia(url, {

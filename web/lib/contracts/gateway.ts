@@ -6,6 +6,7 @@ import { followInput } from './feed';
 import { placementInput } from './placement';
 import { creatorMapInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
+import { meetCalendarInput, meetPlaceInput, meetSettingsInput, meetTimesInput, meetWantInput } from './meet';
 
 type Route = { method: string; path: string; input?: z.ZodType | null; readOnly?: boolean };
 const noFields = z.strictObject({});
@@ -39,6 +40,12 @@ const routes: Route[] = [
   { method: 'GET', path: 'feed' },
   { method: 'PUT', path: 'feed/follow', input: followInput },
   { method: 'GET', path: 'inbox' },
+  { method: 'GET', path: 'meet' },
+  { method: 'PUT', path: 'meet/settings', input: meetSettingsInput },
+  { method: 'POST', path: 'meet/calendar', input: meetCalendarInput },
+  { method: 'PUT', path: 'meet/:id', input: meetWantInput },
+  { method: 'PUT', path: 'meet/:id/place', input: meetPlaceInput },
+  { method: 'PUT', path: 'meet/:id/times', input: meetTimesInput },
   { method: 'GET', path: 'rounds/:id' },
   { method: 'GET', path: 'matches' },
   { method: 'GET', path: 'matches/:id' },

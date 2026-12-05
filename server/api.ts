@@ -10,6 +10,7 @@ import { creatorMap, inspoSuggestions } from './creatorMap';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import type { StanleyConnection } from './stanley/ask';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
+import { createMeet, meetCallbackPath } from './meet';
 
 type Json = Record<string, unknown>;
 type Environment = Record<string, string | undefined>;
@@ -28,6 +29,8 @@ type Config = {
   stanley?: StanleyConnection;
   discovery?: DiscoveryConfig;
   studio?: { token: string; baseUrl: string };
+  montage?: { url: string; key: string };
+  google?: { clientId: string; clientSecret: string; redirectUri: string };
 };
 
 function origin(value: string | undefined, name: string) {
@@ -66,7 +69,19 @@ export function apiConfig(env: Environment): Config {
     discovery: accountId && accessToken ? { accountId, accessToken, version } : undefined,
     stanley: env.STANLEY_API_KEY ? { apiKey: env.STANLEY_API_KEY, baseUrl: env.STANLEY_API_URL } : undefined,
     studio: studioConfig(env),
+    montage: env.MONTAGE_API_KEY
+      ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
+    google: googleConfig(env),
   };
+}
+
+function googleConfig(env: Environment) {
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_CALENDAR_REDIRECT_URI: redirectUri } = env;
+  if (!clientId && !clientSecret && !redirectUri) return undefined;
+  if (!clientId || !clientSecret || !redirectUri || URL.parse(redirectUri)?.pathname !== meetCallbackPath) {
+    throw new Error(`Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALENDAR_REDIRECT_URI ending in ${meetCallbackPath}.`);
+  }
+  return { clientId, clientSecret, redirectUri };
 }
 
 function studioConfig(env: Environment) {
@@ -176,6 +191,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         ...init, signal: AbortSignal.any([AbortSignal.timeout(8_000), ...(init?.signal ? [init.signal] : [])]),
       }), { preconnect: fetch.preconnect }) },
     }), instagramDependencies) : null;
+  const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
+    discovery: config.discovery, montage: config.montage, google: config.google }) : null;
 
   return async function handle(request: Request): Promise<Response> {
     const headers = new Headers({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
@@ -205,6 +222,11 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         return new Response(null, { status: 204, headers });
       }
 
+      if (request.method === 'GET' && url.pathname === meetCallbackPath) {
+        if (!meet) throw gatewayFailure({ code: 'setup_required' });
+        return await meet.callback(url);
+      }
+
       const instagramAction = instagramRoute(request.method, url);
       if (instagramAction) {
         if (!instagram) throw gatewayFailure({ code: 'setup_required' });
@@ -226,7 +248,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isCreatorMap = path[0] === 'me' && path[1] === 'creator-map';
       const isContactSearch = path[0] === 'me' && path[1] === 'contact-socials';
       const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
-      if (path[0] === 'feed' || path[0] === 'inbox' || isCreatorMap || isContactSearch || isSuggestions) {
+      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isSuggestions) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -251,6 +273,17 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         }
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
         if (account.membership?.status !== 'admitted' && !account.curator) throw gatewayFailure({ code: 'forbidden' });
+        if (path[0] === 'meet') {
+          if (!meet || !account.circle?.id || account.membership?.status !== 'admitted') throw gatewayFailure({ code: 'forbidden' });
+          const ctx = { actor, circle: account.circle.id, name: account.profile?.displayName || 'A creator',
+            handle: account.instagramHandle ?? null };
+          const data = request.method === 'GET' ? await meet.read(ctx)
+            : path[1] === 'settings' ? await meet.settings(ctx, body as Parameters<typeof meet.settings>[1])
+            : path[1] === 'calendar' ? meet.calendarUrl(ctx, body.challenge as string)
+            : path[2] ? await meet.vote(ctx, path[1], body as Parameters<typeof meet.vote>[2])
+            : await meet.want(ctx, path[1], body.want === true);
+          return Response.json({ data }, { headers });
+        }
         if (path[0] === 'inbox') {
           const inbox = await admin.rpc('sc_creator_inbox', { p_actor: actor });
           if (inbox.error || !inbox.data) throw gatewayFailure(inbox.error);

@@ -3,7 +3,7 @@ import App from '../../App';
 
 const navigate = (path: string, replace: boolean) => {
   if (replace) router.replace(path as Href);
-  else if (['/feed', '/inspo', '/web', '/inbox', '/profile'].includes(path)) router.navigate(path as Href);
+  else if (['/feed', '/inspo', '/meet', '/profile'].includes(path)) router.navigate(path as Href);
   else router.push(path as Href);
 };
 
