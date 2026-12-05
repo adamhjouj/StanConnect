@@ -10,6 +10,7 @@ const sites = {
   'youtube.com': { platform: 'YouTube', profile: /^\/(?:@[\p{L}\p{N}_.-]+|channel\/UC[\w-]+)\/?$/u },
   'x.com': { platform: 'X', profile: /^\/[a-z0-9_]{1,15}\/?$/i, reserved: /^(home|explore|search|intent|share|i|settings|login|signup|tos|privacy|hashtag|messages|notifications)$/i },
   'linkedin.com': { platform: 'LinkedIn', profile: /^\/in\/[a-z0-9_-]+\/?$/i },
+  'bsky.app': { platform: 'Bluesky', profile: /^\/profile\/[a-z0-9.-]{3,253}\/?$/i },
   'threads.com': { platform: 'Threads', profile: /^\/@[a-z0-9._]{1,30}\/?$/i },
 } as const;
 

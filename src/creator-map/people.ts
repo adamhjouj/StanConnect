@@ -1,8 +1,10 @@
-import type { CreatorMatch, MapProfile } from '../../web/lib/contracts/creator-map';
+import type { CreatorMatch, MapProfile, Place } from '../../web/lib/contracts/creator-map';
 import { TORONTO } from '../globe/scene';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 
-export type WebContact = { id: string; name: string; profiles?: SocialProfile[]; photoFile?: string };
+/** `place` and `linked` come from the server: where the contact was placed, and that it was linked with the whole address book. */
+export type WebContact = { id: string; name: string; profiles?: SocialProfile[]; photoFile?: string; place?: Place | null;
+  avatar?: string | null; linked?: boolean };
 export type PickedWebContact = WebContact & { photoSource?: string };
 export type ContactSearch = { status: 'ready'; profiles: SocialProfile[] } | { status: 'loading' | 'error' | 'unavailable' | 'invalid-name' };
 export const unnamedContact = 'Unnamed contact';
@@ -29,8 +31,8 @@ export type Cluster = { id: string; place: LngLat; people: WebPerson[] };
 
 /** Where a person floats on the globe. */
 export function personPlace(person: WebPerson): LngLat {
-  const place = person.kind === 'creator' || person.kind === 'found' ? person.profile.place : null;
-  // ponytail: you, your contacts and creators Stanley couldn't place sit in Toronto, the circle's home.
+  const place = person.kind === 'contact' ? person.contact.place : person.kind === 'you' ? null : person.profile.place;
+  // ponytail: you, contacts still being looked up and creators Stanley couldn't place sit in Toronto, the circle's home.
   return place ? [place.lng, place.lat] : TORONTO;
 }
 

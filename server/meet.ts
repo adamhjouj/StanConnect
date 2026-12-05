@@ -4,7 +4,7 @@ import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
-import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan } from '../web/lib/contracts/meet';
+import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetTie } from '../web/lib/contracts/meet';
 import { latestPosts, type DiscoveryConfig } from './feed';
 
 export const meetCallbackPath = '/api/meet/calendar/callback';
@@ -372,9 +372,10 @@ export function createMeet(config: MeetConfig) {
     const incoming = rows.filter(row => row.to_user === ctx.actor);
     const mutual = incoming.filter(row => sent.some(own => own.to_user === row.from_user));
     const partners = mutual.map(row => row.from_user);
-    const [settings, planRows] = await Promise.all([
+    const [settings, planRows, ties] = await Promise.all([
       admin.from('meet_settings').select('user_id,calendar_token,origin').in('user_id', [ctx.actor, ...partners]),
       plans().select(planColumns).eq('circle_id', ctx.circle).or(`a.eq.${ctx.actor},b.eq.${ctx.actor}`),
+      admin.rpc('sc_connection_ties', { p_actor: ctx.actor, p_circle: ctx.circle }),
     ]);
     if (settings.error || planRows.error) throw gatewayFailure(settings.error ?? planRows.error);
     const find = (id: string) => (settings.data as Settings[]).find(row => row.user_id === id);
@@ -415,6 +416,8 @@ export function createMeet(config: MeetConfig) {
       calendar: Boolean(own?.calendar_token), calendarAvailable: Boolean(google), origin: own?.origin ?? null,
       badge: received.length + todo.length,
       sent: sent.filter(row => !partners.includes(row.to_user)).map(row => row.to_user),
+      // Ties only reorder the list, so Meet still works when they can't be read.
+      ties: (ties.data as MeetTie[] | null) ?? [],
       received, matches,
     };
   }

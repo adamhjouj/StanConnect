@@ -1,0 +1,43 @@
+import { z } from 'zod';
+import type { SocialProfile } from './contact-socials';
+import type { Place } from './creator-map';
+
+const id = z.string().min(1).max(120);
+const contact = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(100),
+  /** Social and website links saved on the contact card. */
+  urls: z.array(z.string().max(512)).max(8).optional(),
+  /** The city on the contact card, when it has an address. */
+  city: z.string().trim().min(1).max(120).optional(),
+});
+// The API reads at most 16 KB a request, so the device links its address book a batch at a time.
+export const contactsLinkInput = z.strictObject({ contacts: z.array(contact).min(1).max(40) });
+/** Unlinks one contact, or every contact when `id` is left out. */
+export const contactsUnlinkInput = z.strictObject({ id: id.optional() });
+
+export type LinkContact = z.infer<typeof contact>;
+/** A Contact Edge: someone in your address book. `pending` until the background worker has looked them up. */
+export type ContactEdge = {
+  id: string; name: string; handle: string | null; profiles: SocialProfile[]; place: Place | null; avatar: string | null;
+  status: 'pending' | 'ready';
+};
+export type ContactEdges = { total: number; done: number; contacts: ContactEdge[] };
+
+/** Splits contacts into requests that fit the API's body limit. */
+export function contactBatches(contacts: LinkContact[], maxBytes = 12_000): LinkContact[][] {
+  const batches: LinkContact[][] = [];
+  let size = 0;
+  for (const entry of contacts) {
+    const bytes = JSON.stringify(entry).length * 3;
+    const last = batches.at(-1);
+    if (!last || last.length >= 40 || size + bytes > maxBytes) {
+      batches.push([entry]);
+      size = bytes;
+    } else {
+      last.push(entry);
+      size += bytes;
+    }
+  }
+  return batches;
+}

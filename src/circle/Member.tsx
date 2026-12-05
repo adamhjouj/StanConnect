@@ -1,5 +1,8 @@
 import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, ShieldCheck, UsersRound } from '../ui/icons';
 import { useEffect, useState } from 'react';
+import { contactBatches, type ContactEdges } from '../../web/lib/contracts/contacts';
+import { readAllContacts } from '../creator-map/allContacts';
+import { canPickContacts } from '../creator-map/pickContact';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
@@ -41,6 +44,7 @@ export function ProfilePage({ me, onboarding = false }: { me: Me; onboarding?: b
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     {!onboarding && <StanleyCard me={me} />}
+    {!onboarding && <ContactsPanel />}
     {(me.membership?.status === 'admitted' || me.curator)
       ? <Link to="/web">Open your web</Link>
       : me.instagramHandle && <Link to="/creator-map">Open your web</Link>}
@@ -67,6 +71,43 @@ export function ProfilePage({ me, onboarding = false }: { me: Me; onboarding?: b
       </Panel>
     </>}
   </Block>;
+}
+
+/** Links the whole address book as Contact Edges and shows how far the background lookup has got. */
+function ContactsPanel() {
+  const { request } = useRuntime();
+  const action = useAction();
+  const { data, error, refresh } = useRead<ContactEdges>('/me/contacts');
+  const pending = data ? data.total - data.done : 0;
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => { if (pageVisible()) refresh(); }, 3000);
+    return () => clearInterval(timer);
+  }, [pending, refresh]);
+
+  if (error || (!canPickContacts && !data?.total)) return null;
+  const link = () => action.run(async () => {
+    if (!await confirmAction('Link all your contacts? Their names, saved links and cities are sent to Stan CONNECT, and each name is searched on Brave Search to find public socials.')) return;
+    const contacts = await readAllContacts();
+    if (!contacts) throw new Error('Allow contacts access in Settings to link your contacts.');
+    for (const batch of contactBatches(contacts)) await request('/me/contacts', 'POST', { contacts: batch });
+    refresh();
+  });
+  const unlink = () => action.run(async () => {
+    if (!await confirmAction('Unlink all your contacts? They leave your web and stop counting towards who you meet.')) return;
+    await request('/me/contacts', 'DELETE', {});
+    refresh();
+  });
+
+  return <Panel title="Contacts" description="Link your contacts to put the people you know on your web. Stan CONNECT uses them, and the creators who inspire you, to suggest who to meet.">
+    <Feedback {...action} />
+    {!!data?.total && <Copy aria-live="polite">{pending
+      ? `Looking up your contacts… ${data.done} of ${data.total} placed on your web. You can leave this page.`
+      : `${data.total} contact${data.total === 1 ? '' : 's'} on your web.`}</Copy>}
+    {canPickContacts && <Button disabled={action.busy} onClick={() => void link()}>{data?.total ? 'Link new contacts' : 'Link all contacts'}</Button>}
+    {!!data?.total && <Button tone="ghost" disabled={action.busy} onClick={() => void unlink()}>Unlink all contacts</Button>}
+  </Panel>;
 }
 
 function ProfileForm({ me, onboarding, onSaved }: { me: Me; onboarding: boolean; onSaved: (notice: string) => void }) {

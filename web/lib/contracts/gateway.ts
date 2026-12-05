@@ -6,6 +6,7 @@ import { followInput } from './feed';
 import { placementInput } from './placement';
 import { askCreatorsInput, askPlaceInput, creatorMapInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
+import { contactsLinkInput, contactsUnlinkInput } from './contacts';
 import { stanleyInput } from './stanley';
 import { meetCalendarInput, meetPlaceInput, meetSettingsInput, meetSuggestInput, meetTimesInput, meetWantInput } from './meet';
 
@@ -38,6 +39,9 @@ const routes: Route[] = [
   { method: 'POST', path: 'me/inspo-suggestions', input: inspoSuggestionsInput },
   { method: 'POST', path: 'me/stanley', input: stanleyInput },
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
+  { method: 'GET', path: 'me/contacts' },
+  { method: 'POST', path: 'me/contacts', input: contactsLinkInput },
+  { method: 'DELETE', path: 'me/contacts', input: contactsUnlinkInput },
   { method: 'POST', path: 'me/ask/place', input: askPlaceInput, readOnly: true },
   { method: 'POST', path: 'me/ask/creators', input: askCreatorsInput, readOnly: true },
   { method: 'GET', path: 'circle/members' },

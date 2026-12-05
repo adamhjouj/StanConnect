@@ -11,7 +11,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } f
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { Meet, MeetPlace, MeetPlan } from '../../web/lib/contracts/meet';
+import { tieLabel, tieScore, type Meet, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
@@ -81,12 +81,13 @@ function PitchVideo({ url }: { url: string }) {
   </Pressable>;
 }
 
-function Person({ name, handle, children }: { name: string; handle: string | null; children?: ReactNode }) {
+function Person({ name, handle, note, children }: { name: string; handle: string | null; note?: string | null; children?: ReactNode }) {
   return <View className="flex-row items-center gap-3">
     <Avatar name={name} />
     <View className="min-w-0 flex-1 gap-0.5">
       <Typography weight="semibold" numberOfLines={1}>{name}</Typography>
       {handle && <Typography type="body-sm" color="muted" numberOfLines={1}>@{handle}</Typography>}
+      {note && <Typography type="body-sm" color="muted" numberOfLines={2}>{note}</Typography>}
     </View>
     {children}
   </View>;
@@ -123,7 +124,10 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
   if (!data) return <Loading />;
   const busy = new Set([...data.matches, ...data.received].map(item => item.userId));
-  const people = (circle.data?.members ?? []).filter(member => member.userId !== me.userId && !busy.has(member.userId));
+  const ties = new Map(data.ties.map(tie => [tie.userId, tie]));
+  // People you're tied to through contacts or shared inspiration come first.
+  const people = (circle.data?.members ?? []).filter(member => member.userId !== me.userId && !busy.has(member.userId))
+    .sort((a, b) => tieScore(ties.get(b.userId)) - tieScore(ties.get(a.userId)));
   const ready = data.calendar && data.origin;
   const planning = data.matches.find(match => match.plan?.status !== 'planned');
 
@@ -179,7 +183,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     {people.length > 0 ? <Panel title="Creators in your circle">
       {people.map(member => {
         const sent = data.sent.includes(member.userId);
-        return <Person key={member.userId} name={member.displayName} handle={null}>
+        return <Person key={member.userId} name={member.displayName} handle={null} note={tieLabel(ties.get(member.userId))}>
           <Button tone={sent ? 'secondary' : 'primary'} disabled={action.busy}
             onClick={() => void want(member.userId, !sent, sent ? undefined : `Connectly is sending ${member.displayName} your Montage Pitch.`)}>
             {sent ? 'Requested' : 'Want to Meet'}

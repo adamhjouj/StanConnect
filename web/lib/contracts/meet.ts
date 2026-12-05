@@ -38,12 +38,40 @@ export type MeetPlan = {
   partner: { swiped: boolean; ranked: boolean };
 };
 
+/** What ties you to another member through your Contact Edges and Inspo Edges. */
+export type MeetTie = {
+  userId: string;
+  /** One of you has the other in their contacts. */
+  contact: boolean;
+  /** Their content inspires you. */
+  inspires: boolean;
+  mutualContacts: number;
+  /** Creators who inspire you both. */
+  inspo: string[];
+};
+
+/** Higher means a closer tie. Knowing each other counts most, then looking up to them, then what you share. */
+export function tieScore(tie?: MeetTie) {
+  return tie ? (tie.contact ? 8 : 0) + (tie.inspires ? 4 : 0) + Math.min(tie.mutualContacts, 3) * 2 + tie.inspo.length : 0;
+}
+
+export function tieLabel(tie?: MeetTie) {
+  if (!tie) return null;
+  return [
+    tie.contact ? 'In your contacts' : tie.mutualContacts ? `${tie.mutualContacts} mutual contact${tie.mutualContacts > 1 ? 's' : ''}` : '',
+    tie.inspires ? 'Inspires you' : '',
+    tie.inspo.length ? `Both inspired by ${tie.inspo.slice(0, 2).map(handle => `@${handle}`).join(' and ')}` : '',
+  ].filter(Boolean).join(' · ') || null;
+}
+
 export type Meet = {
   calendar: boolean;
   calendarAvailable: boolean;
   origin: string | null;
   badge: number;
   sent: string[];
+  /** Members you're tied to through contacts or shared inspiration. */
+  ties: MeetTie[];
   received: { userId: string; name: string; handle: string | null; createdAt: string; pitch: MeetPitch }[];
   matches: {
     userId: string;

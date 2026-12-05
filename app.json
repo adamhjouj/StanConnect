@@ -33,7 +33,7 @@
         "locationWhenInUsePermission": "Stan CONNECT uses your location to tell you about creators worth meeting near you, including when you travel."
       }],
       ["expo-contacts", {
-        "contactsPermission": "Allow Stan CONNECT to add the contacts you choose to your creator map."
+        "contactsPermission": "Allow Stan CONNECT to link your contacts to your creator map."
       }],
       "./scripts/with-local-app-name.js"
     ],

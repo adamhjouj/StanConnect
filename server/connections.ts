@@ -1,0 +1,193 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { socialProfiles, type SocialProfile } from '../web/lib/contracts/contact-socials';
+import type { ContactEdge, ContactEdges, LinkContact } from '../web/lib/contracts/contacts';
+import type { CreatorMatch, Place } from '../web/lib/contracts/creator-map';
+import { gatewayFailure } from '../web/lib/contracts/gateway';
+import type { InstagramAvatarLookup } from './instagramAvatar';
+
+/** Supabase returns at most 1000 rows a read, so that is also how many contacts one person can link. */
+const MAX_CONTACTS = 1000;
+/** A pause between contacts, so the free search keeps answering. */
+const PACE = 1_500;
+const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+
+// Where a contact lands when nothing says where they are.
+const cities: Place[] = ([
+  ['Toronto, Canada', 43.65, -79.38], ['Vancouver, Canada', 49.28, -123.12], ['Montreal, Canada', 45.5, -73.57],
+  ['New York, United States', 40.71, -74.01], ['Los Angeles, United States', 34.05, -118.24], ['Chicago, United States', 41.88, -87.63],
+  ['Miami, United States', 25.76, -80.19], ['Austin, United States', 30.27, -97.74], ['San Francisco, United States', 37.77, -122.42],
+  ['Seattle, United States', 47.61, -122.33], ['Atlanta, United States', 33.75, -84.39], ['Mexico City, Mexico', 19.43, -99.13],
+  ['São Paulo, Brazil', -23.55, -46.63], ['Buenos Aires, Argentina', -34.6, -58.38], ['Bogotá, Colombia', 4.71, -74.07],
+  ['London, United Kingdom', 51.51, -0.13], ['Manchester, United Kingdom', 53.48, -2.24], ['Dublin, Ireland', 53.35, -6.26],
+  ['Paris, France', 48.86, 2.35], ['Berlin, Germany', 52.52, 13.4], ['Amsterdam, Netherlands', 52.37, 4.9],
+  ['Barcelona, Spain', 41.39, 2.17], ['Lisbon, Portugal', 38.72, -9.14], ['Milan, Italy', 45.46, 9.19],
+  ['Stockholm, Sweden', 59.33, 18.07], ['Istanbul, Türkiye', 41.01, 28.98], ['Dubai, United Arab Emirates', 25.2, 55.27],
+  ['Lagos, Nigeria', 6.52, 3.38], ['Nairobi, Kenya', -1.29, 36.82], ['Cape Town, South Africa', -33.92, 18.42],
+  ['Cairo, Egypt', 30.04, 31.24], ['Mumbai, India', 19.08, 72.88], ['Bengaluru, India', 12.97, 77.59],
+  ['Delhi, India', 28.61, 77.21], ['Singapore', 1.35, 103.82], ['Bangkok, Thailand', 13.76, 100.5],
+  ['Jakarta, Indonesia', -6.21, 106.85], ['Manila, Philippines', 14.6, 120.98], ['Seoul, South Korea', 37.57, 126.98],
+  ['Tokyo, Japan', 35.68, 139.69], ['Sydney, Australia', -33.87, 151.21], ['Melbourne, Australia', -37.81, 144.96],
+  ['Auckland, New Zealand', -36.85, 174.76],
+] as const).map(([name, lat, lng]) => ({ name, lat, lng }));
+
+/** The words of a name that could show up in a username. */
+function nameWords(name: string) {
+  return name.normalize('NFKD').toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter(word => word.length >= 3);
+}
+
+/** Public profiles named in a search results page whose username holds part of the contact's name, one a platform. */
+export function searchProfiles(html: string, name: string): SocialProfile[] {
+  const words = nameWords(name);
+  const links = html.match(/https:\/\/(?:www\.)?(?:instagram\.com|tiktok\.com|youtube\.com|x\.com|twitter\.com|linkedin\.com|threads\.(?:net|com))\/[^\s"'<>\\?&#]{1,80}/g) ?? [];
+  const seen = new Set<string>();
+  return socialProfiles(links).filter(profile => {
+    const account = profile.account.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (seen.has(profile.platform) || !words.some(word => account.includes(word))) return false;
+    seen.add(profile.platform);
+    return true;
+  }).slice(0, 5);
+}
+
+/** The city a results page mentions most, or one picked from the contact's name so it stays put between runs. */
+// ponytail: a guess, not a lookup. Good enough to spread contacts over the globe; replace when contacts carry a real location.
+export function likelyPlace(name: string, html = ''): Place {
+  let best: Place | undefined;
+  let most = 0;
+  for (const city of cities) {
+    const count = html.split(city.name.split(',')[0]).length - 1;
+    if (count > most) [best, most] = [city, count];
+  }
+  if (best) return best;
+  let hash = 0;
+  for (const letter of name) hash = (hash * 31 + letter.codePointAt(0)!) >>> 0;
+  return cities[hash % cities.length];
+}
+
+type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; fetch?: typeof fetch };
+type Found = Pick<ContactEdge, 'handle' | 'profiles' | 'place' | 'avatar'>;
+
+export function createConnections({ admin, lookup, fetch: request = fetch }: Config) {
+  const edges = () => admin.from('connection_edges');
+  // ponytail: in-memory, one API process. Pending rows stay in the table, so the next read after a restart resumes them.
+  const working = new Set<string>();
+  let searchBlockedUntil = 0;
+
+  /** Brave Search's public results page: free, with no key. It stops answering when asked too fast. */
+  async function search(name: string) {
+    if (Date.now() < searchBlockedUntil) return '';
+    const url = new URL('https://search.brave.com/search');
+    url.searchParams.set('q', `"${name.replace(/"/g, ' ')}" instagram OR tiktok OR linkedin`);
+    const response = await request(url, { headers: { 'User-Agent': BROWSER, Accept: 'text/html' }, signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) {
+      await response.body?.cancel();
+      searchBlockedUntil = Date.now() + 5 * 60_000;
+      return '';
+    }
+    return response.text();
+  }
+
+  /** Bluesky's open directory: free, with no key. The first account whose display name holds every word of the name, and its photo. */
+  async function bluesky(name: string) {
+    const words = nameWords(name);
+    const url = new URL('https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors');
+    url.searchParams.set('q', name);
+    url.searchParams.set('limit', '5');
+    const response = await request(url, { signal: AbortSignal.timeout(5_000) });
+    const { actors = [] } = response.ok ? await response.json() as { actors?: { handle: string; displayName?: string; avatar?: string }[] } : {};
+    const actor = words.length ? actors.find(entry => words.every(word => entry.displayName?.toLowerCase().includes(word))) : undefined;
+    const [profile] = actor ? socialProfiles([`https://bsky.app/profile/${actor.handle}`]) : [];
+    return profile ? { profile, avatar: actor?.avatar?.startsWith('https://') && actor.avatar.length <= 512 ? actor.avatar : null } : null;
+  }
+
+  /** Open-Meteo's geocoder: free, with no key, built on GeoNames. */
+  async function geocode(city: string): Promise<Place | null> {
+    const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
+    url.searchParams.set('name', city);
+    url.searchParams.set('count', '1');
+    const response = await request(url, { signal: AbortSignal.timeout(5_000) });
+    const hit = response.ok ? (await response.json() as { results?: { name: string; country?: string; latitude: number; longitude: number }[] }).results?.[0] : null;
+    return hit ? { name: [hit.name, hit.country].filter(Boolean).join(', ').slice(0, 80), lat: hit.latitude, lng: hit.longitude } : null;
+  }
+
+  /** Finds a contact's public socials and a place for them. Every step can fail, and each one has a fallback. */
+  async function find(name: string, saved: SocialProfile[], hint: string | null): Promise<Found> {
+    const [html, sky] = await Promise.all([search(name).catch(() => ''), bluesky(name).catch(() => null)]);
+    const profiles = [...saved];
+    for (const found of [...searchProfiles(html, name), ...(sky ? [sky.profile] : [])]) {
+      if (!profiles.some(profile => profile.platform === found.platform)) profiles.push(found);
+    }
+    let handle = profiles.find(profile => profile.platform === 'Instagram')?.account.toLowerCase() ?? null;
+    const guess = nameWords(name).join('').slice(0, 30);
+    if (!handle && guess) {
+      // An Instagram account under their name that exists counts as theirs. Otherwise link the guess without matching on it.
+      // ponytail: firstnamelastname is often someone else. Ask the person to confirm before relying on it.
+      if (await lookup(guess).catch(() => null)) handle = guess;
+      profiles.push({ platform: 'Instagram', account: guess, url: `https://instagram.com/${guess}` });
+    }
+    const place = (hint ? await geocode(hint).catch(() => null) : null) ?? likelyPlace(name, html);
+    return { handle, profiles: profiles.slice(0, 6), place, avatar: sky?.avatar ?? null };
+  }
+
+  /** Looks up this person's pending contacts one at a time, in the background. */
+  async function work(user: string) {
+    if (working.has(user)) return;
+    working.add(user);
+    try {
+      for (;;) {
+        const key = { user_id: user, kind: 'contact', status: 'pending' };
+        const { data } = await edges().select('key,name,profiles,hint').match(key).order('created_at').limit(1).maybeSingle();
+        if (!data) return;
+        const found = await find(data.name ?? '', data.profiles as SocialProfile[], data.hint)
+          .catch((): Found => ({ handle: null, profiles: data.profiles, place: likelyPlace(data.name ?? ''), avatar: null }));
+        const { error } = await edges().update({ ...found, status: 'ready' }).match({ ...key, key: data.key });
+        if (error) return;
+        await new Promise(resolve => setTimeout(resolve, PACE));
+      }
+    } finally {
+      working.delete(user);
+    }
+  }
+
+  async function read(user: string): Promise<ContactEdges> {
+    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status')
+      .match({ user_id: user, kind: 'contact' }).order('name').limit(MAX_CONTACTS);
+    if (error) throw gatewayFailure(error);
+    const contacts = data.map(({ key, ...row }): ContactEdge => ({ id: key, ...row }));
+    const done = contacts.filter(contact => contact.status === 'ready').length;
+    if (done < contacts.length) void work(user).catch(() => {});
+    return { total: contacts.length, done, contacts };
+  }
+
+  return {
+    read,
+
+    /** Saves a Contact Edge for each contact and starts looking them up. Contacts already linked keep what was found. */
+    async link(user: string, contacts: LinkContact[]) {
+      const { count, error: countError } = await edges().select('key', { count: 'exact', head: true }).match({ user_id: user, kind: 'contact' });
+      if (countError) throw gatewayFailure(countError);
+      const rows = contacts.slice(0, Math.max(MAX_CONTACTS - (count ?? 0), 0)).map(contact => ({
+        user_id: user, kind: 'contact', key: contact.id, name: contact.name, hint: contact.city ?? null,
+        profiles: socialProfiles(contact.urls ?? []), status: 'pending',
+      }));
+      if (rows.length) {
+        const { error } = await edges().upsert(rows, { onConflict: 'user_id,kind,key', ignoreDuplicates: true });
+        if (error) throw gatewayFailure(error);
+      }
+      return read(user);
+    },
+
+    async unlink(user: string, id?: string) {
+      const { error } = await edges().delete().match({ user_id: user, kind: 'contact', ...(id ? { key: id } : {}) });
+      if (error) throw gatewayFailure(error);
+      return read(user);
+    },
+
+    /** Saves an Inspo Edge to each creator Stanley matched this person with. */
+    async inspire(user: string, matches: CreatorMatch[]) {
+      if (!matches.length) return;
+      await edges().upsert(matches.map(match => ({
+        user_id: user, kind: 'inspo', key: match.handle, handle: match.handle, name: match.name?.slice(0, 100) ?? null, place: match.place ?? null,
+      })), { onConflict: 'user_id,kind,key' });
+    },
+  };
+}

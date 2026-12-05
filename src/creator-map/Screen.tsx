@@ -52,6 +52,7 @@ export function CreatorMapScreen({
   const contacts = people.filter(person => person.kind === 'contact').length;
   const found = people.filter(person => person.kind === 'found').length;
   const result = status?.status === 'ready' ? status.result : undefined;
+  const place = !selection || selection.kind === 'you' ? null : selection.kind === 'contact' ? selection.contact.place : selection.profile.place;
   const lowerInset = bottom + 15;
   const upperInset = top + 16;
   const message = networkError ? 'Reconnecting to Stanley…'
@@ -129,8 +130,8 @@ export function CreatorMapScreen({
       </View>
       <IconButton label="Close details" onPress={() => onSelect()}><X size={20} color="#625d72" /></IconButton>
     </View>}>
-      {(selection.kind === 'creator' || selection.kind === 'found') && !!selection.profile.place && <View style={styles.place}>
-        <MapPin size={15} color="#625d72" aria-hidden /><Text style={styles.noticeBody}>{selection.profile.place.name}</Text>
+      {!!place && <View style={styles.place}>
+        <MapPin size={15} color="#625d72" aria-hidden /><Text style={styles.noticeBody}>{place.name}</Text>
       </View>}
       {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
         <Text style={styles.detailBody}>{selection.profile.reason}</Text>
@@ -225,11 +226,11 @@ function SocialRow({ profile, action, onToggle, disabled }: {
       onPress={() => void Linking.openURL(profile.url).catch(() => {})}>
       <Text style={[styles.link, styles.profileLabel]} numberOfLines={1}>{profile.platform} · {profile.account}</Text><ArrowUpRight size={15} color="#5141ca" />
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${action} ${profile.platform} profile ${profile.account}`}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={() => onToggle?.(profile)}
+    {onToggle && <Pressable accessibilityRole="button" accessibilityLabel={`${action} ${profile.platform} profile ${profile.account}`}
+      accessibilityState={{ disabled }} disabled={disabled} onPress={() => onToggle(profile)}
       style={({ pressed }) => linkStyle({ pressed: pressed || disabled })}>
       <Text style={styles.link}>{action}</Text>
-    </Pressable>
+    </Pressable>}
   </View>;
 }
 

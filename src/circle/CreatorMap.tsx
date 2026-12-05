@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { contactSearchInput, socialProfiles, type SocialProfile } from '../../web/lib/contracts/contact-socials';
+import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import type { AskCreators, AskPlace, CreatorMapStatus, CreatorMatch } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
 import type { AskState } from '../creator-map/AskConnect';
@@ -11,7 +12,7 @@ import { canPickContacts, pickContact } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
 import { Loading } from '../ui/Kit';
-import { errorMessage, RequestError, useRuntime } from './runtime';
+import { errorMessage, RequestError, useRead, useRuntime } from './runtime';
 
 const noContacts: WebContact[] = [];
 const noMatches: CreatorMatch[] = [];
@@ -28,6 +29,10 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   const [selected, setSelected] = useState<string>();
   const [ask, setAsk] = useState<AskState>({ status: 'idle' });
   const [found, setFound] = useState(noMatches);
+  // Contact Edges saved on the server: the whole address book, with the place and socials found for each.
+  const linked = useRead<ContactEdges>(active ? '/me/contacts' : null);
+  const { refresh: refreshLinked } = linked;
+  const lookingUp = linked.data ? linked.data.total > linked.data.done : false;
   const asking = useRef(0);
   const contactAction = useRef(false);
   const pendingSearches = useRef(new Set<string>());
@@ -78,26 +83,43 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     return () => { mounted = false; };
   }, [active, userId]);
 
+  useEffect(() => {
+    if (!active || !lookingUp) return;
+    const timer = setInterval(() => { if (pageVisible()) refreshLinked(); }, 5000);
+    return () => clearInterval(timer);
+  }, [active, lookingUp, refreshLinked]);
+
+  const allContacts = useMemo<WebContact[]>(() => {
+    const saved = linked.data?.contacts ?? [];
+    const edges = new Map(saved.map(contact => [contact.id, contact]));
+    const picked = new Set(contacts.map(contact => contact.id));
+    return [
+      ...contacts.map(contact => ({ ...contact, place: edges.get(contact.id)?.place, avatar: edges.get(contact.id)?.avatar })),
+      ...saved.filter(contact => !picked.has(contact.id))
+        .map(({ id, name, profiles, place, avatar }) => ({ id, name, profiles, place, avatar, linked: true })),
+    ];
+  }, [contacts, linked.data]);
+
   const result = handle && status.status === 'ready' ? status.result : undefined;
   const ownAvatar = handle ? status.status === 'ready' ? status.result.avatar : status.avatar : undefined;
   const people = useMemo<WebPerson[]>(() => {
     const instagramHandles = (contact: WebContact) => (contact.profiles ?? [])
       .filter(profile => profile.platform === 'Instagram').map(profile => profile.account.toLowerCase());
-    const linkedHandles = new Set(contacts.flatMap(instagramHandles));
+    const linkedHandles = new Set(allContacts.flatMap(instagramHandles));
     const matchAvatars = new Map(result?.matches.map(match => [match.handle.toLowerCase(), match.avatar]));
     return [
       { id: 'you', kind: 'you', profile: { handle: handle ?? '', name: displayName || handle || 'You', avatar: ownAvatar } },
       ...(result?.matches ?? []).filter(match => !linkedHandles.has(match.handle.toLowerCase()))
         .map(match => ({ id: `creator:${match.handle}`, kind: 'creator' as const, profile: match })),
-      ...contacts.map(contact => ({
+      ...allContacts.map(contact => ({
         id: `contact:${contact.id}`, kind: 'contact' as const, contact,
-        profile: { handle: '', name: contact.name, avatar: contactPhotoUri(userId, contact.photoFile) },
+        profile: { handle: '', name: contact.name, avatar: contactPhotoUri(userId, contact.photoFile) ?? contact.avatar },
         linkedAvatar: instagramHandles(contact).map(username => matchAvatars.get(username)).find(avatar => !!avatar) ?? undefined,
       })),
       ...found.filter(match => !matchAvatars.has(match.handle) && !linkedHandles.has(match.handle))
         .map(match => ({ id: `found:${match.handle}`, kind: 'found' as const, profile: match })),
     ];
-  }, [contacts, displayName, found, handle, ownAvatar, result, userId]);
+  }, [allContacts, displayName, found, handle, ownAvatar, result, userId]);
   const selection = people.find(person => person.id === selected);
 
   /** Finds the place in the question first so the globe can fly there while the slower web search runs. */
@@ -130,7 +152,13 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
       const contact = remove ?? await pickContact();
       if (!contact) return;
       const linked = contacts.find(entry => entry.id === contact.id);
-      setContacts(await saveContact(userId, contact, Boolean(remove)));
+      if (!remove?.linked) setContacts(await saveContact(userId, contact, Boolean(remove)));
+      // The server keeps the Contact Edge, so matching sees it and the lookup can place it on the globe.
+      const edge = remove ? request('/me/contacts', 'DELETE', { id: contact.id })
+        : request('/me/contacts', 'POST', { contacts: [{ id: contact.id, name: contact.name.slice(0, 100),
+          urls: (contact.profiles ?? []).map(profile => profile.url).slice(0, 8) }] });
+      if (remove?.linked) await edge;
+      void edge.then(refreshLinked, () => {});
       if (remove) setSearches(previous => ({ ...previous, [remove.id]: undefined }));
       setSelected(remove ? undefined : `contact:${contact.id}`);
       if (!remove && !linked && contact.name !== unnamedContact && contactSearchInput.safeParse({ name: contact.name }).success) {
@@ -191,8 +219,8 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     onSelect={person => setSelected(person?.id)}
     onAdd={canPickContacts ? () => void changeContact() : undefined}
     contactSearch={selection?.kind === 'contact' ? searches[selection.contact.id] : undefined}
-    onSearch={selection?.kind === 'contact' && selection.contact.name !== unnamedContact ? () => void findSocials(selection.contact) : undefined}
-    onToggleSocial={selection?.kind === 'contact' ? profile => void toggleSocial(selection.contact, profile) : undefined}
+    onSearch={selection?.kind === 'contact' && !selection.contact.linked && selection.contact.name !== unnamedContact ? () => void findSocials(selection.contact) : undefined}
+    onToggleSocial={selection?.kind === 'contact' && !selection.contact.linked ? profile => void toggleSocial(selection.contact, profile) : undefined}
     onRemove={selection?.kind === 'contact' ? () => void changeContact(selection.contact) : undefined}
     onConnect={!handle && instagram.phase !== 'starting' ? () => startInstagramFor('/web') : undefined}
     nextLabel={next === '/onboarding' || next === '/profile' ? 'Continue to profile' : 'Continue'}

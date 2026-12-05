@@ -9,6 +9,8 @@ import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
+import { createConnections } from './connections';
+import type { LinkContact } from '../web/lib/contracts/contacts';
 import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyConnection } from './stanley/ask';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
@@ -210,6 +212,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         ...init, signal: AbortSignal.any([AbortSignal.timeout(8_000), ...(init?.signal ? [init.signal] : [])]),
       }), { preconnect: fetch.preconnect }) },
     }), instagramDependencies) : null;
+  const connections = admin ? createConnections({ admin, lookup: avatarLookup }) : null;
   const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
     discovery: config.discovery, montage: config.montage, google: config.google }) : null;
 
@@ -269,7 +272,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
       const isStanley = path[0] === 'me' && path[1] === 'stanley';
       const isAsk = path[0] === 'me' && path[1] === 'ask';
-      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isSuggestions || isAsk || isStanley) {
+      const isContacts = path[0] === 'me' && path[1] === 'contacts';
+      if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch || isContacts || isSuggestions || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -278,6 +282,13 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         if (isContactSearch) {
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });
           const data = await searchContacts(actor, body.name as string, request.signal);
+          return Response.json({ data }, { headers });
+        }
+        if (isContacts) {
+          if (!connections) throw gatewayFailure({ code: 'setup_required' });
+          const data = request.method === 'GET' ? await connections.read(actor)
+            : request.method === 'POST' ? await connections.link(actor, body.contacts as LinkContact[])
+            : await connections.unlink(actor, body.id as string | undefined);
           return Response.json({ data }, { headers });
         }
         if (isAsk) {
@@ -301,6 +312,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           const data = account.instagramHandle
             ? await creatorMap(admin, stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup)
             : { status: 'unavailable' };
+          // Each creator Stanley matched becomes an Inspo Edge, so Meet can match on shared inspiration.
+          if ('result' in data) void connections?.inspire(actor, data.result.matches).then(null, () => {});
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
