@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
+import { montageStyles, type Meet } from '../../web/lib/contracts/meet';
 import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
@@ -22,6 +23,7 @@ import { NotificationBadge, NotificationsSheet } from '../notifications/Banner';
 import { useNotifications } from '../notifications/store';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
+import { Segments } from './TabPage';
 import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, FieldGroup, Form, Input, Option, Select, Toggle } from '../ui/Form';
@@ -173,6 +175,7 @@ export function ProfilePage({ me, active = true, cardLook }: {
       <HoloCard me={me} look={look} active={active} />
       <HoloLookPicker look={look} onChange={chooseLook} />
     </Panel>
+    {me.membership?.status === 'admitted' && <MontagePitchPanel />}
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     <StanleyCard me={me} />
     <ContactsPanel />
@@ -197,6 +200,19 @@ export function ProfilePage({ me, active = true, cardLook }: {
       </Disclosure> : <SignOut />}
     </Panel>
   </Block>;
+}
+
+/** The look of the Montage Pitch Connectly sends for you when you want to meet someone. Meet keeps it with your settings. */
+function MontagePitchPanel() {
+  const { data, error } = useRead<Meet>('/meet');
+  const action = useAction();
+  if (error) return null;
+  return <Panel title="Montage Pitch" description="Pick your look. Connectly cuts the intro video you send in this style, from your next pitch on.">
+    {data ? <Segments radio value={data.montageStyle} disabled={action.busy}
+      options={montageStyles.map(style => ({ value: style, label: style[0].toUpperCase() + style.slice(1) }))}
+      onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} /> : <Bone height={40} />}
+    <Feedback error={action.error} />
+  </Panel>;
 }
 
 /** Links the whole address book as Contact Edges and shows how far the background lookup has got. */

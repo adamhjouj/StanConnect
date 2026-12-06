@@ -11,7 +11,7 @@ import { ActivityIndicator, Image, Linking, Platform, StyleSheet, Text, TextInpu
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { montageStyles, tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
+import { tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Bone, Button, Empty, Feedback, Pending, ReadError } from '../ui/Kit';
@@ -23,7 +23,7 @@ import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
 import { firstName } from './Leaderboard';
 import { memberProfile, useProfile } from './Profile';
-import { Segments, TabPage, usePullRefresh } from './TabPage';
+import { TabPage, usePullRefresh } from './TabPage';
 import { demoEnabled } from '../demoFlow';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -364,14 +364,6 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
           </View>
         </StanCard>
       </Section>}
-
-      {/* Below everything waiting on an answer, so a new pitch is the first thing on the page. */}
-      <Section eyebrow="Your Montage Pitch" title="Pick your look">
-        <Text style={styles.muted}>Connectly cuts the intro video you send in this style, from your next pitch on.</Text>
-        <Segments radio value={data.montageStyle} disabled={action.busy}
-          options={montageStyles.map(style => ({ value: style, label: style[0].toUpperCase() + style.slice(1) }))}
-          onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} />
-      </Section>
 
       {people.length > 0 ? <Section eyebrow="Want to meet someone?" title="Creators on Stan Connect">
         <StanCard style={styles.people}>
