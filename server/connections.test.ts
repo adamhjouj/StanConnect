@@ -45,6 +45,19 @@ test('Stanley’s research passes only with a real profile link and a city', () 
   // One account a platform is kept from Stanley, his first. A platform the card already has a link for is the card's.
   const two = answer({ found: true, profiles: ['https://www.instagram.com/ada/', 'https://www.instagram.com/someone_else/', 'https://x.com/ada', 'https://www.youtube.com/@ada'], place: toronto });
   expect(checkResearch(two, [], null).value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/ada', 'https://x.com/ada', 'https://youtube.com/@ada']);
+  // A LinkedIn page alone is not a find: nobody can check it, and for an everyday name it has been a stranger's.
+  expect(checkResearch(answer({ found: true, profiles: ['https://www.linkedin.com/in/tom-holland-a62b2b232'], place: toronto }), [], null))
+    .toEqual({ problems: ['The last reply confirmed no public profile.'] });
+  const linkedIn = socialProfiles(['https://www.linkedin.com/in/ada']);
+  expect(checkResearch(answer({ found: false, profiles: [], place: toronto }), linkedIn, null).value?.profiles).toEqual(linkedIn);
+  // A saved handle gives way only when Stanley calls it outdated and names the account they use now.
+  const old = socialProfiles(['https://instagram.com/old_ada', 'https://x.com/ada']);
+  const renamed = { found: true, profiles: ['https://www.instagram.com/ada/', 'https://www.youtube.com/@ada'], place: toronto };
+  expect(checkResearch(answer({ ...renamed, outdated: ['https://www.instagram.com/old_ada/'] }), old, null).value?.profiles.map(profile => profile.url))
+    .toEqual(['https://x.com/ada', 'https://instagram.com/ada', 'https://youtube.com/@ada']);
+  expect(checkResearch(answer(renamed), old, null).value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/old_ada', 'https://x.com/ada', 'https://youtube.com/@ada']);
+  expect(checkResearch(answer({ found: true, profiles: ['https://www.youtube.com/@ada'], place: toronto, outdated: ['https://instagram.com/old_ada'] }), old, null)
+    .value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/old_ada', 'https://x.com/ada', 'https://youtube.com/@ada']);
   const card = socialProfiles(['https://x.com/ada_card', 'https://x.com/ada_second']);
   expect(checkResearch(two, card, null).value?.profiles.map(profile => profile.url)).toEqual(['https://x.com/ada_card', 'https://x.com/ada_second', 'https://instagram.com/ada', 'https://youtube.com/@ada']);
   expect(checkResearch(answer({ found: false, profiles: [], place: null }), [], toronto)).toEqual({ problems: ['The last reply confirmed no public profile.'] });
@@ -186,6 +199,8 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   const platform = (async (input: string | URL) => {
     const url = String(input);
     const missing = gone.some(part => decodeURIComponent(url).includes(part));
+    // Instagram's own account is the one page asked for there: it shows whether Instagram is serving the server at all.
+    if (url === 'https://www.instagram.com/instagram/') return new Response('<meta property="og:title" content="Instagram">');
     if (url.includes('instagram.com') || url.includes('linkedin.com')) throw new Error('never asked');
     const response = new Response('{}', { status: missing ? (/youtube|publish\.x/.test(url) ? 404 : 400) : 200 });
     Object.defineProperty(response, 'url', { value: url });
@@ -209,12 +224,16 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   // An Instagram account that does not open goes back to Stanley, but only while Instagram is opening accounts at all.
   const opens = (handles: string[]) => async (handle: string) => handles.includes(handle) ? 'https://cdn.test/photo.jpg' : null;
   const stale = links(['https://www.instagram.com/old.handle/', 'https://www.tiktok.com/@ada']);
-  expect(await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], platform, opens(['instagram'])))
+  expect(await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], platform, opens([])))
     .toEqual({ value: { profiles: stale.slice(1), place: null }, problems: ['The Instagram account in the last reply does not exist now.'] });
-  expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], platform, opens([]))).value?.profiles).toEqual(stale);
-  expect(await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], platform, opens(['instagram', 'old.handle']))).toEqual({ value: { profiles: stale, place: null }, problems: [] });
-  expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, stale.slice(0, 1), platform, opens(['instagram']))).value?.profiles).toEqual(stale);
+  const blocked = (async (input: string | URL) => String(input).includes('instagram.com') ? new Response('', { status: 429 }) : platform(input)) as typeof fetch;
+  expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], blocked, opens([]))).value?.profiles).toEqual(stale);
+  expect(await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], platform, opens(['old.handle']))).toEqual({ value: { profiles: stale, place: null }, problems: [] });
+  expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, stale.slice(0, 1), platform, opens([]))).value?.profiles).toEqual(stale);
   expect(researchPrompt({ name: 'Ada', profiles: [], hint: null }, {}, 'The Instagram account in the last reply does not exist now.').split('\n').at(-1)).toContain('If it was renamed');
+  // When the checks leave only a LinkedIn page, there is nothing left that anyone confirmed.
+  const thin = links(['https://www.tiktok.com/@nobody', 'https://www.linkedin.com/in/ada']);
+  expect(await confirmResearch({ value: { profiles: thin, place: null }, problems: [] }, [], platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
   // A platform that does not answer says nothing either way.
   const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
   expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, [], down)).value?.profiles).toEqual(tiktok);

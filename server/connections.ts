@@ -67,20 +67,21 @@ export function researchPrompt(contact: { name: string; profiles: SocialProfile[
     JSON.stringify({ name: contact.name, savedLinks: contact.profiles.slice(0, 5).map(profile => profile.url), city: contact.hint ?? undefined,
       knownBy: owner.handle ? `@${owner.handle} on Instagram` : undefined, knownByCity: owner.city || undefined }),
     'How to search:',
-    '1. Start from savedLinks when there are any. They are this person’s own accounts, and their bios link to the other platforms.',
+    '1. Start from savedLinks when there are any. A friend saved them, so they are this person’s accounts, and their bios link to the other platforms. People rename accounts, though: when a saved account was renamed or abandoned, give the one they use now and list the old link under "outdated".',
     '2. Otherwise search the web and Instagram for the name, with city and knownBy as clues. The name is as a friend saved it, so allow for nicknames and small misspellings.',
-    '3. Keep a profile only when something public ties it to this person: the same name and city, a link between two of their profiles, or a follow or tag with the person who knows them. A matching name alone is not enough, and a first name alone identifies nobody. Every request comes from a different address book, so never fill in a name with someone from an earlier request.',
+    '3. Keep a profile only when something public ties it to this person: an uncommon name together with the city, a link between two of their profiles, or a follow or tag with the person who knows them. A matching name alone is not enough, an everyday name with a matching city is not enough either, and a first name alone identifies nobody. Every request comes from a different address book, so never fill in a name with someone from an earlier request.',
     '4. Their city is where they are based now, from a bio, website or recent posts. knownByCity only helps tell people apart. It is not their city.',
     'Reply with one JSON object and nothing else besides the request reference:',
     '{"found":true, "profiles":["https://www.instagram.com/handle/"], "place":{"name":"Toronto, Canada", "lat":43.65, "lng":-79.38}, "evidence":"one sentence on what ties these profiles to this person"}',
     'profiles holds up to 5 direct profile links, one per platform, Instagram first, then TikTok, YouTube, X, LinkedIn, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
-    'place is null when nothing public says where they are based.',
+    'place is null when nothing public says where they are based. outdated holds the savedLinks you replaced, and is left out when there are none.',
     'If no profile passes step 3, or the name is too common to tell people apart, reply {"found":false, "profiles":[], "place":null, "evidence":"what you searched"}. Never guess or invent a handle.',
     ...again(feedback),
   ].join('\n');
 }
 
-const researchAnswer = z.object({ profiles: z.array(z.string()).catch([]), place: placeSchema.nullish().catch(null) });
+const researchAnswer = z.object({ profiles: z.array(z.string()).catch([]), place: placeSchema.nullish().catch(null),
+  outdated: z.array(z.string()).nullish().catch(null) });
 
 /** Checks one research answer. A contact needs a real profile link to show as a connection, and a city to sit on the globe. */
 export function checkResearch(answer: string, saved: SocialProfile[], fallback: Place | null): Checked<Researched> {
@@ -91,12 +92,18 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
   } catch {
     return { problems: [NOT_JSON] };
   }
+  const answered = socialProfiles(parsed.profiles);
+  // People rename accounts, and the old handle on a card can end up empty or someone else's. A saved link gives way
+  // only when Stanley calls it outdated and names another account on that platform.
+  const outdated = new Set(socialProfiles(parsed.outdated ?? []).map(profile => profile.url));
+  const kept = saved.filter(card => !(outdated.has(card.url) && answered.some(profile => profile.platform === card.platform && profile.url !== card.url)));
   // One account a platform from Stanley. A live run showed his second Instagram link for a contact was a stranger's.
-  const taken = new Set<string>(saved.map(profile => profile.platform));
-  const found = socialProfiles(parsed.profiles).filter(profile => !taken.has(profile.platform) && taken.add(profile.platform));
-  // Links saved on the contact card count too, so a contact with one never fails. They come first and all stay.
-  const profiles = [...saved, ...found].slice(0, 6);
-  if (!profiles.length) return { problems: [NO_PROFILE] };
+  const taken = new Set<string>(kept.map(profile => profile.platform));
+  const found = answered.filter(profile => !taken.has(profile.platform) && taken.add(profile.platform));
+  // Links saved on the contact card count too, so a contact with one never fails. They come first.
+  const profiles = [...kept, ...found].slice(0, 6);
+  // LinkedIn is the one platform no server can ask. On its own it has been a stranger of the same name, so it is not a find.
+  if (!kept.length && found.every(profile => profile.platform === 'LinkedIn')) return { problems: [NO_PROFILE] };
   const place = parsed.place ?? fallback;
   return { value: { profiles, place }, problems: place ? [] : [NO_CITY] };
 }
@@ -106,8 +113,14 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
   if (profile.platform === 'Instagram') {
     if (!lookup) return null;
     if (await lookup(profile.account.toLowerCase()).catch(() => null)) return true;
-    // Instagram often turns a server away. Only when it opens its own account right now does a miss mean missing.
-    return await lookup('instagram').catch(() => null) ? false : null;
+    // Instagram often turns a server away. Only when it serves its own account right now does a miss mean missing.
+    // Asked fresh rather than through the lookup, whose remembered answer could be older than a block.
+    try {
+      const page = await request('https://www.instagram.com/instagram/', { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(5_000) });
+      return page.ok && (await page.text()).includes('og:title') ? false : null;
+    } catch {
+      return null;
+    }
   }
   const ask = async (url: string) => {
     const response = await request(url, { headers: { 'Accept-Language': 'en' }, signal: AbortSignal.timeout(5_000) });
@@ -155,9 +168,10 @@ export async function confirmResearch(checked: Checked<Researched>, saved: Socia
   const plain = (profile: SocialProfile) => profile.account.toLowerCase().replace(/[^a-z0-9]/g, '');
   const handles = new Set(real.filter(profile => profile.platform !== 'X').map(plain));
   const profiles = real.filter(profile => profile.platform !== 'X' || mine(profile) || handles.has(plain(profile)));
-  if (!profiles.length) return { problems: [NO_SUCH] };
   // The Instagram account is the one the app shows, so a dead one goes back to him: it may have been renamed.
   const deadInstagram = [...gone].some(profile => profile.platform === 'Instagram');
+  // What is left has to be more than a LinkedIn page, the one link nobody can check.
+  if (!profiles.some(profile => mine(profile) || profile.platform !== 'LinkedIn')) return { problems: [deadInstagram ? NO_OPEN : NO_SUCH] };
   return { value: { ...checked.value, profiles }, problems: deadInstagram ? [NO_OPEN] : checked.problems };
 }
 

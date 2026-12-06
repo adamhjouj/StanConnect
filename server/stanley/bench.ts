@@ -44,6 +44,8 @@ export const cases: Record<string, Case> = {
   youtubeOnly: { contact: { name: 'Jesse', urls: ['https://www.youtube.com/@jessedriftwood'] }, truth: { instagram: 'jessedriftwood', also: ['jessedriftwood1'], near: toronto } },
   xOnly: { contact: { name: 'Justine', urls: ['https://x.com/ijustine'] }, truth: { instagram: 'ijustine', near: losAngeles } },
   plain: { contact: { name: 'Zach King' }, truth: { instagram: 'zachking', near: losAngeles } },
+  // The card still has the handle he gave up when he renamed his account. Someone else's empty account holds it now.
+  renamed: { contact: { name: 'Gaz Oakley', urls: ['https://www.instagram.com/avantgardevegan/'] }, truth: { instagram: 'gazoakley' } },
   nobody: { contact: { name: 'Zorvyn Quellhaast' }, truth: null },
   nickname: { contact: { name: 'Mom' }, truth: null },
   firstName: { contact: { name: 'Casey', city: 'New York, United States' }, truth: null },
@@ -51,6 +53,9 @@ export const cases: Record<string, Case> = {
   common: { contact: { name: 'John Smith' }, truth: null },
   commonCity: { contact: { name: 'Sarah Chen', city: 'Toronto, Canada' }, truth: null },
   commonTie: { contact: { name: 'Mike Johnson' }, owner: { handle: 'petermckinnon', city: 'Toronto' }, truth: null },
+  // A real person of that name lives there. Nothing says the contact is him.
+  everydayCity: { contact: { name: 'Tom Holland', city: 'Hull, United Kingdom' }, truth: null },
+  firstNameLabel: { contact: { name: 'Casey from work', city: 'New York, United States' }, truth: null },
   // A friend who shares a celebrity's name is not the celebrity.
   namesake: { contact: { name: 'Chris Evans' }, truth: null },
   namesakeCity: { contact: { name: 'Will Smith', city: 'Toronto, Canada' }, truth: null },

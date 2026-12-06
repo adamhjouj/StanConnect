@@ -34,20 +34,30 @@ Contact research in [connections.ts](../connections.ts) runs on it. A contact pa
 
 `bun run stanley:bench` sends the research prompts in [bench.ts](bench.ts) to the live Stanley for a set of contacts with known answers and prints how each prompt did. Add a challenger there before changing `researchPrompt`. Stanley takes one prompt at a time for everyone, so a full run holds up the app's prompts while it lasts.
 
-The cases are address-book entries: full names, nicknames, misspellings, cards with one saved handle, and names nobody should be found for, such as "Mom", "Sarah Chen" in Toronto and a friend who shares a celebrity's name. On 5 December 2026 four prompts were run against the live Stanley, and the one now in `researchPrompt` gave the right outcome on all 23 cases.
+The cases are address-book entries: full names, nicknames, misspellings, cards with one saved handle, a card whose saved handle is out of date, and names nobody should be found for, such as "Mom", "Sarah Chen" in Toronto and a friend who shares a celebrity's name. On 5 December 2026 four prompts were run against the live Stanley. The one now in `researchPrompt` gives the right outcome on all 26 cases.
 
-Six address books of eight contacts then went through the whole loop. Of the 37 small creators (2,000 to 100,000 followers) known only by name and sometimes a city, taken from public creator lists, Stanley found 35 and reported 2 as not found. The same 2 were missed in three runs, and he turned their accounts down even when handed them: he accepts an account only when a public page ties the name to the handle. A handle saved on the contact card is what finds those people. He returned a stranger as someone's main profile in no run.
+### What the live runs showed
 
-An independent audit of 33 of the results, done without the answer key, confirmed 30 main Instagram accounts as the right person from the person's own site or a third-party page. Two more came from the card itself, and one no longer existed: it came from a 2023 page. Cities were supported for 27 of the 30 it could check. One was out of date and two had no public support, so treat the city as approximate. Check a new case's answer against the creator's own pages before trusting it: five handles taken from memory or from an old list were wrong or out of date, and Stanley was right.
+Whole address books of eight contacts went through the loop, 37 of the contacts being small creators (2,000 to 100,000 followers) known only by name and sometimes a city. An independent audit then checked 33 of the results without the answer key, and an independent tester chose 24 contacts of their own, in five scripts and several countries, and judged the results themselves.
 
-His extra links are less sure than his Instagram handles. Of the links the platforms could be asked about, 1 of 21 on YouTube and 2 of 10 on X did not exist, one X account existed and was not the contact's, and one contact's second Instagram link was a stranger's. So the answer is checked before it is saved:
+- **The account he names is the right one.** Across those runs no name search returned a stranger's Instagram account: 30 of 30 found small creators, 17 of 17 in the replication, 30 of 33 confirmed by the audit from the person's own site or a third-party page, with the other 3 being two handles that came from the card and one that no longer existed.
+- **He finds about five in six small creators by name.** 30 of the 36 with a live account. The other 6 are reported as not found and the member is told. They are people with everyday names and nothing but a city to go on, people no public page ties to their handle, and one saved under a single name.
+- **Cities are right about nine times in ten.** One the audit checked was out of date and two had no public support.
+- **Five handles in the answer key turned out wrong or out of date, and Stanley was right.** Check a new case's answer against the creator's own pages before trusting it.
 
-- `checkResearch` keeps one account a platform.
-- `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not.
-- An Instagram account that does not open goes back to Stanley, who can give the renamed handle or leave it out. This only counts while Instagram is opening accounts for the server at all.
-- His X link is kept only when the same handle is theirs on another platform.
+### What is checked before a result is saved
 
-LinkedIn and Threads give a server no answer, so those links are kept as he gave them. The audit could open 2 of 19 LinkedIn links, both right, and found 3 more linked from the person's own site.
+Each of these exists because a live run got it wrong.
+
+- A contact saved under one name, or with the surname cut to an initial, is not researched without a saved link (`tooShort`). Given "Segen" and a city, Stanley answered with the creator of that name he had been asked about earlier, six times out of six, and every member's requests share his one chat.
+- An everyday name and a matching city are not enough. An invented "Tom Holland" in Hull came back as a real man of that name. The prompt now says so, which costs the creators with everyday names above.
+- `checkResearch` keeps one account a platform, and a LinkedIn page alone is not a find: it is the one link no server can check.
+- `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not. About 1 in 10 of his YouTube and X links did not.
+- An Instagram account that does not open goes back to Stanley, who gives the renamed handle or leaves it out. This counts only while Instagram is serving the server at all.
+- His X link is kept only when the same handle is theirs on another platform. This drops some real ones.
+- A handle saved on the card stays unless Stanley reports it outdated and names the account they use now. A renamed creator's old handle had been kept, pointing at an empty account.
+
+LinkedIn and Threads links are saved unchecked. Every LinkedIn link that could be checked by hand was right, 10 of 10, and most could not be.
 
 ## HTTP interface
 
