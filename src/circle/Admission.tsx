@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import type { Me, Membership } from '../../web/lib/contracts/member';
-import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
+import { Button, Empty, Feedback, Link, LinkButton, PageHeading, Panel, PanelsPending, ReadError, Waiting } from '../ui/Kit';
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
@@ -127,7 +127,7 @@ export function InstagramReturn({ me }: { me?: Me }) {
     <ReadError error={loadError} retry={() => { setLoadError(undefined); setAttempt(value => value + 1); }} />
   </ConnectInstagram>;
   return <ConnectInstagram title={instagram.phase === 'starting' ? 'Opening Instagram…' : 'Connecting Instagram…'}
-    error={leaving.error} onLogOut={onLogOut}><Loading /></ConnectInstagram>;
+    error={leaving.error} onLogOut={onLogOut}><Waiting inline /></ConnectInstagram>;
 }
 
 // Stanley's animations from the Stanley app (app.getstanley.ai/stanley/animations/), cropped, scaled to 480px wide and
@@ -285,7 +285,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
       }}>Continue without this invitation</Button>
     </Panel>}
     {me && !needsEmail && error !== undefined && <ReadError error={error} retry={() => setAttempt(value => value + 1)} />}
-    {me && !needsEmail && !inspection && error === undefined && <Loading />}
+    {me && !needsEmail && !inspection && error === undefined && <PanelsPending panels={1} lead={false} bare />}
     {me && inspection && <Panel className="auth-panel">
       <Copy className="muted">Link expires {dateTime(inspection.expiresAt, inspection.circle.timezone)}.</Copy>
       <Block className="form">
@@ -329,7 +329,7 @@ export function ApplicationPage({ me, statusOnly }: { me: Me; statusOnly: boolea
   const { navigate } = useRuntime();
   const read = useRead<ApplicationStatus>('/applications/me');
   if (read.error && !(read.error instanceof RequestError && read.error.status === 404)) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!read.data && !read.error) return <Loading />;
+  if (!read.data && !read.error) return <PanelsPending />;
   const membership = read.data?.membership ?? me.membership;
   const application = read.data?.application;
   const status = membership?.status;

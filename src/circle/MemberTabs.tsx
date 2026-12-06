@@ -21,13 +21,13 @@ import { useKeyboardHeight } from '../ui/keyboard';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type LngLat, type WebPerson } from '../creator-map/people';
 import { StageList, type StageScroll } from '../creator-map/StageList';
-import { NetworkPulse } from './NetworkPulse';
+import { NetworkPulse, NetworkPulsePending } from './NetworkPulse';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
 import { Cheer } from './Alive';
 import { CaughtUp, PostCard } from './FeedCards';
-import { ClimbToast, rankOf, StandingCard, Standings } from './Leaderboard';
+import { ClimbToast, rankOf, StandingCard, Standings, StandingsPending } from './Leaderboard';
 import { memberProfile, ProfileProvider, useProfile } from './Profile';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
@@ -35,7 +35,7 @@ import { Arriving, GroupSettingUp } from './GroupSetup';
 import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
-import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
+import { Avatar, Bone, Button, Empty, Feedback, Link, LinkButton, NotFound, PageHeading, Pending, ReadError } from '../ui/Kit';
 import { BubbleBadge, Chip, emphasise, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
 import { photoAddress, useAvatar } from '../ui/avatar';
 import { StanArt } from '../ui/StanArt';
@@ -203,6 +203,19 @@ const styles = StyleSheet.create({
   takeText: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted },
   takeName: { fontFamily: font.semibold, color: stan.ink },
   more: { fontSize: 14, fontFamily: font.semibold, color: stan.accent },
+  // Skeletons borrow the styles above; these are only what a bone needs that the real thing gets from its content.
+  atEnd: { marginLeft: 'auto' },
+  railPending: { flexDirection: 'row', overflow: 'hidden' },
+  pendingHeading: { gap: 2 },
+  pendingVideo: { gap: 10 },
+  pendingCover: { aspectRatio: 4 / 5 },
+  pendingStamp: { alignSelf: 'center', marginTop: 10, marginBottom: 12 },
+  pendingIntro: { alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 20 },
+  pendingOwn: { alignSelf: 'flex-end', backgroundColor: stan.tintLine },
+  pendingTheir: { alignSelf: 'flex-start' },
+  pendingCards: { gap: 8 },
+  pendingCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pendingCardText: { flex: 1, gap: 4 },
 });
 
 // Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
@@ -476,8 +489,10 @@ export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }
         <Text style={type.section} accessibilityRole="header">Your network</Text>
       </View>
       <NetworkPulse people={people} fresh={items.filter(item => withinWeek(item.at)).length} view={view} onFly={onFly} />
+      {/* Until the network's people arrive, their tiles and places hold their room, so the list under them doesn't drop. */}
+      {loading && !items.length && !people.some(person => person.kind !== 'you') && <NetworkPulsePending />}
       {items.length > 0 && <Text style={[type.overline, styles.networkOverline]}>Latest</Text>}
-      {!items.length ? loading ? <Loading />
+      {!items.length ? loading ? <RowsPending heading="overline" />
         : error || inspo.read.error ? <View className="px-4"><ReadError error={error ?? inspo.read.error} retry={refreshFeed} /></View>
         : <Typography color="muted" className="px-4 py-2">
           Nothing yet. New videos, group posts and introductions from across your network show up here.
@@ -522,7 +537,8 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
     <TabPage title="Feed" refreshControl={pull}
       // The groups you follow, as faces on the purple band: the first thing a feed of people should show.
       hero={read.data && read.data.followed.length > 0 ? <GroupRail groups={read.data.followed} canFollow={canFollow}
-        onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} /> : undefined}
+        onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} />
+        : !read.data && !read.error ? <RailPending /> : undefined}
       left={[{ symbol: 'plus', icon: Plus, label: 'New Inspo Group', disabled: !canFollow, onPress: () => navigate('/feed/new-group') }]}
       right={[
         { symbol: 'magnifyingglass', icon: Search, label: 'Search Inspo Groups', onPress: () => navigate('/feed/search') },
@@ -536,7 +552,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         {standing && <StandingCard handle={standing.handle} board={standing.board} onOpen={() => inspo.open(standing.handle, true)} />}
       </View>
       {!!read.error && <View className="px-4"><ReadError error={read.error} retry={read.refresh} /></View>}
-      {!read.error && !read.data && <View className="px-4"><Loading /></View>}
+      {!read.error && !read.data && <FeedPending />}
       {filling.length > 0 && <View className="gap-1 px-4 pt-4">
         <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
         {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
@@ -658,6 +674,100 @@ function List({ children }: { children: ReactNode }) {
   return <View role="list">{children}</View>;
 }
 
+const pendingRows = [[58, 82], [44, 64], [66, 74], [50, 90], [62, 58]] as const;
+
+/** A list of rows while it loads: each row's face, its line and the line under it, parted as the rows will be. */
+function RowsPending({ rows = 5, heading, divided = false }: {
+  rows?: number;
+  /** The title the list will open with. */
+  heading?: 'section' | 'overline';
+  /** The list follows something, so its first row is parted from it too. */
+  divided?: boolean;
+}) {
+  return <Pending>
+    {heading === 'section' && <View style={styles.listSection}><Bone width={64} height={16} line={25} /></View>}
+    {heading === 'overline' && <View style={styles.networkOverline}><Bone width={48} height={9} line={14} /></View>}
+    {pendingRows.slice(0, rows).map(([title, detail], index) => <View key={title}>
+      {(index > 0 || divided) && <View style={styles.rowDivider} />}
+      <View style={styles.row}>
+        <Bone size={50} />
+        <View style={styles.rowText}>
+          <View style={styles.rowTop}>
+            <Bone width={`${title}%`} height={13} line={21} />
+            <Bone width={22} height={11} line={21} style={styles.atEnd} />
+          </View>
+          <Bone width={`${detail}%`} height={12} line={20} />
+        </View>
+      </View>
+    </View>)}
+  </Pending>;
+}
+
+/** Your groups' rail while the feed loads, on the purple band: the rings and the names under them. */
+function RailPending() {
+  return <Pending style={[styles.rail, styles.railPending]}>
+    {[44, 54, 38, 50, 42].map(width => <View key={width} style={styles.railItem}>
+      <Bone size={66} onBrand />
+      <Bone width={width} height={10} line={15} onBrand />
+    </View>)}
+  </Pending>;
+}
+
+/** The feed while it loads: the section's heading, then videos as they will sit: who posted, the cover and Stanley's read. */
+function FeedPending() {
+  return <Pending>
+    <View style={[styles.sectionTitle, styles.pendingHeading]}>
+      <Bone width={104} height={11} line={18} />
+      <Bone width={236} height={17} line={25} />
+    </View>
+    {[0, 1].map(index => <View key={index} style={[styles.post, index > 0 && styles.postDivided]}>
+      <View style={styles.postHead}>
+        <Bone size={40} />
+        <View style={styles.grow}>
+          <Bone width="44%" height={12} line={20} />
+          <Bone width="62%" height={11} line={18} />
+        </View>
+      </View>
+      <View style={styles.pendingVideo}>
+        <Bone width="100%" height="auto" radius={22} style={styles.pendingCover} />
+        <View style={styles.take}>
+          <Bone size={26} />
+          <View style={styles.grow}><Bone width="94%" height={12} line={21} /><Bone width="68%" height={12} line={21} /></View>
+        </View>
+        <Bone width={136} height={11} line={24} />
+      </View>
+    </View>)}
+  </Pending>;
+}
+
+/** The grid of groups while it loads: each tile's cover, turned as it will be, over its handle and what they're known for. */
+function TilesPending({ width }: { width: number }) {
+  return <Pending style={styles.grid}>
+    {[[58, 86], [70, 64], [48, 78], [64, 90]].map(([handle, known], index) => <View key={handle} style={[styles.tile, { width }]}>
+      <Bone height="auto" style={[styles.tileCover, { transform: [{ rotate: `${index % 2 ? 1.5 : -1.5}deg` }] }]} />
+      <Bone width={`${handle}%`} height={12} line={20} />
+      <Bone width={`${known}%`} height={11} line={18} />
+    </View>)}
+  </Pending>;
+}
+
+const pendingBubbles = [[false, 58], [false, 40], [true, 52], [false, 68], [true, 34], [true, 46]] as const;
+
+/** A conversation while it loads: bubbles on either side, in the runs messages come in. `intro` opens it as a Meet chat does. */
+export function ThreadPending({ intro = false }: { intro?: boolean }) {
+  return <Pending>
+    {intro ? <View style={styles.pendingIntro}><Bone width={150} height={16} line={25} /><Bone width={230} height={12} line={21} /></View>
+      : <Bone width={96} height={10} style={styles.pendingStamp} />}
+    {pendingBubbles.map(([own, width], index) => {
+      const last = pendingBubbles[index + 1]?.[0] !== own;
+      return <View key={index} style={[styles.message, last && styles.runEnd]}>
+        <Bone width={`${width}%`} height={40} radius={20}
+          style={[own ? styles.pendingOwn : styles.pendingTheir, last && (own ? styles.ownTail : styles.theirTail)]} />
+      </View>;
+    })}
+  </Pending>;
+}
+
 function Pushed({ title, padded = true, children }: { title: string; padded?: boolean; children: ReactNode }) {
   return <>
     <Stack.Screen options={{ title }} />
@@ -763,7 +873,7 @@ function SearchScreen({ me, active }: { me: Me; active: boolean }) {
           onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} />
       </View>
       {!!inspo.read.error && <View className="px-5"><ReadError error={inspo.read.error} retry={inspo.read.refresh} /></View>}
-      {!inspo.read.error && !inspo.read.data ? <Loading /> : groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
+      {!inspo.read.error && !inspo.read.data ? <RowsPending /> : groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
         description="Join a creator’s Inspo Group, then search it here.">
         {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
       </Empty> : results.length === 0 ? <Text style={[styles.hint, styles.noMatch]}>No Inspo Groups match “{query.trim()}”.</Text>
@@ -790,7 +900,7 @@ function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
       detail={match.plan?.status === 'planned' && match.plan.place ? `Meeting at ${match.plan.place.name}` : 'You both want to meet'}
       onPress={() => navigate(`/meet/chat/${match.userId}`)} />)}</List>}
     {inbox.error ? <View className="px-5"><ReadError error={inbox.error} retry={inbox.refresh} /></View>
-      : !conversations ? <Loading /> : !conversations.length ? meeting.length > 0 ? null : <Empty icon={MessagesSquare}
+      : !conversations ? <RowsPending rows={3} divided /> : !conversations.length ? meeting.length > 0 ? null : <Empty icon={MessagesSquare}
         title="No conversations yet" description="When you accept an introduction, you can message that creator here." />
       : <List>{conversations.map(({ match, last }) => <Row key={match.id} separated name={partnerName(match)}
         title={<Text style={styles.rowStrong}>{partnerName(match)}</Text>} meta={last ? ago(last.createdAt) : undefined}
@@ -897,7 +1007,7 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
       {loaded && (canSend ? <Composer value={draft} onChange={setDraft} placeholder={`Message ${name}`} busy={action.busy} onSend={() => void submit()} />
         : <Text style={styles.closed}>Messaging is closed for this introduction.</Text>)}
     </>}>
-      {!loaded && !error && <Loading />}
+      {!loaded && !error && <ThreadPending />}
       {error && <View className="gap-2"><Feedback error={error} /><Button tone="secondary" onClick={retry}>Retry messages</Button></View>}
       {loaded && !messages.length && <View className="items-center gap-3 py-10">
         <Avatar name={name} size={72} />
@@ -979,7 +1089,7 @@ function NotificationsScreen({ me, active }: { me: Me; active: boolean }) {
     .filter(section => section.notices.length);
   return <>
     <Pushed title="Notifications" padded={false}>
-      {!notices.length ? error ? <View className="px-5"><ReadError error={error} retry={refresh} /></View> : loading ? <Loading />
+      {!notices.length ? error ? <View className="px-5"><ReadError error={error} retry={refresh} /></View> : loading ? <RowsPending heading="section" />
         : <Empty icon={Bell} title="No notifications yet"
           description="Introductions, messages and new videos from your Inspo Groups show up here." />
         : sections.map(section => <View key={section.title} role="list">
@@ -1029,7 +1139,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
       right={canFollow ? [{ symbol: adding ? 'xmark' : 'plus', icon: adding ? X : Plus,
         label: adding ? 'Close join Inspo Group' : 'Join an Inspo Group', onPress: () => setAdding(value => !value) }] : []}>
       {!!read.error && <View className="px-4"><ReadError error={read.error} retry={read.refresh} /></View>}
-      {!read.error && !read.data && <View className="px-4"><Loading /></View>}
+      {!read.error && !read.data && <TilesPending width={tile} />}
       {!inspo.selected && <View className="px-4"><Feedback {...action} /></View>}
       {canFollow && adding && <View style={styles.joinPanel}>
         <Text style={type.section} accessibilityRole="header">Join an Inspo Group</Text>
@@ -1280,7 +1390,7 @@ function GroupBoard({ handle, onClimb }: { handle: string; onClimb: (from: numbe
 
   return <View style={styles.board}>
     {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
-    {!read.error && !board && <Loading />}
+    {!read.error && !board && <StandingsPending />}
     {board && <Standings handle={handle} board={board} climbedHere={openedAt && rank ? Math.max(0, openedAt - rank) : 0} />}
     <View className="gap-2 pt-2">
       <Button disabled={action.busy} onClick={() => void checkIn()}>Check in at a meetup</Button>
@@ -1314,7 +1424,12 @@ export function InboxPage({ me, active }: { me: Me; active: boolean }) {
   const matches = read.data?.matches ?? [];
   return <>
     <PageHeading title="Inbox" description="Your introductions and conversations." />
-    {read.error ? <ReadError error={read.error} retry={read.refresh} /> : !read.data ? <Loading /> :
+    {read.error ? <ReadError error={read.error} retry={read.refresh} /> : !read.data ? <Pending style={styles.pendingCards}>
+      {[[46, 66], [58, 52], [40, 60]].map(([name, status]) => <StanCard key={name} style={styles.pendingCard}>
+        <Bone size={48} />
+        <View style={styles.pendingCardText}><Bone width={`${name}%`} height={13} line={24} /><Bone width={`${status}%`} height={11} line={20} /></View>
+      </StanCard>)}
+    </Pending> :
       matches.length === 0 ? <Empty title="No introductions yet" icon={InboxIcon}
         description="When a matching round pairs you with another creator, the introduction will appear here.">
         <LinkButton to="/rounds" secondary>View matching round</LinkButton>

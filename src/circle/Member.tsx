@@ -11,7 +11,7 @@ import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
 import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
-import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
+import { Avatar, Bone, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, PageHeading, Panel, PanelsPending, Pending, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
 import { HoloCard, HoloLookPicker, useHoloLook } from './HoloCard';
 import { RoundButton } from './MemberTabs';
@@ -392,7 +392,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
   const read = useRead<CircleDirectory>('/circle');
   const openProfile = useProfile();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <CirclePending roundOnly={roundOnly} />;
   const { circle, currentRound, members } = read.data;
   const zone = me.profile?.timezone ?? circle.timezone;
   const group = me.membership?.inspirationHandle;
@@ -456,11 +456,60 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
   </>;
 }
 
+const pendingMembers = [[46, 70, 58], [58, 54, 40], [40, 64, 66], [52, 48, 50]] as const;
+
+/** The circle while it loads: its opening line, the round's row, then the group of creators. */
+function CirclePending({ roundOnly }: { roundOnly: boolean }) {
+  return <Pending style={circleStyles.pending}>
+    <View><Bone width="90%" height={12} line={24} /><Bone width="52%" height={12} line={24} /></View>
+    <View style={circleStyles.group}>
+      <View style={circleStyles.round}>
+        <Bone size={44} radius={14} />
+        <View style={circleStyles.grow}><Bone width="48%" height={13} line={22} /><Bone width="76%" height={11} line={19} /></View>
+      </View>
+    </View>
+    {!roundOnly && <View style={circleStyles.section}>
+      <View style={circleStyles.sectionHead}><Bone width={190} height={16} line={25} /></View>
+      <View style={circleStyles.group}>
+        {pendingMembers.map(([name, detail, tags], index) => <View key={name} style={circleStyles.member}>
+          <Bone size={50} />
+          <View style={[circleStyles.grow, circleStyles.memberText, index > 0 && circleStyles.divider]}>
+            <Bone width={`${name}%`} height={13} line={22} />
+            <Bone width={`${detail}%`} height={11} line={19} />
+            <Bone width={`${tags}%`} height={10} line={18} />
+          </View>
+        </View>)}
+      </View>
+    </View>}
+  </Pending>;
+}
+
+/** A creator's page while it loads: their face, name and where they are, their bio, and what they can share. */
+function MemberPending() {
+  return <Pending style={circleStyles.pending}>
+    <View style={circleStyles.hero}>
+      <Bone size={96} />
+      <View style={circleStyles.heroText}>
+        <Bone width={180} height={20} line={31} />
+        <Bone width={140} height={11} line={19} />
+        <Bone width={170} height={11} line={19} />
+      </View>
+    </View>
+    <View><Bone width="94%" height={13} line={25} /><Bone width="88%" height={13} line={25} /><Bone width="56%" height={13} line={25} /></View>
+    <View style={circleStyles.group}>
+      {[72, 58].map((width, index) => <View key={width} style={[circleStyles.fact, index > 0 && circleStyles.factDivider]}>
+        <Bone width={84} height={9} line={14} />
+        <Bone width={`${width}%`} height={12} line={22} />
+      </View>)}
+    </View>
+  </Pending>;
+}
+
 export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
   const read = useRead<MemberDetail>(`/circle/members/${memberId}`);
   const data = read.data;
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!data) return <Loading />;
+  if (!data) return <MemberPending />;
   const facts = [data.city, data.stage && titleCase(data.stage)].filter(Boolean).join(' · ');
   return <Block className="narrow">
     <PageHeading back="/circle" eyebrow="Creator circle" title={data.displayName} />
@@ -557,7 +606,7 @@ export function ConnectionsPage({ me }: { me: Me }) {
   const [linkError, setLinkError] = useState(false);
   const data = read.data;
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!data) return <Loading />;
+  if (!data) return <PanelsPending panels={3} />;
   const { allowance } = data;
   const circleId = me.membership?.circleId ?? me.circle?.id;
   function issued(result?: IssuedInvite) {
@@ -724,4 +773,6 @@ const circleStyles = StyleSheet.create({
   allowanceFigure: { ...type.largeTitle, color: stan.accent, fontVariant: ['tabular-nums'], minWidth: 34 },
   meter: { height: 6, flexDirection: 'row', gap: 2, overflow: 'hidden', borderRadius: 3, backgroundColor: stan.soft },
   meterPart: { borderRadius: 3 },
+  // A page's parts sit 16 apart.
+  pending: { gap: 16 },
 });

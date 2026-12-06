@@ -11,13 +11,13 @@ import type { Me } from '../../web/lib/contracts/member';
 import { apiUrl } from '../endpoints';
 import { photoAddress } from '../ui/avatar';
 import { CalendarDays, Camera, ChevronRight, MapPin, Trophy, X } from '../ui/glyphs';
-import { Feedback, Loading, NotFound, ReadError } from '../ui/Kit';
+import { Feedback, NotFound, ReadError } from '../ui/Kit';
 import { riseIn } from '../ui/nativeMotion';
 import { Press, RoundButton, StanButton } from '../ui/StanKit';
 import { brand, font, radius, shadow, stan, type } from '../ui/theme';
 import { firstName } from './Leaderboard';
 import { revealKey, SpotCard, useConnectCalendar, useSpotVotes } from './Meet';
-import { Bubble, ChatBar, Composer, showGroupBoard, Thread } from './MemberTabs';
+import { Bubble, ChatBar, Composer, showGroupBoard, Thread, ThreadPending } from './MemberTabs';
 import { memberProfile, useProfile } from './Profile';
 import { dateTime, requestUuid, TORONTO, useAction, useRead, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -87,7 +87,11 @@ export function MeetChatPage({ me, userId, active, onBack }: { me: Me; userId: s
     <ChatBar name="Meet" onBack={onBack} />
     <View style={styles.pad}>{meet.data && !match ? <NotFound /> : <ReadError error={meet.error ?? chat.error} retry={() => { refreshMeet(); refreshChat(); }} />}</View>
   </View>;
-  if (!meet.data || !chat.data) return <View style={styles.page}><ChatBar name="Meet" onBack={onBack} /><Loading /></View>;
+  // Whoever it is names the bar as soon as Meet has loaded, while the messages are still coming.
+  if (!meet.data || !chat.data) return <View style={styles.page}>
+    <ChatBar name={match?.name ?? 'Meet'} handle={match?.handle} onBack={onBack} />
+    <View style={styles.pending}><ThreadPending intro /></View>
+  </View>;
   if (!match) return <View style={styles.page}><ChatBar name="Meet" onBack={onBack} /><View style={styles.pad}><NotFound /></View></View>;
 
   const name = firstName(match.name);
@@ -221,6 +225,8 @@ function Deck({ open, match, plan, onClose }: { open: boolean; match: Match; pla
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: stan.surface },
   pad: { padding: 20 },
+  // The thread's own inset.
+  pending: { paddingHorizontal: 14, paddingTop: 12 },
   error: { paddingHorizontal: 16, paddingBottom: 8 },
   intro: { alignItems: 'center', gap: 4, paddingTop: 8, paddingBottom: 20 },
   hint: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },

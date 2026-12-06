@@ -8,7 +8,7 @@ import { instagramHandleInput, type PlacementStatus } from '../../web/lib/contra
 import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
 import { Check, Plus, Search, X } from '../ui/glyphs';
-import { Button, Link, Loading, ReadError } from '../ui/Kit';
+import { Button, Link, ReadError, Waiting } from '../ui/Kit';
 import { emphasise, PersonAvatar, StanButton } from '../ui/StanKit';
 import { useErrorToast } from '../ui/toast';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -57,9 +57,9 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
     <Heading title="You’re in your Inspo Groups" description="Open your profile to finish onboarding." />
     <Button disabled={busy} onClick={onboarding.onJoined}>Open Profile</Button>
   </Frame>;
-  if (!eligible || joined) return <Loading />;
+  if (!eligible || joined) return <Waiting />;
   if (!state && read.error) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!state) return <Loading />;
+  if (!state) return <Waiting />;
   if (state.status !== 'ready') {
     return onboarding ? <InspoPicker initial={onboarding.initial} busy={busy} error={action.error}
       notice="Group placement is unavailable right now. You can still save your picks."

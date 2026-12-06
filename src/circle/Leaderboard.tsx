@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { groupXp, type GroupLeaderboard } from '../../web/lib/contracts/feed';
 import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy } from '../ui/glyphs';
+import { Bone, Pending } from '../ui/Kit';
 import { BubbleBadge, Coin, CountUp, PersonAvatar, Press, useFirstSight } from '../ui/StanKit';
 import { StanArt } from '../ui/StanArt';
 import { easeOut } from '../ui/nativeMotion';
@@ -196,6 +197,35 @@ export function Standings({ handle, board, climbedHere = 0 }: {
   </View>;
 }
 
+/** The board while it loads: your card, the podium's three places and the rows under it. How XP is earned is already known. */
+export function StandingsPending() {
+  return <View style={styles.standings}>
+    <Pending style={styles.standings}>
+      <Bone height={148} radius={20} />
+      <View style={styles.podium}>
+        {[1, 0, 2].map(place => <View key={place} style={styles.step}>
+          <View style={styles.stepHead}>
+            <View style={styles.crownSpace} />
+            <Bone size={place === 0 ? 74 : 62} />
+            <Bone width={52} height={12} line={20} style={styles.pendingName} />
+            <Bone width={40} height={13} line={22} />
+          </View>
+          <Bone height={medals[place]!.height} radius={0} style={styles.block} />
+        </View>)}
+      </View>
+      <View style={styles.rows}>
+        {[62, 48].map(width => <View key={width} style={styles.row}>
+          <Bone width={20} height={13} />
+          <Bone size={40} />
+          <View style={styles.rowMain}><Bone width={`${width}%`} height={12} line={21} /><Bone height={6} radius={3} /></View>
+          <Bone width={44} height={13} />
+        </View>)}
+      </View>
+    </Pending>
+    <Earn />
+  </View>;
+}
+
 /** Where you stand, pinned above the podium on Stan's own gradient, with what it takes to climb. */
 function YouCard({ board, sinceLook, climbedHere }: { board: GroupLeaderboard; sinceLook: number; climbedHere: number }) {
   const climbed = sinceLook + climbedHere;
@@ -328,6 +358,8 @@ const styles = StyleSheet.create({
   crownSpace: { height: 24 },
   stepName: { marginTop: 4, maxWidth: '100%', fontFamily: font.bold, fontSize: 15, lineHeight: 20, color: stan.ink },
   stepYou: { color: stan.accent },
+  // A name sits 4 lower than its line's box.
+  pendingName: { marginTop: 8 },
   stepXp: { flexDirection: 'row', alignItems: 'baseline' },
   stepFigure: { ...type.figure, fontSize: 18, lineHeight: 22, color: palette.navy, fontVariant: ['tabular-nums'] },
   unit: { fontFamily: font.semibold, fontSize: 12, color: stan.muted },

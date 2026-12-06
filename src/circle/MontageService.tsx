@@ -1,16 +1,22 @@
 import { Typography } from 'heroui-native/text';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Meet } from '../../web/lib/contracts/meet';
 import { Copy } from '../ui/Content';
 import { Field, Form, Input } from '../ui/Form';
-import { Button, Feedback, Loading } from '../ui/Kit';
+import { Bone, Button, Feedback, Pending } from '../ui/Kit';
 import { stringValue, useAction, useRead } from './runtime';
 
 /** Advanced: cut your Montage Pitches on your own montage Worker (server/studio/worker on your Cloudflare account) instead of the shared one. */
 export function MontageService() {
   const read = useRead<Meet>('/meet');
   const action = useAction();
-  if (!read.data) return read.error ? <Copy className="muted">Couldn’t load your montage settings. Try again.</Copy> : <Loading />;
+  if (!read.data) return read.error ? <Copy className="muted">Couldn’t load your montage settings. Try again.</Copy> : <Pending style={styles.pending}>
+    {/* The title, the line about who cuts your pitches, the two fields and the button. */}
+    <Bone width={130} height={13} line={24} />
+    <View><Bone width="94%" height={12} line={24} /><Bone width="70%" height={12} line={24} /></View>
+    {[84, 60].map(width => <View key={width} style={styles.field}><Bone width={width} height={12} line={24} /><Bone height={48} radius={12} /></View>)}
+    <Bone width={120} height={48} radius={24} />
+  </Pending>;
   const host = read.data.montageHost;
 
   return <View className="gap-3">
@@ -36,3 +42,8 @@ export function MontageService() {
     <Feedback {...action} />
   </View>;
 }
+
+const styles = StyleSheet.create({
+  pending: { gap: 12 },
+  field: { gap: 6 },
+});
