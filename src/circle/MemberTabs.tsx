@@ -28,6 +28,7 @@ import { ClimbToast, rankOf, StandingCard, Standings } from './Leaderboard';
 import { memberProfile, ProfileProvider, useProfile } from './Profile';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
+import { Arriving, GroupSettingUp } from './GroupSetup';
 import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
@@ -67,6 +68,7 @@ const styles = StyleSheet.create({
   tileBadge: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
     backgroundColor: 'rgba(17,13,36,0.35)' },
   tileBadgeFresh: { backgroundColor: stan.surface },
+  tileBadgeWorking: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 3 },
   tileBadgeText: { fontSize: 12, fontFamily: font.bold, color: stan.onBrand, fontVariant: ['tabular-nums'] },
   tileBadgeTextFresh: { color: stan.accent },
   tileHome: { position: 'absolute', bottom: 10, alignSelf: 'center' },
@@ -1038,7 +1040,10 @@ function GroupTile({ group, home, width, tilt, onOpen, onMore }: {
         <View style={[StyleSheet.absoluteFill, styles.duotone, { backgroundColor: hue }]} />
       </>}
       <View style={styles.tileFace}><CreatorAvatar group={group} size={64} /></View>
-      {latest && <View style={[styles.tileBadge, fresh && styles.tileBadgeFresh]}>
+      {filling ? <View style={[styles.tileBadge, styles.tileBadgeFresh, styles.tileBadgeWorking]}>
+        <StanleyFace size={18} />
+        <Text style={[styles.tileBadgeText, styles.tileBadgeTextFresh]}>Setting up</Text>
+      </View> : latest && <View style={[styles.tileBadge, fresh && styles.tileBadgeFresh]}>
         <Text style={[styles.tileBadgeText, fresh && styles.tileBadgeTextFresh]}>{fresh ? `New · ${ago(latest.publishedAt)}` : ago(latest.publishedAt)}</Text>
       </View>}
       {home && <View style={styles.tileHome}><Chip label="Home" emoji="🏠" tone="mint" small /></View>}
@@ -1160,13 +1165,17 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
             options={[{ value: 'videos', label: 'Videos' }, { value: 'board', label: 'Leaderboard' }]} />
         </View>}
         {board ? <GroupBoard handle={group.handle} onClimb={(from, to) => setClimb({ from, to, at: Date.now() })} /> : <View>
-          {populating(group) && <View className="gap-1 pb-4">
-            <StanleyThinking label="Populating Inspo Group" />
-            <Copy className="muted">{populatingStatus(group)}…</Copy>
-          </View>}
-          {videos.length === 0 && group.mediaStatus !== 'pending' && <Empty art="play" title="No videos yet" description={unavailableVideos(group)} />}
-          {videos.length > 0 && group.mediaStatus === 'unavailable' && <Text style={styles.hint}>Showing the last available videos.</Text>}
-          {videos.map((post, index) => <ActivityCard key={post.id} first={index === 0} activity={{ group, post }} inspo={inspo} />)}
+          {/* A new group: its videos are still coming, so Stanley shows what he's doing until they land. */}
+          {group.mediaStatus === 'pending' ? <GroupSettingUp handle={group.handle} stage="videos" />
+            : populating(group) && <View className="gap-1 pb-4">
+              <StanleyThinking label="Populating Inspo Group" />
+              <Copy className="muted">{populatingStatus(group)}…</Copy>
+            </View>}
+          <Arriving key={group.handle} waiting={group.mediaStatus === 'pending'}>
+            {videos.length === 0 && <Empty art="play" title="No videos yet" description={unavailableVideos(group)} />}
+            {videos.length > 0 && group.mediaStatus === 'unavailable' && <Text style={styles.hint}>Showing the last available videos.</Text>}
+            {videos.map((post, index) => <ActivityCard key={post.id} first={index === 0} activity={{ group, post }} inspo={inspo} />)}
+          </Arriving>
         </View>}
         <View style={styles.sheetFoot}>
           {home && <Button tone="secondary" onClick={() => { close(); navigate('/circle'); }}>View your group</Button>}

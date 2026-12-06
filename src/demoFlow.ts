@@ -228,11 +228,18 @@ function directory(): CircleDirectory {
   return { ...base, members, groupMemberIds: members.map(member => member.userId) };
 }
 
+// When each group was joined this session. A new group sets itself up for a few seconds, as a real one does while the
+// API pulls its videos, so its setup state shows and then hands over without a refresh.
+const joinedAt = new Map<string, number>();
+const SETTING_UP = 12_000;
+const settingUp = (persona: Persona, handle: string) => Date.now() - (joinedAt.get(`${persona}:${handle}`) ?? 0) < SETTING_UP;
+
 function feed(persona: Persona): CreatorFeed {
   const followed = state.follows[persona];
   return {
     homeGroup: followed[0] ?? null,
-    followed: followed.map(handle => ({ handle, avatar: null, mediaStatus: 'ready', latestReel: null, posts: [],
+    followed: followed.map(handle => ({ handle, avatar: null, mediaStatus: settingUp(persona, handle) ? 'pending' : 'ready',
+      latestReel: null, posts: [],
       knownFor: creators.find(item => item.handle === handle)?.reason ?? null })),
     discover: creators.map(item => item.handle).filter(handle => !followed.includes(handle)),
   };
@@ -352,6 +359,7 @@ export const demoRequest: Gateway = async (target, method, body) => {
   else if (path === '/feed/follow') {
     const handle = String(input.handle);
     state.follows[persona] = state.follows[persona].filter(item => item !== handle).concat(input.following ? [handle] : []);
+    if (input.following) joinedAt.set(`${persona}:${handle}`, Date.now());
     data = feed(persona);
   } else if (path === '/me/contacts') {
     if (verb === 'POST' && persona === 'leon') {
