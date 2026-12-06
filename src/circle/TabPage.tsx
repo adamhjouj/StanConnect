@@ -17,24 +17,25 @@ export type Wash = keyof typeof washes;
 
 /**
  * A tab's root: the large title over a wash of the tab's colour that fades into the paper, then its content.
- * The wash stays put while the content scrolls over it.
+ * The list is the page's first view, or the large title wouldn't fold into the bar; the wash rides in it and scrolls away.
  */
 export function TabPage({ title, wash, refreshControl, toolbar, children }: {
   title: string; wash?: Wash; refreshControl?: ReactElement<RefreshControlProps>; toolbar?: ReactNode; children: ReactNode;
 }) {
   const demo = useContext(DemoContext);
-  return <View style={styles.screen}>
+  return <>
     <LargeTitle title={title} />
     {toolbar}
-    {wash && <LinearGradient pointerEvents="none" colors={[washes[wash], 'rgba(250, 248, 244, 0)']} locations={[0.35, 1]}
-      style={styles.wash} />}
     <ScrollView style={styles.page} contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
       automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerClassName="mx-auto w-full max-w-2xl pb-10" refreshControl={refreshControl}>
+      {/* Reaches up under the bar and out past the edges, so the tint starts at the top of the screen at any width. */}
+      {wash && <LinearGradient pointerEvents="none" colors={[washes[wash], 'rgba(250, 248, 244, 0)']} locations={[0.51, 0.91]}
+        style={styles.wash} />}
       {demo && <View style={styles.demo}><DemoBadge /></View>}
       {children}
     </ScrollView>
-  </View>;
+  </>;
 }
 
 const notPulled = Symbol('not pulled');
@@ -72,8 +73,7 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(17, 13, 36, 0.12)' },
   segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
   segmentTextOn: { fontWeight: '600', color: stan.ink },
-  screen: { flex: 1, backgroundColor: stan.page },
   page: { flex: 1 },
-  wash: { position: 'absolute', top: 0, left: 0, right: 0, height: 460 },
+  wash: { position: 'absolute', top: -400, left: -1000, right: -1000, height: 760 },
   demo: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 },
 });
