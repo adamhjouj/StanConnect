@@ -20,6 +20,8 @@ Run `vpx _dev` from an interactive terminal to start Metro and the local Bun API
 
 Scan the Metro QR code with your phone on the same Wi-Fi. Once the StanConnect development build is installed, JavaScript and TypeScript edits appear through Fast Refresh. Use `vpx _dev --metro-only` when developing against a hosted API. See the [phone setup](web/README.md#develop-on-a-phone) for the one-time install and backend URLs.
 
+For the web app in iPhone Safari, run `vpx _iweb` and scan its QR code with Tailscale connected. [Expo Web setup](web/README.md#open-expo-web-on-iphone)
+
 Development builds start with real sign-in. On Welcome, hold **Sign in with email** for three seconds to enter the demo with sample data. A normal tap opens email sign-in. Signing out of the demo returns to real sign-in.
 
 ## iOS TestFlight

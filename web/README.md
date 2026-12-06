@@ -22,7 +22,11 @@ To apply migrations to a **designated development** Supabase project, link its r
 2. Run `vpx _dev` and scan the QR code on the same Wi-Fi. Use `vpx _dev --port 8082` to choose another Metro port or `vpx _dev --tunnel` when the phone cannot reach Metro over Wi-Fi. The development build keeps loading JavaScript and TypeScript changes through Fast Refresh. Rebuild when native dependencies or native configuration change. [Using Expo development builds](https://docs.expo.dev/develop/development-builds/use-development-builds/)
 3. For local backend testing, keep `EXPO_PUBLIC_STANCONNECT_API_URL` and `EXPO_PUBLIC_SUPABASE_URL` on `127.0.0.1` or `localhost`. On a phone that address is the phone itself, so the development build sends those URLs to the computer it loads Metro from, keeping each port. Set `STANCONNECT_API_HOST=0.0.0.0` so the API accepts connections from the phone, then restart `vpx _dev`. Over Tailscale, load Metro by machine name, for example `http://laptopsilicon:8081`: iOS blocks plain HTTP to `100.x` addresses. You can also use reachable hosted HTTPS development URLs with `vpx _dev --metro-only`. The Expo tunnel forwards only Metro traffic, so it rewrites nothing, and each backend still needs a URL the phone can reach.
 
-For Instagram in mobile Safari, open the Expo development page over HTTPS. Configure a private HTTPS reverse proxy to preserve paths and send `/api` to Bun, `/auth/v1` to Supabase, and remaining paths to Metro. Set `EXPO_PUBLIC_STANCONNECT_DEV_WEB_ORIGIN` to the proxy origin so that the Expo Web preview sends loopback backend requests through the proxy. Add the same origin to `STANCONNECT_ALLOWED_ORIGINS` on the API handling the existing registered Meta callback. Keep `APP_BASE_URL` as the default web origin.
+### Open Expo Web on iPhone
+
+Connect both devices to the same Tailscale network and run `vpx _iweb`. Scan the QR code with the iPhone camera or open the printed HTTPS URL in Safari. The command uses your running local Supabase, starts Metro and the Bun API if needed, and defaults to HTTPS port `10000`. Keep the terminal open if the command starts services. Use `vpx _iweb --help` for alternate ports.
+
+Instagram uses the existing registered Meta callback. For a custom HTTPS preview, set `EXPO_PUBLIC_STANCONNECT_DEV_WEB_ORIGIN` to the proxy origin when starting Metro and include the same origin in `STANCONNECT_ALLOWED_ORIGINS` on the API handling that callback. Keep `APP_BASE_URL` as the default web origin.
 
 ## Connect Instagram
 
