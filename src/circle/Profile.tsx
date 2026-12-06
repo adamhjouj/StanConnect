@@ -10,6 +10,7 @@ import type { CircleDirectory } from '../../web/lib/contracts/member';
 import type { Meet } from '../../web/lib/contracts/meet';
 import { Instagram, Link2, MapPin, Sparkle, TikTok, Trophy, UsersRound, X, YouTube, type Glyph } from '../ui/glyphs';
 import { easeOut, pop } from '../ui/nativeMotion';
+import { useAvatar } from '../ui/avatar';
 import { Chip, CountUp, Highlight, PersonAvatar, Press, StanButton } from '../ui/StanKit';
 import { font, gloss, glossLocations, palette, radius, shadow, stan, type } from '../ui/theme';
 import { useRead, useRuntime } from './runtime';
@@ -198,6 +199,7 @@ export function ProfileSheet({ person: given, from, onClosed }: { person: Profil
 
   const kind = kindLabels[person.kind];
   const heroHeight = Math.min(320, Math.round(screen.height * 0.36));
+  const photo = useAvatar(person.photo, person.handle);
   const stats = person.stats?.filter(stat => Number.isFinite(stat.value)) ?? [];
   return <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={close}>
     <GestureHandlerRootView style={styles.root}>
@@ -209,8 +211,9 @@ export function ProfileSheet({ person: given, from, onClosed }: { person: Profil
       style={[styles.card, { bottom: insets.bottom + 10, maxHeight: screen.height - insets.top - insets.bottom - 30 }, grow]}>
       <GestureDetector gesture={pan}>
       <View style={[styles.hero, { height: heroHeight }]}>
-        {person.photo
-          ? <Image source={{ uri: person.photo }} accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} resizeMode="cover" />
+        {photo.uri
+          ? <Image key={photo.uri} source={{ uri: photo.uri }} onLoad={photo.onLoad} onError={photo.onError} accessibilityIgnoresInvertColors
+            style={StyleSheet.absoluteFill} resizeMode="cover" />
           : <LinearGradient colors={gloss} locations={glossLocations} style={[StyleSheet.absoluteFill, styles.noPhoto]}>
             <View style={styles.bigFace}><PersonAvatar name={person.name} size={132} ring={stan.onBrand} ringWidth={4} /></View>
             <Sparkle size={26} color={palette.gold} weight="fill" style={styles.sparkleOne} aria-hidden />

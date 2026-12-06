@@ -5,7 +5,8 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { GlobeLook, GlobeScene } from '../globe/scene';
 import { ConnectionGlobe } from '../native/ConnectionGlobe';
-import { UserRound } from '../ui/glyphs';
+import { useAvatar } from '../ui/avatar';
+import { InitialsFace } from '../ui/StanKit';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { clusterPeople, personLabel, webColors, type Cluster, type LngLat, type WebPerson } from './people';
 
@@ -146,15 +147,18 @@ function MarkerView({ marker, positions, selected, onPress }: {
 const source = { you: 'your profile', creator: 'inspired contact', found: 'found by Connectly', contact: 'direct contact' };
 
 export function MapAvatar({ person, size }: { person: WebPerson; size: number }) {
-  const [failed, setFailed] = useState<string[]>([]);
   const { profile, kind } = person;
   const color = webColors[kind];
-  const uri = [profile.avatar, kind === 'contact' ? person.linkedAvatar : undefined]
-    .find(candidate => candidate && !failed.includes(candidate));
+  // A contact's Instagram, when Stanley found it, so their photo can come from the API's copy too.
+  const handle = kind === 'contact'
+    ? person.contact.profiles?.find(found => found.platform === 'Instagram')?.account ?? null
+    : profile.handle;
+  const photo = useAvatar([profile.avatar, kind === 'contact' ? person.linkedAvatar : undefined], handle);
+  const name = kind === 'contact' ? person.contact.name : profile.name || profile.handle;
   return <View accessible={false} style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, borderColor: color }]}>
-    {uri ? <Image key={uri} source={{ uri }} accessible={false} resizeMode="cover"
-      onError={() => setFailed(previous => [...previous.slice(-1), uri])} style={styles.avatarPhoto} />
-      : <UserRound size={size * 0.52} color={color} aria-hidden />}
+    <InitialsFace name={name} size={size} />
+    {photo.uri && <Image key={photo.uri} source={{ uri: photo.uri }} accessible={false} resizeMode="cover"
+      onLoad={photo.onLoad} onError={photo.onError} style={styles.avatarPhoto} />}
   </View>;
 }
 

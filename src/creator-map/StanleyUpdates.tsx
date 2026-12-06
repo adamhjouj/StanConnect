@@ -1,9 +1,10 @@
 import { font, stan } from '../ui/theme';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ResearchStep } from '../../web/lib/contracts/contacts';
 import { ago } from '../circle/MemberTabs';
 import { StanleyFace, StanleyThinking } from '../circle/Stanley';
+import { PersonAvatar } from '../ui/StanKit';
 import { Check, ChevronDown, CircleQuestionMark, Eye, RotateCw, Search, ShieldCheck, X } from '../ui/glyphs';
 import { listed, type ResearchActivity } from './researchUpdates';
 
@@ -36,13 +37,9 @@ function Steps({ steps, live = false }: { steps: ResearchStep[]; live?: boolean 
 
 /** A contact's photo, or their initials, with a badge for whether Stanley found them. */
 function Face({ name, avatar, found }: { name: string; avatar: string | null; found: boolean }) {
-  const [failed, setFailed] = useState(false);
   const Badge = found ? Check : X;
   return <View style={styles.face} aria-hidden>
-    {avatar && !failed ? <Image source={{ uri: avatar }} onError={() => setFailed(true)} style={styles.photo} />
-      : <Text style={styles.initials} allowFontScaling={false}>
-        {name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('')}
-      </Text>}
+    <PersonAvatar name={name} uri={avatar} size={44} />
     <View style={[styles.badge, found && styles.badgeFound]}><Badge size={10} color="#ffffff" /></View>
   </View>;
 }
@@ -138,8 +135,6 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 60, backgroundColor: stan.line },
   trail: { marginLeft: 60, marginBottom: 12, padding: 12, borderRadius: 14, backgroundColor: stan.page },
   face: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
-  photo: { width: 44, height: 44, borderRadius: 22 },
-  initials: { color: stan.muted, fontSize: 15, fontFamily: font.semibold },
   badge: { position: 'absolute', right: -2, bottom: -2, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
     borderWidth: 2, borderColor: '#ffffff', backgroundColor: stan.faint },
   badgeFound: { backgroundColor: stan.accent },

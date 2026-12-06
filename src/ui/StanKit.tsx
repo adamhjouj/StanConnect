@@ -4,7 +4,9 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { ArrowRight, glyph, GlyphProvider, X, type Glyph } from './glyphs';
 import { pop, pressEase } from './nativeMotion';
-import { barTitles, brand, font, palette, personTone, radius, shadow, stan, type } from './theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useAvatar } from './avatar';
+import { barTitles, brand, faceTone, font, palette, radius, shadow, stan, type } from './theme';
 
 /**
  * Stan CONNECT's shared parts, built from Stan's own (docs/ui-revamp/STAN_SYSTEM.md). Every screen uses these for its
@@ -165,25 +167,38 @@ export function StanCard({ children, tone = 'white', tilt, onBrand = false, flat
 
 // ——— People ———
 
+/** Up to two initials from a name or a handle: "Marques Brownlee" is MB, "@ali.abdaal" is AA. */
+export function initialsOf(name: string) {
+  return name.trim().replace(/^@/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
+}
+
+/** Someone's initials on a glossy bubble in their own Stan colour: the face of anyone whose photo can't be shown. */
+export function InitialsFace({ name, size }: { name: string; size: number }) {
+  const tone = faceTone(name);
+  return <LinearGradient colors={[tone.from, tone.to]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+    style={[styles.initialsTile, { width: size, height: size, borderRadius: size / 2 }]}>
+    <Text allowFontScaling={false} style={[styles.initials, { color: tone.ink, fontSize: Math.round(size * 0.38),
+      letterSpacing: size > 40 ? -0.4 : 0 }]}>{initialsOf(name) || '·'}</Text>
+  </LinearGradient>;
+}
+
 /**
- * Everyone's face, the same way everywhere: their photo when there is one, otherwise their initials on their own Stan
- * tint (Stan Community's initials tiles, made round). `ring` draws a coloured ring with a white gap, for medals and
+ * Everyone's face, the same way everywhere: their photo, or their initials on a glossy Stan-colour bubble. The photo
+ * draws over the initials once it loads, so a face is never blank while it loads or when it can't. Give a creator's
+ * Instagram `handle` and an expired photo link falls back to the API's copy, which lasts (see `useAvatar`). Never guess
+ * a handle from a name: a member called Leon is not @leon. `ring` draws a coloured ring with a white gap, for medals and
  * someone who is new.
  */
-export function PersonAvatar({ name, uri, size = 44, ring, ringWidth = 2 }: {
-  name: string; uri?: string | null; size?: number; ring?: string; ringWidth?: number;
+export function PersonAvatar({ name, uri, handle, size = 44, ring, ringWidth = 2 }: {
+  name: string; uri?: string | null; handle?: string | null; size?: number; ring?: string; ringWidth?: number;
 }) {
-  const [failed, setFailed] = useState(false);
-  const tone = personTone(name);
-  const initials = name.trim().replace(/^@/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
+  const photo = useAvatar(uri, handle);
   const inner = ring ? size - (ringWidth + 2) * 2 : size;
-  const face = uri && !failed
-    ? <Image source={{ uri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors
-      style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: stan.soft }} />
-    : <View style={[styles.initialsTile, { width: inner, height: inner, borderRadius: inner / 2, backgroundColor: tone.fill }]}>
-      <Text allowFontScaling={false} style={[styles.initials, { color: tone.ink, fontSize: Math.round(inner * 0.36),
-        letterSpacing: inner > 40 ? -0.4 : 0 }]}>{initials || '·'}</Text>
-    </View>;
+  const face = <View style={{ width: inner, height: inner, borderRadius: inner / 2, overflow: 'hidden' }}>
+    <InitialsFace name={name} size={inner} />
+    {photo.uri && <Image key={photo.uri} source={{ uri: photo.uri }} onLoad={photo.onLoad} onError={photo.onError}
+      accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />}
+  </View>;
   if (!ring) return <View aria-hidden>{face}</View>;
   return <View aria-hidden style={[styles.ring, { width: size, height: size, borderRadius: size / 2, borderColor: ring,
     borderWidth: ringWidth }]}>{face}</View>;
@@ -191,12 +206,12 @@ export function PersonAvatar({ name, uri, size = 44, ring, ringWidth = 2 }: {
 
 /** Faces that overlap, as Stan Community stacks members: up to `max`, each ringed in the surface colour. */
 export function FacePile({ people, size = 28, max = 3, surface = stan.surface }: {
-  people: readonly { name: string; uri?: string | null }[]; size?: number; max?: number; surface?: string;
+  people: readonly { name: string; uri?: string | null; handle?: string | null }[]; size?: number; max?: number; surface?: string;
 }) {
   return <View style={styles.pile} aria-hidden>
     {people.slice(0, max).map((person, index) => <View key={`${person.name}:${index}`}
       style={[styles.pileFace, { marginLeft: index ? -size * 0.32 : 0, borderColor: surface, borderRadius: size / 2 + 2, zIndex: max - index }]}>
-      <PersonAvatar name={person.name} uri={person.uri} size={size} />
+      <PersonAvatar name={person.name} uri={person.uri} handle={person.handle} size={size} />
     </View>)}
   </View>;
 }

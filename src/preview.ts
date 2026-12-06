@@ -10,9 +10,7 @@ import type { Gateway } from './circle/runtime';
 
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const days = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
-// Made-up people need faces and made-up studios need pictures, or every screen previews as a wall of initials.
-const face = (n: number, woman = true) => `https://randomuser.me/api/portraits/${woman ? 'women' : 'men'}/${n}.jpg`;
-const picture = (seed: string) => `https://picsum.photos/seed/${seed}/400/400`;
+// Made-up people have no photos: a stock face looks fake, so they show as their initials, as anyone without a photo does.
 const [self, circleId] = [id(1), id(100)];
 const provenance = { kind: 'founding' as const, label: 'Founding member', inviter: null };
 
@@ -43,22 +41,22 @@ const me: Me = {
 };
 
 const matches: CreatorMatch[] = [
-  { handle: 'northlight.films', name: 'Northlight Films', avatar: picture('northlight'), reason: 'Documents small makers the way you do.', topics: ['Film', 'Craft'], place: { name: 'Toronto', lat: 43.65, lng: -79.38 } },
-  { handle: 'paperboat.studio', name: 'Paperboat Studio', avatar: picture('paperboat'), reason: 'Short, warm portraits of shop owners.', topics: ['Photography'], place: { name: 'Montréal', lat: 45.5, lng: -73.57 } },
-  { handle: 'slowfeast', name: 'Slow Feast', avatar: picture('slowfeast'), reason: 'Food stories told through the people cooking.', topics: ['Food', 'Writing'], place: { name: 'Lisbon', lat: 38.72, lng: -9.14 } },
-  { handle: 'tokyo.afterhours', name: 'Tokyo After Hours', avatar: picture('tokyonight'), reason: 'Night street films with a similar pace.', topics: ['Film', 'Music'], place: { name: 'Tokyo', lat: 35.68, lng: 139.69 } },
+  { handle: 'northlight.films', name: 'Northlight Films', avatar: null, reason: 'Documents small makers the way you do.', topics: ['Film', 'Craft'], place: { name: 'Toronto', lat: 43.65, lng: -79.38 } },
+  { handle: 'paperboat.studio', name: 'Paperboat Studio', avatar: null, reason: 'Short, warm portraits of shop owners.', topics: ['Photography'], place: { name: 'Montréal', lat: 45.5, lng: -73.57 } },
+  { handle: 'slowfeast', name: 'Slow Feast', avatar: null, reason: 'Food stories told through the people cooking.', topics: ['Food', 'Writing'], place: { name: 'Lisbon', lat: 38.72, lng: -9.14 } },
+  { handle: 'tokyo.afterhours', name: 'Tokyo After Hours', avatar: null, reason: 'Night street films with a similar pace.', topics: ['Film', 'Music'], place: { name: 'Tokyo', lat: 35.68, lng: 139.69 } },
 ];
-const ownFace = face(32, false);
+const ownFace = null;
 const creatorMap: CreatorMapStatus = { status: 'ready', result: { lane: 'Short films about makers', matches, avatar: ownFace } };
 
-const contact = (n: number, name: string, handle: string, city: string, lat: number, lng: number, avatar: string): ContactEdges['contacts'][number] => ({
-  id: `contact-${n}`, name, handle, place: { name: city, lat, lng }, avatar, status: 'ready', finishedAt: days(-1), pushed: false,
+const contact = (n: number, name: string, handle: string, city: string, lat: number, lng: number): ContactEdges['contacts'][number] => ({
+  id: `contact-${n}`, name, handle, place: { name: city, lat, lng }, avatar: null, status: 'ready', finishedAt: days(-1), pushed: false,
   attempts: 1, steps: [], profiles: [{ platform: 'Instagram', account: handle, url: `https://instagram.com/${handle}` }],
 });
 const contacts: ContactEdges = { total: 3, done: 3, researching: null, contacts: [
-  contact(1, 'Priya Nair', 'priya.makes', 'Vancouver', 49.28, -123.12, face(65)),
-  contact(2, 'Tom Becker', 'tombecker', 'Berlin', 52.52, 13.4, face(41, false)),
-  contact(3, 'Lena Ortiz', 'lena.ortiz', 'Mexico City', 19.43, -99.13, face(17)),
+  contact(1, 'Priya Nair', 'priya.makes', 'Vancouver', 49.28, -123.12),
+  contact(2, 'Tom Becker', 'tombecker', 'Berlin', 52.52, 13.4),
+  contact(3, 'Lena Ortiz', 'lena.ortiz', 'Mexico City', 19.43, -99.13),
 ] };
 
 const post = (handle: string, hours: number, caption: string, take: string) => ({
@@ -116,9 +114,9 @@ const thread: MessagePage = { canMessage: true, nextCursor: null, messages: [
   message(3, id(2), 'Thursday works. Sam James on Harbord? I’ll bring the film camera.', 2),
 ] };
 const network: NetworkActivityFeed = { status: 'ready', videos: [
-  { id: 'priya-1', handle: 'priya.makes', avatar: face(65), url: 'https://www.instagram.com/p/priyamakes1/', publishedAt: days(-0.08),
+  { id: 'priya-1', handle: 'priya.makes', avatar: null, url: 'https://www.instagram.com/p/priyamakes1/', publishedAt: days(-0.08),
     caption: 'Glazing day. Forty mugs, two cracked, zero regrets.' },
-  { id: 'lena-1', handle: 'lena.ortiz', avatar: face(17), url: 'https://www.instagram.com/p/lenaortiz1/', publishedAt: days(-0.6),
+  { id: 'lena-1', handle: 'lena.ortiz', avatar: null, url: 'https://www.instagram.com/p/lenaortiz1/', publishedAt: days(-0.6),
     caption: 'Market tour in Coyoacán, part two.' },
 ] };
 

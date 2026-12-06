@@ -376,6 +376,53 @@ These need a native rebuild or native code, so they were not done in JS:
 - The keychain message ("Your saved contacts couldn't be loaded") comes from the Simulator build, as before.
 - iPad, Android and dark mode were not looked at.
 
+## Adam's fixes after the fourth pass
+
+Before and after shots are in `docs/ui-revamp/pass4/{before,after}/`, under the names given here.
+
+### Every face renders
+
+**Why faces were blank.** The app stored Instagram's photo links: signed CDN URLs that expire within days. Once one
+lapsed, the image failed and the face showed nothing better than a pale initials tile. The server only had fresh links
+for some creators anyway, because Instagram blocks its public profile page from servers, and test mode's creators have
+no links at all.
+
+**The fix, from the root.**
+
+- **`GET /avatars/<handle>`** (`server/avatarImages.ts`) serves a creator's photo by Instagram handle. It looks up a fresh
+  link, fetches the photo from Instagram's CDN once and keeps the bytes for a day. It serves them with a long cache and
+  answers 404 when Instagram has no photo to give. It's public, like the photo, and sits before the origin check,
+  because an image request names no origin. Redirects off Instagram's CDN and anything that isn't an image are refused.
+- **`useAvatar`** (`src/ui/avatar.ts`) picks where a face comes from, best first:
+  1. the copy saved on the device (`Library/Caches/avatars`, through expo-file-system, which is already installed);
+  2. the link we were given;
+  3. the API's copy by handle.
+
+  An error moves to the next source. A link that failed is skipped by every other face for the session. A face that
+  loads is saved for next time, so it shows at once and survives both an expired link and the API being down (checked:
+  with the API stopped, the picker still showed every face).
+- **No face is ever blank.** `PersonAvatar` draws the initials first and lays the photo over them when it loads. The
+  initials are on a glossy bubble in one of six Stan colours (`faceTone`, picked from the name so a person keeps it
+  everywhere), not a pale tile.
+- **Everywhere.** One path serves every face:
+  - `PersonAvatar`, and through it `FacePile` and Kit's `Avatar`;
+  - the creator picker, Groups tiles and their blurred covers, Feed and video covers;
+  - the globe's markers (`MapAvatar`, which used a generic person glyph before), the chat bar, the profile card's photo;
+  - the HoloCard's own photo, Meet's reveal faces and Stanley's contact lookups.
+
+  A creator's handle is passed wherever it's known. A name is never turned into a handle, because a member called Leon
+  is not @leon.
+- **No stock faces.** Test mode's made-up people (`src/preview.ts`) wore randomuser.me portraits, and its made-up studios
+  wore picsum photos. They are gone: made-up people show their initials. Test mode also limits handle lookups to the real
+  creators and the two personas it names (`limitAvatarLookups`), so a made-up handle such as `priya.makes` can never show
+  a stranger's photo.
+
+**Shots:** `onboarding-creator-photos`, `onboarding-creator-fallback` (Ali Abdaal, whose photo Instagram won't give,
+on his bubble), `network-globe-photos` and `groups-creator-photos`.
+
+**For the phone:** the route ships with the API. Until the hosted API is deployed with it, the phone gets the new initials
+bubbles, plus any link that is still fresh.
+
 ## Left alone on purpose
 
 - The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.

@@ -14,6 +14,7 @@ import type { CircleDirectory, Me, MemberDetail } from '../web/lib/contracts/mem
 import type { OnboardingProgress } from '../web/lib/contracts/onboarding';
 import type { Gateway } from './circle/runtime';
 import { previewReads, previewRequest } from './preview';
+import { limitAvatarLookups } from './ui/avatarHandles';
 
 const scriptedDemo = process.env.EXPO_PUBLIC_DEMO === '1';
 export let demoEnabled = false;
@@ -146,6 +147,7 @@ export function enterDemo() {
   const saved = storage?.getItem(storageKey);
   state = saved ? JSON.parse(saved) : fresh();
   demoEnabled = true;
+  limitAvatarLookups([...creators.map(entry => entry.handle), people.leon.handle, people.parth.handle]);
   if (!storage) void forgetReveals().catch(() => {});
   if (storage) demoLink(window.location.pathname);
   if (!state.active) demoSignIn();
@@ -154,6 +156,7 @@ export function enterDemo() {
 
 export function demoSignOut() {
   demoEnabled = false;
+  limitAvatarLookups(null);
   if (state.active) state.next = other(state.active);
   state.active = null;
   emit();

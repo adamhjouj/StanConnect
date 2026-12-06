@@ -132,6 +132,24 @@ export function personTone(name: string) {
   return personTones[hashed(name) % personTones.length]!;
 }
 
+/**
+ * The face of someone whose photo can't be shown: a glossy bubble in one of Stan's colours, lit from the top left like
+ * Stan's bubble badges, with their initials in white, or navy where white would not read. Picked from their name, so they
+ * keep it on every screen.
+ */
+const faceTones = [
+  { from: brand[400], to: brand[600], ink: '#ffffff' },
+  { from: palette.mintSoft, to: palette.mint, ink: palette.mintDark },
+  { from: brand[300], to: palette.sky, ink: '#ffffff' },
+  { from: palette.iris500, to: palette.orchid, ink: '#ffffff' },
+  { from: palette.goldSoft, to: palette.gold, ink: palette.navy },
+  { from: palette.flame, to: palette.coral, ink: '#ffffff' },
+] as const;
+
+export function faceTone(name: string) {
+  return faceTones[hashed(name.replace(/^@/, '')) % faceTones.length]!;
+}
+
 /** A creator's colour for their covers and tiles, from their handle: one creator's look alike, the next one's don't. */
 const creatorHues = [brand[500], palette.sky, palette.orchid, palette.mintDark, palette.flame] as const;
 export function creatorHue(handle: string) {
