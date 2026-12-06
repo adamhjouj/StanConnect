@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#141326">
+    <meta name="description" content="Watch Leon and Parth demo Stan Connect side by side.">
+    <title>Stan Connect · Matching demo</title>
+    <link rel="icon" href="/stan-connect.png" type="image/png">
+    <link rel="stylesheet" href="/viewer.css">
+    <script src="/viewer.js" type="module"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="brand" href="./" aria-label="Stan Connect viewer home">
+          <img src="/stan-connect.png" width="34" height="34" alt="">
+          Stan Connect
+        </a>
+        <button type="button" id="setup" class="button button-light">Set up feeds</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="viewer" aria-labelledby="title">
+        <header class="viewer-header">
+          <h1 id="title">Matching demo</h1>
+          <div class="viewer-actions">
+            <button type="button" id="share" class="button button-dark" hidden>Copy viewer link</button>
+            <button type="button" id="fullscreen" class="button button-dark" hidden>Full screen</button>
+          </div>
+        </header>
+
+        <div class="feeds">
+          <section class="feed feed-leon" data-feed="leon" aria-labelledby="leon-name">
+            <header class="feed-header">
+              <h2 id="leon-name">Leon</h2>
+              <p class="feed-status" data-state="empty" role="status">No feed</p>
+            </header>
+            <div class="phone">
+              <div class="placeholder">
+                <span class="phone-mark" aria-hidden="true"></span>
+                <span data-placeholder>Waiting for setup</span>
+              </div>
+              <div class="video"></div>
+            </div>
+          </section>
+
+          <section class="feed feed-parth" data-feed="parth" aria-labelledby="parth-name">
+            <header class="feed-header">
+              <h2 id="parth-name">Parth</h2>
+              <p class="feed-status" data-state="empty" role="status">No feed</p>
+            </header>
+            <div class="phone">
+              <div class="placeholder">
+                <span class="phone-mark" aria-hidden="true"></span>
+                <span data-placeholder>Waiting for setup</span>
+              </div>
+              <div class="video"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+      <p class="notice" id="notice" role="status"></p>
+      <noscript><p class="notice">Enable JavaScript to view the live screens.</p></noscript>
+    </main>
+
+    <dialog id="feed-setup" aria-labelledby="setup-title">
+      <form id="feed-form" method="dialog" novalidate>
+        <header class="dialog-header">
+          <h2 id="setup-title">Set up feeds</h2>
+          <button type="button" id="close-setup" class="button button-light">Close</button>
+        </header>
+        <p>On each phone, start a screen share in VDO.Ninja. Open Stan Connect on the phones and paste each VDO.Ninja <strong>Viewer Link</strong> here.</p>
+        <p class="app-links">
+          <a href="https://apps.apple.com/us/app/vdo-ninja/id1607609685" target="_blank" rel="noreferrer">iPhone app</a>
+          <a href="https://play.google.com/store/apps/details?id=flutter.vdo.ninja" target="_blank" rel="noreferrer">Android app</a>
+        </p>
+        <label for="leon-link">Leon’s viewer link</label>
+        <input id="leon-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
+        <label for="parth-link">Parth’s viewer link</label>
+        <input id="parth-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+        <p class="privacy-note">Anyone with the copied viewer link can watch the feeds while they’re live.</p>
+        <div class="dialog-actions">
+          <button type="submit" class="button button-primary">Load feeds</button>
+          <button type="button" id="clear-feeds" class="button button-light" hidden>Clear feeds</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
