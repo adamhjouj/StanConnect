@@ -36,6 +36,20 @@ export function settleIn() {
   };
 }
 
+const landTiming = { duration: 500, easing: pop, reduceMotion };
+
+/**
+ * How a card lands on the page, as Stan's plan nudge does (.96 to 1 on their overshoot): it rises a little and settles
+ * with a small bounce. Reduce Motion keeps the fade.
+ */
+export function landIn() {
+  'worklet';
+  return {
+    initialValues: { opacity: 0, transform: [{ scale: 0.94 }, { translateY: 14 }] },
+    animations: { opacity: withTiming(1, settleFade), transform: [{ scale: withTiming(1, landTiming) }, { translateY: withTiming(0, landTiming) }] },
+  };
+}
+
 /** How a step or a new message arrives: it fades up a few points. Reduce Motion keeps the fade and drops the rise. */
 export function riseIn() {
   'worklet';

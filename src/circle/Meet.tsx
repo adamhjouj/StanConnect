@@ -1,26 +1,28 @@
-import { palette, stan, type } from '../ui/theme';
+import { brand, font, gloss, glossLocations, palette, radius, shadow, stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { montageStyles, tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
-import { Avatar, Button, Empty, Feedback, Loading, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowUp, ArrowUpRight, CalendarDays, Check, Handshake, Heart, Lock, MapPin, Play, ThumbsDown, ThumbsUp } from '../ui/glyphs';
-import { buttonFeedback, easeOut, settleIn } from '../ui/nativeMotion';
+import { Button, Empty, Feedback, Loading, ReadError } from '../ui/Kit';
+import { ArrowUp, CalendarDays, Check, Handshake, Heart, Lock, MapPin, Play, Sparkle, ThumbsDown, ThumbsUp } from '../ui/glyphs';
+import { easeOut, landIn, settleIn } from '../ui/nativeMotion';
+import { StanArt } from '../ui/StanArt';
+import { BubbleBadge, Chip, Coin, CountUp, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
 import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
+import { firstName } from './Leaderboard';
+import { memberProfile, useProfile } from './Profile';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -73,67 +75,106 @@ export function useMeetTab(enabled: boolean) {
   return read.data?.badge ?? 0;
 }
 
-/** A Montage Pitch before it plays: an indigo cover that names whose montage it is. */
+type Who = { userId: string; name: string; handle: string | null };
+
+/** A Montage Pitch before it plays: Stan's purple gloss with the person's face and name, and a white play button. */
 function PitchVideo({ url, name }: { url: string; name: string }) {
   const [playing, setPlaying] = useState(false);
-  if (playing) return <Suspense fallback={<View style={videoFrame.frame}><ActivityIndicator color="#fff" /></View>}>
+  if (playing) return <Suspense fallback={<View style={videoFrame.frame}><ActivityIndicator color={stan.onBrand} /></View>}>
     <InlineVideo url={url} />
   </Suspense>;
-  return <Pressable accessibilityRole="button" accessibilityLabel="Play Montage Pitch" onPress={() => setPlaying(true)} style={videoFrame.frame}>
-    {({ pressed }) => <>
-      <LinearGradient colors={[PURPLE, '#2b2a7a', stan.ink]} locations={[0, 0.55, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }}
-        style={StyleSheet.absoluteFill} />
-      <View style={[videoFrame.play, pressed && { opacity: 0.6 }]}><Play size={28} color="#fff" weight="fill" aria-hidden style={{ marginLeft: 3 }} /></View>
-      <View style={styles.pitchCaption} pointerEvents="none">
-        <Text style={styles.pitchOverline}>Montage Pitch</Text>
-        <Text style={styles.pitchName} numberOfLines={2}>{name}</Text>
-      </View>
-    </>}
-  </Pressable>;
-}
-
-function Person({ name, handle, note, children }: { name: string; handle: string | null; note?: string | null; children?: ReactNode }) {
-  return <View style={styles.person}>
-    <Avatar name={name} size={48} />
-    <View style={styles.personText}>
-      <Text style={styles.personName} numberOfLines={1}>{name}</Text>
-      {(handle || note) && <Text style={styles.personNote} numberOfLines={2}>{[handle && `@${handle}`, note].filter(Boolean).join(' · ')}</Text>}
+  return <Press label={`Play ${name}’s Montage Pitch`} onPress={() => setPlaying(true)} sink={0.98} style={[videoFrame.frame, styles.pitchFrame]}>
+    <LinearGradient colors={gloss} locations={glossLocations} style={StyleSheet.absoluteFill} />
+    <View style={styles.pitchFace}><PersonAvatar name={name} size={92} ring={stan.onBrand} ringWidth={3} /></View>
+    <View style={styles.playButton}><Play size={26} color={stan.accent} weight="fill" aria-hidden style={styles.playGlyph} /></View>
+    <View style={styles.pitchCaption} pointerEvents="none">
+      <Chip label="Montage Pitch" icon={Sparkle} tone="white" small />
+      <Text style={styles.pitchName} numberOfLines={2}>{name}</Text>
     </View>
+  </Press>;
+}
+
+/** Someone in Meet: their face and name, which open their profile card, and what ties you, with an action at the end. */
+function Person({ who, note, children }: { who: Who; note?: string | null; children?: ReactNode }) {
+  const openProfile = useProfile();
+  return <View style={styles.person}>
+    <Press label={`${who.name}’s profile`} hint="Opens their profile" sink={0.96} style={styles.personWho}
+      onPress={event => openProfile(memberProfile(who, null, note ? { tie: note } : undefined), event.nativeEvent)}>
+      <PersonAvatar name={who.name} size={48} />
+      <View style={styles.personText}>
+        <Text style={type.name} numberOfLines={1}>{who.name}</Text>
+        {(who.handle || note) && <Text style={styles.personNote} numberOfLines={2}>
+          {[who.handle && `@${who.handle}`, note].filter(Boolean).join(' · ')}
+        </Text>}
+      </View>
+    </Press>
     {children}
   </View>;
 }
 
-/** The montage Connectly cut of someone, and how they could fit in your videos. */
-function Pitch({ name, pitch }: { name: string; pitch: MeetPitch }) {
-  return <>
-    {pitch.video === 'ready' && pitch.videoUrl ? <PitchVideo url={pitch.videoUrl} name={name} />
-      : pitch.video === 'pending' && <Text style={styles.muted}>Connectly is cutting {name}’s Montage Pitch…</Text>}
-    {pitch.ideas ? <View style={styles.ideas}>
-      <Text style={styles.ideasTitle}>How {name} could fit in your videos</Text>
-      {pitch.ideas.map((idea, index) => <View key={idea.title} style={styles.idea}>
-        <Text style={[type.figure, styles.ideaNumber]}>{index + 1}</Text>
-        <Text style={styles.ideaText}><Text style={styles.strong}>{idea.title}. </Text>{idea.detail}</Text>
+/** How someone could fit in your videos: Connectly's ideas, each on a cream tile with Stan's yellow coin. */
+function Ideas({ name, pitch }: { name: string; pitch: MeetPitch }) {
+  if (!pitch.ideas) return <Text style={styles.muted}>Connectly is writing collab ideas…</Text>;
+  return <View style={styles.ideas}>
+    <Text style={type.eyebrow}>How {firstName(name)} could fit in your videos</Text>
+    {pitch.ideas.map((idea, index) => <View key={idea.title} style={styles.idea}>
+      <Coin size={28}>{index + 1}</Coin>
+      <Text style={styles.ideaText}><Text style={styles.ideaTitle}>{idea.title}. </Text>{idea.detail}</Text>
+    </View>)}
+  </View>;
+}
+
+/**
+ * Someone Connectly thinks you'd click with, or who wants to meet you, as one Stan card: their Montage Pitch on Stan's
+ * gloss, who they are, the collab ideas, and the mint yes beside a quiet not now.
+ */
+function PitchCard({ who, eyebrow, headline, note, pitch, busy, onYes, onNo }: {
+  who: Who; eyebrow: string; headline: string; note?: string | null; pitch: MeetPitch; busy: boolean;
+  onYes: () => void; onNo: () => void;
+}) {
+  return <Animated.View entering={landIn}>
+    <StanCard style={styles.pitchCard}>
+      <View style={styles.pitchHead}>
+        <Text style={type.eyebrow}>{eyebrow}</Text>
+        <Text style={type.title}>{headline}</Text>
+      </View>
+      <Person who={who} note={note} />
+      {pitch.video === 'ready' && pitch.videoUrl ? <PitchVideo url={pitch.videoUrl} name={who.name} />
+        : pitch.video === 'pending' && <View style={styles.cutting}>
+          <ActivityIndicator color={stan.accent} />
+          <Text style={styles.cuttingText}>Connectly is cutting {firstName(who.name)}’s Montage Pitch…</Text>
+        </View>}
+      <Ideas name={who.name} pitch={pitch} />
+      <View style={styles.answer}>
+        <StanButton label="Not now" tone="soft" disabled={busy} onPress={onNo} />
+        <View style={styles.flex}><StanButton label="Want to meet" tone="cta" wide disabled={busy} onPress={onYes} /></View>
+      </View>
+    </StanCard>
+  </Animated.View>;
+}
+
+/** A part of the page: Stan's heavy heading with a short line over it, and room to breathe. */
+function Section({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
+  return <View style={styles.section}>
+    <SectionHeader title={title} eyebrow={eyebrow} />
+    {children}
+  </View>;
+}
+
+/** The top of Meet, on Stan's purple: Connectly saying what's new, and the week in three numbers. */
+function MeetHero({ message, counts, under }: { message: string; counts: { value: number; label: string }[]; under: boolean }) {
+  // With a ticket laid over the purple's edge, the band leaves room for it.
+  return <View style={[styles.hero, under && styles.heroUnder]}>
+    <ConnectlySays message={message} onBrand />
+    {counts.some(count => count.value > 0) && <View style={styles.counts}>
+      {counts.map((count, index) => <View key={count.label} style={[styles.count, { transform: [{ rotate: `${[-4, 3, -2][index]}deg` }] }]}
+        accessible accessibilityLabel={`${count.value} ${count.label}`}>
+        <View style={styles.countBubble}>
+          <CountUp value={count.value} delay={220 + index * 120} style={styles.countValue} />
+        </View>
+        <Text style={styles.countLabel} numberOfLines={2}>{count.label}</Text>
       </View>)}
-    </View> : <Text style={styles.muted}>Connectly is writing collab ideas…</Text>}
-  </>;
-}
-
-/** A part of the page: a title in the brand face over its content, parted from the one above by a hairline. */
-function Section({ title, description, first = false, children }: { title?: string; description?: string; first?: boolean; children: ReactNode }) {
-  return <View style={[styles.section, !first && styles.sectionRule]}>
-    {(title || description) && <View style={styles.sectionHead}>
-      {title && <Text style={type.section} accessibilityRole="header">{title}</Text>}
-      {description && <Text style={styles.muted}>{description}</Text>}
     </View>}
-    {children}
-  </View>;
-}
-
-/** Want to Meet beside Not now: the yes is the wider of the two. */
-function Answer({ busy, onYes, onNo }: { busy: boolean; onYes: () => void; onNo: () => void }) {
-  return <View style={styles.answer}>
-    <View style={styles.answerNo}><Button tone="secondary" disabled={busy} onClick={onNo}>Not now</Button></View>
-    <View style={styles.answerYes}><Button disabled={busy} onClick={onYes}>Want to Meet</Button></View>
   </View>;
 }
 
@@ -200,106 +241,103 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const planning = data.matches.find(match => match.plan?.status !== 'planned');
   const planned = data.matches.filter(match => match.plan?.status === 'planned' && match.plan.startAt);
   const open = data.matches.filter(match => !planned.includes(match));
-  let sections = 0;
-  const first = () => sections++ === 0;
+  const message = suggested[0] ? `${firstName(suggested[0].name)} just joined @${suggested[0].group}’s Inspo Group. I cut a montage so you can see their work.`
+    : data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
+    : data.received[0] ? `${firstName(data.received[0].name)} wants to meet you! I cut their intro for you.`
+    : planning ? `You and ${firstName(planning.name)} both want to meet! Let’s find a time and a spot.`
+    : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to meet and I’ll send them your intro.'
+    : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.';
 
-  return <TabPage title="Meet" refreshControl={pull}>
-    <Text lineBreakStrategyIOS="push-out" style={[styles.muted, styles.lead]}>Creators who want to meet you, and the ones you’d like to meet.</Text>
-    <View style={styles.connectly}>
-      <ConnectlySays message={suggested[0] ? `${suggested[0].name} just joined @${suggested[0].group}’s Inspo Group. I cut a montage so you can see their work.`
-        : data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
-        : data.received[0] ? `${data.received[0].name} wants to meet you. I cut their intro video for you.`
-        : planning ? `You and ${planning.name} both want to meet! Let’s find a time and a spot.`
-        : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to Meet and I’ll send them your intro.'
-        : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.'} />
-    </View>
-    {(action.busy || !!action.error || !!action.success) && <View style={styles.pad}><Feedback {...action} /></View>}
+  return <TabPage title="Meet" refreshControl={pull} hero={<MeetHero message={message} under={planned.length > 0} counts={[
+    { value: data.received.length + suggested.length, label: 'want to meet' },
+    { value: open.length, label: 'planning' },
+    { value: planned.length, label: 'coming up' },
+  ]} />}>
+    {/* The next meetup is a ticket laid over the purple's edge, a little askew, as Stan lays cards over its hero. */}
+    {planned.length > 0 && <View style={styles.tickets}>
+      {planned.map((match, index) => <Meetup key={match.userId} match={match} tilt={index === 0 ? -1.5 : 1} />)}
+    </View>}
+    <View style={styles.page}>
+      {(action.busy || !!action.error || !!action.success) && <Feedback {...action} />}
 
-    {planned.map(match => <View key={match.userId} style={styles.pad}><Meetup match={match} /></View>)}
+      {data.received.map(item => <PitchCard key={item.userId} who={item} eyebrow="A pitch for you"
+        headline={`${firstName(item.name)} wants to meet you`} note={tieLabel(ties.get(item.userId)) || null} pitch={item.pitch} busy={action.busy}
+        onNo={() => void want(item.userId, false)}
+        onYes={() => void want(item.userId, true, `You and ${firstName(item.name)} both want to meet.`)} />)}
 
-    {data.matches.length > 0 && !ready && <Section first={first()} title="Plan your meetups"
-      description="Connectly finds hours you’re both free and spots between you. Then you both swipe and rank.">
-      <View style={styles.step}>
-        <View style={styles.stepIcon}><CalendarDays size={20} color={PURPLE} aria-hidden /></View>
-        <View style={styles.stepBody}>
-          <Text style={styles.strong}>Google Calendar</Text>
-          {!data.calendar && (data.calendarAvailable
-            ? <Button disabled={action.busy} onClick={() => void connectCalendar()}>Connect Google Calendar</Button>
-            : <Text style={styles.muted}>Calendar connections aren’t set up yet.</Text>)}
-          {data.calendar && <Text style={styles.done}>Google Calendar connected.</Text>}
-        </View>
-      </View>
-      <View style={styles.step}>
-        <View style={styles.stepIcon}><MapPin size={20} color={PURPLE} aria-hidden /></View>
-        <View style={styles.stepBody}>
-          <Form onSubmit={async values => {
-            await action.mutate<Meet>('/meet/settings', 'PUT', { origin: stringValue(values, 'origin') });
-          }}>
-            <Field label="Where will you be coming from?" hint="A neighbourhood or intersection is enough.">
-              <Input name="origin" defaultValue={data.origin ?? ''} placeholder="Queen and Ossington" required maxLength={120} />
-            </Field>
-            <Button type="submit" tone="secondary" disabled={action.busy}>Save starting point</Button>
-          </Form>
-        </View>
-      </View>
-    </Section>}
+      {suggested.map(item => <PitchCard key={item.userId} who={item} eyebrow="Connectly’s pick"
+        headline={`You’d click with ${firstName(item.name)}`} note={`New in @${item.group}, which you’re in too`} pitch={item.pitch}
+        busy={action.busy} onNo={() => void want(item.userId, false)}
+        onYes={() => void want(item.userId, true, `Connectly is sending ${firstName(item.name)} your Montage Pitch.`)} />)}
 
-    {open.map(match => <Section key={match.userId} first={first()}>
-      <Person name={match.name} handle={match.handle} />
-      <View style={styles.private}>
-        <Lock size={13} color={stan.faint} aria-hidden />
-        <Text style={styles.privateText}>Private · only you and {match.name} see this plan</Text>
-      </View>
-      <MatchPlan match={match} ready={Boolean(ready)} />
-    </Section>)}
+      {open.map(match => <Section key={match.userId} eyebrow="Planning together" title={`You and ${firstName(match.name)}`}>
+        <Person who={match}>
+          <Chip label="Private" icon={Lock} tone="tint" small />
+        </Person>
+        <MatchPlan match={match} ready={Boolean(ready)} />
+      </Section>)}
 
-    {suggested.map(item => <Section key={item.userId} first={first()}>
-      <Person name={item.name} handle={item.handle} note={`New in @${item.group}’s Inspo Group, which you’re in too`} />
-      <Text style={type.section}>Connectly thinks you’d click with {item.name}</Text>
-      <Pitch name={item.name} pitch={item.pitch} />
-      <Answer busy={action.busy} onNo={() => void want(item.userId, false)}
-        onYes={() => void want(item.userId, true, `Connectly is sending ${item.name} your Montage Pitch.`)} />
-    </Section>)}
-
-    {data.received.map(item => <Section key={item.userId} first={first()}>
-      <Person name={item.name} handle={item.handle} />
-      <Text style={type.section}>{item.name} wants to meet you</Text>
-      <Pitch name={item.name} pitch={item.pitch} />
-      <Answer busy={action.busy} onNo={() => void want(item.userId, false)}
-        onYes={() => void want(item.userId, true, `You and ${item.name} both want to meet.`)} />
-    </Section>)}
-
-    {/* Below everything waiting on an answer, so a new pitch is the first thing on the page. */}
-    <Section first={first()} title="Your Montage Pitch" description="Pick the look Connectly cuts your intro video in. It applies to pitches you send from now on.">
-      <Segments radio value={data.montageStyle} disabled={action.busy}
-        options={montageStyles.map(style => ({ value: style, label: style[0].toUpperCase() + style.slice(1) }))}
-        onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} />
-    </Section>
-
-    {people.length > 0 ? <Section first={first()} title="Creators in your circle">
-      <View role="list">
-        {people.map((member, index) => {
-          const sent = data.sent.includes(member.userId);
-          return <View key={member.userId}>
-            {index > 0 && <View style={styles.rule} />}
-            <View style={styles.member}>
-              <Person name={member.displayName} handle={null} note={tieLabel(ties.get(member.userId))}>
-                <PressableFeedback animation={buttonFeedback} accessibilityRole="button" isDisabled={action.busy}
-                  accessibilityState={{ selected: sent }}
-                  onPress={() => void want(member.userId, !sent, sent ? undefined : `Connectly is sending ${member.displayName} your Montage Pitch.`)}
-                  style={[styles.ask, sent && styles.asked]}>
-                  {sent && <Check size={15} color={PURPLE} aria-hidden />}
-                  <Text style={[styles.askText, sent && styles.askedText]}>{sent ? 'Requested' : 'Want to Meet'}</Text>
-                </PressableFeedback>
-              </Person>
+      {data.matches.length > 0 && !ready && <Section eyebrow="Two things first" title="Plan your meetups">
+        <StanCard tone="cream" style={styles.steps}>
+          <Text style={styles.muted}>Connectly finds hours you’re both free and spots between you. Then you both swipe and rank.</Text>
+          <View style={styles.step}>
+            <BubbleBadge size={52} tone="brand" tilt={-6}><StanArt name="calendar" size={30} /></BubbleBadge>
+            <View style={styles.stepBody}>
+              <Text style={type.name}>Google Calendar</Text>
+              {!data.calendar && (data.calendarAvailable
+                ? <StanButton label="Connect Google Calendar" tone="brand" size="sm" disabled={action.busy} onPress={() => void connectCalendar()} />
+                : <Text style={styles.muted}>Calendar connections aren’t set up yet.</Text>)}
+              {data.calendar && <View style={styles.done}><Check size={16} color={stan.success} aria-hidden />
+                <Text style={styles.doneText}>Connected</Text></View>}
             </View>
-          </View>;
-        })}
-      </View>
-    </Section> : data.matches.length + data.received.length + suggested.length === 0 && <View style={styles.pad}>{circle.error
-      ? <ReadError error={circle.error} retry={circle.refresh} />
-      : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
-      : <Loading />}</View>}
+          </View>
+          <View style={styles.step}>
+            <BubbleBadge size={52} tone="mint" tilt={5}><StanArt name="pin" size={30} /></BubbleBadge>
+            <View style={styles.stepBody}>
+              <Form onSubmit={async values => {
+                await action.mutate<Meet>('/meet/settings', 'PUT', { origin: stringValue(values, 'origin') });
+              }}>
+                <Field label="Where will you be coming from?" hint="A neighbourhood or intersection is enough.">
+                  <Input name="origin" defaultValue={data.origin ?? ''} placeholder="Queen and Ossington" required maxLength={120} />
+                </Field>
+                <Button type="submit" tone="secondary" disabled={action.busy}>Save starting point</Button>
+              </Form>
+            </View>
+          </View>
+        </StanCard>
+      </Section>}
+
+      {/* Below everything waiting on an answer, so a new pitch is the first thing on the page. */}
+      <Section eyebrow="Your Montage Pitch" title="Pick your look">
+        <Text style={styles.muted}>Connectly cuts the intro video you send in this style, from your next pitch on.</Text>
+        <Segments radio value={data.montageStyle} disabled={action.busy}
+          options={montageStyles.map(style => ({ value: style, label: style[0].toUpperCase() + style.slice(1) }))}
+          onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} />
+      </Section>
+
+      {people.length > 0 ? <Section eyebrow="Want to meet someone?" title="Creators in your circle">
+        <StanCard style={styles.people}>
+          <View role="list">
+            {people.map((member, index) => {
+              const sent = data.sent.includes(member.userId);
+              return <View key={member.userId} style={index > 0 && styles.peopleRule}>
+                <Person who={{ userId: member.userId, name: member.displayName, handle: null }} note={tieLabel(ties.get(member.userId)) || null}>
+                  <Press disabled={action.busy} selected={sent} label={sent ? `Requested ${member.displayName}` : `Want to meet ${member.displayName}`}
+                    onPress={() => void want(member.userId, !sent, sent ? undefined : `Connectly is sending ${firstName(member.displayName)} your Montage Pitch.`)}
+                    style={[styles.ask, sent && styles.asked]}>
+                    {sent && <Check size={15} color={stan.accentInk} aria-hidden />}
+                    <Text style={[styles.askText, sent && styles.askedText]}>{sent ? 'Requested' : 'Want to meet'}</Text>
+                  </Press>
+                </Person>
+              </View>;
+            })}
+          </View>
+        </StanCard>
+      </Section> : data.matches.length + data.received.length + suggested.length === 0 && (circle.error
+        ? <ReadError error={circle.error} retry={circle.refresh} />
+        : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
+        : <Loading />)}
+    </View>
   </TabPage>;
 }
 
@@ -317,53 +355,60 @@ function countdown(startAt: string) {
   return days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
 }
 
-/** A meetup that's set, as a ticket: the spot's photo, who, when and where, and the way there. */
-function Meetup({ match }: { match: Meet['matches'][number] }) {
+/**
+ * A meetup that's set, as a Stan ticket: the spot's photo with how soon in mint, who and when and where, a torn
+ * perforation, and the way there as the mint action.
+ */
+function Meetup({ match, tilt = 0 }: { match: Meet['matches'][number]; tilt?: number }) {
   const plan = match.plan;
   const [failed, setFailed] = useState(false);
   if (!plan?.startAt) return null;
   const place = plan.place;
   const soon = countdown(plan.startAt);
-  return <View style={styles.ticket}>
-    {place?.imageUrl && !failed ? <View style={styles.ticketPhoto}>
-      <Image source={{ uri: place.imageUrl }} onError={() => setFailed(true)} accessibilityLabel={`Photo of ${place.name}`} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(25,22,53,0)', stan.ink]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
-    </View> : <LinearGradient colors={[PURPLE, stan.ink]} style={styles.ticketBand} />}
-    {soon && <View style={[styles.ticketSoon, !(place?.imageUrl && !failed) && styles.ticketSoonInline]}>
-      <Text style={styles.ticketSoonText}>{soon}</Text>
-    </View>}
+  const photo = place?.imageUrl && !failed;
+  return <Animated.View entering={landIn} style={[styles.ticket, { transform: [{ rotate: `${tilt}deg` }] }]}>
+    <View style={styles.ticketPhoto}>
+      {photo ? <Image source={{ uri: place.imageUrl }} onError={() => setFailed(true)} accessibilityLabel={`Photo of ${place.name}`}
+        style={StyleSheet.absoluteFill} /> : <LinearGradient colors={gloss} locations={glossLocations} style={StyleSheet.absoluteFill} />}
+      {soon && <View style={styles.ticketSoon}><Text style={styles.ticketSoonText}>{soon}</Text></View>}
+    </View>
     <View style={styles.ticketBody}>
-      <Text style={styles.ticketOverline}>Up next</Text>
-      <Text style={[type.title, styles.white]}>You’re meeting {match.name}</Text>
+      <Text style={type.eyebrow}>Up next</Text>
+      <Text style={type.title}>You’re meeting {firstName(match.name)}</Text>
       <View style={styles.ticketRow}>
-        <CalendarDays size={16} color="rgba(255,255,255,0.7)" aria-hidden />
+        <CalendarDays size={18} color={stan.accent} weight="fill" aria-hidden />
         <Text style={styles.ticketText}>{dateTime(plan.startAt, TORONTO)} · 1 hour</Text>
       </View>
-      {place ? <>
-        <View style={styles.ticketRow}>
-          <MapPin size={16} color="rgba(255,255,255,0.7)" aria-hidden />
-          <Text style={styles.ticketText}>{[place.name, place.address].filter(Boolean).join(', ')}</Text>
-        </View>
-        {place.why ? <Text style={styles.ticketWhy}>{place.why}</Text> : null}
-        {/^https?:\/\//i.test(place.mapsUrl) && <Pressable accessibilityRole="link"
-          onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})}
-          style={({ pressed }) => [styles.ticketMaps, pressed && { opacity: 0.7 }]}>
-          <Text style={styles.ticketMapsText}>Open in Maps</Text><ArrowUpRight size={15} color={stan.ink} aria-hidden />
-        </Pressable>}
-      </> : <Text style={styles.ticketWhy}>Choose a café together.</Text>}
+      {place ? <View style={styles.ticketRow}>
+        <MapPin size={18} color={stan.accent} weight="fill" aria-hidden />
+        <Text style={styles.ticketText}>{[place.name, place.address].filter(Boolean).join(', ')}</Text>
+      </View> : <Text style={styles.muted}>Choose a café together.</Text>}
+      {place?.why ? <Text style={styles.ticketWhy}>{place.why}</Text> : null}
     </View>
-  </View>;
+    <View style={styles.perforation} aria-hidden>
+      <View style={[styles.notch, styles.notchLeft]} />
+      <View style={styles.perforationLine} />
+      <View style={[styles.notch, styles.notchRight]} />
+    </View>
+    <View style={styles.ticketFoot}>
+      <Person who={match}>
+        {place && /^https?:\/\//i.test(place.mapsUrl) && <StanButton label="Maps" tone="cta" size="sm"
+          accessibilityLabel={`Open ${place.name} in Maps`} onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />}
+      </Person>
+    </View>
+  </Animated.View>;
 }
 
 function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: boolean }) {
   const plan = match.plan;
+  const name = firstName(match.name);
   if (plan?.status === 'planned' && plan.startAt) return <Meetup match={match} />;
   if (plan?.status === 'choosing') return <Choosing match={match} plan={plan} />;
-  if (plan?.status === 'scheduling') return <Text style={styles.muted}>You both want to meet. Connectly is finding times and spots between you…</Text>;
-  if (plan?.status === 'failed') return <Text style={styles.muted}>Connectly couldn’t find a free hour this week. Update your starting point to try again.</Text>;
-  return <Text style={styles.muted}>{ready
-    ? `You both want to meet. Waiting for ${match.name} to connect their calendar.`
-    : `You both want to meet. Connect your calendar so Connectly can find a time.`}</Text>;
+  const line = plan?.status === 'scheduling' ? `You both want to meet! Connectly is finding times and spots between you…`
+    : plan?.status === 'failed' ? 'Connectly couldn’t find a free hour this week. Update your starting point to try again.'
+    : ready ? `You both want to meet. Waiting for ${name} to connect their calendar.`
+    : 'You both want to meet. Connect your calendar so Connectly can find a time.';
+  return <StanCard tone="tint" flat><Text style={styles.planLine}>{line}</Text></StanCard>;
 }
 
 type Vote = 'heart' | 'like' | 'pass';
@@ -377,54 +422,57 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
   const queue = useRef(Promise.resolve());
   const deck = plan.deck.filter(spot => !gone.includes(spot.name));
   const top = deck[0];
+  const name = firstName(match.name);
 
   // One request at a time: the server rewrites this person's whole list of votes.
   const send = (task: () => Promise<unknown>, undo: () => void) => {
     setError('');
     queue.current = queue.current.then(task).then(() => {}, cause => { undo(); setError(errorMessage(cause)); }).finally(refresh);
   };
-  const vote = (name: string, choice: Vote) => {
-    setGone(list => [...list, name]);
-    send(() => request<Meet>(`/meet/${match.userId}/place`, 'PUT', { name, vote: choice }),
-      () => setGone(list => list.filter(item => item !== name)));
+  const vote = (spot: string, choice: Vote) => {
+    setGone(list => [...list, spot]);
+    send(() => request<Meet>(`/meet/${match.userId}/place`, 'PUT', { name: spot, vote: choice }),
+      () => setGone(list => list.filter(item => item !== spot)));
   };
-  const suggest = (name: string) => new Promise<boolean>(resolve => send(async () => {
-    await request<Meet>(`/meet/${match.userId}/suggest`, 'POST', { name });
+  const suggest = (spot: string) => new Promise<boolean>(resolve => send(async () => {
+    await request<Meet>(`/meet/${match.userId}/suggest`, 'POST', { name: spot });
     resolve(true);
   }, () => resolve(false)));
 
-  return <View className="gap-4">
-    {plan.place ? <Animated.View entering={settleIn} style={styles.match}>
-      {!!plan.place.imageUrl && <Image source={{ uri: plan.place.imageUrl }} accessibilityLabel={`Photo of ${plan.place.name}`} style={styles.photo} />}
-      <View style={styles.matchBody}>
-        <Text style={styles.matchLead}>It’s set. You and {match.name} are meeting at</Text>
-        <Text style={type.section}>{plan.place.name}</Text>
-        {plan.place.address ? <Text style={styles.muted}>{plan.place.address}</Text> : null}
-        <SourceLink url={plan.place.mapsUrl}>Open in Maps</SourceLink>
-      </View>
+  return <View style={styles.choosing}>
+    {plan.place ? <Animated.View entering={settleIn}>
+      <StanCard tone="tint" flat style={styles.match}>
+        {!!plan.place.imageUrl && <Image source={{ uri: plan.place.imageUrl }} accessibilityLabel={`Photo of ${plan.place.name}`} style={styles.photo} />}
+        <View style={styles.matchBody}>
+          <Text style={type.eyebrow}>It’s a match! You’re meeting at</Text>
+          <Text style={type.section}>{plan.place.name}</Text>
+          {plan.place.address ? <Text style={styles.muted}>{plan.place.address}</Text> : null}
+          {/^https?:\/\//i.test(plan.place.mapsUrl) && <StanButton label="Open in Maps" tone="brand" size="sm"
+            onPress={() => void Linking.openURL(plan.place!.mapsUrl).catch(() => {})} />}
+        </View>
+      </StanCard>
     </Animated.View> : <>
       {top ? <SpotCard key={top.name} spot={top} more={deck.length > 1} onVote={choice => vote(top.name, choice)}
-        label={`Double-tap the one you love. If ${match.name} hearts it too, you’re meeting there.`} />
-        : <Text style={styles.muted}>{plan.deck.length > deck.length ? 'Checking for a match…'
-          : plan.partner.swiped ? `Connectly couldn’t find spots this time. Suggest one to ${match.name} below.`
-          : `Your picks are in. If ${match.name} hearts one you hearted, it’s the spot.`}</Text>}
-      <SuggestBar partner={match.name} onSuggest={suggest} />
+        label={`Heart the spot you love. If ${name} hearts it too, that’s the place.`} />
+        : <StanCard tone="tint" flat><Text style={styles.planLine}>{plan.deck.length > deck.length ? 'Checking for a match…'
+          : plan.partner.swiped ? `Connectly couldn’t find spots this time. Suggest one to ${name} below.`
+          : `Your picks are in! If ${name} hearts one you hearted, it’s the spot.`}</Text></StanCard>}
+      <SuggestBar partner={name} onSuggest={suggest} />
     </>}
     {(plan.place || !top) && (plan.ranking
-      ? <Text style={styles.muted}>{plan.partner.ranked ? 'You both picked your times.' : `Your time is in. Waiting for ${match.name} to confirm theirs.`}</Text>
+      ? <StanCard tone="tint" flat><Text style={styles.planLine}>{plan.partner.ranked ? 'You both picked your times.'
+        : `Your time is in. Waiting for ${name} to confirm theirs.`}</Text></StanCard>
       : <TimeRanker times={plan.times} busy={times.busy}
         onSubmit={ranking => void times.mutate<Meet>(`/meet/${match.userId}/times`, 'PUT', { ranking })} />)}
     <Feedback error={error || times.error} />
   </View>;
 }
 
-const PURPLE = stan.accent;
-const NOPE = '#e8553f';
-const YES = '#2fae66';
 const motion = ReduceMotion.System;
 const fly = { duration: 220, easing: easeOut, reduceMotion: motion };
-// Each spot gets its own colour, the same on every phone. It shows while the spot's photo loads.
-const tones = [['#7a6cf5', '#2a1f6b'], ['#f2853f', '#5c1d16'], ['#33aec2', '#0f2c3d'], ['#ec5a8f', '#3b1238'], ['#9cc95a', '#1d3a1a']] as const;
+// Each spot gets its own Stan colour, the same on every phone. It shows while the spot's photo loads.
+const tones = [[brand[400], brand[900]], [palette.flame, brand[950]], [palette.sky, brand[950]], [palette.orchid, brand[950]],
+  [palette.mintDark, brand[950]]] as const;
 const toneOf = (name: string) => tones[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % tones.length];
 
 function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: string; more: boolean; onVote: (vote: Vote) => void }) {
@@ -469,63 +517,59 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
   }));
   const [from, to] = toneOf(spot.name);
 
-  return <View className="gap-4">
+  return <View style={styles.spot}>
     <Text style={styles.muted}>{label}</Text>
     <View>
+      {/* The next spot waits underneath, turned a little, as Stan stacks its cards. */}
       {more && <View style={[styles.card, styles.under]} />}
       <GestureDetector gesture={gesture}>
         <Animated.View style={[styles.card, card]} accessible accessibilityHint="Double-tap to heart" onAccessibilityTap={() => fling('heart')}
           accessibilityLabel={[spot.name, spot.address, spot.why].filter(Boolean).join('. ')}>
-          <LinearGradient colors={[from, to, '#0c0a18']} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[from, to]} style={StyleSheet.absoluteFill} />
           {!!spot.imageUrl && <>
             <Image source={{ uri: spot.imageUrl }} resizeMode="cover" style={StyleSheet.absoluteFill} />
             {/* Darkens the lower half so the name reads on any photo. */}
-            <LinearGradient colors={['rgba(12,10,24,0)', 'rgba(12,10,24,0.9)']} locations={[0.35, 0.85]} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['rgba(19, 31, 96, 0)', 'rgba(19, 31, 96, 0.88)']} locations={[0.35, 0.85]} style={StyleSheet.absoluteFill} />
           </>}
-          <View style={styles.chip}>
-            <Text style={styles.chipText}>{spot.suggestedBy ? `Suggested by ${spot.suggestedBy}` : 'Connectly’s pick'}</Text>
+          <View style={styles.spotChip}>
+            <Chip label={spot.suggestedBy ? `Suggested by ${spot.suggestedBy}` : 'Connectly’s pick'} emoji={spot.suggestedBy ? '📍' : '✨'} tone="white" small />
           </View>
           <View style={styles.body}>
             <Text numberOfLines={2} style={[type.title, styles.white]}>{spot.name}</Text>
-            {spot.address ? <View className="flex-row items-center gap-1.5">
-              <MapPin size={14} color="rgba(255,255,255,0.75)" aria-hidden />
+            {spot.address ? <View style={styles.spotPlace}>
+              <MapPin size={15} color={stan.onBrand} weight="fill" aria-hidden />
               <Text numberOfLines={1} style={[styles.soft, styles.flex]}>{spot.address}</Text>
             </View> : null}
             {spot.why ? <Text numberOfLines={3} style={[styles.soft, styles.why]}>{spot.why}</Text> : null}
           </View>
-          <Animated.View style={[styles.stamp, { left: 16, backgroundColor: YES }, yes]} pointerEvents="none">
-            <ThumbsUp size={22} color="#fff" aria-hidden />
+          <Animated.View style={[styles.stamp, styles.stampYes, yes]} pointerEvents="none">
+            <ThumbsUp size={24} color={stan.ctaInk} weight="fill" aria-hidden />
           </Animated.View>
-          <Animated.View style={[styles.stamp, { right: 16, backgroundColor: NOPE }, nope]} pointerEvents="none">
-            <ThumbsDown size={22} color="#fff" aria-hidden />
+          <Animated.View style={[styles.stamp, styles.stampNo, nope]} pointerEvents="none">
+            <ThumbsDown size={24} color={stan.onBrand} weight="fill" aria-hidden />
           </Animated.View>
           <Animated.View style={[styles.pop, heart]} pointerEvents="none">
-            <Heart size={110} color="#fff" weight="fill" aria-hidden />
+            <Heart size={110} color={stan.onBrand} weight="fill" aria-hidden />
           </Animated.View>
         </Animated.View>
       </GestureDetector>
     </View>
-    <View className="flex-row items-center justify-center gap-6">
-      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Thumbs down on ${spot.name}`}
-        onPress={() => fling('pass')} style={styles.round}>
-        <ThumbsDown size={25} color={NOPE} aria-hidden />
-      </PressableFeedback>
-      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Heart ${spot.name}`}
-        onPress={() => fling('heart')} style={[styles.round, styles.big, { backgroundColor: PURPLE }]}>
-        <Heart size={30} color="#fff" weight="fill" aria-hidden />
-      </PressableFeedback>
-      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Thumbs up on ${spot.name}`}
-        onPress={() => fling('like')} style={styles.round}>
-        <ThumbsUp size={25} color={YES} aria-hidden />
-      </PressableFeedback>
+    <View style={styles.votes}>
+      <Press label={`Thumbs down on ${spot.name}`} onPress={() => fling('pass')} sink={0.9} style={styles.round}>
+        <ThumbsDown size={26} color={palette.coral} weight="fill" aria-hidden />
+      </Press>
+      <Press label={`Heart ${spot.name}`} onPress={() => fling('heart')} sink={0.9} style={[styles.round, styles.big]}>
+        <LinearGradient colors={gloss} locations={glossLocations} style={[StyleSheet.absoluteFill, styles.bigFill]} />
+        <Heart size={32} color={stan.onBrand} weight="fill" aria-hidden />
+      </Press>
+      <Press label={`Thumbs up on ${spot.name}`} onPress={() => fling('like')} sink={0.9} style={styles.round}>
+        <ThumbsUp size={26} color={palette.mintDark} weight="fill" aria-hidden />
+      </Press>
     </View>
   </View>;
 }
 
-// Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
-const liquid = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
-
-/** A Liquid Glass field: the typed spot lands on top of the other person's cards, already hearted by you. */
+/** A field for a spot of your own: it lands on top of the other person's cards, already hearted by you. */
 function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name: string) => Promise<boolean> }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -536,139 +580,150 @@ function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name:
     if (await onSuggest(text.trim())) setText('');
     setBusy(false);
   };
-  return <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={[styles.suggest, !liquid && styles.frosted]}>
-    <MapPin size={18} color={PURPLE} aria-hidden />
+  return <View style={styles.suggest}>
+    <MapPin size={20} color={stan.accent} weight="fill" aria-hidden />
     <TextInput value={text} onChangeText={setText} onSubmitEditing={() => void submit()} editable={!busy} maxLength={80}
       placeholder="Suggest a place…" placeholderTextColor={stan.faint} accessibilityLabel="Suggest a place"
       accessibilityHint={`Adds it to ${partner}’s cards, hearted by you`}
       returnKeyType="send" submitBehavior="blurAndSubmit" style={styles.suggestInput} />
-    {busy ? <ActivityIndicator color={PURPLE} style={styles.send} />
-      : ready && <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Suggest"
-        onPress={() => void submit()} hitSlop={4} style={[styles.send, styles.sendOn]}>
-        <ArrowUp size={18} color="#fff" aria-hidden />
-      </PressableFeedback>}
-  </GlassView>;
+    {busy ? <ActivityIndicator color={stan.accent} style={styles.send} />
+      : ready && <Press label="Suggest" onPress={() => void submit()} sink={0.9} style={[styles.send, styles.sendOn]}>
+        <ArrowUp size={18} color={stan.ctaInk} aria-hidden />
+      </Press>}
+  </View>;
 }
 
 function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean; onSubmit: (ranking: number[]) => void }) {
   const [order, setOrder] = useState<number[]>([]);
   const [ranking, setRanking] = useState(false);
   // Confirming takes the times in the order they came, earliest first, so two people who both confirm meet at the first one.
-  if (!ranking) return <View className="gap-2">
-    <Text style={styles.strong}>Connectly suggests {dateTime(times[0], TORONTO)}</Text>
+  if (!ranking) return <StanCard tone="cream" style={styles.timeCard}>
+    <Text style={type.eyebrow}>Connectly suggests</Text>
+    <Text style={type.section}>{dateTime(times[0], TORONTO)}</Text>
     <Text style={styles.muted}>It’s the first hour your calendars both have free.</Text>
-    <Button disabled={busy} onClick={() => onSubmit(times.map((_, index) => index))}>Confirm this time</Button>
-    {times.length > 1 && <Button tone="ghost" disabled={busy} onClick={() => setRanking(true)}>Rank other times</Button>}
-  </View>;
-  return <View className="gap-2">
-    <Text style={styles.strong}>Rank the times that suit you</Text>
+    <StanButton label="Confirm this time" tone="cta" wide disabled={busy} onPress={() => onSubmit(times.map((_, index) => index))} />
+    {times.length > 1 && <View style={styles.center}><StanButton label="Rank other times" tone="ghost" arrow={false} disabled={busy}
+      onPress={() => setRanking(true)} /></View>}
+  </StanCard>;
+  return <StanCard tone="cream" style={styles.timeCard}>
+    <Text style={type.eyebrow}>Rank the times that suit you</Text>
     <Text style={styles.muted}>You’re both free at all of these. Tap them from most to least convenient.</Text>
     {times.map((at, index) => {
       const rank = order.indexOf(index);
-      return <Pressable key={at} accessibilityRole="button" accessibilityState={{ selected: rank >= 0 }}
-        accessibilityLabel={`${dateTime(at, TORONTO)}${rank >= 0 ? `, choice ${rank + 1}` : ''}`}
+      return <Press key={at} selected={rank >= 0} sink={0.98}
+        label={`${dateTime(at, TORONTO)}${rank >= 0 ? `, choice ${rank + 1}` : ''}`}
         onPress={() => setOrder(rank >= 0 ? order.filter(item => item !== index) : [...order, index])}
-        style={({ pressed }) => [styles.time, rank >= 0 && styles.picked, pressed && styles.timePressed]}>
-        <View style={[styles.rank, rank >= 0 && styles.ranked]}>
-          {rank >= 0 && <Text style={styles.rankNumber}>{rank + 1}</Text>}
-        </View>
-        <Text style={[styles.body16, styles.flex]}>{dateTime(at, TORONTO)}</Text>
-      </Pressable>;
+        style={[styles.time, rank >= 0 && styles.picked]}>
+        {rank >= 0 ? <Coin size={28} fill={stan.accent} ink={stan.onBrand}>{rank + 1}</Coin> : <View style={styles.rank} />}
+        <Text style={[styles.timeText, rank >= 0 && styles.timeTextOn]}>{dateTime(at, TORONTO)}</Text>
+      </Press>;
     })}
-    <Button disabled={busy || !order.length} onClick={() => onSubmit(order)}>Lock in my times</Button>
-  </View>;
+    <StanButton label="Lock in my times" tone="cta" wide disabled={busy || !order.length} onPress={() => onSubmit(order)} />
+  </StanCard>;
 }
 
 const styles = StyleSheet.create({
-  pad: { paddingHorizontal: 16, paddingBottom: 8 },
-  lead: { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 14 },
-  connectly: { paddingHorizontal: 16, paddingBottom: 16 },
+  pad: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
+  page: { paddingHorizontal: 16, paddingTop: 8, gap: 32 },
+  hero: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 18, gap: 18 },
+  heroUnder: { paddingBottom: 66 },
+  counts: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 8 },
+  count: { alignItems: 'center', gap: 6, width: 92 },
+  countBubble: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: brand[400],
+    borderWidth: 3, borderColor: brand[300], boxShadow: shadow.onBrand },
+  countValue: { fontFamily: font.heavy, fontSize: 26, lineHeight: 30, color: stan.onBrand, fontVariant: ['tabular-nums'] },
+  countLabel: { fontFamily: font.heavy, fontSize: 11, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center',
+    color: stan.onBrand },
+  tickets: { paddingHorizontal: 16, marginTop: -54, marginBottom: 8, gap: 18 },
   muted: { fontSize: 15, lineHeight: 21, color: stan.muted },
-  strong: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
-  body16: { fontSize: 16, lineHeight: 21, color: stan.ink },
-  white: { color: '#fff' },
+  white: { color: stan.onBrand },
   flex: { flex: 1, minWidth: 0 },
-  done: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: stan.success },
-  section: { gap: 14, paddingHorizontal: 16, paddingVertical: 22 },
-  sectionRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
-  sectionHead: { gap: 4 },
+  center: { alignItems: 'center' },
+  section: { gap: 14 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  personWho: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   personText: { flex: 1, minWidth: 0, gap: 1 },
-  personName: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: stan.ink },
   personNote: { fontSize: 14, lineHeight: 19, color: stan.muted },
-  private: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 },
-  privateText: { fontSize: 13, lineHeight: 17, color: stan.faint },
-  pitchCaption: { position: 'absolute', left: 20, right: 20, bottom: 18, gap: 2 },
-  pitchOverline: { ...type.overline, color: 'rgba(255,255,255,0.7)' },
-  pitchName: { ...type.title, color: '#fff' },
+  pitchCard: { gap: 18, padding: 18 },
+  pitchHead: { gap: 2 },
+  pitchFrame: { borderRadius: radius.card },
+  pitchFace: { marginBottom: 40 },
+  playButton: { position: 'absolute', width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: stan.surface, boxShadow: shadow.onBrand, top: '50%', marginTop: 8 },
+  playGlyph: { marginLeft: 3 },
+  pitchCaption: { position: 'absolute', left: 18, right: 18, bottom: 18, gap: 8 },
+  pitchName: { ...type.title, color: stan.onBrand },
+  cutting: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.tile, backgroundColor: stan.tint },
+  cuttingText: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: stan.accentInk },
   ideas: { gap: 10 },
-  ideasTitle: { ...type.overline },
-  idea: { flexDirection: 'row', gap: 12 },
-  ideaNumber: { width: 18, fontSize: 18, lineHeight: 22, color: PURPLE },
-  ideaText: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 22, color: stan.ink },
-  answer: { flexDirection: 'row', gap: 10 },
-  answerNo: { flex: 1 },
-  answerYes: { flex: 1.6 },
-  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  stepIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
-  stepBody: { flex: 1, minWidth: 0, gap: 8, paddingTop: 8 },
-  rule: { height: StyleSheet.hairlineWidth, marginLeft: 60, backgroundColor: stan.line },
-  member: { paddingVertical: 10 },
-  ask: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: PURPLE },
-  asked: { backgroundColor: stan.tint },
-  askText: { fontSize: 15, fontWeight: '600', color: '#fff' },
-  askedText: { color: PURPLE },
-  ticket: { overflow: 'hidden', borderRadius: 24, borderCurve: 'continuous', backgroundColor: stan.ink, marginBottom: 8 },
-  ticketPhoto: { height: 170 },
+  idea: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: radius.tile, borderCurve: 'continuous',
+    backgroundColor: stan.cream },
+  ideaTitle: { fontFamily: font.bold },
+  ideaText: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21, color: stan.ink },
+  answer: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  steps: { gap: 18 },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  stepBody: { flex: 1, minWidth: 0, gap: 8, paddingTop: 4 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  doneText: { fontFamily: font.bold, fontSize: 15, color: stan.success },
+  people: { paddingVertical: 6 },
+  peopleRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
+  ask: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill,
+    backgroundColor: stan.accent, boxShadow: shadow.brand },
+  asked: { backgroundColor: stan.tint, boxShadow: undefined },
+  askText: { fontFamily: font.bold, fontSize: 14, color: stan.onBrand },
+  askedText: { color: stan.accentInk },
+  ticket: { overflow: 'hidden', borderRadius: radius.large, borderCurve: 'continuous', backgroundColor: stan.surface, boxShadow: shadow.onBrand },
+  ticketPhoto: { height: 150, backgroundColor: stan.night },
   // How soon, in mint on the photo's corner: the one thing to know at a glance.
-  ticketSoon: { position: 'absolute', top: 14, left: 16, zIndex: 1, height: 28, paddingHorizontal: 12, borderRadius: 14,
-    justifyContent: 'center', backgroundColor: palette.mintLight },
-  ticketSoonInline: { position: 'relative', top: 0, left: 0, alignSelf: 'flex-start', marginTop: 16, marginLeft: 20, marginBottom: -4 },
-  ticketSoonText: { fontSize: 13, fontWeight: '700', color: palette.mintDark, fontVariant: ['tabular-nums'] },
-  ticketBand: { height: 10 },
-  ticketBody: { gap: 8, padding: 20, paddingTop: 14 },
-  ticketOverline: { ...type.overline, color: '#aeb2ff' },
+  ticketSoon: { position: 'absolute', top: 14, left: 16, height: 30, paddingHorizontal: 13, borderRadius: radius.pill,
+    justifyContent: 'center', backgroundColor: stan.cta },
+  ticketSoonText: { fontFamily: font.heavy, fontSize: 13, color: stan.ctaInk, fontVariant: ['tabular-nums'] },
+  ticketBody: { gap: 8, padding: 20, paddingTop: 16, paddingBottom: 14 },
   ticketRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  ticketText: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.88)' },
-  ticketWhy: { fontSize: 14, lineHeight: 19, color: 'rgba(255,255,255,0.6)' },
-  ticketMaps: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 6, minHeight: 36, paddingHorizontal: 16,
-    borderRadius: 18, backgroundColor: '#fff' },
-  ticketMapsText: { fontSize: 15, fontWeight: '600', color: stan.ink },
-  card: {
-    height: 420, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 28, borderCurve: 'continuous', backgroundColor: '#0c0a18',
-    shadowColor: '#1d1a2b', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
-  },
-  under: { position: 'absolute', left: 12, right: 12, top: 10, bottom: -10, opacity: 0.35 },
-  chip: { position: 'absolute', top: 16, left: 16, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(12,10,24,0.55)' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#fff' },
+  ticketText: { flex: 1, minWidth: 0, fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: stan.ink },
+  ticketWhy: { fontSize: 14, lineHeight: 19, color: stan.muted },
+  perforation: { height: 24, justifyContent: 'center' },
+  perforationLine: { marginHorizontal: 20, borderTopWidth: 2, borderStyle: 'dashed', borderColor: stan.line },
+  notch: { position: 'absolute', top: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: stan.page },
+  notchLeft: { left: -12 },
+  notchRight: { right: -12 },
+  ticketFoot: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 18 },
+  planLine: { fontFamily: font.semibold, fontSize: 15, lineHeight: 21, color: stan.accentInk },
+  choosing: { gap: 16 },
+  spot: { gap: 14 },
+  card: { height: 420, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: radius.large, borderCurve: 'continuous',
+    backgroundColor: stan.night, boxShadow: shadow.card },
+  under: { position: 'absolute', left: 10, right: 10, top: 6, bottom: -6, backgroundColor: brand[200], transform: [{ rotate: '3deg' }] },
+  spotChip: { position: 'absolute', top: 16, left: 16 },
+  spotPlace: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   body: { gap: 6, padding: 22 },
-  light: { color: '#fff' },
-  soft: { fontSize: 14, lineHeight: 19, color: 'rgba(255,255,255,0.78)' },
+  soft: { fontSize: 14, lineHeight: 19, color: 'rgba(255, 255, 255, 0.82)' },
   why: { fontSize: 15, lineHeight: 21 },
-  stamp: { position: 'absolute', top: 64, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  stamp: { position: 'absolute', top: 64, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 3, borderColor: stan.onBrand },
+  stampYes: { left: 16, backgroundColor: stan.cta, transform: [{ rotate: '-12deg' }] },
+  stampNo: { right: 16, backgroundColor: palette.coral, transform: [{ rotate: '12deg' }] },
   pop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
-  // White buttons with coloured marks; only the heart is filled, since it's the one that decides. PressableFeedback clips its contents, which would cut this shadow off.
-  round: {
-    width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', overflow: 'visible', backgroundColor: '#fff',
-    boxShadow: '0 2px 10px rgba(17, 13, 36, 0.12)',
-  },
-  big: { width: 72, height: 72, borderRadius: 36, boxShadow: '0 6px 18px rgba(79, 86, 246, 0.35)' },
-  suggest: { minHeight: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 6 },
-  // Without Liquid Glass, a frosted white stands in.
-  frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(25, 22, 53, 0.12)', boxShadow: '0 6px 24px rgba(25, 22, 53, 0.12)' },
-  suggestInput: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontWeight: '500', borderWidth: 0, outlineWidth: 0 },
+  votes: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 },
+  // White buttons with coloured marks; only the heart is filled, since it's the one that decides.
+  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.surface,
+    boxShadow: shadow.card },
+  big: { width: 76, height: 76, borderRadius: 38, boxShadow: shadow.brand },
+  bigFill: { borderRadius: 38 },
+  suggest: { minHeight: 54, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 7,
+    backgroundColor: stan.surface, borderWidth: 1.5, borderColor: stan.fieldLine },
+  suggestInput: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontFamily: font.medium, borderWidth: 0, outlineWidth: 0 },
   send: { width: 40, height: 40 },
-  sendOn: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: PURPLE },
-  match: { overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.tint },
-  matchBody: { gap: 4, padding: 16 },
-  matchLead: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: PURPLE },
+  sendOn: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.cta },
+  match: { overflow: 'hidden', padding: 0 },
+  matchBody: { gap: 6, padding: 16 },
   photo: { height: 160, backgroundColor: stan.tintLine },
-  time: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
-    backgroundColor: stan.soft },
-  picked: { backgroundColor: stan.tint },
-  timePressed: { opacity: 0.7 },
-  rank: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: stan.fieldLine, alignItems: 'center', justifyContent: 'center' },
-  ranked: { borderColor: stan.accent, backgroundColor: stan.accent },
-  rankNumber: { fontSize: 14, fontWeight: '700', color: '#fff', fontVariant: ['tabular-nums'] },
+  timeCard: { gap: 10, padding: 18 },
+  time: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: radius.pill,
+    backgroundColor: stan.surface, borderWidth: 1.5, borderColor: stan.line },
+  picked: { borderColor: stan.accent, backgroundColor: stan.tint },
+  rank: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: stan.fieldLine },
+  timeText: { flex: 1, fontFamily: font.semibold, fontSize: 15, color: stan.ink },
+  timeTextOn: { color: stan.accentInk },
 });

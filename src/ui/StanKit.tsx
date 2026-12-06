@@ -75,7 +75,7 @@ export function Press({ children, onPress, onLongPress, disabled, style, label, 
 
 // ——— Buttons ———
 
-export type ButtonTone = 'cta' | 'brand' | 'white' | 'soft' | 'ghost' | 'danger';
+export type ButtonTone = 'cta' | 'brand' | 'white' | 'onBrand' | 'soft' | 'ghost' | 'danger';
 const buttonTones: Record<ButtonTone, { fill: string; ink: string; shadow?: string }> = {
   /** The one primary action: Stan's mint pill with navy text and an arrow. */
   cta: { fill: stan.cta, ink: stan.ctaInk, shadow: shadow.soft },
@@ -83,6 +83,8 @@ const buttonTones: Record<ButtonTone, { fill: string; ink: string; shadow?: stri
   brand: { fill: brand[500], ink: stan.onBrand, shadow: shadow.brand },
   /** On the purple surface: white with navy, as "Sign Up" in Stan's top bar. */
   white: { fill: stan.surface, ink: stan.ink },
+  /** A quiet action on the purple surface: white text on a veil of white. */
+  onBrand: { fill: 'rgba(255, 255, 255, 0.16)', ink: stan.onBrand },
   /** A quiet action: the brand tint with deep brand text. */
   soft: { fill: stan.tint, ink: stan.accentInk },
   ghost: { fill: 'transparent', ink: stan.accent },

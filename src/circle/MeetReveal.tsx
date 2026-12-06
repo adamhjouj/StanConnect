@@ -1,6 +1,5 @@
-import { stan } from '../ui/theme';
+import { brand, font, palette, radius, shadow, stan, type } from '../ui/theme';
 import { StatusBar } from 'expo-status-bar';
-import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -10,20 +9,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, RadialGradient, Stop } from 'react-native-svg';
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
-import { ArrowUpRight, MapPin } from '../ui/glyphs';
-import { brandTypeface } from '../ui/BrandLockup';
-import { Avatar, Button, Loading, NotFound, ReadError } from '../ui/Kit';
-import { buttonFeedback, easeOut } from '../ui/nativeMotion';
+import { MapPin } from '../ui/glyphs';
+import { Button, Loading, NotFound, ReadError } from '../ui/Kit';
+import { easeOut } from '../ui/nativeMotion';
+import { PersonAvatar, StanButton } from '../ui/StanKit';
 import { useRead } from './runtime';
 
 const motion = { reduceMotion: ReduceMotion.System };
-const INK = '#110d24';
+// The moment happens on Stan's purple, the colour their pages are, with their mint, yellow and white for the burst.
+const SURFACE = brand[500];
 const GLOW = 520;
-const LILAC = '#c9c1ff';
 const FACE = 68;
 // How far the two faces overlap once they meet.
 const OVERLAP = 18;
-const colors = ['#ffffff', LILAC, '#8b7cf6', stan.accent];
+const colors = [stan.onBrand, stan.cta, palette.gold, brand[200]];
 // Fixed, not random, so the burst looks the same on every device.
 const sparks = Array.from({ length: 18 }, (_, index) => ({
   angle: (index / 18) * Math.PI * 2 + (index % 3) * 0.17,
@@ -112,9 +111,9 @@ function Reveal({ you, partner, place, onClose }: {
             <Svg width={GLOW} height={GLOW}>
               <Defs>
                 <RadialGradient id="meet-glow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0" stopColor="#8b7cff" stopOpacity={0.65} />
-                  <Stop offset="0.4" stopColor={stan.accent} stopOpacity={0.28} />
-                  <Stop offset="1" stopColor={stan.accent} stopOpacity={0} />
+                  <Stop offset="0" stopColor={stan.onBrand} stopOpacity={0.55} />
+                  <Stop offset="0.4" stopColor={brand[300]} stopOpacity={0.3} />
+                  <Stop offset="1" stopColor={brand[300]} stopOpacity={0} />
                 </RadialGradient>
               </Defs>
               <Circle cx={GLOW / 2} cy={GLOW / 2} r={GLOW / 2} fill="url(#meet-glow)" />
@@ -135,10 +134,10 @@ function Reveal({ you, partner, place, onClose }: {
           {photo && <Image source={{ uri: place.imageUrl }} onError={() => setFailed(true)} resizeMode="cover"
             accessibilityLabel={`Photo of ${place.name}`} style={[styles.photo, { height: photoHeight }]} />}
           <View style={styles.ticketBody}>
-            <Text style={styles.lead}>The meetup is at</Text>
+            <Text style={type.eyebrow}>The meetup is at</Text>
             <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.title}>{place.name}</Text>
             {place.address ? <View style={styles.addressRow}>
-              <MapPin size={15} color="rgba(255,255,255,0.6)" aria-hidden />
+              <MapPin size={16} color={stan.accent} weight="fill" aria-hidden />
               <Text style={styles.address}>{place.address}</Text>
             </View> : null}
           </View>
@@ -146,7 +145,7 @@ function Reveal({ you, partner, place, onClose }: {
             <View style={[styles.notch, styles.notchLeft]} />
             {/* Drawn, since iOS won't dash one side of a border. */}
             <Svg height={2} style={styles.dashes}>
-              <Line x1="0" y1="1" x2="100%" y2="1" stroke="rgba(255,255,255,0.22)" strokeWidth={1.5} strokeDasharray="6 5" />
+              <Line x1="0" y1="1" x2="100%" y2="1" stroke={stan.line} strokeWidth={2} strokeDasharray="6 5" />
             </Svg>
             <View style={[styles.notch, styles.notchRight]} />
           </View>
@@ -156,14 +155,8 @@ function Reveal({ you, partner, place, onClose }: {
 
       <Rise progress={text} at={0.45}>
         <View style={[styles.actions, { width: ticketWidth }]}>
-          <PressableFeedback animation={buttonFeedback} accessibilityRole="link" style={styles.maps}
-            onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})}>
-            <Text style={styles.mapsText}>Open in Maps</Text>
-            <ArrowUpRight size={18} color={stan.ink} aria-hidden />
-          </PressableFeedback>
-          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={onClose} style={styles.done}>
-            <Text style={styles.doneText}>Done</Text>
-          </PressableFeedback>
+          <StanButton label="Open in Maps" tone="cta" size="lg" wide onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />
+          <StanButton label="Done" tone="onBrand" arrow={false} wide onPress={onClose} />
         </View>
       </Rise>
     </SafeAreaView>
@@ -174,7 +167,7 @@ function Face({ name, uri }: { name: string; uri?: string | null }) {
   const [failed, setFailed] = useState(false);
   return <View style={styles.face}>
     {uri && !failed ? <Image source={{ uri }} onError={() => setFailed(true)} style={styles.faceImage} accessible={false} />
-      : <Avatar name={name} size={FACE - 6} />}
+      : <PersonAvatar name={name} size={FACE - 6} />}
   </View>;
 }
 
@@ -209,36 +202,32 @@ const centered = (size: number) => ({ width: size, height: size, left: -size / 2
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  backdrop: { backgroundColor: INK },
+  backdrop: { backgroundColor: SURFACE },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 14 },
   pair: { height: FACE + 28, alignSelf: 'stretch', zIndex: 0 },
   anchor: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 },
   point: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)' },
-  core: { position: 'absolute', backgroundColor: '#fff' },
-  // A dark rim, so where the two faces overlap still reads as two.
-  face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 3, borderColor: INK, overflow: 'hidden',
+  ring: { position: 'absolute', borderWidth: 3, borderColor: stan.cta },
+  core: { position: 'absolute', backgroundColor: stan.onBrand },
+  // A white rim, as Stan rings faces on colour, so where the two overlap still reads as two.
+  face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 3, borderColor: stan.onBrand, overflow: 'hidden',
     alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
   faceImage: { width: FACE - 6, height: FACE - 6, borderRadius: (FACE - 6) / 2 },
-  set: { ...brandTypeface, fontSize: 30, lineHeight: 36, letterSpacing: -1, color: '#fff', textAlign: 'center' },
+  set: { fontFamily: font.heavy, fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: stan.onBrand, textAlign: 'center' },
   above: { zIndex: 1 },
-  ticket: { overflow: 'hidden', borderRadius: 26, borderCurve: 'continuous', backgroundColor: 'rgba(255,255,255,0.07)',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.16)' },
-  photo: { width: '100%', backgroundColor: 'rgba(255,255,255,0.06)' },
+  // Stan's white card on its purple, turned a little, as the cards in their hero sit.
+  ticket: { overflow: 'hidden', borderRadius: radius.large, borderCurve: 'continuous', backgroundColor: stan.surface,
+    boxShadow: shadow.onBrand, transform: [{ rotate: '-2deg' }] },
+  photo: { width: '100%', backgroundColor: stan.soft },
   ticketBody: { gap: 6, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14 },
-  lead: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: LILAC },
-  title: { ...brandTypeface, fontSize: 30, lineHeight: 35, letterSpacing: -1, color: '#fff' },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  address: { flexShrink: 1, fontSize: 15, lineHeight: 20, color: 'rgba(255,255,255,0.72)' },
+  title: { fontFamily: font.heavy, fontSize: 30, lineHeight: 35, letterSpacing: -0.8, color: stan.ink },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  address: { flexShrink: 1, fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: stan.muted },
   perforation: { height: 20, flexDirection: 'row', alignItems: 'center' },
-  notch: { width: 20, height: 20, borderRadius: 10, backgroundColor: INK },
+  notch: { width: 20, height: 20, borderRadius: 10, backgroundColor: SURFACE },
   notchLeft: { marginLeft: -10 },
   notchRight: { marginRight: -10 },
   dashes: { flex: 1, marginHorizontal: 6 },
-  picked: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 18, fontSize: 14, lineHeight: 19, color: 'rgba(255,255,255,0.6)' },
-  actions: { marginTop: 8, gap: 4 },
-  maps: { minHeight: 54, flexDirection: 'row', gap: 6, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  mapsText: { ...brandTypeface, fontSize: 17, color: stan.ink },
-  done: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  doneText: { color: 'rgba(255,255,255,0.72)', fontSize: 16, fontWeight: '600' },
+  picked: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 18, fontFamily: font.semibold, fontSize: 14, lineHeight: 19, color: stan.muted },
+  actions: { marginTop: 12, gap: 4, alignItems: 'stretch' },
 });

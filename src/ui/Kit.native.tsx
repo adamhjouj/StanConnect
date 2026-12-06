@@ -45,6 +45,7 @@ export function Link({ to, children, replace = false, current, className }: {
 const tones = { primary: 'cta', secondary: 'soft', ghost: 'ghost', danger: 'danger' } as const satisfies Record<string, ButtonTone>;
 const toneLook: Record<ButtonTone, { fill: string; ink: string }> = {
   cta: { fill: stan.cta, ink: stan.ctaInk }, brand: { fill: stan.accent, ink: stan.onBrand }, white: { fill: stan.surface, ink: stan.ink },
+  onBrand: { fill: 'rgba(255, 255, 255, 0.16)', ink: stan.onBrand },
   soft: { fill: stan.tint, ink: stan.accentInk }, ghost: { fill: 'transparent', ink: stan.accent }, danger: { fill: stan.dangerTint, ink: stan.danger },
 };
 
