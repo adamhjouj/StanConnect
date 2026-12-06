@@ -9,7 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useRuntime } from '../circle/runtime';
 import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
 import { buttonFeedback, easeOut } from '../ui/nativeMotion';
-import { useErrorToast } from '../ui/toast.native';
+import { useErrorToast } from '../ui/toast';
 import { ConnectionGlobe } from './ConnectionGlobe';
 import { GlobeGlow } from '../ui/GlobeGlow';
 
@@ -42,7 +42,7 @@ function InspireUnderline({ width }: { width: number }) {
 
 // Only people who are signed out see Welcome. CircleScreen sends everyone else to their account.
 export function Welcome() {
-  const { instagram, startInstagramFor, navigate } = useRuntime();
+  const { instagram, startInstagramFor, startDemo, navigate } = useRuntime();
   const { width } = useWindowDimensions();
   // The globe takes whatever height is left so the page never needs to scroll.
   const [globeSpace, setGlobeSpace] = useState(0);
@@ -93,7 +93,8 @@ export function Welcome() {
 
     <View style={styles.actions}>
       <InstagramButton shimmer busy={busy} onPress={() => startInstagramFor()} />
-      <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}>
+      <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}
+        onLongPress={startDemo} delayLongPress={2000}>
         <Button.Label className="shrink text-center text-accent">Sign in with email</Button.Label>
       </Button>
     </View>

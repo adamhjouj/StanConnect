@@ -29,6 +29,20 @@ const NOT_JSON = 'The last reply was not the JSON object asked for.';
 const NO_PROFILE = 'The last reply confirmed no public profile.';
 const NO_CITY = 'The last reply left out the city they are based in.';
 const NO_SUCH = 'The profile links in the last reply do not exist.';
+const NO_OPEN = 'The Instagram account in the last reply does not exist now.';
+const TOO_SHORT = 'The name on the card is a first name or cut to an initial, which is not enough to tell who they are.';
+
+/**
+ * Whether a card's name is too little to research: one word, like "Segen", or a surname cut to an initial, like
+ * "Keesha C.". In live runs Stanley answered both with a creator of that first name he had been asked about before,
+ * and every member's requests share his one chat. Such a card needs a saved link.
+ */
+export function tooShort(name: string) {
+  const words = name.trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
+  // Chinese, Japanese and Korean names are written whole, without a space.
+  if (words.length === 1) return !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(words[0]);
+  return words.length === 0 || /^[A-Za-z]\.?$/.test(words.at(-1)!);
+}
 
 /** What a retry adds, by what went wrong last time. Only a search that found nobody is worth widening. */
 function again(feedback: string | null) {
@@ -36,6 +50,7 @@ function again(feedback: string | null) {
   if (feedback === NO_REPLY) return ['Your last answer to this never arrived. Answer in one message that ends with the request reference.'];
   if (feedback === NOT_JSON) return ['Your last answer was not the JSON object. Reply with only the JSON object and the request reference.'];
   if (feedback === NO_SUCH) return ['The profile links in your last answer do not exist. Give only links you opened yourself, and report found false if there are none.'];
+  if (feedback === NO_OPEN) return ['The Instagram account in your last answer does not exist now. If it was renamed, give the handle it has today. Otherwise leave Instagram out and keep the rest.'];
   if (feedback === NO_CITY) return ['Last time you found their profiles but not their city. Check their bios, websites and recent posts for where they are based, and return the same profiles with place filled in. Keep place null rather than guess.'];
   return ['Last time you found no profile. Search again more broadly: other spellings, nicknames, usernames and platforms. Still report found false rather than guess.'];
 }
@@ -52,20 +67,21 @@ export function researchPrompt(contact: { name: string; profiles: SocialProfile[
     JSON.stringify({ name: contact.name, savedLinks: contact.profiles.slice(0, 5).map(profile => profile.url), city: contact.hint ?? undefined,
       knownBy: owner.handle ? `@${owner.handle} on Instagram` : undefined, knownByCity: owner.city || undefined }),
     'How to search:',
-    '1. Start from savedLinks when there are any. They are this person’s own accounts, and their bios link to the other platforms.',
+    '1. Start from savedLinks when there are any. A friend saved them, so they are this person’s accounts, and their bios link to the other platforms. People rename accounts, though: when a saved account was renamed or abandoned, give the one they use now and list the old link under "outdated".',
     '2. Otherwise search the web and Instagram for the name, with city and knownBy as clues. The name is as a friend saved it, so allow for nicknames and small misspellings.',
-    '3. Keep a profile only when something public ties it to this person: the same name and city, a link between two of their profiles, or a follow or tag with the person who knows them. A matching name alone is not enough.',
+    '3. Keep a profile only when something public ties it to this person: an uncommon name together with the city, a link between two of their profiles, or a follow or tag with the person who knows them. A matching name alone is not enough, an everyday name with a matching city is not enough either, and a first name alone identifies nobody. Every request comes from a different address book, so never fill in a name with someone from an earlier request.',
     '4. Their city is where they are based now, from a bio, website or recent posts. knownByCity only helps tell people apart. It is not their city.',
     'Reply with one JSON object and nothing else besides the request reference:',
     '{"found":true, "profiles":["https://www.instagram.com/handle/"], "place":{"name":"Toronto, Canada", "lat":43.65, "lng":-79.38}, "evidence":"one sentence on what ties these profiles to this person"}',
-    'profiles holds up to 5 direct profile links, Instagram first, then TikTok, YouTube, X, LinkedIn, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
-    'place is null when nothing public says where they are based.',
+    'profiles holds up to 5 direct profile links, one per platform, Instagram first, then TikTok, YouTube, X, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
+    'place is null when nothing public says where they are based. outdated holds the savedLinks you replaced, and is left out when there are none.',
     'If no profile passes step 3, or the name is too common to tell people apart, reply {"found":false, "profiles":[], "place":null, "evidence":"what you searched"}. Never guess or invent a handle.',
     ...again(feedback),
   ].join('\n');
 }
 
-const researchAnswer = z.object({ profiles: z.array(z.string()).catch([]), place: placeSchema.nullish().catch(null) });
+const researchAnswer = z.object({ profiles: z.array(z.string()).catch([]), place: placeSchema.nullish().catch(null),
+  outdated: z.array(z.string()).nullish().catch(null) });
 
 /** Checks one research answer. A contact needs a real profile link to show as a connection, and a city to sit on the globe. */
 export function checkResearch(answer: string, saved: SocialProfile[], fallback: Place | null): Checked<Researched> {
@@ -76,15 +92,37 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
   } catch {
     return { problems: [NOT_JSON] };
   }
-  // Links saved on the contact card count too, so a contact with one never fails.
-  const profiles = socialProfiles([...saved.map(profile => profile.url), ...parsed.profiles]).slice(0, 6);
+  // LinkedIn turns every server away, so a page there can never be checked, and one he gave was a stranger of the same name.
+  // His LinkedIn links are not kept. One saved on the card is the member's own.
+  const answered = socialProfiles(parsed.profiles).filter(profile => profile.platform !== 'LinkedIn');
+  // People rename accounts, and the old handle on a card can end up empty or someone else's. A saved link gives way
+  // only when Stanley calls it outdated and names another account on that platform.
+  const outdated = new Set(socialProfiles(parsed.outdated ?? []).map(profile => profile.url));
+  const kept = saved.filter(card => !(outdated.has(card.url) && answered.some(profile => profile.platform === card.platform && profile.url !== card.url)));
+  // One account a platform from Stanley. A live run showed his second Instagram link for a contact was a stranger's.
+  const taken = new Set<string>(kept.map(profile => profile.platform));
+  const found = answered.filter(profile => !taken.has(profile.platform) && taken.add(profile.platform));
+  // Links saved on the contact card count too, so a contact with one never fails. They come first.
+  const profiles = [...kept, ...found].slice(0, 6);
   if (!profiles.length) return { problems: [NO_PROFILE] };
   const place = parsed.place ?? fallback;
   return { value: { profiles, place }, problems: place ? [] : [NO_CITY] };
 }
 
 /** Whether a profile exists, asked of the platform itself. Null where the platform will not say or did not answer. */
-export async function profileExists(profile: SocialProfile, request: typeof fetch = fetch): Promise<boolean | null> {
+export async function profileExists(profile: SocialProfile, request: typeof fetch = fetch, lookup?: InstagramAvatarLookup): Promise<boolean | null> {
+  if (profile.platform === 'Instagram') {
+    if (!lookup) return null;
+    if (await lookup(profile.account.toLowerCase()).catch(() => null)) return true;
+    // Instagram often turns a server away. Only when it serves its own account right now does a miss mean missing.
+    // Asked fresh rather than through the lookup, whose remembered answer could be older than a block.
+    try {
+      const page = await request('https://www.instagram.com/instagram/', { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(5_000) });
+      return page.ok && (await page.text()).includes('og:title') ? false : null;
+    } catch {
+      return null;
+    }
+  }
   const ask = async (url: string) => {
     const response = await request(url, { headers: { 'Accept-Language': 'en' }, signal: AbortSignal.timeout(5_000) });
     await response.body?.cancel();
@@ -104,6 +142,14 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
       const embed = await ask('https://publish.x.com/oembed?url=' + encodeURIComponent('https://twitter.com/' + profile.account));
       return embed.ok ? true : embed.status === 404 ? false : null;
     }
+    if (profile.platform === 'Threads') {
+      // Threads shows its login page for a missing account and for a visitor it distrusts alike, so it can only say yes.
+      const page = await request(profile.url.replace('https://threads.com', 'https://www.threads.com'),
+        { headers: { Accept: 'text/html', 'Accept-Language': 'en', 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15' },
+          signal: AbortSignal.timeout(6_000) });
+      const title = (await page.text()).match(/<meta property="og:title" content="([^"]*)"/)?.[1].replace(/&#0*64;/g, '@').toLowerCase() ?? '';
+      return title.includes(`(${profile.account.toLowerCase()})`) ? true : null;
+    }
     if (profile.platform === 'Bluesky') {
       const actor = await ask('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' + encodeURIComponent(profile.account));
       return actor.ok ? true : actor.status === 400 ? false : null;
@@ -115,14 +161,32 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
 }
 
 /**
- * Drops the profiles their platform says do not exist. Stanley sometimes assumes a handle is the same everywhere.
- * Links saved on the contact card are the member's own and stay.
+ * Drops the profiles their platform says do not exist. Stanley sometimes assumes a handle is the same everywhere,
+ * or takes one from an old page. Links saved on the contact card are the member's own and stay.
  */
-export async function confirmResearch(checked: Checked<Researched>, saved: SocialProfile[], request: typeof fetch = fetch): Promise<Checked<Researched>> {
+export async function confirmResearch(checked: Checked<Researched>, saved: SocialProfile[], request: typeof fetch = fetch,
+  lookup?: InstagramAvatarLookup): Promise<Checked<Researched>> {
   if (!checked.value) return checked;
-  const real = (await Promise.all(checked.value.profiles.map(async profile =>
-    saved.some(mine => mine.url === profile.url) || await profileExists(profile, request) !== false ? [profile] : []))).flat();
-  return real.length ? { ...checked, value: { ...checked.value, profiles: real } } : { problems: [NO_SUCH] };
+  const mine = (profile: SocialProfile) => saved.some(card => card.url === profile.url);
+  // Most platforms say when an account is missing, and a link stays unless one does. Threads and LinkedIn never say so,
+  // so a link there stays only when the platform confirms it.
+  const unsure = (profile: SocialProfile) => profile.platform === 'Threads' || profile.platform === 'LinkedIn';
+  const gone = new Set((await Promise.all(checked.value.profiles.map(async profile => {
+    if (mine(profile)) return [];
+    const exists = await profileExists(profile, request, lookup);
+    return exists === false || (unsure(profile) && exists !== true) ? [profile] : [];
+  }))).flat());
+  const real = checked.value.profiles.filter(profile => !gone.has(profile));
+  // On X he picks handles by likeness to the name: an audit found one that exists but is not the person's.
+  // His X link stays only when the same handle is theirs on another platform.
+  // X allows no dots, so ada.found and adafound count as the same handle.
+  const plain = (profile: SocialProfile) => profile.account.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const handles = new Set(real.filter(profile => profile.platform !== 'X').map(plain));
+  const profiles = real.filter(profile => profile.platform !== 'X' || mine(profile) || handles.has(plain(profile)));
+  // The Instagram account is the one the app shows, so a dead one goes back to him: it may have been renamed.
+  const deadInstagram = [...gone].some(profile => profile.platform === 'Instagram');
+  if (!profiles.length) return { problems: [deadInstagram ? NO_OPEN : NO_SUCH] };
+  return { value: { ...checked.value, profiles }, problems: deadInstagram ? [NO_OPEN] : checked.problems };
 }
 
 // Where a contact lands when nothing says where they are.
@@ -292,11 +356,13 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         const { data } = await edges().select('key,name,profiles,hint,attempts,note,created_at,steps').match(key)
           .order('created_at').order('key').limit(1).maybeSingle();
         if (!data) return;
-        await new Promise(resolve => setTimeout(resolve, breather));
         const row = { ...key, key: data.key };
         const name = data.name ?? '';
         const saved = data.profiles as SocialProfile[];
-        const fallback = data.hint ? await geocode(data.hint).catch(() => null) : null;
+        // Without a link on the card, a first name or a name cut to an initial is not sent to Stanley at all.
+        const short = !saved.length && tooShort(name);
+        if (!short) await new Promise(resolve => setTimeout(resolve, breather));
+        const fallback = data.hint && !short ? await geocode(data.hint).catch(() => null) : null;
         // The progress feed. Each event is narrated in turn and saved, without holding up the harness.
         let steps = data.steps as Step[];
         let telling = Promise.resolve();
@@ -310,11 +376,11 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
             await edges().update({ steps }).match(row);
           }).catch(() => {});
         };
-        const result = await pursue({
+        const result: Awaited<ReturnType<typeof pursue<Researched>>> = short ? { reason: TOO_SHORT } : await pursue({
           // Linking a contact again makes a new row, and a fresh set of requests.
           connection, scope: `contact-research:${user}:${data.key}:${data.created_at}`, progress: { attempts: data.attempts, note: data.note },
           prompt: feedback => researchPrompt({ name, profiles: saved, hint: data.hint }, owner, feedback),
-          check: answer => confirmResearch(checkResearch(answer, saved, fallback), saved, request), observe, ask,
+          check: answer => confirmResearch(checkResearch(answer, saved, fallback), saved, request, lookup), observe, ask,
           save: async progress => {
             const { data: kept, error } = await edges().update(progress).match(row).select('key');
             // Unlinked while Stanley was working: stop asking about them.
@@ -332,8 +398,9 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
             status: 'ready', ...finished }).match(row);
           if (error) return;
         } else {
-          const pushed = await push(user, 'Stanley couldn’t find a contact',
-            `Stanley searched for ${name} and found no public profile he could confirm.`).catch(() => false);
+          const pushed = await push(user, 'Stanley couldn’t find a contact', short
+            ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
+            : `Stanley searched for ${name} and found no public profile he could confirm.`).catch(() => false);
           const { error } = await edges().update({ status: 'failed', note: result.reason, pushed, ...finished }).match(row);
           if (error) return;
         }

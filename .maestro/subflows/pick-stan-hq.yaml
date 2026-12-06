@@ -1,24 +1,36 @@
-# Swipes left on two spots, then hearts Stan HQ. The thumbs-down button stands in if a swipe doesn't register.
-appId: store.stan.connect.local
+# Swipes left on two spots, then double-taps Stan HQ to heart it.
+appId: com.apple.mobilesafari
 ---
+# The line above the card goes to the middle of the screen, which puts the card under it, around 72% of the way down.
 - scrollUntilVisible:
-    element: "Thumbs down on Lazy Barista"
-- swipe:
-    from:
-      text: "Lazy Barista.*"
-    direction: LEFT
-- runFlow:
-    when:
-      visible: "Thumbs down on Lazy Barista"
+    element: "Double-tap the one you love.*"
+    centerElement: true
+    speed: 15
+    waitToSettleTimeoutMs: 1000
+- waitForAnimationToEnd
+- assertVisible: "Lazy Barista"
+# A swipe that lands while the card is still arriving does nothing, so each one repeats until the next card shows.
+- repeat:
+    times: 4
+    while:
+      notVisible: "Balzac.s Distillery District"
     commands:
-      - tapOn: "Thumbs down on Lazy Barista"
-- swipe:
-    from:
-      text: "Balzac.s Distillery District.*"
-    direction: LEFT
-- runFlow:
-    when:
-      visible: "Thumbs down on Balzac.s Distillery District"
+      - swipe:
+          start: 88%, 72%
+          end: 4%, 72%
+      - waitForAnimationToEnd
+- repeat:
+    times: 4
+    while:
+      notVisible: "Stan HQ"
     commands:
-      - tapOn: "Thumbs down on Balzac.s Distillery District"
-- tapOn: "Heart Stan HQ"
+      - swipe:
+          start: 88%, 72%
+          end: 4%, 72%
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Stan HQ"
+    timeout: 20000
+- waitForAnimationToEnd
+- doubleTapOn:
+    point: 50%, 72%

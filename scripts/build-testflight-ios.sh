@@ -27,6 +27,8 @@ if [[ "$application_id" != "$team_id.$bundle_id" ||
   echo "Use an App Store Connect provisioning profile for $bundle_id." >&2
   exit 1
 fi
+STANCONNECT_IOS_APS_ENVIRONMENT="$("$plist" -c 'Print Entitlements:aps-environment' "$profile_plist" 2>/dev/null || true)"
+export STANCONNECT_IOS_APS_ENVIRONMENT
 
 node <<'NODE'
 const keys = ['EXPO_PUBLIC_STANCONNECT_API_URL', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'];

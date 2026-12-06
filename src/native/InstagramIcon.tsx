@@ -1,20 +1,21 @@
-import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
+import { GlSurface } from './GlSurface';
+import type { GlContext } from './GlSurface.types';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { nativeRenderer } from './ConnectionGlobe';
+import { createRenderer } from './ConnectionGlobe';
 import { createInstagramScene } from './instagramScene';
 
-function createIcon(gl: ExpoWebGLRenderingContext) {
-  const renderer = nativeRenderer(gl);
+function createIcon(gl: GlContext) {
+  const renderer = createRenderer(gl);
   const icon = createInstagramScene();
   return {
     tap: icon.tap,
     draw(delta: number, still: boolean) {
       icon.advance(delta, still);
       renderer.render(icon.scene, icon.camera);
-      gl.endFrameEXP();
+      gl.endFrameEXP?.();
     },
     dispose() {
       icon.dispose();
@@ -48,11 +49,11 @@ export function InstagramIcon({ size }: { size: number }) {
 
   return <Pressable accessibilityRole="button" accessibilityLabel="Instagram icon" accessibilityHint="Spins the icon"
     onPress={() => icon?.tap()} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-    {failed ? <FlatIcon size={size * 0.52} /> : <GLView key={size} pointerEvents="none" style={StyleSheet.absoluteFill}
-      onContextCreate={gl => {
-        try { setIcon(createIcon(gl)); }
-        catch (error) { console.warn('The Instagram icon could not start.', error); setFailed(true); }
-      }} />}
+    {(!icon || failed) && <FlatIcon size={size * 0.52} />}
+    {!failed && <GlSurface key={size} onContext={gl => {
+      try { setIcon(gl ? createIcon(gl) : undefined); }
+      catch (error) { console.warn('The Instagram icon could not start.', error); setFailed(true); }
+    }} />}
   </Pressable>;
 }
 

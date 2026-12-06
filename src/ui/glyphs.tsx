@@ -1,6 +1,7 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 // One file per icon, so the bundle carries only these and not Phosphor's 1,500.
+import { ListIcon } from 'phosphor-react-native/src/icons/List';
 import { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
 import { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
 import { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
@@ -29,6 +30,7 @@ import { FireIcon } from 'phosphor-react-native/src/icons/Fire';
 import { GitBranchIcon } from 'phosphor-react-native/src/icons/GitBranch';
 import { GlobeHemisphereWestIcon } from 'phosphor-react-native/src/icons/GlobeHemisphereWest';
 import { HandWavingIcon } from 'phosphor-react-native/src/icons/HandWaving';
+import { HouseIcon } from 'phosphor-react-native/src/icons/House';
 import { HandshakeIcon } from 'phosphor-react-native/src/icons/Handshake';
 import { HeartIcon } from 'phosphor-react-native/src/icons/Heart';
 import { HourglassIcon } from 'phosphor-react-native/src/icons/Hourglass';
@@ -71,7 +73,7 @@ import { brand, stan } from './theme';
  * - `fill` for a state that is on (a selected tab, a liked pitch) and for glyphs on colour.
  * - `duotone` for a glyph that carries a second Stan colour, in badges and empty states.
  *
- * Sizes come from `glyph`, not from each call site. The web build keeps lucide (`./icons`); this file is native only.
+ * Sizes come from `glyph`, not from each call site.
  */
 export type GlyphWeight = 'bold' | 'fill' | 'duotone';
 export type GlyphProps = {
@@ -137,6 +139,7 @@ export const Fire = make(FireIcon, 'Fire');
 export const Focus = make(CrosshairIcon, 'Focus');
 export const GitBranch = make(GitBranchIcon, 'GitBranch');
 export const Globe = make(GlobeHemisphereWestIcon, 'Globe');
+export const Home = make(HouseIcon, 'Home');
 export const Handshake = make(HandshakeIcon, 'Handshake');
 export const HandWaving = make(HandWavingIcon, 'HandWaving');
 export const Heart = make(HeartIcon, 'Heart');
@@ -150,6 +153,7 @@ export const Link2 = make(LinkSimpleIcon, 'Link2');
 export const Lock = make(LockSimpleIcon, 'Lock');
 export const Mail = make(EnvelopeIcon, 'Mail');
 export const MapPin = make(MapPinIcon, 'MapPin');
+export const Menu = make(ListIcon, 'Menu');
 export const MessageCircle = make(ChatCircleIcon, 'MessageCircle');
 export const MessagesSquare = make(ChatsCircleIcon, 'MessagesSquare');
 export const PenLine = make(PencilLineIcon, 'PenLine');

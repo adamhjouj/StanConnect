@@ -19,6 +19,7 @@ import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyC
 import { openAiNarrator } from './stanley/narrator';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
+import type { MessagePartner } from '../web/lib/contracts/round';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
 import { createMeet, meetCallbackPath } from './meet';
 
@@ -400,6 +401,14 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         const stanley = memberStanley(config.stanleyChannels, stanleyChannel, handle) ?? config.stanley ?? null;
         const data = await creatorPlacement(admin, stanley, actor,
           requestKey ? { requestId: requestKey, inspirations: body.inspirations as string[] | undefined } : undefined);
+        return Response.json({ data }, { headers });
+      }
+      if (path[0] === 'matches' && path[2] === 'partner') {
+        const { data: partner, error } = await db.rpc('sc_message_partner', { p_match: path[1] });
+        if (error) throw gatewayFailure(error);
+        if (!partner) throw gatewayFailure({ code: 'not_found' });
+        const data: MessagePartner = { name: partner.name, handle: partner.handle,
+          avatar: partner.handle ? await avatarLookup(partner.handle) : null };
         return Response.json({ data }, { headers });
       }
       if (path[0] === 'matches' && path[2] === 'intro') {

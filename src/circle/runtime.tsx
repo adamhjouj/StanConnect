@@ -36,6 +36,7 @@ type Runtime = {
   instagram: InstagramStatus;
   /** Opens Instagram's login, or Meta's business login for connect, and comes back to path. */
   startInstagramFor: (path?: string | null, purpose?: InstagramPurpose) => void;
+  startDemo?: () => void;
   resumeInstagram: () => Promise<void>;
   returnPath: () => string | null;
   rememberReturnPath: (path: string) => void;

@@ -2,13 +2,30 @@ import { expect, test } from 'bun:test';
 import type { ContactEdges } from '../web/lib/contracts/contacts';
 import type { Meet } from '../web/lib/contracts/meet';
 import { meSchema } from '../web/lib/contracts/member';
-import { demoContacts, demoHome, demoNote, demoOnboarding, demoRequest, demoSignIn, demoSwitch, demoUserId, saveDemoOnboarding } from './demoFlow';
+import { demoContacts, demoEnabled, demoHome, demoLink, demoNote, demoOnboarding, demoRequest, demoSignIn, demoSignOut, demoSwitch, demoUserId, enterDemo, saveDemoOnboarding } from './demoFlow';
 
 const ask = async <T>(path: string, method = 'GET', body?: unknown) => {
   const reply = await demoRequest(path, method, body);
   if ('error' in reply) throw new Error(reply.error.code);
   return reply.data as T;
 };
+
+test('test mode requires explicit entry and sign-out disables it', async () => {
+  expect(demoEnabled).toBe(false);
+  expect(demoUserId()).toBeNull();
+  expect(await demoRequest('/me', 'GET')).toHaveProperty('error.code', 'unauthenticated');
+
+  enterDemo();
+  expect(demoEnabled).toBe(true);
+  expect(meSchema.parse(await ask('/me')).profile?.displayName).toBe('Leon');
+  enterDemo();
+  expect(meSchema.parse(await ask('/me')).profile?.displayName).toBe('Leon');
+
+  demoSignOut();
+  expect(demoEnabled).toBe(false);
+  expect(demoUserId()).toBeNull();
+  demoLink('stanconnect://demo/reset');
+});
 
 // The steps of .maestro/demo.yaml, as the requests the screens send.
 test('the demo script runs from sign-in to a confirmed meetup', async () => {

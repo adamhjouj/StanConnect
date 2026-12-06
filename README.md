@@ -20,11 +20,13 @@ Run `vpx _dev` from an interactive terminal to start Metro and the local Bun API
 
 Scan the Metro QR code with your phone on the same Wi-Fi. Once the StanConnect development build is installed, JavaScript and TypeScript edits appear through Fast Refresh. Use `vpx _dev --metro-only` when developing against a hosted API. See the [phone setup](web/README.md#develop-on-a-phone) for the one-time install and backend URLs.
 
+Development builds start with real sign-in. On Welcome, hold **Sign in with email** for three seconds to enter the demo with sample data. A normal tap opens email sign-in. Signing out of the demo returns to real sign-in.
+
 ## iOS TestFlight
 
 Push the commit you want to distribute to `staging`. The [Stan Connect TestFlight workflow](.github/workflows/testflight.yml) archives that revision, uploads an internal-only build, and waits for App Store Connect to process it. Enable automatic distribution in the StanConnect internal TestFlight group and add the Apple Account used on the test iPhone.
 
-The app record and App Store Connect provisioning profile use `store.stan.staging`. The archive script selects this ID through `STANCONNECT_APP_VARIANT=staging`. Configure these GitHub Actions secrets for the signing team's credentials.
+The existing TestFlight app record and App Store Connect provisioning profile use `com.leonsilicon.stanconnect`. The archive script selects this bundle ID through `STANCONNECT_APP_VARIANT=staging` and enables remote notifications when the profile includes the production APNs entitlement. Configure these GitHub Actions secrets for the signing team's credentials.
 
 | Secret | Value |
 | --- | --- |
@@ -35,19 +37,23 @@ The app record and App Store Connect provisioning profile use `store.stan.stagin
 | `STANCONNECT_ASC_ISSUER_ID` | Issuer ID for the upload key's team |
 | `STANCONNECT_ASC_PRIVATE_KEY` | Contents of the App Store Connect `.p8` upload key |
 
-For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. With all three omitted, the build opens the welcome screen in preview mode. Set the variable `EXPO_PUBLIC_PREVIEW` to `1` for a build that skips sign-in and opens as a member on made-up data, for UI work; delete it and push again to go back. The upload workflow uses the GitHub run number and attempt as the iOS build number.
+For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. Test mode never opens automatically, including when the backend is missing or a build flag is set. Hold **Sign in with email** on the landing page for two seconds to enter test mode with made-up data; a normal tap opens email sign-in. Signing out or restarting the app leaves test mode. The upload workflow uses the GitHub run number and attempt as the iOS build number.
 
 ### Demo script
 
-`EXPO_PUBLIC_DEMO=1` builds the app in demo mode: no backend and no sign-in, with Leon and Parth both simulated on one phone ([src/demoFlow.ts](src/demoFlow.ts)). Continue with Instagram signs in whoever is next, and the links `stanconnect://demo/leon` and `stanconnect://demo/parth` hand the phone to the other one. `stanconnect://demo/reset` starts over. Notifications show as an in-app banner.
+Test mode simulates Leon and Parth on one phone, without a backend ([src/demoFlow.ts](src/demoFlow.ts)). Holding **Sign in with email** for two seconds activates it and signs in whoever is next. Notifications show as an in-app banner. `EXPO_PUBLIC_DEMO=1` enables saving the browser demo script's progress across page loads; it does not activate test mode.
 
-[.maestro/demo.yaml](.maestro/demo.yaml) drives the whole two-minute demo with [Maestro](https://maestro.mobile.dev):
+[.maestro/demo.yaml](.maestro/demo.yaml) drives the whole two-minute demo with [Maestro](https://maestro.mobile.dev), in Safari on an iOS Simulator against the web build:
 
-1. Set the repository variable `EXPO_PUBLIC_DEMO` to `1` and run the **Stan Connect simulator build** workflow, or build locally with `EXPO_PUBLIC_DEMO=1 bun run ios -- --configuration Release`.
-2. Install the app on a booted iOS Simulator: `xcrun simctl install booted StanConnect.app`.
-3. `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
+1. `EXPO_NO_DOTENV=1 EXPO_PUBLIC_DEMO=1 bunx expo export --platform web --output-dir dist`
+2. `bun scripts/serve-demo.ts` serves it on port 8090.
+3. Boot a simulator, then `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
 
-The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs (Parth's is the anime cut). Without them the pitches show their collab ideas and no video.
+The pages `/demo/leon` and `/demo/parth` hand the phone to the other one, and `/demo/reset` starts over. After each page load, hold **Sign in with email** for two seconds to explicitly resume test mode. In the browser the script's data is kept in localStorage. Native test mode supports the links `stanconnect://demo/leon`, `/parth` and `/reset` after activation, but no Maestro flow drives it yet.
+
+The same build is live at [stan.typefloat.com](https://stan.typefloat.com). After exporting, deploy it with `npx wrangler deploy --config web/app/wrangler.jsonc`, using the Cloudflare account that manages `typefloat.com`.
+
+The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs when exporting (Parth's is the anime cut). Without them the pitches show their collab ideas and no video, and the flow skips playing them.
 
 ### Database migrations
 

@@ -8,6 +8,12 @@
   --field-border-width: 1px;
 }
 
+@theme static {
+  /* HeroUI's press feedback consumes these values as colors in JavaScript. */
+  --color-default-hover: #e6e9ef;
+  --color-accent-hover: #5749eb;
+}
+
 @layer theme {
   :root {
     @variant light {

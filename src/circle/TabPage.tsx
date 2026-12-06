@@ -1,31 +1,62 @@
 import { Stack } from 'expo-router';
 import { useContext, useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type RefreshControlProps } from 'react-native';
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type RefreshControlProps } from 'react-native';
 import { DemoBadge, DemoContext } from '../ui/BrandLockup';
 import { BrandBand, brandBar } from '../ui/StanKit';
-import { font, stan } from '../ui/theme';
+import { font, stan, type } from '../ui/theme';
+import type { Glyph } from '../ui/glyphs';
 
-/** A tab's own name as the system's large title, white on Stan's purple bar, folding into the bar as the page scrolls. */
-export function LargeTitle({ title }: { title: string }) {
-  return <Stack.Screen options={{ ...brandBar, headerShown: true, title, headerLargeTitle: true }} />;
+type TabAction = {
+  symbol: 'plus' | 'magnifyingglass' | 'bubble.left.and.bubble.right' | 'bell' | 'xmark';
+  icon: Glyph;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  badge?: string;
+};
+
+function TabToolbar({ actions, placement }: { actions: readonly TabAction[]; placement: 'left' | 'right' }) {
+  if (!actions.length) return null;
+  if (Platform.OS === 'web') return <View style={styles.tools}>
+    {actions.map(({ icon: Icon, label, disabled, badge, onPress, symbol }) =>
+      <Pressable key={symbol} disabled={disabled} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+        style={({ pressed }) => [styles.tool, pressed && styles.toolPressed, disabled && styles.toolDisabled]}>
+        <Icon color={stan.onBrand} size={21} aria-hidden />
+        {badge && <Text style={styles.badge} aria-hidden>{badge}</Text>}
+      </Pressable>)}
+  </View>;
+  return <Stack.Toolbar placement={placement}>
+    {actions.map(({ label, disabled, badge, onPress, symbol }) =>
+      <Stack.Toolbar.Button key={symbol} icon={symbol} accessibilityLabel={label} disabled={disabled} onPress={onPress}>
+        {badge && <Stack.Toolbar.Badge>{badge}</Stack.Toolbar.Badge>}
+      </Stack.Toolbar.Button>)}
+  </Stack.Toolbar>;
 }
 
-/**
- * A tab's root: the large title on Stan's purple, which carries on as a band under it holding the tab's `hero`, and ends
- * in Stan's slanted edge before the grey page and its content. The bar, the band and the status bar are one surface.
- * The list is the page's first view, or the large title wouldn't fold into the bar.
- */
-export function TabPage({ title, hero, refreshControl, toolbar, children }: {
-  title: string; hero?: ReactNode; refreshControl?: ReactElement<RefreshControlProps>; toolbar?: ReactNode; children: ReactNode;
+/** The large title and hero share the purple surface under the tab's toolbar. */
+export function TabPage({ title, hero, refreshControl, left = [], right = [], children }: {
+  title: string; hero?: ReactNode; refreshControl?: ReactElement<RefreshControlProps>; children: ReactNode;
+  left?: readonly TabAction[]; right?: readonly TabAction[];
 }) {
   const demo = useContext(DemoContext);
+  const web = Platform.OS === 'web';
+  const [collapsed, setCollapsed] = useState(false);
   return <>
-    <LargeTitle title={title} />
-    {toolbar}
+    <Stack.Screen options={{ ...brandBar, headerShown: !web, title, headerLargeTitle: true }} />
+    {web ? <View style={styles.toolbar}>
+      <View style={styles.toolbarSide}><TabToolbar actions={left} placement="left" /></View>
+      {collapsed && <Text style={styles.smallTitle}>{title}</Text>}
+      <View style={[styles.toolbarSide, styles.end]}><TabToolbar actions={right} placement="right" /></View>
+    </View> : <>
+      <TabToolbar actions={left} placement="left" />
+      <TabToolbar actions={right} placement="right" />
+    </>}
     <ScrollView style={styles.page} contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
       automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      contentContainerClassName="mx-auto w-full max-w-2xl pb-10" refreshControl={refreshControl}>
+      onScroll={web ? event => setCollapsed(event.nativeEvent.contentOffset.y >= 52) : undefined}
+      scrollEventThrottle={32} contentContainerClassName="mx-auto w-full max-w-2xl pb-10" refreshControl={refreshControl}>
       <BrandBand>
+        {web && <Text accessibilityRole="header" style={styles.largeTitle}>{title}</Text>}
         {demo && <View style={styles.demo}><DemoBadge onBrand /></View>}
         {hero}
       </BrandBand>
@@ -72,6 +103,18 @@ const styles = StyleSheet.create({
   segmentText: { fontFamily: font.semibold, fontSize: 14, color: stan.muted },
   segmentTextOn: { fontFamily: font.bold, color: stan.onBrand },
   page: { flex: 1 },
+  toolbar: { minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: stan.accent },
+  toolbarSide: { flex: 1, flexDirection: 'row' },
+  end: { justifyContent: 'flex-end' },
+  tools: { flexDirection: 'row', gap: 2 },
+  tool: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  toolPressed: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  toolDisabled: { opacity: 0.4 },
+  badge: { position: 'absolute', top: 0, right: 0, color: stan.accent, backgroundColor: stan.onBrand,
+    fontFamily: font.bold, fontSize: 10, paddingHorizontal: 4, borderRadius: 8 },
+  largeTitle: { ...type.largeTitle, paddingHorizontal: 16, paddingVertical: 8, color: stan.onBrand },
+  smallTitle: { position: 'absolute', left: '50%', transform: [{ translateX: '-50%' }],
+    fontFamily: font.heavy, fontSize: 17, color: stan.onBrand },
   // 16 from the edge, under the large title's first letter, as every tab's content is.
   demo: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12 },
 });

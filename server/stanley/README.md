@@ -34,9 +34,32 @@ Contact research in [connections.ts](../connections.ts) runs on it. A contact pa
 
 `bun run stanley:bench` sends the research prompts in [bench.ts](bench.ts) to the live Stanley for a set of contacts with known answers and prints how each prompt did. Add a challenger there before changing `researchPrompt`. Stanley takes one prompt at a time for everyone, so a full run holds up the app's prompts while it lasts.
 
-The cases are address-book entries: full names, nicknames, misspellings, cards with one saved handle, and names nobody should be found for, such as "Mom", "Sarah Chen" in Toronto and a friend who shares a celebrity's name. On 5 December 2026 four prompts were run against the live Stanley. All of them named the right Instagram account on every case, and none returned a stranger. The earlier prompt needed a second ask for each misspelled name and returned YouTube links in a form the app drops. The prompt now in `researchPrompt` passed those on the first ask, and its `evidence` line gives the progress feed something to say. Check a new case's answer against the creator's own pages before trusting it: three handles first written from memory were wrong and Stanley was right.
+The cases are address-book entries: full names, nicknames, misspellings, cards with one saved handle, a card whose saved handle is out of date, and names nobody should be found for, such as "Mom", "Sarah Chen" in Toronto and a friend who shares a celebrity's name. On 5 December 2026 four prompts were run against the live Stanley. The one now in `researchPrompt` gives the right outcome on all 26 cases.
 
-The harness reports each prompt and each checked answer to an onlooker. For contact research that is [narrator.ts](narrator.ts): an OpenAI model reads the event and writes one to three short steps for the member's progress feed, such as what Stanley is searching for or which profile he found. The steps are saved on the contact. Without `OPENAI_API_KEY`, or when the model fails, the feed falls back to plain steps that quote nothing from Stanley.
+### What the live runs showed
+
+Whole address books of eight contacts went through the loop, 37 of the contacts being small creators (2,000 to 100,000 followers) known only by name and sometimes a city. An independent audit then checked 33 of the results without the answer key, and an independent tester chose 24 contacts of their own, in five scripts and several countries, and judged the results themselves.
+
+- **The account he names is the right one.** Across those runs no name search returned a stranger's Instagram account: 30 of 30 found small creators, 17 of 17 in the replication, 30 of 33 confirmed by the audit from the person's own site or a third-party page, with the other 3 being two handles that came from the card and one that no longer existed.
+- **He finds about five in six small creators by name.** 30 of the 36 with a live account. The other 6 are reported as not found and the member is told. They are people with everyday names and nothing but a city to go on, people no public page ties to their handle, and one saved under a single name.
+- **Cities are right about nine times in ten.** One the audit checked was out of date and two had no public support.
+- **Five handles in the answer key turned out wrong or out of date, and Stanley was right.** Check a new case's answer against the creator's own pages before trusting it.
+
+### What is checked before a result is saved
+
+Each of these exists because a live run got it wrong.
+
+- A contact saved under one name, or with the surname cut to an initial, is not researched without a saved link (`tooShort`). Given "Segen" and a city, Stanley answered with the creator of that name he had been asked about earlier, six times out of six, and every member's requests share his one chat.
+- An everyday name and a matching city are not enough. An invented "Tom Holland" in Hull came back as a real man of that name. The prompt now says so, which costs the creators with everyday names above.
+- `checkResearch` keeps one account a platform, and none of his LinkedIn links: LinkedIn turns every server away, so a page there can never be checked.
+- `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not. About 1 in 10 of his YouTube and X links did not. A Threads link stays only when Threads confirms the account, since it never says one is missing.
+- An Instagram account that does not open goes back to Stanley, who gives the renamed handle or leaves it out. This counts only while Instagram is serving the server at all.
+- His X link is kept only when the same handle is theirs on another platform. This drops some real ones.
+- A handle saved on the card stays unless Stanley reports it outdated and names the account they use now. A renamed creator's old handle had been kept, pointing at an empty account.
+
+So every link saved from Stanley has been checked against its platform, with one exception: when Instagram is turning the server away, his Instagram handle is saved unchecked. A link saved on the contact card is the member's own and is kept as it is.
+
+`bun run stanley:accept cards.json` runs an address book through this whole loop against the live Stanley, with the table kept in memory, and marks each contact right, missed or wrong. [acceptance.ts](acceptance.ts) describes the cards file.
 
 ## HTTP interface
 

@@ -1,83 +1,149 @@
-import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
-import { Asset } from 'expo-asset';
-import { ArrowRight, CalendarDays, CircleDot, Network, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
-import type { ReactNode } from 'react';
-import type { Me } from '../../web/lib/contracts/member';
+import { font, stan } from './theme';
+import { BottomSheet, RNHostView } from '@expo/ui';
+import { router, Stack } from 'expo-router';
+import { Button } from 'heroui-native/button';
+import { useState, type ReactNode } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRuntime } from '../circle/runtime';
-import { InstagramWelcome } from '../web/InstagramWelcome';
-import { Brand, Link } from './Kit';
-import '../web/circle.css';
+import { Welcome } from '../native/Welcome';
+import { BrandLockup, brandMark, TitleBar } from './BrandLockup';
+import { ChevronLeft, X } from './glyphs';
+import { PushedPage } from './Kit';
+import { BrandBand, brandBar } from './StanKit';
+import { buttonFeedback } from './nativeMotion';
+import type { Me } from '../../web/lib/contracts/member';
 
-// Metro uses static asset requires to bundle these fonts for web.
-/* eslint-disable @typescript-eslint/no-require-imports */
-const fonts = [
-  ['PlusJakartaSans_800ExtraBold', 400, 'normal', PlusJakartaSans_800ExtraBold, 'truetype'],
-  ['DM Sans', 400, 'normal', require('@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2')],
-  ['DM Sans', 500, 'normal', require('@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2')],
-  ['DM Sans', 600, 'normal', require('@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff2')],
-  ['DM Sans', 700, 'normal', require('@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2')],
-  ['Instrument Serif', 400, 'normal', require('@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2')],
-  ['Instrument Serif', 400, 'italic', require('@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2')],
-] as const;
-/* eslint-enable @typescript-eslint/no-require-imports */
-
-const fontStyles = fonts.map(([family, weight, style, asset, format = 'woff2']) => {
-  const uri = JSON.stringify(Asset.fromModule(asset).uri);
-  return `@font-face { font-family: '${family}'; font-weight: ${weight}; font-style: ${style}; font-display: swap; src: url(${uri}) format('${format}'); }`;
-}).join('\n');
-
-export type ShellProps = {
+type ShellProps = {
   path: string; me?: Me; publicPage: boolean; invite: boolean; tab?: boolean; showHeader?: boolean;
   back?: () => void; fullScreen?: boolean; children: ReactNode;
 };
 
-export function Landing({ me }: { me?: Me }) {
-  const { instagram, startInstagramFor, navigate, accountPath } = useRuntime();
-  return <>
-    {/* A signed-in member whose Instagram is already connected goes straight to their account. */}
-    <InstagramWelcome onContinue={() => me?.instagramHandle ? navigate(accountPath(me.destination)) : startInstagramFor()} busy={instagram.phase === 'starting'}
-      error={instagram.phase === 'error' ? instagram.message : ''} memberDestination={me?.destination} />
-    {!me && <footer className="site-footer"><div className="header-inner">
-      <Link to="/sign-in" className="header-sign-in">Sign in with email <ArrowRight size={15} aria-hidden /></Link>
-    </div></footer>}
-  </>;
-}
+export { Welcome as Landing };
 
-const nav = [
-  { label: 'Circle', path: '/circle', icon: CircleDot },
-  { label: 'Web', path: '/web', icon: Network },
-  { label: 'This round', path: '/rounds', icon: CalendarDays },
-  { label: 'Connections & invites', path: '/connections', icon: UsersRound },
-  { label: 'Profile', path: '/profile', icon: UserRound },
-  { label: 'Curator', path: '/curator', icon: ShieldCheck },
+const memberNav = [
+  { label: 'Circle', path: '/circle' },
+  { label: 'This round', path: '/rounds' },
+  { label: 'Connections', path: '/connections' },
+  { label: 'Profile', path: '/profile' },
+  { label: 'Curator', path: '/curator' },
 ];
 
-export function Shell({ path, me, publicPage, invite, fullScreen, children }: ShellProps) {
+// What a pushed page is called until its own heading names it.
+const pushedTitles: Record<string, string> = { circle: 'Circle', rounds: 'This round', matches: 'Introduction', connections: 'Connections',
+  profile: 'Profile', curator: 'Curator', inbox: 'Inbox' };
+
+export function Shell({ path, me, publicPage, invite, tab, showHeader, back, fullScreen, children }: ShellProps) {
+  const { navigate, accountPath } = useRuntime();
+  const [title, setTitle] = useState<string>();
   const admitted = me?.membership?.status === 'admitted';
-  const inCircle = Boolean(admitted || me?.curator);
   const placement = me?.destination === '/placement';
-  const active = (to: string) => path === to || path.startsWith(to + '/') || (to === '/rounds' && path.startsWith('/matches/'));
-  return <div className={`stan-app ${path === '/' ? 'landing' : ''}${fullScreen ? ' full-screen-app' : ''}`}>
-    <meta name="referrer" content="no-referrer" /><style>{fontStyles}</style>
-    <a href="#main" className="skip-link">Skip to content</a>
-    <header className="site-header">
-      <div className="header-inner"><Brand />
-        {path === '/creator-map' ? null : inCircle && !publicPage && !invite ? <nav aria-label="Creator circle" className="member-nav">
-          {nav.filter(item => item.path !== '/curator' || me?.curator).filter(item => item.path !== '/connections' || admitted).map(({ label, path: to, icon: Icon }) =>
-            <Link key={to} className="nav-item" to={to} current={active(to)}><Icon size={16} aria-hidden /> <span>{to === '/circle' && me?.membership?.inspirationHandle ? 'Group' : label}</span></Link>)}
-        </nav> : me && !publicPage && !invite ? <nav aria-label="Your account" className="member-nav">
-          <Link className="nav-item" to={me.destination} current={placement ? path === '/placement' : ['/application', '/onboarding', '/apply'].includes(path)}>
-            <CircleDot size={16} aria-hidden /> {placement ? 'Find a group' : 'Application'}
-          </Link>
-          <Link className="nav-item" to="/profile" current={path === '/profile'}><UserRound size={16} aria-hidden /> Profile</Link>
-        </nav> : <div className="header-actions">
-          {me ? <Link className="button secondary" to={me.destination}>My account <ArrowRight size={16} aria-hidden /></Link>
-            : path !== '/sign-in' && !invite && <Link className="header-sign-in" to="/sign-in">Sign in <ArrowRight size={15} aria-hidden /></Link>}
-        </div>}
-      </div>
-    </header>
-    <main id="main" className={`main-content ${path === '/' ? 'landing-main' : ''}${fullScreen ? ' full-screen-main' : ''}`} tabIndex={-1}>
-      {children}
-    </main>
-  </div>;
+  const nav = admitted || me?.curator ? memberNav.filter(item =>
+    (item.path !== '/curator' || me?.curator) && (item.path !== '/connections' || admitted)) : [
+    { label: placement ? 'Find a group' : 'Application', path: placement ? '/placement' : me?.destination ?? '/onboarding' },
+    { label: 'Profile', path: '/profile' },
+  ];
+  if (path === '/') return <SafeAreaView style={styles.home}>{children}</SafeAreaView>;
+  if (path === '/sign-in') return <SafeAreaView style={styles.home}>
+    <Welcome />
+    {/* Closing pops back to the Welcome underneath. A replace would slide a second copy of it in. */}
+    <EmailSignInSheet onClose={() => router.dismissTo('/')}>{children}</EmailSignInSheet>
+  </SafeAreaView>;
+  if (fullScreen) return <View style={styles.grow}>{children}</View>;
+
+  const sections = (spacing: string, onBrand = false) => me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal
+    showsHorizontalScrollIndicator={false} style={styles.sections} contentContainerClassName={spacing}>
+    {nav.map(item => {
+      const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
+      // The section you're in is a white pill, as Stan's chips sit on its purple; the others are plain words.
+      return <Button key={item.path} size="sm" className="min-h-9" animation={buttonFeedback}
+        style={selected ? (onBrand ? styles.sectionOnBrand : styles.sectionOn) : undefined}
+        variant="ghost" accessibilityState={{ selected }} onPress={() => navigate(item.path)}>
+        <Button.Label style={[styles.sectionText, { color: onBrand ? (selected ? stan.ink : stan.onBrand) : selected ? stan.accentInk : stan.muted }]}>
+          {item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}
+        </Button.Label>
+      </Button>;
+    })}
+  </ScrollView>;
+
+  // A page pushed inside a tab gets the system's bar: its title, the back chevron and the swipe back. The page's own heading names it.
+  if (tab && showHeader) return <PushedPage value={setTitle}>
+    <Stack.Screen options={{ ...brandBar, headerShown: true, title: title ?? pushedTitles[path.split('/')[1]] ?? '' }} />
+    <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets automaticallyAdjustsScrollIndicatorInsets
+      contentContainerClassName="mx-auto w-full max-w-2xl pb-8">
+      {/* The bar's purple carries on under it, holding the section links, and ends in Stan's slanted edge. */}
+      <BrandBand style={styles.pushedBand}>{sections('items-center gap-1 px-3', true)}</BrandBand>
+      <View style={styles.content} className="px-4 pt-2">{children}</View>
+    </ScrollView>
+  </PushedPage>;
+
+  return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
+    {/* Every tab opens under the CONNECT title. Feed and Network are full screen and draw it between their own buttons. */}
+    {tab && !showHeader && <TitleBar />}
+    {(!tab || showHeader) && <View style={styles.header} className="border-border bg-background">
+      <View className="min-h-14 flex-row items-center gap-1 px-3">
+        {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
+          onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color={stan.accent} aria-hidden /></Button>}
+        <Button variant="ghost" className="min-h-11 shrink px-2" animation={buttonFeedback}
+          accessibilityLabel="Stan Connect home" onPress={() => navigate(me ? accountPath(me.destination) : '/')}><BrandLockup compact /></Button>
+        <View className="flex-1" />
+        {me && (publicPage || invite) && <Button variant="secondary" size="sm" className="min-h-11" animation={buttonFeedback}
+          onPress={() => navigate(accountPath(me.destination))}>
+          <Button.Label>My account</Button.Label>
+        </Button>}
+      </View>
+      {sections('items-center gap-1 px-4 pb-2')}
+    </View>}
+    <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior={tab ? 'automatic' : undefined}
+        automaticallyAdjustsScrollIndicatorInsets contentContainerStyle={styles.content}
+        contentContainerClassName="mx-auto w-full max-w-2xl px-5 pb-8 pt-5">
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
 }
+
+function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return <BottomSheet isPresented onDismiss={onClose} containerColor={stan.page}
+    contentPadding={{ top: 8, left: 24, right: 24, bottom: 0 }} testID="email-sign-in-sheet">
+    <RNHostView matchContents={{ vertical: true }}>
+      <ScrollView style={{ maxHeight: height * 0.72 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: Math.max(24, insets.bottom) }}
+        accessibilityViewIsModal>
+        {/* The mark says whose sign-in this is; the close button is the small round one sheets use. */}
+        <View style={styles.sheetHead}>
+          <Image source={brandMark} style={styles.sheetMark} accessible={false} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Close sign in" hitSlop={8} onPress={onClose}
+            style={({ pressed }) => [styles.sheetClose, pressed && styles.sheetClosePressed]}>
+            <X size={17} color={stan.muted} aria-hidden />
+          </Pressable>
+        </View>
+        {children}
+      </ScrollView>
+    </RNHostView>
+  </BottomSheet>;
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  // The links run to the screen's edges, past the page's side padding, and never stretch down the page.
+  sections: { flexGrow: 0 },
+  sectionOn: { backgroundColor: stan.tint },
+  sectionOnBrand: { backgroundColor: stan.surface },
+  sectionText: { fontFamily: font.semibold },
+  pushedBand: { paddingTop: 4, minHeight: 36 },
+  header: { borderBottomWidth: StyleSheet.hairlineWidth },
+  // Welcome fills the screen; the spinner shown while a signed-in person is sent on sits in the middle.
+  home: { flex: 1, justifyContent: 'center' },
+  page: { flex: 1, backgroundColor: stan.page },
+  content: { gap: 18 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 18 },
+  sheetMark: { width: 44, height: 44 },
+  sheetClose: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
+  sheetClosePressed: { opacity: 0.6 },
+});

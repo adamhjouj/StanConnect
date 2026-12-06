@@ -6,16 +6,13 @@ import { api, ApiError } from './src/api';
 import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, subscribeAuth, verifyOtp } from './src/auth';
 import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
-import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
+import StanConnect, { type AppNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
-import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, subscribeDemo } from './src/demoFlow';
-import { previewEnabled, previewRequest } from './src/preview';
-import { DemoBanner } from './src/ui/DemoBanner';
+import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, enterDemo, subscribeDemo } from './src/demoFlow';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
 const backend = authConfigured && Boolean(apiUrl);
-const configured = demoEnabled || previewEnabled || backend;
 
 function failure(error: unknown): Reply {
   return { error: error instanceof ApiError
@@ -23,14 +20,16 @@ function failure(error: unknown): Reply {
     : { code: 'unavailable', message: 'Stan CONNECT could not be reached. Try again.', status: 503 } };
 }
 
-const request: Gateway = demoEnabled ? demoRequest : previewEnabled ? previewRequest : async (path, method, body, requestId) => {
+const request: Gateway = async (path, method, body, requestId) => {
   try { return { data: await api<unknown>(path, method, body, requestId) }; }
   catch (error) { return failure(error); }
 };
 
 const authenticate: AuthGateway = async (action, email = '', otp = '') => {
-  if (demoEnabled && action === 'sign-out') demoSignOut();
-  if (demoEnabled || previewEnabled) return { data: null };
+  if (demoEnabled) {
+    if (action === 'sign-out') demoSignOut();
+    return { data: null };
+  }
   try {
     if (action === 'send') await sendOtp(email);
     else if (action === 'verify') await verifyOtp(email, otp);
@@ -45,16 +44,21 @@ async function openExternal(url: string) {
   if (/^https?:\/\//i.test(url)) await Linking.openURL(url);
 }
 
-export default function App({ children, navigation: router }: { children?: ReactNode; navigation?: NativeNavigation }) {
-  const [nativeSignedIn, setNativeSignedIn] = useState<boolean | undefined>(previewEnabled || undefined);
+export default function App({ children, navigation: router }: { children: ReactNode; navigation: AppNavigation }) {
+  const [nativeSignedIn, setNativeSignedIn] = useState<boolean | undefined>();
   useEffect(() => {
-    if (native && authConfigured && !previewEnabled && !demoEnabled) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
+    if (native && authConfigured) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
   }, []);
   const demoSignedIn = Boolean(useSyncExternalStore(subscribeDemo, demoPersona, demoPersona));
 
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
   const [flow] = useState(() => instagramFlow(backend && !demoEnabled, setInstagram));
   const openingInstagram = useRef(false);
+  const startDemo = useCallback(() => {
+    if (openingInstagram.current) return;
+    setInstagram({ phase: 'idle' });
+    enterDemo();
+  }, []);
   const nativeInviteWrites = useRef(Promise.resolve());
   const saveNativeInvite = useCallback((path: string | null) => {
     const saved = nativeInviteWrites.current.then(() => writeNativeInvite(path));
@@ -117,7 +121,7 @@ export default function App({ children, navigation: router }: { children?: React
     let receivedCallback = false;
     const open = (url: string | null | undefined) => {
       if (!active || !url) return false;
-      if (demoEnabled && demoLink(url)) return true;
+      if (demoEnabled) return demoLink(url);
       const callback = instagramCallback(url);
       if (callback) {
         receivedCallback = true;
@@ -143,20 +147,22 @@ export default function App({ children, navigation: router }: { children?: React
   return (
     <AppFrame>
       {navigation.ready && <StanConnect
+        key={demoEnabled ? 'test' : 'live'}
         navigation={router}
         native={native}
-        configured={configured}
+        configured={demoEnabled || backend}
         nativeSignedIn={demoEnabled ? demoSignedIn : nativeSignedIn}
         nativePath={navigation.uri}
         linkRevision={navigation.revision}
-        request={request}
+        request={demoEnabled ? demoRequest : request}
         authenticate={authenticate}
         openExternal={openExternal}
         instagram={instagram}
         startInstagram={startInstagram}
+        startDemo={!demoEnabled ? startDemo : undefined}
         resumeInstagram={resumeInstagram}
         saveNativeInvite={saveNativeInvite}
-      >{demoEnabled && children ? <>{children}<DemoBanner /></> : children}</StanConnect>}
+      >{children}</StanConnect>}
     </AppFrame>
   );
 }

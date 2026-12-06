@@ -1,4 +1,5 @@
-import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
+import { GlSurface } from './GlSurface';
+import type { GlContext } from './GlSurface.types';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, Image, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
@@ -8,28 +9,30 @@ import { Globe } from '../ui/glyphs';
 
 const poster = require('../globe/globe-poster.webp');
 
-/** A Three renderer that draws on a GLView's surface, over a clear background. */
-export function nativeRenderer(gl: ExpoWebGLRenderingContext) {
-  // Three needs a canvas for sizing and context events. GLView owns the native surface.
-  const canvas = {
+/** A Three renderer that draws over a clear background. */
+export function createRenderer(gl: GlContext) {
+  // The browser provides a canvas. Three only needs sizing and event methods on Expo GL.
+  const nativeCanvas = {
     width: gl.drawingBufferWidth,
     height: gl.drawingBufferHeight,
     style: {},
     addEventListener() {},
     removeEventListener() {},
   } as unknown as HTMLCanvasElement;
+  const canvas = gl.endFrameEXP ? nativeCanvas : gl.canvas;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
     throw new Error('The native drawing surface is incomplete.');
   }
   const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true });
   renderer.setClearColor(0, 0);
+  renderer.debug.onShaderError = () => { throw new Error('The scene shaders could not be loaded.'); };
   renderer.setSize(gl.drawingBufferWidth, gl.drawingBufferHeight, false);
   return renderer;
 }
 
-function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number, look?: GlobeLook) {
-  const renderer = nativeRenderer(gl);
+function createGlobe(gl: GlContext, spinRate?: number, look?: GlobeLook) {
+  const renderer = createRenderer(gl);
   const globe = createGlobeScene(spinRate, look);
   globe.resize(gl.drawingBufferWidth, gl.drawingBufferHeight);
   let presented = false;
@@ -48,8 +51,7 @@ function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number, look?: Gl
         }
         presented = true;
       }
-      gl.endFrameEXP();
-      // Web contexts have no flushEXP.
+      gl.endFrameEXP?.();
       gl.flushEXP?.();
       return first;
     },
@@ -107,8 +109,13 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
   const moving = active && !paused && (dragging || animate || !reduceMotion);
   const framed = useEffectEvent((scene: GlobeScene) => onFrame?.(scene));
 
-  function onContextCreate(context: ExpoWebGLRenderingContext) {
+  function onContext(context: GlContext | null) {
     setRendered(false);
+    if (!context) {
+      setGlobe(undefined);
+      return;
+    }
+    setFailed(false);
     try {
       const created = createGlobe(context, spinRate, look);
       setGlobe(created);
@@ -151,7 +158,7 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
     {(!rendered || failed) && (count === undefined
       ? !look && <Image source={poster} resizeMode="contain" style={styles.poster} />
       : <Globe aria-hidden size={Math.min(size, height) * 0.56} color="#8d93d6" />)}
-    {!failed && <GLView key={`${size}x${height}`} collapsable={false} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />}
+    {!failed && <GlSurface key={`${size}x${height}`} onContext={onContext} />}
   </View></GestureDetector>;
 }
 

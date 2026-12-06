@@ -1,0 +1,13 @@
+{
+  // The app's web build, in demo mode, at stan.typefloat.com. Build and deploy from the repository root:
+  //   EXPO_NO_DOTENV=1 EXPO_PUBLIC_DEMO=1 bunx expo export --platform web --output-dir dist
+  //   npx wrangler deploy --config web/app/wrangler.jsonc
+  "name": "stanconnect-web",
+  "account_id": "596e13ca52f6471d85eac10fd916bb82",
+  "compatibility_date": "2026-12-05",
+  // Every path the build has no file for answers with the app, so /meet and /demo/parth load it.
+  "assets": { "directory": "../../dist", "not_found_handling": "single-page-application" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stan.typefloat.com", "custom_domain": true }]
+}

@@ -1,6 +1,6 @@
 import { ArrowRight, KeyRound } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
-import { Image, Platform, View } from 'react-native';
+import { Image, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import type { Me, Membership } from '../../web/lib/contracts/member';
 import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
@@ -8,7 +8,7 @@ import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, u
 import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
 import { confirmAction } from '../ui/environment';
-import { getSession, setStanleyChannel } from '../auth';
+import { setStanleyChannel } from '../auth';
 import { ConnectInstagram } from './ConnectInstagram';
 import { nativeHome } from './onboardingProgress';
 
@@ -75,7 +75,7 @@ function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; o
 }
 
 export function SignIn({ configured, compact = false }: { configured: boolean; compact?: boolean }) {
-  const { request, returnPath, invitation, clearReturnPath, navigate, accountPath, refresh } = useRuntime();
+  const { request, returnPath, invitation, clearReturnPath, navigate, refresh } = useRuntime();
   const Container = compact ? Block : Panel;
   return <Block className="auth-layout">
     <PageHeading title="Welcome to the circle." description="Sign in with the email your invite went to, if you have one." />
@@ -86,7 +86,7 @@ export function SignIn({ configured, compact = false }: { configured: boolean; c
           refresh();
           const target = returnPath() ?? invitation();
           const home = nativeHome(me);
-          const next = Platform.OS === 'web' ? target ?? accountPath(me.destination) : nativeSignInTarget(home, target);
+          const next = nativeSignInTarget(home, target);
           clearReturnPath();
           navigate(next, true);
         }} />}
@@ -100,7 +100,7 @@ function nativeSignInTarget(home: string, target: string | null) {
 }
 
 export function InstagramReturn({ me }: { me?: Me }) {
-  const { instagram, resumeInstagram, startInstagramFor, request, navigate, accountPath, refresh, invitation, clearReturnPath, rememberReturnPath } = useRuntime();
+  const { instagram, resumeInstagram, startInstagramFor, request, navigate, refresh, invitation, clearReturnPath } = useRuntime();
   const { action: leaving, logOut } = useLogOut(me);
   const onLogOut = me && (() => void logOut());
   const [loadError, setLoadError] = useState<unknown>();
@@ -110,23 +110,14 @@ export function InstagramReturn({ me }: { me?: Me }) {
   useEffect(() => {
     if (instagram.phase !== 'complete') return;
     let active = true;
-    Promise.all([request<Me>('/me'), getSession()]).then(([me, session]) => {
+    request<Me>('/me').then(me => {
       if (!active) return;
       refresh();
-      if (Platform.OS !== 'web') {
-        clearReturnPath();
-        navigate(nativeSignInTarget(nativeHome(me), destination), true);
-      // Only members who haven't picked Stanley's channel yet get Connect Stanley and the creator map walk.
-      } else if (me.instagramHandle && !session?.user.user_metadata.stanleyChannel) {
-        if (destination) rememberReturnPath(destination);
-        navigate('/connect-stanley', true);
-      } else {
-        clearReturnPath();
-        navigate(destination ?? accountPath(me.destination), true);
-      }
+      clearReturnPath();
+      navigate(nativeSignInTarget(nativeHome(me), destination), true);
     }, error => { if (active) setLoadError(error); });
     return () => { active = false; };
-  }, [accountPath, attempt, clearReturnPath, destination, instagram, navigate, refresh, rememberReturnPath, request]);
+  }, [attempt, clearReturnPath, destination, instagram, navigate, refresh, request]);
 
   // Skip goes home: on to their account for someone signed in, back to Welcome for anyone else.
   if (instagram.phase === 'error') return <ConnectInstagram title="Connect your Instagram." error={leaving.error || instagram.message}
@@ -241,7 +232,7 @@ type Inspection = {
   profileComplete: boolean;
 };
 
-export function Invitation({ path, me, showAppLink }: { path: string; me: Me | undefined; showAppLink: boolean }) {
+export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
   const { request, signInFor, rememberInvite, navigate, accountPath, refresh, instagram, startInstagramFor } = useRuntime();
   const action = useAction();
   const [inspection, setInspection] = useState<Inspection>();
@@ -317,9 +308,6 @@ export function Invitation({ path, me, showAppLink }: { path: string; me: Me | u
         <Feedback {...action} />
       </Block>
     </Panel>}
-    {showAppLink && <ExternalLink className="mobile-invite-link" href={`stanconnect://invite/${token}`} rel="noreferrer">
-      Open invitation in the mobile app
-    </ExternalLink>}
   </Block>;
 }
 

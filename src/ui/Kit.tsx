@@ -1,123 +1,220 @@
-import { AlertCircle, ArrowLeft, ArrowUpRight, Check, Coffee, LoaderCircle } from 'lucide-react';
-import type { ButtonHTMLAttributes, ComponentType, ReactNode } from 'react';
+import { font, stan, type } from './theme';
+import { Card } from 'heroui-native/card';
+import { Skeleton } from 'heroui-native/skeleton';
+import { Spinner } from 'heroui-native/spinner';
+import { Typography } from 'heroui-native/text';
+import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
-import { BrandLockup } from './BrandLockup';
+import { brandTypeface } from './BrandLockup';
+import { Copy, Disclosure, textChildren } from './Content';
+import { useSubmit } from './Form';
+import { useErrorToast } from './toast';
+import { ArrowRight, ArrowUpRight, ChevronRight, glyph, GlyphProvider, type Glyph } from './glyphs';
+import { settleIn } from './nativeMotion';
+import { StanleyMood, type StanleyMoodName } from './StanleyMood';
+import { BubbleBadge, Chip as StanChip, PersonAvatar, Press, StanCard, type ButtonTone } from './StanKit';
 
-export function Link({ to, children, className, replace = false, current }: {
+/** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
+const smooth = { borderCurve: 'continuous' } as const;
+/** A card's edge is a hairline, as a system group's is. A class can only ask for a whole point. */
+// Grouped content is white on the grey page, as iOS draws it: no outline.
+const edge = { borderWidth: 0, borderCurve: 'continuous' } as const;
+
+export function Link({ to, children, replace = false, current, className }: {
   to: string; children: ReactNode; className?: string; replace?: boolean; current?: boolean;
 }) {
   const { navigate } = useRuntime();
-  return <a href={to} className={className} aria-current={current ? 'page' : undefined}
-    onClick={event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      navigate(to, replace);
-    }}>{children}</a>;
+  const isPanel = className?.split(' ').includes('panel');
+  return <Pressable accessibilityRole="link" accessibilityState={current === undefined ? undefined : { selected: current }}
+    onPress={() => navigate(to, replace)} className={isPanel ? 'rounded-2xl active:opacity-75' : 'min-h-11 justify-center active:opacity-70'}>
+    {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-3xl">
+      {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
+      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={glyph.inline} color={stan.faint} aria-hidden />
+    </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
+      {/* An icon with no colour of its own would draw black, so it takes the link's. */}
+      <GlyphProvider color={stan.accent}>
+        {textChildren(children, (text, key) => <Typography key={key} className="text-accent" weight="medium">{text}</Typography>)}
+      </GlyphProvider>
+    </View>}
+  </Pressable>;
 }
 
-export function Button({ children, tone = 'primary', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  tone?: 'primary' | 'secondary' | 'ghost' | 'danger';
+/** The kit's tones on Stan's pills: primary is the mint call to action, secondary the brand tint. */
+const tones = { primary: 'cta', secondary: 'soft', ghost: 'ghost', danger: 'danger' } as const satisfies Record<string, ButtonTone>;
+const toneLook: Record<ButtonTone, { fill: string; ink: string }> = {
+  cta: { fill: stan.cta, ink: stan.ctaInk }, brand: { fill: stan.accent, ink: stan.onBrand }, white: { fill: stan.surface, ink: stan.ink },
+  onBrand: { fill: 'rgba(255, 255, 255, 0.16)', ink: stan.onBrand },
+  soft: { fill: stan.tint, ink: stan.accentInk }, ghost: { fill: 'transparent', ink: stan.accent }, danger: { fill: stan.dangerTint, ink: stan.danger },
+};
+
+/**
+ * Stan's pill button, for forms and pages. A trailing arrow among the children becomes the button's own, drawn in its
+ * label colour, so a forward action reads as Stan's "Continue →".
+ */
+export function Button({ children, tone = 'primary', type, value, onClick, disabled, role, 'aria-label': label, 'aria-checked': checked }: {
+  children: ReactNode; tone?: 'primary' | 'secondary' | 'ghost' | 'danger'; type?: 'button' | 'submit';
+  value?: string; onClick?: () => void; disabled?: boolean; role?: 'radio'; 'aria-label'?: string; 'aria-checked'?: boolean;
 }) {
-  return <button type="button" {...props} className={`button ${tone} ${props.className ?? ''}`}>{children}</button>;
+  const submit = useSubmit();
+  const look = toneLook[tones[tone]];
+  const all = Children.toArray(children);
+  const parts = all.filter(child => !(isValidElement(child) && child.type === ArrowRight));
+  const arrow = parts.length < all.length;
+  return <Press disabled={disabled} label={label} role={role ?? 'button'} selected={role === 'radio' ? checked : undefined}
+    onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}
+    style={[styles.button, { backgroundColor: look.fill }, tone === 'ghost' && styles.buttonGhost]}>
+    <GlyphProvider color={look.ink}>
+      {textChildren(parts, (text, key) => <Text key={key} style={[styles.buttonText, { color: look.ink }]}>{text}</Text>)}
+      {arrow && <ArrowRight size={glyph.row} aria-hidden />}
+    </GlyphProvider>
+  </Press>;
 }
 
 export function LinkButton({ to, children, secondary = false }: { to: string; children: ReactNode; secondary?: boolean }) {
-  return <Link to={to} className={`button ${secondary ? 'secondary' : 'primary'}`}>{children}</Link>;
+  const { navigate } = useRuntime();
+  return <Button tone={secondary ? 'secondary' : 'primary'} onClick={() => navigate(to)}>{children}</Button>;
 }
 
-export function Brand() {
-  return <Link to="/" className="brand"><BrandLockup compact /></Link>;
+/** Inside a page pushed in a tab: hands the page's title to the system bar that sits over it. */
+export const PushedPage = createContext<((title: string) => void) | null>(null);
+
+/** `back` is for the web. On a phone the header's chevron and the edge swipe go back; a link here would push a second copy of the page. */
+export function PageHeading({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string; back?: string }) {
+  const nameBar = useContext(PushedPage);
+  // A bar's title is a name, so it loses the full stop the web's headline carries.
+  const name = title.replace(/\.$/, '');
+  useLayoutEffect(() => { nameBar?.(name); }, [name, nameBar]);
+  if (nameBar) return description ? <Typography color="muted">{description}</Typography> : null;
+  return <View className="min-w-0 shrink gap-2">
+    {eyebrow && <Typography type="body-sm" weight="semibold" className="text-accent">{eyebrow}</Typography>}
+    <Typography.Heading type="h2" accessibilityRole="header" style={{ ...brandTypeface, letterSpacing: -0.9 }}>{title}</Typography.Heading>
+    {description && <Typography color="muted">{description}</Typography>}
+  </View>;
 }
 
-export function PageHeading({ eyebrow, title, description, back }: { eyebrow?: string; title: string; description?: string; back?: string }) {
-  return <header className="page-heading">
-    {back && <Link to={back} className="back-link"><ArrowLeft size={16} aria-hidden /> Go back</Link>}
-    {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-    <h1>{title}</h1>{description && <p className="lede">{description}</p>}
-  </header>;
-}
-
-export function Panel({ title, description, children, id, className = '' }: {
+export function Panel({ title, description, children, id }: {
   title?: string; description?: ReactNode; children?: ReactNode; id?: string; className?: string;
 }) {
-  return <section id={id} className={`panel ${className}`}>
-    {title && <h2>{title}</h2>}{description && <div className="muted">{description}</div>}{children}
-  </section>;
+  const content = textChildren(children);
+  const heading = (title || description) && <View className="gap-1 px-1">
+    {title && <Text accessibilityRole="header" style={styles.panelTitle}>{title}</Text>}
+    {description && <Typography type="body-sm" color="muted">{description}</Typography>}
+  </View>;
+  // A section: its title and note sit on the page, and only its content is grouped.
+  return <View nativeID={id} className="gap-2.5 pt-2">
+    {heading}
+    {content.length > 0 && <StanCard style={styles.panel}>{content}</StanCard>}
+  </View>;
 }
 
-export function Empty({ title, description, icon: Icon = Coffee, children }: {
-  // Any icon that takes a size: lucide's here, and the phone's Phosphor set through the native kit, which shares these types.
-  title: string; description?: string; icon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>; children?: ReactNode;
+export function Empty({ title, description, icon: Icon, mood = 'sleeping', children }: {
+  title: string; description?: string; icon?: Glyph; children?: ReactNode;
+  /** Stanley asleep while there's nothing yet; idle when something went wrong and he's waiting on you. */
+  mood?: StanleyMoodName;
 }) {
-  return <div className="empty panel"><span className="feature-icon"><Icon size={23} aria-hidden /></span>
-    <h2>{title}</h2>{description && <p>{description}</p>}{children}</div>;
+  // Nothing here yet: centred on the page with no box, so it reads as the state of the screen and not as one more card.
+  // Stanley holds the space, with the screen's own glyph in a Stan bubble badge beside him.
+  return <View className="items-center gap-4 px-8 py-10">
+    <View>
+      <StanleyMood mood={mood} size={92} />
+      {Icon && <View style={styles.emptyBadge}><BubbleBadge icon={Icon} size={44} tilt={8} /></View>}
+    </View>
+    <View className="items-center gap-1.5">
+      <Text accessibilityRole="header" lineBreakStrategyIOS="push-out" style={styles.emptyTitle}>{title}</Text>
+      {description && <Text lineBreakStrategyIOS="push-out" style={styles.emptyBody}>{description}</Text>}
+    </View>
+    {children}
+  </View>;
 }
 
 export function Loading() {
-  return <div className="loading" role="status" aria-label="Loading"><div /><div /><div /></div>;
+  // The shape of what is coming, so the page doesn't jump when it lands. It pulses; a spinner would blink between every state.
+  return <View className="gap-5 py-2" accessible accessibilityRole="progressbar" accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
+    {[0.72, 0.56, 0.64].map(width => <View key={width} className="flex-row items-center gap-3">
+      <Skeleton variant="pulse" className="size-12 rounded-full" />
+      <View className="flex-1 gap-2">
+        <Skeleton variant="pulse" className="h-3.5 rounded-md" style={{ width: `${width * 100}%` }} />
+        <Skeleton variant="pulse" className="h-3 rounded-md" style={{ width: `${width * 62}%` }} />
+      </View>
+    </View>)}
+  </View>;
 }
 
 export function ReadError({ error, retry, publicMissing = false }: { error: unknown; retry?: () => void; publicMissing?: boolean }) {
   if (publicMissing && error instanceof RequestError && [403, 404].includes(error.status ?? 0)) return <NotFound />;
-  return <Empty icon={AlertCircle} title="This page couldn’t load" description={errorMessage(error)}>
+  return <Empty title="This page couldn’t load" description={errorMessage(error)} mood="idle">
     {retry && <Button onClick={retry}>Try again</Button>}
   </Empty>;
 }
 
 export function NotFound() {
-  return <Empty title="We couldn’t find that page" description="The page may have moved or access may have changed." icon={AlertCircle}>
+  return <Empty title="We couldn’t find that page" description="The page may have moved or access may have changed." mood="idle">
     <LinkButton to="/">Go to Stan CONNECT</LinkButton>
   </Empty>;
 }
 
 export function Feedback({ busy, error, success }: { busy?: boolean; error?: string; success?: string }) {
+  useErrorToast(error);
+  // iOS has no live regions, so VoiceOver is told when something succeeds.
+  useEffect(() => { if (success) AccessibilityInfo.announceForAccessibility(success); }, [success]);
   return <>
-    {busy && <p role="status" className="feedback pending"><LoaderCircle size={17} aria-hidden /> Working…</p>}
-    {error && <p role="alert" className="feedback danger"><AlertCircle size={17} aria-hidden />{error}</p>}
-    {success && <p role="status" className="feedback success"><Check size={17} aria-hidden />{success}</p>}
+    {busy && <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Working…</Copy></View>}
+    {success && <Animated.View entering={settleIn} style={[smooth, { backgroundColor: stan.successTint }]} className="rounded-xl px-3 py-2.5">
+      <Copy role="status" className="success">{success}</Copy>
+    </Animated.View>}
   </>;
 }
 
 export function Chip({ children }: { children: ReactNode }) {
-  return <span className="chip">{children}</span>;
+  return <StanChip label={Children.toArray(children).join('')} tone="tint" small />;
 }
 
 export function Tags({ values }: { values: readonly string[] }) {
-  return <div className="tags">{values.filter(Boolean).map(tag => <Chip key={tag}>{tag.replaceAll('_', ' ')}</Chip>)}</div>;
+  return <View className="flex-row flex-wrap gap-1.5">
+    {values.filter(Boolean).map(tag => <Chip key={tag}>{tag.replaceAll('_', ' ')}</Chip>)}
+  </View>;
 }
 
-/** `size` is for the phone; the web sizes avatars by class. */
-export function Avatar({ name, large = false }: { name: string; large?: boolean; size?: number }) {
-  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
-  return <span className={`avatar${large ? ' large' : ''}`} aria-hidden>{initials || '·'}</span>;
+/** Someone with no photo: their initials on their own Stan tint, the same on every screen (see `PersonAvatar`). */
+export function Avatar({ name, large = false, size = large ? 64 : 48 }: { name: string; large?: boolean; size?: number }) {
+  return <PersonAvatar name={name} size={size} />;
 }
 
-export function SourceLink({ url, children, className }: { url: unknown; children?: ReactNode; className?: string }) {
-  const { openExternal } = useRuntime();
+export function SourceLink({ url, children }: { url: unknown; children?: ReactNode; className?: string }) {
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
   let host: string;
   try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return null; }
-  return <a href={url} target="_blank" rel="noreferrer noopener" className={className ?? 'source-link'} onClick={openExternal ? event => {
-    event.preventDefault();
-    void openExternal(url).catch(() => { window.location.href = url; });
-  } : undefined}>
-    {children ?? host}<ArrowUpRight size={15} aria-hidden />
-  </a>;
+  return <Press role="link" onPress={() => void Linking.openURL(url).catch(() => {})} style={styles.source}>
+    <Text style={styles.sourceText}>{children ?? host}</Text><ArrowUpRight size={glyph.inline} color={stan.accent} aria-hidden />
+  </Press>;
 }
 
 export function EvidenceChips({ evidence, sources = [] }: {
   evidence: readonly { evidenceId: string; quote: string }[];
   sources?: readonly { id: string; kind: string; sourceUrl: string | null }[];
 }) {
-  return <div className="sources">{evidence.map(({ evidenceId, quote }, index) => {
+  return <View className="gap-2">{evidence.map(({ evidenceId, quote }, index) => {
     const source = sources.find(item => item.id === evidenceId);
     const label = source?.kind === 'caption' ? 'Supplied caption' : source?.kind === 'transcript' ? 'Transcript excerpt' :
       evidenceId.startsWith('excerpt:') ? 'Supplied excerpt' : 'Profile evidence';
-    return <details key={`${evidenceId}:${index}`} className="source-chip">
-      <summary>{label} {evidence.length > 1 ? index + 1 : ''}</summary>
-      <blockquote>{quote}</blockquote>
-      <SourceLink url={source?.sourceUrl}>Creator’s source reference</SourceLink>
-    </details>;
-  })}</div>;
+    return <Disclosure key={`${evidenceId}:${index}`} title={`${label}${evidence.length > 1 ? ` ${index + 1}` : ''}`}>
+      <Copy as="blockquote">{quote}</Copy><SourceLink url={source?.sourceUrl}>Creator’s source reference</SourceLink>
+    </Disclosure>;
+  })}</View>;
 }
 
+const styles = StyleSheet.create({
+  panelTitle: { ...type.section },
+  panel: { gap: 12 },
+  button: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22,
+    borderRadius: 999, borderCurve: 'continuous' },
+  buttonGhost: { paddingHorizontal: 8 },
+  buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  emptyBadge: { position: 'absolute', right: -14, bottom: 0 },
+  emptyTitle: { ...type.section, textAlign: 'center' },
+  emptyBody: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
+  source: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  sourceText: { fontFamily: font.semibold, fontSize: 15, color: stan.accent },
+});

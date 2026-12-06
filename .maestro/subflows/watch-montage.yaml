@@ -1,5 +1,5 @@
 # Plays the Montage Pitch for a few seconds. Skipped when the build has no montage URL (EXPO_PUBLIC_DEMO_MONTAGE_*).
-appId: store.stan.connect.local
+appId: com.apple.mobilesafari
 ---
 - runFlow:
     when:

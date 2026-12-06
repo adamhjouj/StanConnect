@@ -1,6 +1,6 @@
 # Running Stan Connect
 
-The Expo application starts at the repository root. The Expo app uses React Native, HeroUI Native and Expo UI on iOS and Android. The web client shares the creator workflows and renders browser-native controls. The Bun API checks a Supabase Auth session for each protected request. Postgres owns membership, matching and plan transitions.
+The Expo application starts at the repository root. The Expo app shares its routes, screens and React Native design system across iOS, Android and web. The Bun API checks a Supabase Auth session for each protected request. Postgres owns membership, matching and plan transitions.
 
 Run commands from the repository root with Node 24.22.2 LTS and Bun 1.4.5. The verified build uses Expo 58.1.1, React Native 0.88.1, React 19.3.0, Supabase JS 2.120.0, Zod 4.6.7 and OpenAI SDK 7.71.0. The `web/` directory holds shared contracts, database migrations, operator tooling and tests.
 
@@ -24,7 +24,7 @@ To apply migrations to a **designated development** Supabase project, link its r
 
 ## Connect Instagram
 
-The mobile welcome screen uses Three.js on Expo GL. It previews illustrative routes and uses a signed-in member’s completed meetup count to personalize the globe. The web welcome screen adapts Mohammad Shehadeh’s MIT-licensed Split Login component and retains attribution in [InstagramWelcome.tsx](../src/web/InstagramWelcome.tsx). [21st.dev original](https://21st.dev/@mohammadshehadeh/components/login-03)
+The shared welcome screen draws the same Three.js scene in Expo GL on mobile and WebGL2 in browsers. The globe shows illustrative routes from Toronto and has a still-image fallback.
 
 Stan Connect uses two Meta logins. **Continue with Instagram** on the welcome screen signs in, and on a phone, onboarding then opens **Connect your Instagram**, which links the account through Meta’s business login. Members can skip that step.
 

@@ -1,8 +1,9 @@
+import { BottomSheet, RNHostView } from '@expo/ui';
 import { font, stan, type } from '../ui/theme';
-import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/glyphs';
+import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
@@ -52,8 +53,11 @@ function SummaryText({ value }: { value: Summary }) {
  */
 export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
   const { navigate, refresh } = useRuntime();
-  const [look] = useHoloLook(me.userId, active);
+  const cardLook = useHoloLook(me.userId, active);
+  const [look] = cardLook;
+  const [editing, setEditing] = useState(false);
   const reset = useAction();
+  if (!active && editing) setEditing(false);
   return <View style={cardPage.page}>
     {/* Light status text only while this tab shows; the other tabs are light pages. */}
     {active && <StatusBar style="light" />}
@@ -79,13 +83,47 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
         </View>
         <ConnectTitle light />
         <View style={[cardPage.side, cardPage.end]}>
-          <RoundButton label="Edit profile" icon={Pencil} onPress={() => navigate('/profile/edit')} />
+          <RoundButton label="Edit profile" icon={Pencil} onPress={() => setEditing(true)} />
         </View>
       </View>
       <Feedback error={reset.error} />
-      <View style={cardPage.card}><View style={cardPage.halo}><HoloCard me={me} look={look} active={active} full /></View></View>
+      <View style={cardPage.card}><View style={cardPage.halo}><HoloCard me={me} look={look} active={active && !editing} full /></View></View>
+      <ProfileEditSheet me={me} open={active && editing} onClose={() => setEditing(false)} cardLook={cardLook} />
     </SafeAreaView>
   </View>;
+}
+
+function ProfileEditSheet({ me, open, onClose, cardLook }: {
+  me: Me; open: boolean; onClose: () => void; cardLook: ReturnType<typeof useHoloLook>;
+}) {
+  const { height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', event => setKeyboardHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  // An auto-sized iOS sheet moves up for the keyboard. Leave room for its close button.
+  const sheetHeight = Math.min(height * 0.77, Math.max(height * 0.3, height - top - keyboardHeight - 32));
+
+  return <BottomSheet isPresented={open} onDismiss={onClose} containerColor={stan.page}
+    contentPadding={{ top: 8, left: 20, right: 20 }} testID="profile-edit-sheet">
+    <RNHostView matchContents={{ vertical: true }}>
+      <View style={{ height: sheetHeight }} accessibilityViewIsModal>
+        <View style={cardPage.sheetClose}>
+          <RoundButton label="Close profile editor" icon={X} onPress={onClose} />
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ paddingBottom: Math.max(24, bottom) }}>
+          {open && <ProfilePage me={me} cardLook={cardLook} />}
+        </ScrollView>
+      </View>
+    </RNHostView>
+  </BottomSheet>;
 }
 
 const stage = '#0e0c1d';
@@ -98,20 +136,21 @@ const cardPage = StyleSheet.create({
   end: { justifyContent: 'flex-end' },
   card: { flex: 1, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
   // The card glows off the stage in its own indigo.
+  sheetClose: { alignItems: 'flex-end', paddingBottom: 8 },
   halo: { flex: 1, borderRadius: 20, borderCurve: 'continuous', boxShadow: '0 10px 60px 0 rgba(79, 86, 246, 0.5)' },
 });
 
-export function ProfilePage({ me, onboarding = false, active = true, onComplete }: {
+export function ProfilePage({ me, onboarding = false, active = true, onComplete, cardLook }: {
   me: Me; onboarding?: boolean; active?: boolean; onComplete?: (saved: Me) => void;
+  cardLook?: ReturnType<typeof useHoloLook>;
 }) {
   const [savedNotice, setSavedNotice] = useState('');
-  const [look, chooseLook] = useHoloLook(me.userId);
-  const accountActions = Platform.OS !== 'web' && !onboarding;
+  const savedLook = useHoloLook(me.userId, !onboarding && !cardLook);
+  const [look, chooseLook] = cardLook ?? savedLook;
+  const accountActions = !onboarding;
   const resume = accountActions && onboardingProgress(me).step !== 'complete';
   const canJoin = accountActions && me.membership?.status !== 'admitted' && !me.curator;
   return <Block className="narrow">
-    {/* A phone has this menu in the Profile tab's top bar. */}
-    {!onboarding && Platform.OS === 'web' && <ProfileMenu me={me} onReset={() => {}} />}
     <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
       title={onboarding ? 'Tell us what you make.' : 'Profile'}
       description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
@@ -122,9 +161,7 @@ export function ProfilePage({ me, onboarding = false, active = true, onComplete 
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
     {!onboarding && <StanleyCard me={me} />}
     {!onboarding && <ContactsPanel />}
-    {!onComplete && (Platform.OS !== 'web' || me.membership?.status === 'admitted' || me.curator
-      ? <Link to="/web">Open your web</Link>
-      : me.instagramHandle && <Link to="/creator-map">Open your web</Link>)}
+    {!onComplete && <Link to="/web">Open your web</Link>}
     {resume ? <Link to="/onboarding">Resume onboarding</Link>
       : canJoin && <Link to={me.destination}>Join the circle</Link>}
     {onboarding && <Panel className="info-panel" description={<><ShieldCheck size={17} aria-hidden /> Your sharing choices</>}>

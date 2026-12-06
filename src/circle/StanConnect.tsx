@@ -1,4 +1,4 @@
-import { Component, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import { instagramReturnPath, type InstagramPurpose, type InstagramStatus } from '../auth/instagramFlow';
 import { ApplicationPage, ConnectStanley, InstagramReturn, Invitation, SignIn } from './Admission';
@@ -7,7 +7,9 @@ import { OnboardingPage } from './Onboarding';
 import { nativeHome } from './onboardingProgress';
 import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
+import { demoEnabled } from '../demoFlow';
 import { DemoContext } from '../ui/BrandLockup';
+import { DemoBanner } from '../ui/DemoBanner';
 import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
@@ -25,30 +27,11 @@ const localWrite = (key: string, value: string | null) => {
   } catch { /* A private browsing session can keep the invite in memory. */ }
 };
 const pageId = /^[0-9a-f-]{36}$/i;
-const locationChange = 'stan-connect:location-change';
-const rootLocation = () => '/';
-const noLocationSubscription = () => () => {};
-
-function subscribeToLocation(listener: () => void) {
-  if (typeof window === 'undefined') return () => {};
-  window.addEventListener('popstate', listener);
-  window.addEventListener(locationChange, listener);
-  return () => {
-    window.removeEventListener('popstate', listener);
-    window.removeEventListener(locationChange, listener);
-  };
-}
-
-function webLocation() {
-  if (typeof window === 'undefined' || !window.location) return '/';
-  return safePath(window.location.pathname) ?? '/not-found';
-}
-
-export type NativeNavigation = { path: string; navigate: (path: string, replace: boolean) => void };
+export type AppNavigation = { path: string; navigate: (path: string, replace: boolean) => void };
 
 type Props = {
-  children?: ReactNode;
-  navigation?: NativeNavigation;
+  children: ReactNode;
+  navigation: AppNavigation;
   native: boolean;
   configured: boolean;
   nativeSignedIn?: boolean;
@@ -59,17 +42,16 @@ type Props = {
   openExternal: (url: string) => Promise<void>;
   instagram: InstagramStatus;
   startInstagram: (target: string | null, purpose?: InstagramPurpose) => Promise<void>;
+  startDemo?: () => void;
   resumeInstagram: () => Promise<void>;
   saveNativeInvite: (path: string | null) => Promise<void>;
 };
 
 export default function StanConnect({
   children, navigation, native, configured, nativeSignedIn, nativePath, linkRevision, request, authenticate, openExternal,
-  instagram, startInstagram, resumeInstagram, saveNativeInvite,
+  instagram, startInstagram, startDemo, resumeInstagram, saveNativeInvite,
 }: Props) {
-  const webPath = useSyncExternalStore(native ? noLocationSubscription : subscribeToLocation, native ? rootLocation : webLocation, rootLocation);
-  const path = navigation?.path ?? webPath;
-  const nativeNavigate = navigation?.navigate;
+  const { path, navigate: navigateRoute } = navigation;
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(current => current + 1), []);
   const requestData = useCallback(<T,>(pathname: string, method = 'GET', body?: unknown, requestId?: string) =>
@@ -84,13 +66,8 @@ export default function StanConnect({
     const next = safePath(target);
     if (!next || routeRef.current === next) return;
     routeRef.current = next;
-    if (nativeNavigate) {
-      nativeNavigate(next, replace);
-    } else if (!native) {
-      window.history[replace ? 'replaceState' : 'pushState'](null, '', next);
-      window.dispatchEvent(new Event(locationChange));
-    }
-  }, [native, nativeNavigate]);
+    navigateRoute(next, replace);
+  }, [navigateRoute]);
 
   useEffect(() => {
     if (!native || latestLink.current === linkRevision) return;
@@ -103,10 +80,8 @@ export default function StanConnect({
 
   useEffect(() => {
     if (native) return;
-    window.scrollTo(0, 0);
-    document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
     document.title = 'Stan CONNECT';
-  }, [native, path]);
+  }, [native]);
 
   const rememberInvite = useCallback((invite: string | null) => {
     const valid = invite && isInvitePath(invite) ? invite : null;
@@ -117,15 +92,15 @@ export default function StanConnect({
 
   useEffect(() => {
     // Connecting through Meta starts in onboarding, which shows its own progress and errors.
-    if (instagram.phase !== 'idle' && instagram.purpose === 'connect' && native) return;
+    if (instagram.phase !== 'idle' && instagram.purpose === 'connect') return;
     if (instagram.phase === 'returning' || instagram.phase === 'complete' ||
       (instagram.phase === 'error' && instagram.returned)) {
       if (instagram.target && isInvitePath(instagram.target)) rememberInvite(instagram.target);
       navigate(instagramReturnPath, true);
     }
-  }, [instagram, native, navigate, rememberInvite]);
+  }, [instagram, navigate, rememberInvite]);
 
-  const accountPath = useCallback((destination: string) => native && destination === '/circle' ? '/web' : destination, [native]);
+  const accountPath = useCallback((destination: string) => destination === '/circle' ? '/web' : destination, []);
   const rememberReturnPath = useCallback((path: string) => {
     const target = safePath(path);
     afterSignIn.current = target;
@@ -150,6 +125,7 @@ export default function StanConnect({
         if (target && isInvitePath(target)) rememberInvite(target);
         void startInstagram(target, purpose);
       },
+      startDemo,
       resumeInstagram,
       openExternal: native ? openExternal : undefined,
       revision,
@@ -170,10 +146,11 @@ export default function StanConnect({
       invitation,
     };
   }, [accountPath, authenticate, instagram, native, navigate, openExternal, rememberInvite, rememberReturnPath,
-    requestData, resumeInstagram, revision, refresh, startInstagram]);
+    requestData, resumeInstagram, revision, refresh, startDemo, startInstagram]);
   return <RuntimeProvider value={runtime}>
-    <CircleSessionProvider configured={configured} native={native} nativeSignedIn={nativeSignedIn}>
-      {children ?? <CircleScreen path={path} />}
+    <CircleSessionProvider configured={configured} nativeSignedIn={nativeSignedIn}>
+      {children}
+      {demoEnabled && <DemoBanner path={path} />}
     </CircleSessionProvider>
   </RuntimeProvider>;
 }
@@ -181,7 +158,6 @@ export default function StanConnect({
 type CircleSession = {
   read: ReturnType<typeof useRead<Me>>;
   configured: boolean;
-  native: boolean;
   inCircle: boolean;
   signedIn: boolean;
   anon: boolean;
@@ -189,14 +165,14 @@ type CircleSession = {
 
 const SessionContext = createContext<CircleSession | null>(null);
 
-function CircleSessionProvider({ configured, native, nativeSignedIn, children }: {
-  configured: boolean; native: boolean; nativeSignedIn?: boolean; children: ReactNode;
+function CircleSessionProvider({ configured, nativeSignedIn, children }: {
+  configured: boolean; nativeSignedIn?: boolean; children: ReactNode;
 }) {
   const read = useRead<Me>(configured ? '/me' : null);
   const inCircle = Boolean(read.data?.membership?.status === 'admitted' || read.data?.curator);
   const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
   const signedIn = !anon && (nativeSignedIn ?? Boolean(read.data));
-  return <SessionContext value={{ read, configured, native, inCircle, signedIn, anon }}>
+  return <SessionContext value={{ read, configured, inCircle, signedIn, anon }}>
     <DemoContext value={!!read.data?.circle?.isDemo}>{children}</DemoContext>
   </SessionContext>;
 }
@@ -211,17 +187,17 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   path: string; back?: () => void; tab?: boolean; showHeader?: boolean; active?: boolean;
 }) {
   const { signInFor, navigate, revision, invitation, accountPath } = useRuntime();
-  const { read, configured, native, inCircle, signedIn, anon } = useCircleSession();
+  const { read, configured, inCircle, signedIn, anon } = useCircleSession();
   const me = read.data;
   const showTabs = Boolean(tab && signedIn);
-  // On a phone, Welcome is only for people who are signed out. Anyone signed in goes straight to their account.
-  const holdWelcome = native && configured && path === '/' && !anon;
+  // Signed-in members go straight to their account.
+  const holdWelcome = configured && path === '/' && !anon;
   const homeTarget = holdWelcome && read.current && signedIn
     ? invitation() ?? (me ? nativeHome(me) : '/web') : null;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :
-    (['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/inbox', ...(!native ? ['/web'] : [])]
+    (['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/inbox']
       .some(base => path === base || path.startsWith(base + '/'))) && !inCircle;
   // Sign-in, admission and profile completion can change the next screen on the server.
   // Keep the destination while the matching session revision loads.
@@ -244,14 +220,13 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
 
   let screen: ReactNode;
   let fullScreen = false;
-  if (path === '/') screen = !holdWelcome ? <Landing me={me} /> : read.error ? <ReadError error={read.error} retry={read.refresh} /> : <Loading />;
+  if (path === '/') screen = !holdWelcome ? <Landing /> : read.error ? <ReadError error={read.error} retry={read.refresh} /> : <Loading />;
   else if (path === instagramReturnPath) {
-    // On a phone Connect your Instagram draws its own CONNECT bar.
-    fullScreen = native;
+    fullScreen = true;
     screen = <InstagramReturn me={me} />;
   }
-  else if (path === '/sign-in') screen = <SignIn configured={configured} compact={native} />;
-  else if (invite) screen = awaitingSession ? <Loading /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} showAppLink={!native} />;
+  else if (path === '/sign-in') screen = <SignIn configured={configured} compact />;
+  else if (invite) screen = awaitingSession ? <Loading /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} />;
   else if (!configured) screen = <Empty title="The circle is getting ready"
     description="Supabase Auth and the API must be configured before applications or member pages can open."><Link to="/">Back to Stan CONNECT</Link></Empty>;
   else if (awaitingSession || anon) screen = <Loading />;
@@ -262,16 +237,16 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     <Link to={accountPath(me.destination)}>Continue to your account</Link>
   </Empty> : <NotFound />;
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
-  else if (native && path === '/onboarding') {
+  else if (path === '/onboarding') {
     fullScreen = true;
     screen = <OnboardingPage me={me} />;
   }
-  else if (native && path === '/profile') {
+  else if (path === '/profile') {
     fullScreen = true;
     screen = <ProfileCardPage me={me} active={active} />;
   }
-  else if (path === '/onboarding' || path === '/profile' || (native && path === '/profile/edit')) {
-    screen = <ProfilePage me={me} onboarding={path === '/onboarding'} active={active} />;
+  else if (path === '/profile/edit') {
+    screen = <ProfilePage me={me} active={active} />;
   }
   else if (path === '/connect-stanley') screen = <ConnectStanley />;
   else if (path === '/placement') {
@@ -282,26 +257,26 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     fullScreen = true;
     screen = <CreatorMapPage me={me} active={active} onboarding={path === '/creator-map'} />;
   }
-  else if (native && path === '/feed') {
+  else if (path === '/feed') {
     fullScreen = true;
     screen = <HomePage me={me} active={active} />;
   }
-  else if (native && first === 'feed' && second) {
+  else if (first === 'feed' && second) {
     fullScreen = true;
     screen = <HomeScreen me={me} active={active} page={path.slice('/feed/'.length)} />;
   }
-  else if (native && path === '/inspo') {
+  else if (path === '/inspo') {
     fullScreen = true;
     screen = <InspoPage me={me} active={active} />;
   }
-  else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;
-  else if (native && path === '/meet') {
+  else if (path === '/inbox') screen = <InboxPage me={me} active={active} />;
+  else if (path === '/meet') {
     fullScreen = true;
     screen = <MeetPage me={me} active={active} />;
   }
-  else if (native && first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth && back) {
+  else if (first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth) {
     fullScreen = true;
-    screen = <MeetRevealPage me={me} userId={third} onClose={back} />;
+    screen = <MeetRevealPage me={me} userId={third} onClose={back ?? (() => navigate('/meet', true))} />;
   }
   else if (path === '/circle') screen = <CirclePage me={me} />;
   else if (first === 'circle' && second === 'members' && third && pageId.test(third) && !fourth) screen = <MemberPage me={me} memberId={third} />;
