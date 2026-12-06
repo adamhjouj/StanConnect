@@ -365,7 +365,7 @@ main {
 
 .beeper-panel {
   position: relative;
-  height: clamp(205px, calc(100svh - 495px), 600px);
+  height: clamp(205px, calc(100svh - 425px), 600px);
   margin-inline: 9px;
   border: 1px solid #342d48;
   border-radius: 9px;
@@ -432,20 +432,6 @@ main {
 .request-activity[data-recent] { background-color: #203d34; }
 .request-activity[data-recent] p { color: #a7f7ce; font-weight: 650; }
 
-.studio-endpoint { color: #d4c8ff; font-size: .73rem; }
-.studio-badge {
-  padding: 4px 8px;
-  border: 1px solid #514663;
-  border-radius: 999px;
-  color: #ded6ef;
-  font-size: .73rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.studio-badge[data-tone="working"] { background: #302553; border-color: #69568a; color: #eee1ff; }
-.studio-badge[data-tone="ready"] { background: #203d34; border-color: #416856; color: #a7f7ce; }
-.studio-badge[data-tone="failed"] { background: #43283c; border-color: #7c4b62; color: #ffd0df; }
-
 .notice {
   margin: 0 0 16px;
   color: #d7caff;
@@ -472,7 +458,7 @@ main {
   background: transparent;
 }
 
-.viewer:fullscreen .beeper-panel { height: clamp(205px, calc(100svh - 293px), 900px); }
+.viewer:fullscreen .beeper-panel { height: clamp(205px, calc(100svh - 223px), 900px); }
 
 dialog {
   width: min(100% - 28px, 500px);

@@ -16,6 +16,7 @@ const messages = document.querySelector('#beeper-messages');
 const thread = document.querySelector('#beeper-thread');
 const controls = document.querySelector('#beeper-controls');
 const accountActions = document.querySelector('#beeper-account-actions');
+const connect = document.querySelector('#beeper-connect');
 const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 let session;
@@ -37,6 +38,10 @@ function showSettings() {
   accountActions.hidden = !session;
   choose.hidden = !session || !roomSelect.options.length;
   unlock.hidden = !selectedRoom || !client?.getCrypto();
+  connect.hidden = Boolean(selectedRoom);
+  connect.textContent = session ? 'Chat settings' : 'Connect Beeper';
+  if (!selectedRoom) status.textContent = session ? 'Beeper is connected.'
+    : 'Sign in to see the Stanley chat here.';
 }
 
 async function withStatus(message, action) {
@@ -73,15 +78,15 @@ async function matrixRead(path) {
 }
 
 async function discoverRooms() {
-  // Discover candidate direct chats from metadata. Only Stanley rooms get a timeline below.
+  // Fetch full member state without message history so we can match unnamed chats.
   const filter = {
-    presence: { limit: 0 },
+    presence: { types: [] },
     account_data: { types: ['m.direct'] },
     room: {
-      timeline: { limit: 0 },
-      state: { types: ['m.room.name', 'm.room.member', 'm.bridge', 'uk.half-shot.bridge'], lazy_load_members: true },
-      ephemeral: { limit: 0 },
-      account_data: { limit: 0 },
+      timeline: { types: [], limit: 0 },
+      state: { types: ['m.room.name', 'm.room.member', 'm.bridge', 'uk.half-shot.bridge'] },
+      ephemeral: { types: [] },
+      account_data: { types: [] },
     },
   };
   const data = await matrixRead('/_matrix/client/v3/sync?' + new URLSearchParams({
@@ -93,22 +98,28 @@ async function discoverRooms() {
   const options = [];
   for (const [id, room] of Object.entries(data.rooms?.join ?? {})) {
     const state = room.state?.events ?? [];
+    const bridge = (state.find(event => event.type === 'm.bridge') ??
+      state.find(event => event.type === 'uk.half-shot.bridge'))?.content;
+    const members = state.filter(event => event.type === 'm.room.member' && event.content?.membership === 'join');
+    const peers = members.filter(event => event.state_key !== session.user_id && event.state_key !== bridge?.bridgebot);
+    const bridgeBotJoined = members.some(event => event.state_key === bridge?.bridgebot);
+    const memberCount = room.summary?.['m.joined_member_count'] ?? members.length;
+    const bridgeRoomType = bridge?.['com.beeper.room_type.v2'];
+    const isDirect = bridgeRoomType ? bridgeRoomType === 'dm'
+      : directRooms.has(id) || memberCount - Number(bridgeBotJoined) <= 2;
+    if (!isDirect) continue;
+
     const name = state.find(event => event.type === 'm.room.name')?.content?.name;
-    const stanley = state.find(event => event.type === 'm.room.member' && event.state_key !== session.user_id &&
-      event.content?.membership === 'join' && /\bstanley\b/i.test(event.content.displayname ?? ''));
-    const memberCount = room.summary?.['m.joined_member_count'];
-    if (!directRooms.has(id) && (memberCount ?? 0) > 2) continue;
-    const title = /\bstanley\b/i.test(name ?? '') ? name : stanley?.content.displayname;
+    const title = [name, bridge?.channel?.displayname, ...peers.map(event => event.content.displayname)]
+      .find(candidate => /\bstanley(?:ai)?\b/i.test(candidate ?? ''));
     if (!title) continue;
 
-    const network = state.find(event => event.type === 'm.bridge' || event.type === 'uk.half-shot.bridge')
-      ?.content?.protocol?.displayname;
-    const option = new Option(network ? `${title} · ${network}` : title, id);
-    options.push(option);
+    const network = bridge?.protocol?.displayname;
+    options.push(new Option(network ? `${title} · ${network}` : title, id));
   }
   roomSelect.replaceChildren(...options);
-  if (selectedRoom) roomSelect.value = selectedRoom;
-  return options.length ? '' : 'No Stanley conversations found in your Beeper account.';
+  if (options.some(option => option.value === selectedRoom)) roomSelect.value = selectedRoom;
+  return options.length ? '' : 'Open your direct chat with Stanley in Beeper, then refresh chats here.';
 }
 
 function renderMessages() {
@@ -172,7 +183,6 @@ async function openRoom(id) {
   }
   selectedRoom = id;
   selectedTitle = roomSelect.selectedOptions[0]?.textContent ?? 'Stanley';
-  document.querySelector('#beeper-connect').hidden = true;
   controls.hidden = false;
   renderMessages();
   dialog.close();
@@ -192,8 +202,6 @@ async function disconnect() {
   controls.hidden = true;
   chat.hidden = true;
   empty.hidden = false;
-  document.querySelector('#beeper-connect').hidden = false;
-  status.textContent = 'Sign in to see the Stanley chat here.';
   const response = await fetch(homeserver + '/_matrix/client/v3/logout', {
     method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: '{}', redirect: 'error', signal: AbortSignal.timeout(8000),
