@@ -51,6 +51,8 @@ For Instagram sign-in and membership testing, set the GitHub Actions variables `
 
 The pages `/demo/leon` and `/demo/parth` hand the phone to the other one, and `/demo/reset` starts over. In the browser the script's state is kept in localStorage, so it survives each page load. A native build made with `EXPO_PUBLIC_DEMO=1` runs the same script, with the links `stanconnect://demo/leon`, `/parth` and `/reset`, but no Maestro flow drives it yet.
 
+The same build is live at [stan.typefloat.com](https://stan.typefloat.com). After exporting, deploy it with `npx wrangler deploy --config web/app/wrangler.jsonc`, using the Cloudflare account that manages `typefloat.com`.
+
 The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs when exporting (Parth's is the anime cut). Without them the pitches show their collab ideas and no video, and the flow skips playing them.
 
 ### Database migrations
