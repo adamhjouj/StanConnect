@@ -17,8 +17,10 @@ import { createInstagramAvatarLookup } from '../instagramAvatar';
 /** The few table calls contact research makes, over rows in memory. The loop's test runs on it too. */
 export function memoryEdges() {
   type Row = Record<string, unknown>;
-  const rows: Row[] = [];
-  const from = () => {
+  const tables = new Map<string, Row[]>();
+  const rowsOf = (table: string) => tables.get(table) ?? tables.set(table, []).get(table)!;
+  const from = (table: string) => {
+    const rows = rowsOf(table);
     let patch: Row | undefined;
     let head = false;
     let one = false;
@@ -49,7 +51,7 @@ export function memoryEdges() {
     };
     return query;
   };
-  return { rows, admin: { from } as unknown as SupabaseClient };
+  return { rows: rowsOf('connection_edges'), admin: { from } as unknown as SupabaseClient };
 }
 
 
@@ -93,7 +95,7 @@ if (import.meta.main) {
     tally[outcome] += 1;
     const links = contact.profiles.map(profile => profile.url);
     appendFileSync('server/data/stanley/acceptance.jsonl', JSON.stringify({ run, name: contact.name, city: card.city ?? null, outcome, truth: card.truth,
-      handle: contact.handle, status: contact.status, profiles: links, place: contact.place?.name ?? null, answers: answers[contact.name] ?? [] }) + '\n');
+      handle: contact.handle, status: contact.status, byName: !!contact.byName, profiles: links, place: contact.place?.name ?? null, answers: answers[contact.name] ?? [] }) + '\n');
     console.log(outcome.toUpperCase().padEnd(7), contact.name.padEnd(24), 'truth', String(card.truth).padEnd(22), 'got', String(contact.handle).padEnd(20),
       `asked ${answers[contact.name]?.length ?? 0}`, contact.byName ? 'by name alone' : '', contact.place?.name ?? '-', '|', links.map(link => link.replace('https://', '')).join(' '));
   }

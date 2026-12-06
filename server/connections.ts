@@ -41,7 +41,9 @@ const TOO_SHORT = 'The name on the card is a first name or cut to an initial, wh
  */
 export function tooShort(name: string) {
   // A note after the name, like "(school run)" or "- gym", says nothing about who they are.
-  const words = name.replace(/\(.*?\)/g, ' ').split(/\s[-–—]\s/)[0].trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
+  // So does a title or what they are to the member: "Uncle Roger" is a Roger, and "Dr Patel" a Patel.
+  const title = /^(mum|mom|mummy|mommy|dad|daddy|grandma|grandpa|granny|uncle|aunt|auntie|aunty|cousin|dr|mr|mrs|ms|prof)\.?$/i;
+  const words = name.replace(/\(.*?\)/g, ' ').split(/\s[-–—]\s/)[0].trim().split(/\s+/).filter(word => /\p{L}/u.test(word) && !title.test(word));
   // Chinese, Japanese and Korean names are written whole, without a space.
   const whole = (word: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word);
   if (words.length === 1) return !whole(words[0]);
@@ -182,13 +184,7 @@ export async function confirmResearch(checked: Checked<Researched>, saved: Socia
     if (exists === false) return [profile];
     return !mine(profile) && unsure(profile) && exists !== true ? [profile] : [];
   }))).flat());
-  const real = checked.value.profiles.filter(profile => !gone.has(profile));
-  // On X he picks handles by likeness to the name: an audit found one that exists but is not the person's.
-  // His X link stays only when the same handle is theirs on another platform.
-  // X allows no dots, so ada.found and adafound count as the same handle.
-  const plain = (profile: SocialProfile) => profile.account.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const handles = new Set(real.filter(profile => profile.platform !== 'X').map(plain));
-  const profiles = real.filter(profile => profile.platform !== 'X' || mine(profile) || handles.has(plain(profile)));
+  const profiles = checked.value.profiles.filter(profile => !gone.has(profile));
   // The Instagram account is the one the app shows, so a dead one goes back to him: it may have been renamed.
   const deadInstagram = [...gone].some(profile => profile.platform === 'Instagram');
   if (!profiles.length) return { problems: [deadInstagram ? NO_OPEN : NO_SUCH] };
@@ -404,7 +400,8 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const photo = handle ? await lookup(handle).catch(() => null) : null;
           // ponytail: Instagram's photo links expire after a few weeks. Look them up on read if contacts outlive that.
           const found: Remembered = { ...result.value, handle, avatar: photo && photo.length <= 512 ? photo : null,
-            note: saved.length || data.hint ? null : BY_NAME, steps, attempts: new Set(steps.map(step => step.attempt)).size || 1 };
+            // A card link that was thrown out as dead ties them to nobody, so only the ones still there count.
+            note: data.hint || saved.some(card => result.value.profiles.some(profile => profile.url === card.url)) ? null : BY_NAME, steps, attempts: new Set(steps.map(step => step.attempt)).size || 1 };
           const { steps: _, attempts: __, ...edge } = found;
           const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
           if (error) return;
@@ -418,7 +415,9 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
             ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
             : `Stanley searched for ${name} and found no public profile he could confirm.`).catch(() => false);
-          const { error } = await edges().update({ status: 'failed', note: result.reason, pushed, ...finished }).match(row);
+          // A saved link its platform says is gone would otherwise stay on the row and be read as their handle.
+          const live = (await Promise.all(saved.map(async profile => await profileExists(profile, request, lookup) === false ? [] : [profile]))).flat();
+          const { error } = await edges().update({ status: 'failed', note: result.reason, pushed, profiles: live, ...finished }).match(row);
           if (error) return;
         }
       }
