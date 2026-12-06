@@ -37,6 +37,12 @@ export function personPlace(person: WebPerson): LngLat {
   return place ? [place.lng, place.lat] : TORONTO;
 }
 
+/** The name of where a person floats, as the server placed them; Toronto for those it hasn't, as `personPlace` does. */
+export function placeName(person: WebPerson) {
+  const place = person.kind === 'contact' ? person.contact.place : person.kind === 'you' ? null : person.profile.place;
+  return place?.name ?? 'Toronto';
+}
+
 /** Degrees between two places, with longitude narrowed by latitude. */
 function apart(a: LngLat, b: LngLat) {
   const east = ((a[0] - b[0] + 540) % 360 - 180) * Math.cos(a[1] * Math.PI / 180);

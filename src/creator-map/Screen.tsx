@@ -16,7 +16,7 @@ import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
 import { useMapInsets } from './insets';
-import { nearby, personLabel, personPlace, webColors, type ContactSearch, type WebPerson } from './people';
+import { nearby, personLabel, personPlace, webColors, type ContactSearch, type LngLat, type WebPerson } from './people';
 import type { ResearchActivity } from './researchUpdates';
 import { StanleyUpdates } from './StanleyUpdates';
 
@@ -42,7 +42,13 @@ type ScreenProps = {
   onAsk: (query: string) => void;
   onDismissAsk: () => void;
   /** The list under the globe. `focus` flies to a person and opens their details; `scroll` lets the list shrink the globe. */
-  feed?: (stage: { focus: (person: WebPerson, videoUrl?: string) => void; scroll: ScrollViewProps }) => ReactNode;
+  feed?: (stage: {
+    focus: (person: WebPerson, videoUrl?: string) => void;
+    /** Flies the globe to a place without picking anyone, or back to the whole globe with null. */
+    fly: (place: LngLat | null) => void;
+    view: LngLat | null;
+    scroll: ScrollViewProps;
+  }) => ReactNode;
   /** What Stanley has been doing with your contacts. Connectly shows it in place of the globe and the feed. */
   research?: ResearchActivity | null;
 };
@@ -128,6 +134,11 @@ export function CreatorMapScreen({
     setFocusedVideo(videoUrl);
     onSelect(person);
   };
+  const fly = (place: LngLat | null) => {
+    resize(false);
+    select();
+    setView(place);
+  };
   const globe = <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
     onSelect={select} onFocus={setView} />;
 
@@ -175,7 +186,7 @@ export function CreatorMapScreen({
       <View style={styles.feed}>
         {showUpdates && <StanleyUpdates activity={research} bottom={bottom} />}
         {/* The feed stays mounted so it keeps its place and what it loaded. */}
-        <View style={showUpdates ? styles.hidden : styles.fill}>{feed({ focus, scroll })}</View>
+        <View style={showUpdates ? styles.hidden : styles.fill}>{feed({ focus, fly, view, scroll })}</View>
       </View>
     </> : <>
     {globe}
@@ -369,7 +380,8 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   workingDot: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#ffffff',
     backgroundColor: stan.accent },
-  globe: { position: 'absolute', left: 0, right: 0 },
+  // Clipped, so people the zoom pushes off the globe don't float over the bar.
+  globe: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   topBar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8 },
   feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff',
     borderTopWidth: StyleSheet.hairlineWidth, borderColor: stan.line },

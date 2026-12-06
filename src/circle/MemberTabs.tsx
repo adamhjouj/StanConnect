@@ -16,7 +16,8 @@ import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
-import { findPerson, type WebPerson } from '../creator-map/people';
+import { findPerson, type LngLat, type WebPerson } from '../creator-map/people';
+import { NetworkPulse } from './NetworkPulse';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
@@ -109,6 +110,7 @@ const styles = StyleSheet.create({
   unread: { position: 'absolute', top: 0, right: -1, width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: stan.surface,
     backgroundColor: stan.accent },
   figures: { fontVariant: ['tabular-nums'] },
+  networkOverline: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
   listHeader: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   matchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
   rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 78, backgroundColor: stan.line },
@@ -382,8 +384,14 @@ function useGroupPosts(feed: CreatorFeed | undefined, enabled: boolean) {
 }
 
 /** Under the globe: what people across your network are doing, newest first. Items whose person is on the globe fly to them. */
-export function NetworkFeed({ me, active, people, onFocus, scroll }: {
-  me: Me; active: boolean; people: WebPerson[]; onFocus: (person: WebPerson, videoUrl?: string) => void; scroll?: ScrollViewProps;
+/** Whether a time falls in the last seven days. */
+function withinWeek(at: string) {
+  return Date.now() - Date.parse(at) < 7 * 24 * 60 * 60 * 1000;
+}
+
+export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }: {
+  me: Me; active: boolean; people: WebPerson[]; onFocus: (person: WebPerson, videoUrl?: string) => void;
+  onFly: (place: LngLat | null) => void; view: LngLat | null; scroll?: ScrollViewProps;
 }) {
   const { navigate } = useRuntime();
   const { bottom } = useMapInsets();
@@ -412,7 +420,6 @@ export function NetworkFeed({ me, active, people, onFocus, scroll }: {
     ...posts.map(post => ({ id: `post:${post.id}`, at: post.createdAt, name: post.name, actor: post.name,
       action: `posted in @${post.handle}`, body: post.text, open: () => inspo.open(post.handle) })),
   ].sort(newestNotice).slice(0, 40);
-  const others = people.length - 1;
   const loading = (!data && !error) || data?.status === 'pending'
     || (canReadGroups && !inspo.read.data && !inspo.read.error);
   const refreshFeed = () => { refresh(); inspo.read.refresh(); inbox.refresh(); };
@@ -423,8 +430,9 @@ export function NetworkFeed({ me, active, people, onFocus, scroll }: {
       refreshControl={pull}>
       <View style={styles.listHeader}>
         <Text style={type.section} accessibilityRole="header">Your network</Text>
-        {others > 0 && <Text style={[styles.rowWhen, styles.figures]}>{others} {others === 1 ? 'person' : 'people'}</Text>}
       </View>
+      <NetworkPulse people={people} fresh={items.filter(item => withinWeek(item.at)).length} view={view} onFly={onFly} />
+      {items.length > 0 && <Text style={[type.overline, styles.networkOverline]}>Latest</Text>}
       {!items.length ? loading ? <Loading />
         : error || inspo.read.error ? <View className="px-4"><ReadError error={error ?? inspo.read.error} retry={refreshFeed} /></View>
         : <Typography color="muted" className="px-4 py-2">
