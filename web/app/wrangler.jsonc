@@ -1,11 +1,13 @@
 {
-  // The app's web build, in demo mode, at stan.typefloat.com. Build and deploy from the repository root:
-  //   EXPO_NO_DOTENV=1 EXPO_PUBLIC_DEMO=1 bunx expo export --platform web --output-dir dist
+  // The app's web build at stan.typefloat.com, talking to the hosted API (server/hosted) and the hosted Supabase project.
+  // Build and deploy from the repository root, with the three EXPO_PUBLIC_* values for the hosted backend:
+  //   EXPO_NO_DOTENV=1 EXPO_PUBLIC_STANCONNECT_API_URL=https://stan-api.typefloat.com EXPO_PUBLIC_SUPABASE_URL=… \
+  //     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… bunx expo export --platform web --output-dir dist
   //   npx wrangler deploy --config web/app/wrangler.jsonc
   "name": "stanconnect-web",
   "account_id": "596e13ca52f6471d85eac10fd916bb82",
   "compatibility_date": "2026-12-05",
-  // Every path the build has no file for answers with the app, so /meet and /demo/parth load it.
+  // Every path the build has no file for answers with the app, so /sign-in and /instagram/return load it.
   "assets": { "directory": "../../dist", "not_found_handling": "single-page-application" },
   "workers_dev": false,
   "preview_urls": false,

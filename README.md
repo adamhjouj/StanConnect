@@ -39,6 +39,10 @@ The existing TestFlight app record and App Store Connect provisioning profile us
 
 For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. Test mode never opens automatically, including when the backend is missing or a build flag is set. Hold **Sign in with email** on the landing page for two seconds to enter test mode with made-up data; a normal tap opens email sign-in. Signing out or restarting the app leaves test mode. The upload workflow uses the GitHub run number and attempt as the iOS build number.
 
+### Hosted web app
+
+The web build is live at [stan.typefloat.com](https://stan.typefloat.com). It talks to the Bun API at `stan-api.typefloat.com`, which runs in a Cloudflare Container ([server/hosted](server/hosted)), and to the hosted Supabase project. Both deploy with `npx wrangler deploy --config <file>` from the repository root, using the Cloudflare account that manages `typefloat.com`: `server/hosted/wrangler.jsonc` for the API (Docker must be running) and `web/app/wrangler.jsonc` for the web build. The API's settings are the server variables in `.env.example`, stored as Worker secrets. Its Instagram and Google callbacks are `https://stan-api.typefloat.com/api/instagram/callback` and `https://stan-api.typefloat.com/api/meet/calendar/callback`, and each must be registered with Meta and Google.
+
 ### Demo script
 
 Test mode simulates Leon and Parth on one phone, without a backend ([src/demoFlow.ts](src/demoFlow.ts)). Holding **Sign in with email** for two seconds activates it and signs in whoever is next. Notifications show as an in-app banner. `EXPO_PUBLIC_DEMO=1` enables saving the browser demo script's progress across page loads; it does not activate test mode.
@@ -50,8 +54,6 @@ Test mode simulates Leon and Parth on one phone, without a backend ([src/demoFlo
 3. Boot a simulator, then `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
 
 The pages `/demo/leon` and `/demo/parth` hand the phone to the other one, and `/demo/reset` starts over. After each page load, hold **Sign in with email** for two seconds to explicitly resume test mode. In the browser the script's data is kept in localStorage. Native test mode supports the links `stanconnect://demo/leon`, `/parth` and `/reset` after activation, but no Maestro flow drives it yet.
-
-The same build is live at [stan.typefloat.com](https://stan.typefloat.com). After exporting, deploy it with `npx wrangler deploy --config web/app/wrangler.jsonc`, using the Cloudflare account that manages `typefloat.com`.
 
 The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs when exporting (Parth's is the anime cut). Without them the pitches show their collab ideas and no video, and the flow skips playing them.
 
