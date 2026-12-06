@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { graphqlDocId, instagramCdnUrl, parseInstagramLink, shortcodeToPk, videoUrlFromPayload } from './worker/src/instagram';
 import { clipSheet, montagePrompt, requestDigest } from './worker/src/prompt';
-import { storeExport } from './worker/src/export';
+import { newWatch, storeExport, watchEdit } from './worker/src/export';
 import { factsHeader } from './worker/src/resolve';
 import { agentUrl, chatFrame, contentHash, looksLikeMp4, projectReadToken, storeHashed, submitPrompt, type MediaStore } from './worker/src/studio';
 
@@ -220,4 +220,27 @@ test('stored clips and exports are byte buffers R2 can accept', async () => {
   expect(bucket.objects.get('jobs/a/montage.mp4')).toEqual(mp4);
   await expect(storeExport(bucket, 'jobs/a/nope.mp4', bytesStream([new Uint8Array([1, 2, 3, 4])]))).rejects.toThrow(/MP4/);
   expect(bucket.objects.has('jobs/a/nope.mp4')).toBe(false);
+});
+
+test('the export waits out pauses in an edit and does not mistake a finished edit for one that never started', () => {
+  const second = 1_000;
+  const run = (states: string[], resume: boolean) => {
+    const watch = newWatch();
+    // One look every five seconds, as the export loop does.
+    for (const [index, state] of states.entries()) {
+      const seen = watchEdit(watch, state, (index + 1) * 5 * second, resume);
+      if (seen !== 'wait') return { seen, at: (index + 1) * 5 };
+    }
+    return { seen: 'wait', at: states.length * 5 };
+  };
+  const ready = (looks: number) => Array<string>(looks).fill('ready');
+  // A first attempt: the editor works, pauses for 30 seconds mid-edit, works again, then goes quiet.
+  expect(run([...ready(2), 'working', ...ready(6), 'working', ...ready(20)], false)).toEqual({ seen: 'settled', at: 105 });
+  // A first attempt that never sees work gives up after three minutes: Studio ignored the prompt.
+  expect(run(ready(60), false)).toEqual({ seen: 'not_started', at: 190 });
+  // A second attempt opens on an edit that finished meanwhile. It exports instead of failing.
+  expect(run(ready(60), true)).toEqual({ seen: 'settled', at: 55 });
+  // A second attempt that finds the edit still running waits for it.
+  expect(run([...Array<string>(30).fill('working'), ...ready(20)], true)).toEqual({ seen: 'settled', at: 205 });
+  expect(run(Array<string>(40).fill('idle'), false)).toEqual({ seen: 'not_opened', at: 100 });
 });

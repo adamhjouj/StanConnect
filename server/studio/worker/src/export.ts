@@ -33,9 +33,38 @@ type PageScope = {
   __exportArmed?: boolean;
   __exportBlob?: PageBlob;
   __exportSent?: boolean;
+  __exportFails?: number;
   __sourceSizes?: number[];
   __sawSourceBlob?: boolean;
 };
+
+/** How long the editor must sit ready with the assistant silent before the edit counts as finished. */
+// Studio pauses between steps of a long edit. At 20 seconds an export once caught a half-built timeline.
+const quietMs = 45_000;
+
+export type EditWatch = { sawWork: boolean; quietSince: number; readySince: number; idleSince: number };
+export const newWatch = (): EditWatch => ({ sawWork: false, quietSince: 0, readySince: 0, idleSince: 0 });
+
+/**
+ * One look at the editor. `resume` means an earlier attempt already watched this job, so the edit may have
+ * finished before this page opened: a quiet, ready editor then counts as done even though no work was seen.
+ * On a first attempt that same sight means Studio never acted on the prompt.
+ */
+export function watchEdit(watch: EditWatch, state: string, now: number, resume: boolean): 'wait' | 'settled' | 'not_started' | 'not_opened' {
+  if (state === 'working') {
+    Object.assign(watch, { sawWork: true, quietSince: 0, readySince: 0, idleSince: 0 });
+  } else if (state === 'ready' && (watch.sawWork || resume)) {
+    Object.assign(watch, { readySince: 0, idleSince: 0, quietSince: watch.quietSince || now });
+    if (now - watch.quietSince > quietMs) return 'settled';
+  } else if (state === 'ready') {
+    Object.assign(watch, { quietSince: 0, idleSince: 0, readySince: watch.readySince || now });
+    if (now - watch.readySince > 3 * 60_000) return 'not_started';
+  } else {
+    Object.assign(watch, { quietSince: 0, readySince: 0, idleSince: watch.idleSince || now });
+    if (now - watch.idleSince > 90_000) return 'not_opened';
+  }
+  return 'wait';
+}
 
 function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -109,42 +138,18 @@ export async function exportMontage(env: ExportEnv, options: {
     }
     await page.evaluate(closeExport);
     const started = Date.now();
-    let sawWork = false;
-    let quietSince = 0;
-    let idleSince = 0;
-    let readySince = 0;
+    const watch = newWatch();
     let finished = false;
     while (Date.now() - started < 12 * 60_000) {
       const state = await page.evaluate(readEditor);
       if (state === 'signed_out') throw new StudioError('Stanley Studio is not signed in.', false);
-      if (state === 'exported') {
+      const seen = state === 'exported' ? 'settled' : watchEdit(watch, state, Date.now(), Boolean(options.resume));
+      if (seen === 'settled') {
         finished = true;
         break;
       }
-      if (state === 'working') {
-        sawWork = true;
-        quietSince = 0;
-        idleSince = 0;
-        readySince = 0;
-      } else if (state === 'ready' && (sawWork || options.resume)) {
-        idleSince = 0;
-        readySince = 0;
-        quietSince ||= Date.now();
-        if (Date.now() - quietSince > 20_000) {
-          finished = true;
-          break;
-        }
-      } else if (state === 'ready') {
-        idleSince = 0;
-        quietSince = 0;
-        readySince ||= Date.now();
-        if (Date.now() - readySince > 3 * 60_000) throw new StudioError(`Stanley Studio did not start the montage (${await page.evaluate(observePage)}).`, true);
-      } else {
-        quietSince = 0;
-        readySince = 0;
-        idleSince ||= Date.now();
-        if (Date.now() - idleSince > 90_000) throw new StudioError(`Stanley Studio did not open the editor (${await page.evaluate(observePage)}).`, true);
-      }
+      if (seen === 'not_started') throw new StudioError(`Stanley Studio did not start the montage (${await page.evaluate(observePage)}).`, true);
+      if (seen === 'not_opened') throw new StudioError(`Stanley Studio did not open the editor (${await page.evaluate(observePage)}).`, true);
       await sleep(5_000);
     }
     if (!finished) throw new StudioError(`Stanley Studio did not finish the edit (${await page.evaluate(observePage)}).`, true);
@@ -161,19 +166,21 @@ export async function exportMontage(env: ExportEnv, options: {
     if (!clicked) throw new StudioError(`Stanley Studio did not open the export dialog (${offer}: ${await page.evaluate(observePage)}).`, true);
     const exportStarted = Date.now();
     let uploaded = false;
+    let rejected = '';
     while (Date.now() - exportStarted < 8 * 60_000) {
       const result = await page.evaluate(sendExport, options.uploadUrl, options.exportToken);
       if (result === 'uploaded') {
         uploaded = true;
         break;
       }
-      if (result.startsWith('failed:')) throw new StudioError('Stanley Studio export could not be saved.', true);
+      // The page makes other video blobs too. One the Worker refuses is dropped and the wait goes on for the real export.
+      if (result.startsWith('rejected:')) rejected = result.slice('rejected:'.length);
       await sleep(3_000);
     }
     if (!uploaded) {
       const sawSource = Boolean(await page.evaluate(sawSourceBlob));
-      throw new StudioError(sawSource
-        ? 'Stanley Studio exported an uploaded clip instead of a montage.'
+      throw new StudioError(sawSource ? 'Stanley Studio exported an uploaded clip instead of a montage.'
+        : rejected ? `Stanley Studio export could not be saved (HTTP ${rejected}).`
         : `Stanley Studio did not finish the export (${await page.evaluate(observePage)}).`, true);
     }
     const saved = await env.MEDIA.head(options.videoKey);
@@ -328,7 +335,12 @@ async function sendExport(uploadUrl: string, token: string) {
     });
     if (!response.ok) {
       page.__exportSent = false;
-      return `failed:${response.status}`;
+      // Try the same file three times in case storage hiccuped, then let go of it so a later blob can take its place.
+      page.__exportFails = (page.__exportFails ?? 0) + 1;
+      if (page.__exportFails < 3) return 'waiting';
+      page.__exportFails = 0;
+      page.__exportBlob = undefined;
+      return `rejected:${response.status}`;
     }
     return 'uploaded';
   } catch {

@@ -34,6 +34,25 @@ To finish:
 3. Check it: `POST /v1/montages` with a 2,500-character `prompt` and a fresh UUID returns 202, not 400. Let that job finish and look at the frames, since it is also the first test of a long custom brief in Studio.
 4. Then the caps in `pitchPrompt` (`clean(from, 20)`, `clean(idea, 40)`, two niches) and the 2,000 in `meet.test.ts` can be raised, and the Anime look in `looks` can take more detail.
 
+## Open: deploy the export fixes
+
+On December 5, 2026, five of twelve test renders failed at the export step, on both Workers and with different briefs. The repo has fixes that are not deployed (same blocker as above: no Cloudflare login on Adam's Mac).
+
+What failed:
+
+- `Stanley Studio did not start the montage (… 00:00 / 00:13 …)`, three times, each about 16 minutes after `exporting` began. The page sample shows an edited timeline, so the edit had happened. Sixteen minutes fits a first attempt that ran out its 12-minute wait and a second that opened on the finished edit, never saw the assistant working, and gave up after 3 minutes. The first attempt's own error was overwritten, so the 12-minute part is inferred.
+- `Stanley Studio export could not be saved`, twice. The page's upload to `/v1/montages/<id>/export` was refused once and the whole export was abandoned. The status code was not recorded. The hook takes any video blob over 100 KB made after Export is clicked, so a blob that is not the final MP4 is one way to get a 422.
+- One job reported `ready` with 53 seconds of the first reel and no edit. Not explained. The 20-second quiet window is one suspect.
+
+What changed (`src/export.ts`, `src/workflow.ts`, `src/job.ts`):
+
+- A second export attempt treats a quiet, ready editor as a finished edit (`watchEdit`, `resume`). `beginExport` reports `again` when an earlier attempt began.
+- The quiet window before exporting is 45 seconds, up from 20.
+- A refused upload is retried three times, then that blob is dropped and the wait continues for another. The final error carries the HTTP status.
+- A failed job's error ends with `First attempt: …` when the two attempts failed differently.
+
+None of this has run against Studio. After deploying, run `watch-job.sh` four or five times, two at once, and read any failure's `error`: the first-attempt text will say whether edits really outlast 12 minutes (raise the wait and the step's 18-minute timeout together) or the working check in `readEditor` is stuck.
+
 ## Running the Worker on your own Cloudflare account
 
 A creator can point their own Montage Pitches at their own copy of this Worker: Profile → Advanced → Montage service takes the Worker URL and its `MONTAGE_API_KEY`. The API checks `GET /health` on that URL before saving. The URL must be public HTTPS on the default port. The key is stored in `meet_settings.montage_key` and never returned to the app.

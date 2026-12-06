@@ -127,13 +127,14 @@ export class MontageJob extends DurableObject<Env> {
     return Number(this.#row()?.settled) === 1;
   }
 
+  /** `again` is true when an earlier attempt already began this export. */
   async beginExport() {
     const job = this.#row();
     if (!job) throw new Error('not_found');
-    if (job.export_token) return job.export_token;
+    if (job.export_token) return { token: job.export_token, again: true };
     const token = randomBytes(32).toString('hex');
     this.ctx.storage.sql.exec('UPDATE job SET export_token=?, status=? WHERE id=?', token, 'exporting', job.id);
-    return token;
+    return { token, again: false };
   }
 
   exportAllowed(token: string) {

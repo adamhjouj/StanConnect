@@ -18,6 +18,9 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
   async run(event: WorkflowEvent<MontageParams>, step: WorkflowStep) {
     const params = event.payload;
     const jobs = () => this.env.JOBS.getByName(params.jobId);
+    // Why the first export attempt failed; the retry's own error often only says what the first one left behind.
+    // ponytail: in memory, so it is lost if the Workflow sleeps between attempts. Store it on the job if that matters.
+    let firstExportError = '';
     try {
       if (!studioConfigured(this.env)) throw new StudioError('Stanley Studio is not signed in.', false);
       const clips = await step.do('download clips', { retries: { limit: 2, delay: '20 seconds', backoff: 'exponential' }, timeout: '15 minutes' }, async () => {
@@ -79,9 +82,10 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
       });
       const video = await step.do('export montage', { retries: { limit: 1, delay: '30 seconds' }, timeout: '18 minutes' }, async () => {
         await jobs().mark('exporting');
-        const token = await jobs().beginExport();
+        const { token, again } = await jobs().beginExport();
         const sessionToken = await studioToken(this.env);
-        const resume = await jobs().settled();
+        // On a second attempt the edit may have finished while the first was watching, so this page never sees it working.
+        const resume = again || await jobs().settled();
         const origin = 'https://montage.typefloat.com';
         try {
           return await exportMontage(this.env, {
@@ -95,6 +99,7 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
             onSettled: () => jobs().markSettled(),
           });
         } catch (error) {
+          firstExportError ||= safeError(error);
           if (error instanceof StudioError && !error.retryable) throw new NonRetryableError(safeError(error));
           throw error;
         }
@@ -105,7 +110,8 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
       });
       return { videoKey: video.key };
     } catch (error) {
-      const message = safeError(error);
+      const last = safeError(error);
+      const message = firstExportError && firstExportError !== last ? `${last} First attempt: ${firstExportError}`.slice(0, 600) : last;
       await step.do('record failure', { retries: { limit: 2, delay: '5 seconds' } }, async () => {
         await jobs().mark('failed', message);
         return { recorded: true };
