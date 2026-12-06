@@ -6,7 +6,7 @@ import { instagramReturnPath, type InstagramPurpose, type InstagramStatus } from
 import { ApplicationPage, ConnectStanley, InstagramReturn, Invitation, SignIn, nativeSignInTarget } from './Admission';
 import { PlacementPage } from './Placement';
 import { OnboardingPage } from './Onboarding';
-import { nativeHome } from './onboardingProgress';
+import { nativeHome, onboardingProgress } from './onboardingProgress';
 import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
 import { demoEnabled } from '../demoFlow';
@@ -62,8 +62,19 @@ export default function StanConnect({
   const { path, navigate: navigateRoute } = navigation;
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(current => current + 1), []);
+  const revisionRef = useRef(revision);
+  useLayoutEffect(() => { revisionRef.current = revision; }, [revision]);
+  const recheckedFor = useRef(-1);
   const requestData = useCallback(<T,>(pathname: string, method = 'GET', body?: unknown, requestId?: string) =>
-    unwrap<T>(request(pathname, method, body, requestId)), [request]);
+    unwrap<T>(request(pathname, method, body, requestId)).catch((cause: unknown) => {
+      // A refusal can mean the account changed somewhere else, such as Reset demo on the stream viewer, which takes it
+      // out of its Inspo Groups while this app still shows Meet. Reload the account once, so the app follows it.
+      if (cause instanceof RequestError && cause.code === 'forbidden' && recheckedFor.current !== revisionRef.current) {
+        recheckedFor.current = revisionRef.current + 1;
+        refresh();
+      }
+      throw cause;
+    }), [request, refresh]);
   const pendingInvite = useRef<string | null>(nativePath ?? (isInvitePath(path) ? path : null));
   const afterSignIn = useRef<string | null>(null);
   const latestLink = useRef(-1);
@@ -207,10 +218,23 @@ const SessionContext = createContext<CircleSession | null>(null);
 function CircleSessionProvider({ configured, nativeSignedIn, children }: {
   configured: boolean; nativeSignedIn?: boolean; children: ReactNode;
 }) {
+  const { navigate } = useRuntime();
   const read = useRead<Me>(configured ? '/me' : null);
   const inCircle = Boolean(read.data?.membership?.status === 'admitted' || read.data?.curator);
   const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
   const signedIn = !anon && (nativeSignedIn ?? Boolean(read.data));
+  // An account that finished onboarding and now hasn't was started over somewhere else, such as Reset demo on the
+  // stream viewer. Follow it to onboarding, where the app would open next, instead of leaving pages it can't load.
+  const fresh = read.current ? read.data : undefined;
+  const userId = fresh?.userId;
+  const onboarded = fresh ? onboardingProgress(fresh).step === 'complete' : undefined;
+  const lastProgress = useRef<{ userId: string; onboarded: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId || onboarded === undefined) return;
+    const last = lastProgress.current;
+    lastProgress.current = { userId, onboarded };
+    if (last?.userId === userId && last.onboarded && !onboarded) navigate('/onboarding', true);
+  }, [navigate, onboarded, userId]);
   return <SessionContext value={{ read, configured, inCircle, signedIn, anon }}>
     <DemoContext value={demoEnabled}>{children}</DemoContext>
   </SessionContext>;
