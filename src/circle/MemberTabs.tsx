@@ -1,15 +1,13 @@
-import { barTitles, stan, type } from '../ui/theme';
+import { stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
-import { Button as HeroButton } from 'heroui-native/button';
-import { Input as HeroInput } from 'heroui-native/input';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
-import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Image, Keyboard, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewProps } from 'react-native';
+import { Image, Keyboard, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
@@ -19,15 +17,16 @@ import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type WebPerson } from '../creator-map/people';
-import { Block, Copy } from '../ui/Content';
+import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
+import { TabPage } from './TabPage';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
-import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowRight, ArrowUp, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, RefreshCw, Search, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
+import { ArrowRight, ArrowUp, ArrowUpRight, Bell, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type LucideIcon } from '../ui/icons';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -44,6 +43,53 @@ const styles = StyleSheet.create({
   rowWhen: { fontSize: 14, lineHeight: 21, color: stan.faint, fontVariant: ['tabular-nums'] },
   rowDetail: { fontSize: 15, lineHeight: 20, color: stan.muted },
   rowAccent: { color: stan.accent },
+  groupsLead: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 16, textAlign: 'left' },
+  joinPanel: { gap: 12, marginHorizontal: 16, marginBottom: 16, padding: 16, borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.page },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 20, paddingHorizontal: 16 },
+  tile: { gap: 2 },
+  tileCover: { aspectRatio: 1, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
+    marginBottom: 8 },
+  tileBlur: { transform: [{ scale: 1.3 }] },
+  duotone: { backgroundColor: stan.accent, mixBlendMode: 'color' },
+  tileFace: { borderRadius: 40, padding: 3, backgroundColor: 'rgba(255,255,255,0.9)' },
+  tileBadge: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
+    backgroundColor: 'rgba(17,13,36,0.35)' },
+  tileBadgeFresh: { backgroundColor: '#fff' },
+  tileBadgeText: { fontSize: 12, fontWeight: '600', color: '#fff', fontVariant: ['tabular-nums'] },
+  tileBadgeTextFresh: { color: stan.accent },
+  tileHome: { position: 'absolute', bottom: 10, alignSelf: 'center', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
+    backgroundColor: 'rgba(17,13,36,0.35)' },
+  tileHomeText: { fontSize: 12, fontWeight: '600', color: '#fff' },
+  tileHandle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: stan.ink },
+  tileKnown: { fontSize: 13, lineHeight: 18, color: stan.muted },
+  sheetClose: { position: 'absolute', top: 14, right: 16, zIndex: 1, width: 30, height: 30, borderRadius: 15, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: stan.soft },
+  sheetBody: { paddingHorizontal: 16, paddingBottom: 24 },
+  sheetHero: { alignItems: 'center', gap: 8, paddingTop: 24, paddingBottom: 20 },
+  sheetActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingTop: 6 },
+  sheetPill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: stan.tint },
+  homeChip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 17, backgroundColor: stan.soft },
+  homeChipText: { fontSize: 15, fontWeight: '600', color: stan.ink },
+  sheetFoot: { gap: 8, paddingTop: 12 },
+  segments: { flexDirection: 'row', padding: 2, marginBottom: 20, borderRadius: 10, borderCurve: 'continuous', backgroundColor: stan.soft },
+  segment: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
+  segmentOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(17, 13, 36, 0.12)' },
+  segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
+  segmentTextOn: { fontWeight: '600', color: stan.ink },
+  board: { gap: 12 },
+  rank: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: 16,
+    borderCurve: 'continuous' },
+  rankYou: { backgroundColor: stan.page },
+  rankPlace: { width: 22, textAlign: 'center', fontSize: 18, color: stan.faint },
+  rankFirst: { color: stan.accent },
+  rankXp: { ...type.figure, fontSize: 18 },
+  rankUnit: { fontFamily: undefined, fontSize: 13, fontWeight: '600', color: stan.muted },
+  boardNote: { fontSize: 13, lineHeight: 18 },
+  boardPosts: { paddingTop: 12 },
+  boardComposer: { marginHorizontal: -12 },
+  groupPost: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
+  postDividerInset: { marginLeft: 46 },
+  postDate: { fontSize: 13, fontWeight: '500', color: stan.faint, paddingHorizontal: 4 },
   searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, marginHorizontal: 16, marginTop: 4, marginBottom: 8,
     paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.soft },
   searchInput: { flex: 1, height: 40, fontSize: 17, color: stan.ink },
@@ -53,6 +99,7 @@ const styles = StyleSheet.create({
   newAt: { ...type.title, fontSize: 34, lineHeight: 40, color: stan.accent },
   newBody: { maxWidth: 300 },
   center: { textAlign: 'center' },
+  left: { textAlign: 'left' },
   discoverTitle: { paddingTop: 18, paddingBottom: 6 },
   discoverRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12 },
   discoverDivider: { marginLeft: 52 },
@@ -249,16 +296,6 @@ function usePullRefresh(settled: unknown, refresh: () => void) {
     onRefresh={() => { setPulled(settled); refresh(); }} />;
 }
 
-/** Spins from the tap until the read lands, on the same signal as `usePullRefresh`. */
-function RefreshButton({ settled, onPress }: { settled: unknown; onPress: () => void }) {
-  const [pressed, setPressed] = useState<unknown>(notPulled);
-  const refreshing = pressed === settled;
-  return <HeroButton variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
-    accessibilityLabel="Refresh" accessibilityState={{ busy: refreshing }} onPress={() => { setPressed(settled); onPress(); }}>
-    {refreshing ? <Spinner size="sm" color={stan.muted} /> : <RefreshCw size={18} color={stan.muted} aria-hidden />}
-  </HeroButton>;
-}
-
 /** Keeps the newest message above the keyboard when it opens. */
 function useLatestInView(list: RefObject<ComponentRef<typeof ScrollView> | null>) {
   useEffect(() => {
@@ -437,7 +474,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const pull = usePullRefresh(read.data ?? read.error, () => { read.refresh(); notices.refresh(); });
 
   return <>
-    <LargeTitle title="Feed" />
+    <TabPage title="Feed" refreshControl={pull} toolbar={<>
     <Stack.Toolbar placement="left">
       <Stack.Toolbar.Button icon="plus" accessibilityLabel="New Inspo Group" disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
     </Stack.Toolbar>
@@ -449,8 +486,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         {unread > 0 && <Stack.Toolbar.Badge>{unread > 9 ? '9+' : String(unread)}</Stack.Toolbar.Badge>}
       </Stack.Toolbar.Button>
     </Stack.Toolbar>
-    <ScrollView style={styles.page} contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
-      contentContainerClassName="mx-auto w-full max-w-2xl pb-10" refreshControl={pull}>
+    </>}>
       {/* The groups you follow, as faces: the first thing a feed of people should show. */}
       {read.data && read.data.followed.length > 0 && <GroupRail groups={read.data.followed} canFollow={canFollow}
         onOpen={inspo.open} onNew={() => navigate('/feed/new-group')} />}
@@ -480,17 +516,12 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         : <Text style={[type.section, styles.sectionTitle]} accessibilityRole="header">Latest from your groups</Text>)}
       {activities.map((activity, index) => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`} first={index === 0}
         activity={activity} inspo={inspo} onOpenGroup={() => inspo.open(activity.group.handle)} />)}
-    </ScrollView>
+    </TabPage>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
   </>;
 }
 
 /** A tab's own title: the system's large title in the brand face, which shrinks into the bar on scroll. */
-export function LargeTitle({ title }: { title: string }) {
-  return <Stack.Screen options={{ headerShown: true, title, headerLargeTitle: true, headerTransparent: true,
-    headerShadowVisible: false, headerLargeTitleShadowVisible: false, ...barTitles, headerTintColor: stan.ink }} />;
-}
-
 /** Your Inspo Groups as a row of faces. A ring means the creator posted in the last two days. */
 function GroupRail({ groups, canFollow, onOpen, onNew }: {
   groups: CreatorGroup[]; canFollow: boolean; onOpen: (handle: string) => void; onNew: () => void;
@@ -858,37 +889,61 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   const { read, action } = inspo;
   const [adding, setAdding] = useState(false);
   const canFollow = me.membership?.status === 'admitted';
+  const pull = usePullRefresh(read.data ?? read.error, read.refresh);
+  const { width } = useWindowDimensions();
+  // Two columns across the page, 16 from each edge and 12 between.
+  const tile = (Math.min(width, 672) - 16 * 2 - 12) / 2;
 
   return <>
-    <View className="gap-1">
-      <View className="flex-row items-center justify-between gap-3">
-        <PageHeading title="Groups" />
-        <View className="flex-row items-center gap-1">
-          <RefreshButton settled={read.data ?? read.error} onPress={read.refresh} />
-          {canFollow && <HeroButton variant="secondary" isIconOnly className="size-11" animation={buttonFeedback}
-            accessibilityLabel={adding ? 'Close join Inspo Group' : 'Join an Inspo Group'}
-            accessibilityState={{ expanded: adding }} onPress={() => setAdding(value => !value)}>
-            {adding ? <X size={21} color={stan.accent} aria-hidden /> : <Plus size={23} color={stan.accent} aria-hidden />}
-          </HeroButton>}
-        </View>
-      </View>
-      <Typography color="muted">Each group follows one creator and the videos they’re known for.</Typography>
-    </View>
-    {read.error && <ReadError error={read.error} retry={read.refresh} />}
-    {!read.error && !read.data && <Loading />}
-    {!inspo.selected && <Feedback {...action} />}
-    {canFollow && adding && <Panel title="Join an Inspo Group">
-      <JoinGroup inspo={inspo} onJoined={() => setAdding(false)} />
-    </Panel>}
-    {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound}
-      title={canFollow ? 'Join your first Inspo Group' : 'No Inspo Groups yet'}
-      description={canFollow ? 'Add a creator’s Instagram handle to see their new videos on Home.' : undefined} /> :
-      <List>
-        {read.data.followed.map((group, index) => <GroupRow key={group.handle} group={group}
-          home={read.data?.homeGroup === group.handle} separated={index > 0} onOpen={() => inspo.open(group.handle)} />)}
-      </List>)}
+    <TabPage title="Groups" refreshControl={pull} toolbar={canFollow && <Stack.Toolbar placement="right">
+      <Stack.Toolbar.Button icon={adding ? 'xmark' : 'plus'} accessibilityLabel={adding ? 'Close join Inspo Group' : 'Join an Inspo Group'}
+        onPress={() => setAdding(value => !value)} />
+    </Stack.Toolbar>}>
+      <Text style={[styles.hint, styles.groupsLead]}>Each group follows one creator and the videos they’re known for.</Text>
+      {!!read.error && <View className="px-5"><ReadError error={read.error} retry={read.refresh} /></View>}
+      {!read.error && !read.data && <View className="px-5"><Loading /></View>}
+      {!inspo.selected && <View className="px-5"><Feedback {...action} /></View>}
+      {canFollow && adding && <View style={styles.joinPanel}>
+        <Text style={type.section} accessibilityRole="header">Join an Inspo Group</Text>
+        <JoinGroup inspo={inspo} onJoined={() => setAdding(false)} />
+      </View>}
+      {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound}
+        title={canFollow ? 'Join your first Inspo Group' : 'No Inspo Groups yet'}
+        description={canFollow ? 'Add a creator’s Instagram handle to see their new videos on Home.' : undefined} /> :
+        <View role="list" style={styles.grid}>
+          {read.data.followed.map(group => <GroupTile key={group.handle} group={group} width={tile}
+            home={read.data?.homeGroup === group.handle} onOpen={() => inspo.open(group.handle)} />)}
+        </View>)}
+    </TabPage>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
   </>;
+}
+
+/** A creator as a tile: their picture softened into an indigo cover, their face on it, and what they're known for. */
+function GroupTile({ group, home, width, onOpen }: { group: CreatorGroup; home: boolean; width: number; onOpen: () => void }) {
+  const [failed, setFailed] = useState(false);
+  const latest = groupVideos(group)[0];
+  const filling = populating(group);
+  const fresh = postedRecently(latest);
+  const knownFor = filling ? `${populatingStatus(group)}…` : group.knownFor ?? (home ? 'Your home group' : 'Inspo Group');
+  return <Pressable accessibilityRole="button" accessibilityLabel={`@${group.handle}${home ? ', your home group' : ''}. ${knownFor}`}
+    accessibilityHint="Opens Inspo Group" testID={`inspo-row-${group.handle}`} onPress={onOpen} unstable_pressDelay={100}
+    style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressedDim]}>
+    <View style={styles.tileCover}>
+      <LinearGradient colors={[stan.accent, '#2b2a7a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {group.avatar && !failed && <>
+        <Image source={{ uri: group.avatar }} blurRadius={16} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, styles.tileBlur]} />
+        <View style={[StyleSheet.absoluteFill, styles.duotone]} />
+      </>}
+      <View style={styles.tileFace}><CreatorAvatar group={group} size={64} /></View>
+      {latest && <View style={[styles.tileBadge, fresh && styles.tileBadgeFresh]}>
+        <Text style={[styles.tileBadgeText, fresh && styles.tileBadgeTextFresh]}>{fresh ? `New · ${ago(latest.publishedAt)}` : ago(latest.publishedAt)}</Text>
+      </View>}
+      {home && <View style={styles.tileHome}><Text style={styles.tileHomeText}>Home</Text></View>}
+    </View>
+    <Text numberOfLines={1} style={styles.tileHandle}>@{group.handle}</Text>
+    <Text numberOfLines={2} style={[styles.tileKnown, filling && styles.rowAccent]}>{knownFor}</Text>
+  </Pressable>;
 }
 
 function CreatorAvatar({ group, size = 48 }: { group: Pick<CreatorGroup, 'handle' | 'avatar'>; size?: number }) {
@@ -920,15 +975,16 @@ function ActivityCard({ activity, inspo, onOpenGroup, first = false }: { activit
   const key = `${group.handle}:${post.id}`;
   const thisWeek = postedThisWeek(groupVideos(group));
   return <View style={[styles.post, !first && styles.postDivided, !onOpenGroup && styles.postInSheet]}>
-    <Pressable disabled={!onOpenGroup} onPress={onOpenGroup} accessibilityRole={onOpenGroup ? 'button' : undefined}
-      accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} style={({ pressed }) => [styles.postHead, pressed && styles.pressedDim]}>
+    {!onOpenGroup ? <Text style={styles.postDate}>{postedAt(post.publishedAt)}</Text>
+    : <Pressable onPress={onOpenGroup} accessibilityRole="button"
+      accessibilityHint="Opens Inspo Group" style={({ pressed }) => [styles.postHead, pressed && styles.pressedDim]}>
       <CreatorAvatar group={group} size={40} />
       <View className="min-w-0 flex-1">
         <Text numberOfLines={1} style={styles.postWho}>@{group.handle}<Text style={styles.postWhen}>  {ago(post.publishedAt)}</Text></Text>
         {!!group.knownFor && <Text numberOfLines={1} style={styles.postMeta}>{group.knownFor}</Text>}
       </View>
       {thisWeek > 1 && <Text style={styles.postCount}>{thisWeek} this week</Text>}
-    </Pressable>
+    </Pressable>}
     <InstagramVideo post={post} poster={group.avatar} title={activityTitle(activity)} playing={inspo.playing === key}
       onPlay={() => inspo.setPlaying(key)} onStop={() => inspo.setPlaying(undefined)}>
       <StanleyDescription preview={post.preview} />
@@ -968,54 +1024,66 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
-    <SafeAreaView style={[styles.grow, { backgroundColor: stan.page }]} edges={['top', 'left', 'right', 'bottom']} accessibilityViewIsModal>
+    <SafeAreaView style={[styles.grow, { backgroundColor: stan.surface }]} edges={['left', 'right', 'bottom']} accessibilityViewIsModal>
       <View style={styles.grabber} />
-      <View style={styles.sheetHeader} className="flex-row items-center gap-3 px-5 py-3">
-        <CreatorAvatar group={group} />
-        <View className="min-w-0 flex-1">
-          <Typography type="h3" accessibilityRole="header" numberOfLines={1}>@{group.handle}</Typography>
-          <Copy as="small">{[group.knownFor, home && 'Your home group'].filter(Boolean).join(' · ') || 'Inspo Group'}</Copy>
-        </View>
-        <HeroButton variant="secondary" isIconOnly className="size-11" animation={buttonFeedback}
-          accessibilityLabel="Close Inspo Group" onPress={close}>
-          <X size={20} color={stan.accent} aria-hidden />
-        </HeroButton>
-      </View>
-      {board ? <GroupBoard handle={group.handle} onBack={() => setBoard(false)} />
-      : <ScrollView contentContainerClassName="gap-3 px-5 pb-6 pt-4">
-        {canFollow && <Pressable accessibilityRole="button" accessibilityHint="Opens this week’s leaderboard"
-          onPress={() => { inspo.setPlaying(undefined); setBoard(true); }} unstable_pressDelay={130}
-          style={({ pressed }) => [styles.smooth, pressed && styles.rowPressed]}
-          className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
-          <View style={styles.matchIcon}><Trophy size={20} color={stan.accent} aria-hidden /></View>
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Typography weight="semibold">Weekly leaderboard</Typography>
-            <Typography type="body-sm" color="muted">Post in the group and meet up in person to earn XP.</Typography>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close Inspo Group" hitSlop={10} onPress={close}
+        style={({ pressed }) => [styles.sheetClose, pressed && styles.pressedDim]}>
+        <X size={17} color={stan.muted} strokeWidth={2.5} aria-hidden />
+      </Pressable>
+      <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets>
+        <View style={styles.sheetHero}>
+          <CreatorAvatar group={group} size={84} />
+          <Text style={[type.title, styles.center]} accessibilityRole="header" numberOfLines={1}>@{group.handle}</Text>
+          <Text style={[styles.hint, styles.newBody]}>{group.knownFor ?? 'Inspo Group'}</Text>
+          <View style={styles.sheetActions}>
+            {home && <View style={styles.homeChip}><Text style={styles.homeChipText}>Your home group</Text></View>}
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://www.instagram.com/${group.handle}/`).catch(() => {})}
+              style={({ pressed }) => [styles.sheetPill, pressed && styles.pressedDim]}>
+              <Text style={styles.joinPillText}>Creator profile</Text><ArrowUpRight size={15} color={stan.accent} aria-hidden />
+            </Pressable>
           </View>
-          <ChevronRight size={16} color={stan.faint} aria-hidden />
-        </Pressable>}
-        {populating(group) && <View className="gap-1">
-          <StanleyThinking label="Populating Inspo Group" />
-          <Copy className="muted">{populatingStatus(group)}…</Copy>
+        </View>
+        {canFollow && <Segments value={board ? 'board' : 'videos'} onChange={value => { inspo.setPlaying(undefined); setBoard(value === 'board'); }}
+          options={[{ value: 'videos', label: 'Videos' }, { value: 'board', label: 'Leaderboard' }]} />}
+        {board ? <GroupBoard handle={group.handle} /> : <View>
+          {populating(group) && <View className="gap-1 pb-4">
+            <StanleyThinking label="Populating Inspo Group" />
+            <Copy className="muted">{populatingStatus(group)}…</Copy>
+          </View>}
+          {videos.length === 0 && group.mediaStatus !== 'pending' && <Text style={styles.hint}>{unavailableVideos(group)}</Text>}
+          {videos.length > 0 && group.mediaStatus === 'unavailable' && <Text style={styles.hint}>Showing the last available videos.</Text>}
+          {videos.map((post, index) => <ActivityCard key={post.id} first={index === 0} activity={{ group, post }} inspo={inspo} />)}
         </View>}
-        {videos.length === 0 && group.mediaStatus !== 'pending' && <Copy className="muted">{unavailableVideos(group)}</Copy>}
-        {videos.length > 0 && group.mediaStatus === 'unavailable' && <Copy className="muted">Showing the last available videos.</Copy>}
-        {videos.map(post => <ActivityCard key={post.id} activity={{ group, post }} inspo={inspo} />)}
-        <Block className="actions">
+        <View style={styles.sheetFoot}>
           {home && <Button tone="secondary" onClick={() => { close(); navigate('/circle'); }}>View your group</Button>}
-          <SourceLink url={`https://www.instagram.com/${group.handle}/`}>Creator profile</SourceLink>
           {canFollow && !home && <Button tone="ghost" disabled={action.busy} onClick={async () => {
             if (await follow(group.handle, false)) close();
           }}>Leave Inspo Group</Button>}
-        </Block>
-        <Feedback busy={action.busy} error={action.error} />
-      </ScrollView>}
+          <Feedback busy={action.busy} error={action.error} />
+        </View>
+      </ScrollView>
     </SafeAreaView>
   </Modal>;
 }
 
+/** Two or three choices in a soft track, the chosen one lifted onto white: the segmented control iOS draws. */
+function Segments<Value extends string>({ value, options, onChange }: {
+  value: Value; options: { value: Value; label: string }[]; onChange: (value: Value) => void;
+}) {
+  return <View style={styles.segments} accessibilityRole="tablist">
+    {options.map(option => {
+      const on = option.value === value;
+      return <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(option.value)}
+        style={[styles.segment, on && styles.segmentOn]}>
+        <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{option.label}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
 /** An Inspo Group's weekly leaderboard: post in the group or check in beside another member to earn XP. */
-function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) {
+function GroupBoard({ handle }: { handle: string }) {
   const { request } = useRuntime();
   const read = useRead<GroupLeaderboard>(`/feed/leaderboard?handle=${encodeURIComponent(handle)}`);
   const action = useAction();
@@ -1042,62 +1110,56 @@ function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) 
       : `You’re checked in. Have another group member check in beside you within ${groupXp.minutes} minutes.`);
   };
 
-  return <ScrollView contentContainerClassName="gap-4 px-5 pb-6 pt-3" keyboardShouldPersistTaps="handled"
-    keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
-    <Pressable accessibilityRole="button" accessibilityLabel="Back to videos" hitSlop={8} onPress={onBack}
-      className="flex-row items-center gap-1 self-start active:opacity-70">
-      <ChevronLeft size={18} color={stan.accent} aria-hidden />
-      <Typography weight="semibold" className="text-accent">Videos</Typography>
-    </Pressable>
-    <View className="gap-1">
-      <Typography type="h3" accessibilityRole="header">This week’s leaderboard</Typography>
-      <Typography type="body-sm" color="muted">
-        +{groupXp.post} XP for each of your first {groupXp.dailyPosts} posts a day. +{groupXp.meetup} XP each when you meet a
-        group member in person.{board ? ` Resets ${shortDate.format(Date.parse(board.resetsAt))}.` : ''}
-      </Typography>
-    </View>
+  return <View style={styles.board}>
+    <Text style={[styles.hint, styles.left]}>
+      +{groupXp.post} XP for each of your first {groupXp.dailyPosts} posts a day. +{groupXp.meetup} XP each when you meet a
+      group member in person.{board ? ` Resets ${shortDate.format(Date.parse(board.resetsAt))}.` : ''}
+    </Text>
     {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
     {!read.error && !board && <Loading />}
     {board && (board.entries.length === 0
-      ? <Typography color="muted">No XP yet this week. Post or meet up to take first place.</Typography>
-      : <List>
-        {board.entries.map((entry, index) => <View key={entry.userId}>
-          {index > 0 && <View style={[styles.rowDivider, styles.boardDivider]} />}
-          <View className="flex-row items-center gap-3 px-4 py-3" accessible
-            accessibilityLabel={`${index + 1}. ${entry.name}, ${entry.xp} XP`}>
-            <Typography weight="semibold" color="muted" className="min-w-6 text-center" style={styles.figures}>{index + 1}</Typography>
-            <Avatar name={entry.name} />
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Typography weight="semibold" numberOfLines={1}>{entry.name}{entry.userId === board.me ? ' (you)' : ''}</Typography>
-              <Typography type="body-sm" color="muted" numberOfLines={1}>
+      ? <Text style={[styles.hint, styles.left]}>No XP yet this week. Post or meet up to take first place.</Text>
+      : <View role="list" accessibilityLabel="This week’s leaderboard">
+        {board.entries.map((entry, index) => {
+          const you = entry.userId === board.me;
+          return <View key={entry.userId} style={[styles.rank, you && styles.rankYou]} accessible
+            accessibilityLabel={`${index + 1}. ${entry.name}${you ? ', you' : ''}, ${entry.xp} XP`}>
+            <Text style={[type.figure, styles.rankPlace, index === 0 && styles.rankFirst]}>{index + 1}</Text>
+            <Avatar name={entry.name} size={44} />
+            <View style={styles.rowText}>
+              <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>{entry.name}{you ? ' (you)' : ''}</Text>
+              <Text numberOfLines={1} style={styles.rowDetail}>
                 {[entry.posts && `${entry.posts} post${entry.posts > 1 ? 's' : ''}`,
                   entry.meetups && `${entry.meetups} meetup${entry.meetups > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
-              </Typography>
+              </Text>
             </View>
-            <Typography weight="semibold" style={styles.figures}>{entry.xp} XP</Typography>
-          </View>
-        </View>)}
-      </List>)}
-    <View className="gap-2">
+            <Text style={[styles.rankXp, index === 0 && styles.rankFirst]}>{entry.xp}<Text style={styles.rankUnit}> XP</Text></Text>
+          </View>;
+        })}
+      </View>)}
+    <View className="gap-2 pt-2">
       <Button disabled={action.busy} onClick={() => void checkIn()}>Check in at a meetup</Button>
-      <Typography type="body-sm" color="muted">
+      <Text style={[styles.hint, styles.left, styles.boardNote]}>
         {note || `When two members check in within ${groupXp.metres} m of each other, your locations verify the meetup. A location is deleted after ${groupXp.minutes} minutes.`}
-      </Typography>
+      </Text>
     </View>
-    <View className="gap-2">
-      <HeroInput value={draft} onChangeText={setDraft} placeholder={`Post to the @${handle} group`} maxLength={500} multiline
-        accessibilityLabel="Post" variant="primary" className="max-h-32 py-3 focus:border-accent ios:focus:outline-transparent" />
-      <Button tone="secondary" disabled={action.busy || !draft.trim()} onClick={() => void post()}>Post</Button>
+    <Text style={[type.section, styles.boardPosts]} accessibilityRole="header">Posts</Text>
+    <View style={styles.boardComposer}>
+      <Composer value={draft} onChange={setDraft} placeholder={`Post to the @${handle} group`} busy={action.busy} onSend={() => void post()} />
     </View>
     <Feedback busy={action.busy} error={action.error} />
-    {board?.posts.map(item => <View key={item.id} style={styles.smooth} className="gap-1 rounded-2xl border border-border bg-surface px-4 py-3">
-      <View className="flex-row items-baseline justify-between gap-2">
-        <Typography weight="semibold" numberOfLines={1} className="min-w-0 flex-1">{item.name}</Typography>
-        <Typography type="body-xs" color="muted">{item.xp ? `+${item.xp} XP · ` : ''}{postedAt(item.createdAt)}</Typography>
+    {board?.posts.map((item, index) => <View key={item.id}>
+      {index > 0 && <View style={[styles.rowDivider, styles.postDividerInset]} />}
+      <View style={styles.groupPost}>
+        <Avatar name={item.name} size={36} />
+        <View style={styles.rowText}>
+          <Text numberOfLines={1} style={styles.rowTitle}><Text style={styles.rowStrong}>{item.name}</Text>
+            <Text style={styles.rowWhen}>  {item.xp ? `+${item.xp} XP · ` : ''}{ago(item.createdAt)}</Text></Text>
+          <Text style={styles.bubbleText}>{item.text}</Text>
+        </View>
       </View>
-      <Typography>{item.text}</Typography>
     </View>)}
-  </ScrollView>;
+  </View>;
 }
 
 export function InboxPage({ me, active }: { me: Me; active: boolean }) {

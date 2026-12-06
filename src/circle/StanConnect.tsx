@@ -290,7 +290,10 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     fullScreen = true;
     screen = <HomeScreen me={me} active={active} page={path.slice('/feed/'.length)} />;
   }
-  else if (native && path === '/inspo') screen = <InspoPage me={me} active={active} />;
+  else if (native && path === '/inspo') {
+    fullScreen = true;
+    screen = <InspoPage me={me} active={active} />;
+  }
   else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;
   else if (native && path === '/meet') screen = <MeetPage me={me} active={active} />;
   else if (native && first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth && back) {

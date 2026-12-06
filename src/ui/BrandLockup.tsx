@@ -5,7 +5,8 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 /** True while the signed-in person's circle holds synthetic data. */
 export const DemoContext = createContext(false);
 
-function DemoBadge({ above = false }: { above?: boolean }) {
+/** "Test mode", when the circle is synthetic. Tabs with a large title show it under the title. */
+export function DemoBadge({ above = false }: { above?: boolean }) {
   if (!useContext(DemoContext)) return null;
   const badge = <Text style={styles.badge} allowFontScaling={false}>Test mode</Text>;
   return above ? <View style={styles.badgeAbove} pointerEvents="none">{badge}</View> : badge;
