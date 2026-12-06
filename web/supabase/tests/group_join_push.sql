@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(18);
+select plan(20);
 
 insert into public.circles (id, name, created_at)
 values ('c8000000-0000-4000-8000-000000000001', 'Synthetic Inspo Group test', '2000-01-01');
@@ -62,14 +62,27 @@ select is((select count(*)::int from sc_push_private.queue where sent_at is null
   'Joining a shared group again, even seconds later, notifies again');
 
 -- The demo reset takes Leon out of every group. Joining @nicktarmo after it tells Parth again.
+-- Parth's notifications from the last run, such as the meetup being set, name nobody in `about`.
+insert into sc_push_private.queue (user_id, title, body, path) values ('c8100000-0000-4000-8000-000000000002',
+  'It’s set. You’re meeting Leon at Stan HQ', 'See you there.', '/meet/chat/c8100000-0000-4000-8000-000000000001');
 select is(public.sc_demo_reset('c8100000-0000-4000-8000-000000000001', '-') ->> 'userId', 'c8100000-0000-4000-8000-000000000001',
   'The demo reset takes Leon out of his groups');
 select is((select count(*)::int from sc_push_private.queue where about = 'c8100000-0000-4000-8000-000000000001'), 0,
   'It clears the notifications about him');
+select is((select count(*)::int from sc_push_private.queue where user_id = 'c8100000-0000-4000-8000-000000000002'), 0,
+  'It clears every notification Parth has, so his phone starts clean too');
 select is(public.sc_placement('c8100000-0000-4000-8000-000000000001', array['chrispathway', 'nicktarmo'])->>'status',
   'joined', 'He goes through placement again');
 select is(array(select title from sc_push_private.queue where user_id = 'c8100000-0000-4000-8000-000000000002' and sent_at is null),
   array['Leon just joined @nicktarmo’s Inspo Group'], 'Rejoining @nicktarmo after a demo reset notifies Parth again');
+
+-- Resetting twice in a row: Leon is in no group the second time, and Parth's notifications still go.
+select public.sc_demo_reset('c8100000-0000-4000-8000-000000000001', '-') ->> 'userId';
+insert into sc_push_private.queue (user_id, title, body, path)
+values ('c8100000-0000-4000-8000-000000000002', 'Fresh spots to swipe', 'Open Meet.', '/meet');
+select public.sc_demo_reset('c8100000-0000-4000-8000-000000000001', '-') ->> 'userId';
+select is((select count(*)::int from sc_push_private.queue where user_id = 'c8100000-0000-4000-8000-000000000002'), 0,
+  'A second reset in a row still clears Parth''s notifications');
 
 -- With no active circle the setup cannot apply, and the sign-in still links.
 update public.circles set active = false;

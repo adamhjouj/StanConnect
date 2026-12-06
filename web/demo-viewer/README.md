@@ -26,7 +26,8 @@ The reset is the same as `bun server/demo.ts reset --handle leonsilicon` and the
 
 - His Inspo Groups and Network
 - His match and chat with Parth
-- Their meetup plan, the photo, XP and notifications
+- Their meetup plan, the photo and XP
+- His notifications, and every notification on Parth’s phone (everyone else in the circle), so both bells start empty
 
 It keeps what the next run needs:
 
