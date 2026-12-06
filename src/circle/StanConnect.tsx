@@ -301,7 +301,7 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   }
   else if (native && first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth && back) {
     fullScreen = true;
-    screen = <MeetRevealPage userId={third} onClose={back} />;
+    screen = <MeetRevealPage me={me} userId={third} onClose={back} />;
   }
   else if (path === '/circle') screen = <CirclePage me={me} />;
   else if (first === 'circle' && second === 'members' && third && pageId.test(third) && !fourth) screen = <MemberPage me={me} memberId={third} />;
