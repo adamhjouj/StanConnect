@@ -1,25 +1,17 @@
-# Swipes left on two spots, then hearts Stan HQ. The thumbs-down button stands in if a swipe doesn't register.
+# Swipes left on two spots, then double-taps Stan HQ to heart it.
 appId: com.apple.mobilesafari
 ---
 - scrollUntilVisible:
-    element: "Thumbs down on Lazy Barista"
+    element: "Lazy Barista"
     centerElement: true
+    speed: 15
+- waitForAnimationToEnd
 - swipe:
     from:
-      text: "Lazy Barista.*"
+      text: "Lazy Barista"
     direction: LEFT
-- runFlow:
-    when:
-      visible: "Thumbs down on Lazy Barista"
-    commands:
-      - tapOn: "Thumbs down on Lazy Barista"
 - swipe:
     from:
-      text: "Balzac.s Distillery District.*"
+      text: "Balzac.s Distillery District"
     direction: LEFT
-- runFlow:
-    when:
-      visible: "Thumbs down on Balzac.s Distillery District"
-    commands:
-      - tapOn: "Thumbs down on Balzac.s Distillery District"
-- tapOn: "Heart Stan HQ"
+- doubleTapOn: "Stan HQ"
