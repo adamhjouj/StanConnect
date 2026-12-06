@@ -219,8 +219,8 @@ em { font-style: italic; font-weight: 800; }
 
 .button-on-brand:hover { background: rgba(255, 255, 255, .22); }
 
-#reset-open, #share, #fullscreen { padding-left: 16px; }
-#reset-open::before, #share::before, #fullscreen::before {
+#reset-open, #share, #show-here, #fullscreen { padding-left: 16px; }
+#reset-open::before, #share::before, #show-here::before, #fullscreen::before {
   content: '';
   width: 1.15em;
   height: 1.15em;
@@ -230,6 +230,7 @@ em { font-style: italic; font-weight: 800; }
 
 #reset-open { --icon: url('/icons/arrow-counter-clockwise.svg'); }
 #share { --icon: url('/icons/link.svg'); }
+#show-here { --icon: url('/icons/monitor-play.svg'); }
 #fullscreen { --icon: url('/icons/corners-out.svg'); }
 .viewer:fullscreen #fullscreen { --icon: url('/icons/corners-in.svg'); }
 
