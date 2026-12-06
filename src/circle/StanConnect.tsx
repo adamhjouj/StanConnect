@@ -59,13 +59,14 @@ type Props = {
   openExternal: (url: string) => Promise<void>;
   instagram: InstagramStatus;
   startInstagram: (target: string | null, purpose?: InstagramPurpose) => Promise<void>;
+  startDemo?: () => void;
   resumeInstagram: () => Promise<void>;
   saveNativeInvite: (path: string | null) => Promise<void>;
 };
 
 export default function StanConnect({
   children, navigation, native, configured, nativeSignedIn, nativePath, linkRevision, request, authenticate, openExternal,
-  instagram, startInstagram, resumeInstagram, saveNativeInvite,
+  instagram, startInstagram, startDemo, resumeInstagram, saveNativeInvite,
 }: Props) {
   const webPath = useSyncExternalStore(native ? noLocationSubscription : subscribeToLocation, native ? rootLocation : webLocation, rootLocation);
   const path = navigation?.path ?? webPath;
@@ -150,6 +151,7 @@ export default function StanConnect({
         if (target && isInvitePath(target)) rememberInvite(target);
         void startInstagram(target, purpose);
       },
+      startDemo,
       resumeInstagram,
       openExternal: native ? openExternal : undefined,
       revision,
@@ -170,7 +172,7 @@ export default function StanConnect({
       invitation,
     };
   }, [accountPath, authenticate, instagram, native, navigate, openExternal, rememberInvite, rememberReturnPath,
-    requestData, resumeInstagram, revision, refresh, startInstagram]);
+    requestData, resumeInstagram, revision, refresh, startDemo, startInstagram]);
   return <RuntimeProvider value={runtime}>
     <CircleSessionProvider configured={configured} native={native} nativeSignedIn={nativeSignedIn}>
       {children ?? <CircleScreen path={path} />}

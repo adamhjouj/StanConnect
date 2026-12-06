@@ -8,14 +8,14 @@ import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/i
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
-import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, subscribeDemo } from './src/demoFlow';
-import { previewEnabled, previewRequest } from './src/preview';
+import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, developmentBuild, enterDevelopmentDemo, subscribeDemo } from './src/demoFlow';
+import { previewEnabled as previewBuild, previewRequest } from './src/preview';
 import { DemoBanner } from './src/ui/DemoBanner';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
 const backend = authConfigured && Boolean(apiUrl);
-const configured = demoEnabled || previewEnabled || backend;
+const previewEnabled = !developmentBuild && previewBuild;
 
 function failure(error: unknown): Reply {
   return { error: error instanceof ApiError
@@ -23,14 +23,17 @@ function failure(error: unknown): Reply {
     : { code: 'unavailable', message: 'Stan CONNECT could not be reached. Try again.', status: 503 } };
 }
 
-const request: Gateway = demoEnabled ? demoRequest : previewEnabled ? previewRequest : async (path, method, body, requestId) => {
+const request: Gateway = async (path, method, body, requestId) => {
   try { return { data: await api<unknown>(path, method, body, requestId) }; }
   catch (error) { return failure(error); }
 };
 
 const authenticate: AuthGateway = async (action, email = '', otp = '') => {
-  if (demoEnabled && action === 'sign-out') demoSignOut();
-  if (demoEnabled || previewEnabled) return { data: null };
+  if (demoEnabled) {
+    if (action === 'sign-out') demoSignOut();
+    return { data: null };
+  }
+  if (previewEnabled) return { data: null };
   try {
     if (action === 'send') await sendOtp(email);
     else if (action === 'verify') await verifyOtp(email, otp);
@@ -55,6 +58,11 @@ export default function App({ children, navigation: router }: { children?: React
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
   const [flow] = useState(() => instagramFlow(backend && !demoEnabled, setInstagram));
   const openingInstagram = useRef(false);
+  const startDemo = useCallback(() => {
+    if (openingInstagram.current) return;
+    setInstagram({ phase: 'idle' });
+    enterDevelopmentDemo();
+  }, []);
   const nativeInviteWrites = useRef(Promise.resolve());
   const saveNativeInvite = useCallback((path: string | null) => {
     const saved = nativeInviteWrites.current.then(() => writeNativeInvite(path));
@@ -117,7 +125,7 @@ export default function App({ children, navigation: router }: { children?: React
     let receivedCallback = false;
     const open = (url: string | null | undefined) => {
       if (!active || !url) return false;
-      if (demoEnabled && demoLink(url)) return true;
+      if (demoEnabled) return demoLink(url);
       const callback = instagramCallback(url);
       if (callback) {
         receivedCallback = true;
@@ -145,15 +153,16 @@ export default function App({ children, navigation: router }: { children?: React
       {navigation.ready && <StanConnect
         navigation={router}
         native={native}
-        configured={configured}
+        configured={demoEnabled || previewEnabled || backend}
         nativeSignedIn={demoEnabled ? demoSignedIn : nativeSignedIn}
         nativePath={navigation.uri}
         linkRevision={navigation.revision}
-        request={request}
+        request={demoEnabled ? demoRequest : previewEnabled ? previewRequest : request}
         authenticate={authenticate}
         openExternal={openExternal}
         instagram={instagram}
         startInstagram={startInstagram}
+        startDemo={native && developmentBuild && !demoEnabled ? startDemo : undefined}
         resumeInstagram={resumeInstagram}
         saveNativeInvite={saveNativeInvite}
       >{demoEnabled && children ? <>{children}<DemoBanner /></> : children}</StanConnect>}

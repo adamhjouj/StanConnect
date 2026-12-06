@@ -13,7 +13,9 @@ import type { OnboardingProgress } from '../web/lib/contracts/onboarding';
 import type { Gateway } from './circle/runtime';
 import { previewReads, previewRequest } from './preview';
 
-export const demoEnabled = process.env.EXPO_PUBLIC_DEMO === '1';
+export const developmentBuild = typeof __DEV__ !== 'undefined' && __DEV__;
+const scriptedDemo = !developmentBuild && process.env.EXPO_PUBLIC_DEMO === '1';
+export let demoEnabled = scriptedDemo;
 export type Persona = 'leon' | 'parth';
 export type DemoNote = { title: string; body: string; path: string };
 
@@ -131,7 +133,16 @@ export function demoSignIn() {
   emit();
 }
 
+export function enterDevelopmentDemo() {
+  if (!developmentBuild || demoEnabled) return;
+  state = fresh();
+  demoEnabled = true;
+  void forgetReveals().catch(() => {});
+  demoSignIn();
+}
+
 export function demoSignOut() {
+  demoEnabled = scriptedDemo;
   if (state.active) state.next = other(state.active);
   state.active = null;
   emit();
@@ -159,7 +170,8 @@ export function demoLink(url: string) {
 async function forgetReveals() {
   // Loaded here so the script can be tested without a phone.
   const { default: AsyncStorage } = await import('@react-native-async-storage/async-storage');
-  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith('meet-reveal:'));
+  const prefixes = Object.values(people).map(({ id }) => `meet-reveal:${id}:`);
+  const keys = (await AsyncStorage.getAllKeys()).filter(key => prefixes.some(prefix => key.startsWith(prefix)));
   if (keys.length) await AsyncStorage.multiRemove(keys);
 }
 if (demoEnabled) void forgetReveals().catch(() => {});
