@@ -84,6 +84,23 @@ export const palette = {
 /** getstanley.ai's chart order, for series that need telling apart. */
 export const chart = ['#8479ff', '#d05e48', '#3d7fb8', '#c2872a', '#3f9e6e'] as const;
 
+/**
+ * Colours for someone with no photo, picked from their name so they keep it on every screen: Stan's iris, mint,
+ * orchid and sky tints with their own dark shades. Gold, silver and flame stay free for the leaderboard's medals.
+ */
+const personTones = [
+  { fill: palette.iris100, ink: palette.iris700 },
+  { fill: palette.mintLight, ink: palette.mintDark },
+  { fill: palette.orchidLight, ink: palette.orchid },
+  { fill: palette.skyLight, ink: palette.primaryDark },
+] as const;
+
+export function personTone(name: string) {
+  let hash = 0;
+  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return personTones[hash % personTones.length];
+}
+
 /** stan.store's card shadow: violet-tinted, so a white card lifts off the paper without a grey smudge. */
 export const lift = '0 1px 2px rgba(26, 20, 102, 0.06), 0 12px 24px -10px rgba(42, 31, 153, 0.15)';
 

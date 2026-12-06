@@ -1,4 +1,4 @@
-import { stan } from './theme';
+import { personTone, stan } from './theme';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Chip as HeroChip } from 'heroui-native/chip';
@@ -162,12 +162,14 @@ export function Tags({ values }: { values: readonly string[] }) {
   </View>;
 }
 
-/** Someone with no photo: their initials in the brand face, on the indigo wash. */
+/** Someone with no photo: their initials in the brand face, on a Stan tint that's theirs on every screen. */
 export function Avatar({ name, large = false, size = large ? 64 : 48 }: { name: string; large?: boolean; size?: number }) {
   // A handle like northlight.films reads as one word; a name gives two initials.
   const initials = name.trim().replace(/^@/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
-  return <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-    <Text allowFontScaling={false} style={[styles.initials, { fontSize: Math.round(size * 0.36), letterSpacing: size > 40 ? -0.5 : 0 }]}>{initials || '·'}</Text>
+  const tone = personTone(name);
+  return <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.fill }]}>
+    <Text allowFontScaling={false} style={[styles.initials, { color: tone.ink, fontSize: Math.round(size * 0.36),
+      letterSpacing: size > 40 ? -0.5 : 0 }]}>{initials || '·'}</Text>
   </View>;
 }
 
