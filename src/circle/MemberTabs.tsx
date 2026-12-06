@@ -7,7 +7,7 @@ import { router, Stack } from 'expo-router';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Image, Keyboard, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
+import { ActionSheetIOS, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
@@ -920,6 +920,19 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   const [joined, setJoined] = useState<string>();
   const endJoined = useCallback(() => setJoined(undefined), []);
   const join = (handle: string) => { setAdding(false); setJoined(handle); };
+  // A long press on a tile offers what the group's sheet does, without opening it first.
+  const groupActions = (handle: string, home: boolean) => {
+    if (Platform.OS !== 'ios') return inspo.open(handle);
+    const canLeave = canFollow && !home;
+    const options = ['Videos', 'Leaderboard', 'Creator profile', ...(canLeave ? ['Leave Inspo Group'] : []), 'Cancel'];
+    ActionSheetIOS.showActionSheetWithOptions({ title: `@${handle}`, options, cancelButtonIndex: options.length - 1,
+      destructiveButtonIndex: canLeave ? 3 : undefined }, index => {
+      if (index === 0) inspo.open(handle);
+      else if (index === 1) inspo.open(handle, true);
+      else if (index === 2) void Linking.openURL(`https://www.instagram.com/${handle}/`).catch(() => {});
+      else if (index === 3 && canLeave) void inspo.follow(handle, false);
+    });
+  };
 
   return <>
     <TabPage title="Groups" wash="sky" refreshControl={pull} toolbar={canFollow && <Stack.Toolbar placement="right">
@@ -939,7 +952,8 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
         description={canFollow ? 'Add a creator’s Instagram handle to see their new videos on Home.' : undefined} /> :
         <View role="list" style={styles.grid}>
           {read.data.followed.map(group => <GroupTile key={group.handle} group={group} width={tile}
-            home={read.data?.homeGroup === group.handle} onOpen={() => inspo.open(group.handle)} />)}
+            home={read.data?.homeGroup === group.handle} onOpen={() => inspo.open(group.handle)}
+            onMore={() => groupActions(group.handle, read.data?.homeGroup === group.handle)} />)}
         </View>)}
       {/* What's happening in each group this week, then more groups to join: real things to do under the tiles. */}
       {boards.length > 0 && <View style={styles.groupsSection}>
@@ -956,7 +970,9 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
 }
 
 /** A creator as a tile: their picture softened into an indigo cover, their face on it, and what they're known for. */
-function GroupTile({ group, home, width, onOpen }: { group: CreatorGroup; home: boolean; width: number; onOpen: () => void }) {
+function GroupTile({ group, home, width, onOpen, onMore }: {
+  group: CreatorGroup; home: boolean; width: number; onOpen: () => void; onMore: () => void;
+}) {
   const [failed, setFailed] = useState(false);
   const latest = groupVideos(group)[0];
   const filling = populating(group);
@@ -966,6 +982,8 @@ function GroupTile({ group, home, width, onOpen }: { group: CreatorGroup; home: 
   const hue = creatorHue(group.handle);
   return <Pressable accessibilityRole="button" accessibilityLabel={`@${group.handle}${home ? ', your home group' : ''}. ${knownFor}`}
     accessibilityHint="Opens Inspo Group" testID={`inspo-row-${group.handle}`} onPress={onOpen} unstable_pressDelay={100}
+    onLongPress={onMore} delayLongPress={350} accessibilityActions={[{ name: 'more', label: 'More actions' }]}
+    onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'more') onMore(); }}
     style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressedDim]}>
     <View style={styles.tileCover}>
       <LinearGradient colors={[hue, palette.navy]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
