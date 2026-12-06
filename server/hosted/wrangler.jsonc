@@ -18,5 +18,8 @@
     "max_instances": 1
   }],
   "durable_objects": { "bindings": [{ "name": "API", "class_name": "Api" }] },
+  // Stanley's finished creator profiles, by handle, so he looks each creator up once. The API reaches it through the
+  // Worker's CreatorCache entrypoint (worker.ts), since the container has no bindings of its own.
+  "kv_namespaces": [{ "binding": "CREATORS", "id": "1c103892bb00432b8b82d104b788e27c" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Api"] }]
 }

@@ -13,7 +13,7 @@ import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
-import { creatorProfile, creatorProfiles } from './creatorProfile';
+import { createCreatorCache, creatorProfile, creatorProfiles } from './creatorProfile';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
@@ -48,6 +48,8 @@ type Config = {
   studio?: { token: string; baseUrl: string };
   montage?: { url: string; key: string };
   google?: { clientId: string; clientSecret: string; redirectUri: string };
+  /** Where Stanley's finished creator profiles are kept in Cloudflare KV. The hosted Worker sets it; a laptop has none. */
+  creatorCacheUrl?: string;
   /** Lets a member take their own account back to before onboarding, to run through it again. Off unless asked for. */
   demoReset: boolean;
 };
@@ -98,6 +100,7 @@ export function apiConfig(env: Environment): Config {
     montage: env.MONTAGE_API_KEY
       ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
     google: googleConfig(env),
+    creatorCacheUrl: env.CREATOR_CACHE_URL?.trim() || undefined,
     demoReset: env.STANCONNECT_DEMO_RESET === '1',
   };
 }
@@ -220,6 +223,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
   const avatarImages = createAvatarImages(avatarLookup);
   const creatorPlaces = createCreatorPlaces();
+  const creatorCache = createCreatorCache(config.creatorCacheUrl);
   const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
     avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
   const instagram = config.instagram && config.secretKey ? createInstagram(config.instagram,
@@ -357,7 +361,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         }
         if (isProfile) {
           if (!admin) throw gatewayFailure({ code: 'setup_required' });
-          const data = await creatorProfile(admin, stanley, actor, body.handle as string, avatarLookup);
+          const data = await creatorProfile(admin, stanley, actor, body.handle as string, avatarLookup, undefined, creatorCache);
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isSuggestions) {

@@ -298,7 +298,7 @@ function CreatorLookup({ handle }: { handle: string }) {
       {profile ? <>
         <Text style={styles.handle} numberOfLines={1}>{[`@${handle}`, profile.place?.name].filter(Boolean).join(' · ')}</Text>
         {profile.about ? <Text style={styles.reason}>{profile.about}</Text> : null}
-      </> : <StanleyThinking label={`Looking up @${handle}`} />}
+      </> : <StanleyThinking compact label="Looking them up" />}
     </View>
   </View>;
 }
@@ -374,7 +374,9 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: stan.cta },
   endRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   links: { gap: 4, marginTop: 8 },
-  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, backgroundColor: colors.page },
+  // A hairline over the bar, as an iOS toolbar has, so the list scrolling under it reads as going on rather than cut off.
+  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, backgroundColor: colors.page,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   barRow: { width: '100%', maxWidth: 632, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
   primary: { width: '100%', maxWidth: 632, alignSelf: 'center' },
   fine: { width: '100%', maxWidth: 632, alignSelf: 'center', color: colors.muted, fontFamily: font.regular, fontSize: 12, lineHeight: 16 },
