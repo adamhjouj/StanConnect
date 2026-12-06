@@ -25,6 +25,18 @@ export function BrandLockup({ compact = false }: { compact?: boolean }) {
   </View>;
 }
 
+export function LandingBrandLockup() {
+  const text = [styles.wordmark, styles.smallWordmark];
+  return <View style={styles.lockup}>
+    <View style={styles.wordmarkRow} accessible accessibilityRole="image" accessibilityLabel="Stan CONNECT">
+      <Text numberOfLines={1} style={text} allowFontScaling={false}>Stan C</Text>
+      <Image source={brandMark} accessible={false} style={styles.titleMark} />
+      <Text numberOfLines={1} style={text} allowFontScaling={false}>NNECT</Text>
+    </View>
+    <DemoBadge />
+  </View>;
+}
+
 /** CONNECT with the Stan mark as its O, centred in a top bar, alone or between its buttons. */
 export function ConnectTitle({ light = false }: { light?: boolean }) {
   const demo = useContext(DemoContext);
@@ -68,6 +80,7 @@ const styles = StyleSheet.create({
   badgeOnBrand: { fontSize: 11, lineHeight: 14, paddingHorizontal: 8, paddingVertical: 3, color: stan.ink, backgroundColor: stan.surface },
   badgeAbove: { position: 'absolute', top: -10, left: 0, right: 0, alignItems: 'center' },
   lockup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 9 },
+  wordmarkRow: { flexDirection: 'row', alignItems: 'center' },
   mark: { width: 40, height: 40 },
   smallMark: { width: 30, height: 30 },
   wordmark: { ...brandTypeface, fontSize: 27, letterSpacing: -0.8, color: stan.ink, flexShrink: 1 },

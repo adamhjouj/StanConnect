@@ -7,7 +7,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useRuntime } from '../circle/runtime';
-import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
+import { LandingBrandLockup, brandTypeface } from '../ui/BrandLockup';
 import { buttonFeedback, easeOut } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast';
 import { ConnectionGlobe } from './ConnectionGlobe';
@@ -59,7 +59,7 @@ export function Welcome() {
 
   return <View style={styles.page}>
     <View style={styles.header}>
-      <BrandLockup compact />
+      <LandingBrandLockup />
     </View>
 
     <View style={styles.hero}>
