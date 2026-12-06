@@ -25,6 +25,7 @@ import { firstName } from './Leaderboard';
 import { memberProfile, useProfile } from './Profile';
 import { TabPage, usePullRefresh } from './TabPage';
 import { demoEnabled } from '../demoFlow';
+import { useNotifications } from '../notifications/store';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
@@ -257,6 +258,16 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     const timer = setInterval(read.refresh, 6000);
     return () => clearInterval(timer);
   }, [active, read.refresh, working]);
+
+  // A Meet notification means something here changed, such as the person you asked saying yes, so the page reloads
+  // instead of showing them as still requested until it is opened again.
+  const latestMeet = useNotifications().items.find(item => item.path?.startsWith('/meet'))?.id;
+  const seenMeet = useRef(latestMeet);
+  useEffect(() => {
+    if (latestMeet === seenMeet.current) return;
+    seenMeet.current = latestMeet;
+    if (active) read.refresh();
+  }, [active, latestMeet, read.refresh]);
 
   useEffect(() => {
     if (!active || !data?.matches.length) return;
