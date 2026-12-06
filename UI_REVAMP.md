@@ -423,6 +423,27 @@ on his bubble), `network-globe-photos` and `groups-creator-photos`.
 **For the phone:** the route ships with the API. Until the hosted API is deployed with it, the phone gets the new initials
 bubbles, plus any link that is still fresh.
 
+### Groups set themselves up in the background
+
+Joining no longer waits on Stanley: placement writes the group rows in one call (another session's commit, "Join Inspo
+Groups instantly"). The group exists at once and onboarding moves on. Its videos are pulled afterwards; the API waits at
+most 1.5 s for them and otherwise reports the group as `pending` while it keeps loading.
+
+What was missing is how a group looks while it fills. Opened then, it showed a small Stanley, a line of grey text and
+empty space.
+
+- **The sheet** (`GroupSettingUp`, `src/circle/GroupSetup.tsx`) shows Stanley on his phone inside a slow ring of
+  sparkles, titled "Stanley is *setting up* this group". Under him, three steps tick over: joined, pulling the latest
+  videos, watching each one and writing what it's about. A line says it fills in by itself. It is one live, busy
+  progress element for VoiceOver, and Reduce Motion stills Stanley and the sparkles.
+- **The hand-over.** The feed is read again every 6 s while any group is setting up (as it already was). When the videos
+  arrive, `Arriving` lands them in, so the card gives way to them rather than blinking out. No refresh is needed.
+- **The tile** wears a "Setting up" pill with Stanley's face in place of its latest-video badge.
+- **Test mode** now behaves the same way: a group joined in this session is `pending` for 12 s, then ready.
+
+**Shots:** `group-setting-up` (before and after), `group-tile-setting-up`, and `group-set-up` (the same sheet once the
+group is ready, untouched; test mode has no videos, so it ends on its empty state).
+
 ## Left alone on purpose
 
 - The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.
