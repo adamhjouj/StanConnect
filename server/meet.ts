@@ -87,6 +87,8 @@ const planColumns = 'a,b,status,start_at,place,places,times,a_votes,b_votes,upda
 
 const localHour = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numeric', hourCycle: 'h23' });
 const localWhen = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// en-CA writes times as "2:30 p.m.", so a sentence that ends on one already has its period.
+const endSentence = (text: string) => text.endsWith('.') ? text : `${text}.`;
 const localDay = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE });
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 const pairOf = (x: string, y: string) => x < y ? [x, y] as const : [y, x] as const;
@@ -551,7 +553,7 @@ export function createMeet(config: MeetConfig) {
     await plans().update({ ...update, updated_at: new Date().toISOString() }).match(key);
     if (update.status !== 'choosing') return;
     const soonest = localWhen.format(Date.parse(update.times![0]));
-    await say(circle, a, b, `${google ? `I checked both your calendars. You’re both free ${soonest}.` : `You could meet ${soonest}.`}`
+    await say(circle, a, b, `${google ? endSentence(`I checked both your calendars. You’re both free ${soonest}`) : endSentence(`You could meet ${soonest}`)}`
       + (update.places?.length ? ' Now choose a location: swipe the spots, and heart the one you love.' : ' Suggest a spot to meet at.')).catch(() => {});
     await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `Plan your meetup with ${names[other] ?? 'your match'}`,
       'Swipe the spots and heart the one you love.', `/meet/chat/${other}`)));
@@ -586,10 +588,10 @@ export function createMeet(config: MeetConfig) {
     if (!settled.data?.length) return;
     const where = place ? ` at ${place.name}` : '';
     const at = localWhen.format(Date.parse(when));
-    await say(circle, a, b, `It’s confirmed: ${place ? [place.name, place.address].filter(Boolean).join(', ') : 'your meetup'}, ${at}.`
+    await say(circle, a, b, endSentence(`It’s confirmed: ${place ? [place.name, place.address].filter(Boolean).join(', ') : 'your meetup'}, ${at}`)
       + `${google ? ' Both your calendars are free then.' : ''} Take a photo together when you meet and I’ll post it to your Inspo Group.`).catch(() => {});
     await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `It’s set. You’re meeting ${names[other] ?? 'your match'}${where}`,
-      `${at}. You both picked it.`, `/meet/chat/${other}`)));
+      `${endSentence(at)} You both picked it.`, `/meet/chat/${other}`)));
   }
 
   /** This pair's plan while they're still choosing, and which side of it is this person's. */
