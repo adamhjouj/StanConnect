@@ -234,9 +234,14 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     ? invitation() ?? (me ? nativeHome(me) : '/web') : null;
   const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath || path === authCallbackPath;
   const invite = path.startsWith('/invite/');
-  const blocked = path.startsWith('/curator') ? !me?.curator :
-    (['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/inbox']
-      .some(base => path === base || path.startsWith(base + '/'))) && !inCircle;
+  const under = (bases: string[]) => bases.some(base => path === base || path.startsWith(base + '/'));
+  // A curator suspended this account, or it left: the only accounts that can't join an Inspo Group.
+  const barred = me?.membership?.status === 'suspended' || me?.membership?.status === 'withdrawn';
+  // Anyone signed in opens Feed and Groups, and joins an Inspo Group there by typing a creator's handle.
+  // The other pages are about the people in your groups, so they open once you're in one.
+  const blocked = path.startsWith('/curator') ? !me?.curator
+    : under(['/feed', '/inspo']) ? barred
+    : under(['/circle', '/rounds', '/matches', '/connections', '/meet', '/inbox']) && !inCircle;
   // Sign-in, admission and profile completion can change the next screen on the server.
   // Keep the destination while the matching session revision loads.
   const awaitingSession = configured && ((!me && !read.error) || (!read.current && (blocked || anon || path === '/placement')));
@@ -274,10 +279,14 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   else if (awaitingSession || anon) screen = <Waiting />;
   else if (read.error) screen = <ReadError error={read.error} retry={read.refresh} />;
   else if (!me) screen = <NotFound />;
-  else if (blocked) screen = showTabs && first !== 'curator' ? <Empty title="Available to circle members"
-    description="Finish joining the circle to unlock this area.">
-    <Link to={accountPath(me.destination)}>Continue to your account</Link>
-  </Empty> : <NotFound />;
+  else if (blocked) screen = !showTabs || first === 'curator' ? <NotFound />
+    : barred ? <Empty title="This isn’t available to your account">
+      <Link to={accountPath(me.destination)}>Continue to your account</Link>
+    </Empty>
+    : <Empty title="Join an Inspo Group first"
+      description="Type a creator’s Instagram handle to join their group. This opens once you’re in one.">
+      <Link to="/inspo">Join an Inspo Group</Link>
+    </Empty>;
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
   else if (path === '/onboarding') {
     fullScreen = true;

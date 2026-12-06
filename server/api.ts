@@ -376,7 +376,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
-        if (account.membership?.status !== 'admitted' && !account.curator) throw gatewayFailure({ code: 'forbidden' });
+        // Anyone signed in reads the feed and joins an Inspo Group by its handle. Meet and the inbox need a group to be in.
+        if (path[0] !== 'feed' && account.membership?.status !== 'admitted' && !account.curator) throw gatewayFailure({ code: 'forbidden' });
         if (path[0] === 'meet') {
           if (!meet || !account.circle?.id || account.membership?.status !== 'admitted') throw gatewayFailure({ code: 'forbidden' });
           const ctx = { actor, circle: account.circle.id, name: account.profile?.displayName || 'A creator',

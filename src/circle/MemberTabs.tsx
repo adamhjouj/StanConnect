@@ -520,8 +520,8 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   }, [active]);
   const unread = seen === undefined ? 0 : notices.notices.filter(notice => Date.parse(notice.at) > seen).length;
   const activities = feedActivities(read.data);
-  const canFollow = me.membership?.status === 'admitted';
-  const boards = useGroupBoards(read.data, active && canFollow);
+  const admitted = me.membership?.status === 'admitted';
+  const boards = useGroupBoards(read.data, active && admitted);
   // Videos and members' posts in one stream, newest first, so the Feed is more than a column of covers.
   const stream: ({ at: string } & ({ activity: Activity } | { post: GroupPost }))[] = [
     ...activities.map(activity => ({ at: activity.post.publishedAt, activity })),
@@ -536,10 +536,10 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   return <>
     <TabPage title="Feed" refreshControl={pull}
       // The groups you follow, as faces on the purple band: the first thing a feed of people should show.
-      hero={read.data && read.data.followed.length > 0 ? <GroupRail groups={read.data.followed} canFollow={canFollow}
+      hero={read.data && read.data.followed.length > 0 ? <GroupRail groups={read.data.followed}
         onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} />
         : !read.data && !read.error ? <RailPending /> : undefined}
-      left={[{ symbol: 'plus', icon: Plus, label: 'New Inspo Group', disabled: !canFollow, onPress: () => navigate('/feed/new-group') }]}
+      left={[{ symbol: 'plus', icon: Plus, label: 'New Inspo Group', onPress: () => navigate('/feed/new-group') }]}
       right={[
         { symbol: 'magnifyingglass', icon: Search, label: 'Search Inspo Groups', onPress: () => navigate('/feed/search') },
         { symbol: 'bubble.left.and.bubble.right', icon: MessagesSquare, label: 'Messages', onPress: () => navigate('/feed/messages') },
@@ -548,7 +548,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       ]}>
       <View style={styles.feedTop}>
         {!!me.instagramHandle && <StanleyButton />}
-        {canFollow && <CoffeeCard onFind={() => navigate('/rounds')} />}
+        {admitted && <CoffeeCard onFind={() => navigate('/rounds')} />}
         {standing && <StandingCard handle={standing.handle} board={standing.board} onOpen={() => inspo.open(standing.handle, true)} />}
       </View>
       {!!read.error && <View className="px-4"><ReadError error={read.error} retry={read.refresh} /></View>}
@@ -566,8 +566,8 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         </Pressable>)}
       </View>}
       {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
-        description={canFollow ? 'Join a creator’s Inspo Group to see their new videos here.' : undefined}>
-        {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
+        description="Type a creator’s Instagram handle to join their group and see their new videos here.">
+        <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>
       </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
         description="When creators in your Inspo Groups post a video, it shows up here." />
         : <View style={styles.sectionTitle}><SectionHeader eyebrow="New this week" title="Latest from your groups" /></View>)}
@@ -584,16 +584,16 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
             onOpen={() => inspo.open(item.post.handle, true)}
             onPerson={event => openProfile(memberProfile(item.post, me.userId), event?.nativeEvent)} />
         </Animated.View>)}
-      {stream.length > 0 && <CaughtUp onFind={canFollow ? () => navigate('/feed/search') : undefined} />}
+      {stream.length > 0 && <CaughtUp onFind={() => navigate('/feed/search')} />}
     </TabPage>
-    <SelectedGroup inspo={inspo} canFollow={canFollow} />
+    <SelectedGroup inspo={inspo} canFollow={admitted} />
   </>;
 }
 
 /** A tab's own title: the system's large title in the brand face, which shrinks into the bar on scroll. */
 /** Your Inspo Groups as a row of faces on the purple band, ringed in white; a mint ring means a video in the last two days. */
-function GroupRail({ groups, canFollow, onOpen, onNew }: {
-  groups: CreatorGroup[]; canFollow: boolean; onOpen: (handle: string) => void; onNew: () => void;
+function GroupRail({ groups, onOpen, onNew }: {
+  groups: CreatorGroup[]; onOpen: (handle: string) => void; onNew: () => void;
 }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}
     accessibilityLabel="Your Inspo Groups">
@@ -606,11 +606,11 @@ function GroupRail({ groups, canFollow, onOpen, onNew }: {
         <Text style={styles.railLabel} numberOfLines={1}>{group.handle}</Text>
       </Pressable>;
     })}
-    {canFollow && <Pressable accessibilityRole="button" accessibilityLabel="New Inspo Group" onPress={onNew}
+    <Pressable accessibilityRole="button" accessibilityLabel="New Inspo Group" onPress={onNew}
       style={({ pressed }) => [styles.railItem, pressed && styles.pressedDim]}>
       <View style={[styles.ring, styles.ringNew]}><View style={styles.railNew}><Plus size={24} color={stan.onBrand} weight="bold" aria-hidden /></View></View>
       <Text style={styles.railLabel} numberOfLines={1}>New group</Text>
-    </Pressable>}
+    </Pressable>
   </ScrollView>;
 }
 
@@ -620,7 +620,7 @@ function CoffeeCard({ onFind }: { onFind: () => void }) {
     <BubbleBadge size={56} tone="gold" tilt={-6}><StanArt name="coffee" size={34} /></BubbleBadge>
     <View style={styles.coffeeText}>
       <Text style={styles.coffeeTitle}>Coffee this week</Text>
-      <Text style={styles.coffeeBody}>Meet a creator from your circle.</Text>
+      <Text style={styles.coffeeBody}>Meet a creator from your Inspo Groups.</Text>
     </View>
     <StanButton label="Find a match" size="sm" arrow={false} inline onPress={onFind} />
   </StanCard>;
@@ -805,7 +805,7 @@ function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: strin
       const handle = stringValue(values, 'handle');
       if (await follow(handle, true)) {
         reset();
-        onJoined(handle.replace(/^@/, ''));
+        onJoined(handle.replace(/^@/, '').toLowerCase());
       }
     }}>
       <Field label="Creator’s Instagram handle"><Input name="handle" placeholder="@creator" required maxLength={100} autoCapitalize="none" /></Field>
@@ -858,7 +858,6 @@ function NewGroupScreen({ active }: { active: boolean }) {
 function SearchScreen({ me, active }: { me: Me; active: boolean }) {
   const inspo = useInspo(active);
   const [query, setQuery] = useState('');
-  const canFollow = me.membership?.status === 'admitted';
   const groups = inspo.read.data?.followed ?? [];
   const term = query.trim().replace(/^@/, '').toLowerCase();
   const results = groups.filter(group => group.handle.toLowerCase().includes(term) || group.knownFor?.toLowerCase().includes(term));
@@ -875,14 +874,14 @@ function SearchScreen({ me, active }: { me: Me; active: boolean }) {
       {!!inspo.read.error && <View className="px-5"><ReadError error={inspo.read.error} retry={inspo.read.refresh} /></View>}
       {!inspo.read.error && !inspo.read.data ? <RowsPending /> : groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
         description="Join a creator’s Inspo Group, then search it here.">
-        {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
+        <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>
       </Empty> : results.length === 0 ? <Text style={[styles.hint, styles.noMatch]}>No Inspo Groups match “{query.trim()}”.</Text>
         : <List>
           {results.map((group, index) => <GroupRow key={group.handle} group={group} home={inspo.read.data?.homeGroup === group.handle}
             separated={index > 0} onOpen={() => inspo.open(group.handle)} />)}
         </List>}
     </Pushed>
-    <SelectedGroup inspo={inspo} canFollow={canFollow} />
+    <SelectedGroup inspo={inspo} canFollow={me.membership?.status === 'admitted'} />
   </>;
 }
 
@@ -1108,12 +1107,14 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   const inspo = useInspo(active);
   const { read, action } = inspo;
   const [adding, setAdding] = useState(false);
-  const canFollow = me.membership?.status === 'admitted';
+  const admitted = me.membership?.status === 'admitted';
+  // In no group yet: the handle field is the page, so joining is typing a creator's handle.
+  const none = read.data?.followed.length === 0;
   const pull = usePullRefresh(read.data ?? read.error, read.refresh);
   const { width } = useWindowDimensions();
   // Two columns across the page, 16 from each edge and 12 between.
   const tile = (Math.min(width, 672) - 16 * 2 - 12) / 2;
-  const boards = useGroupBoards(read.data, active && canFollow);
+  const boards = useGroupBoards(read.data, active && admitted);
   const { top } = useSafeAreaInsets();
   // A group just joined, cheered for a moment over the page.
   const [joined, setJoined] = useState<string>();
@@ -1122,7 +1123,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   // A long press on a tile offers what the group's sheet does, without opening it first.
   const groupActions = (handle: string, home: boolean) => {
     if (Platform.OS !== 'ios') return inspo.open(handle);
-    const canLeave = canFollow && !home;
+    const canLeave = admitted && !home;
     const options = ['Videos', 'Leaderboard', 'Creator profile', ...(canLeave ? ['Leave Inspo Group'] : []), 'Cancel'];
     ActionSheetIOS.showActionSheetWithOptions({ title: `@${handle}`, options, cancelButtonIndex: options.length - 1,
       destructiveButtonIndex: canLeave ? 3 : undefined }, index => {
@@ -1136,18 +1137,16 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   return <>
     <TabPage title="Groups" refreshControl={pull}
       hero={<Text lineBreakStrategyIOS="push-out" style={styles.groupsLead}>Each group follows one creator and the videos they’re known for.</Text>}
-      right={canFollow ? [{ symbol: adding ? 'xmark' : 'plus', icon: adding ? X : Plus,
-        label: adding ? 'Close join Inspo Group' : 'Join an Inspo Group', onPress: () => setAdding(value => !value) }] : []}>
+      right={none ? [] : [{ symbol: adding ? 'xmark' : 'plus', icon: adding ? X : Plus,
+        label: adding ? 'Close join Inspo Group' : 'Join an Inspo Group', onPress: () => setAdding(value => !value) }]}>
       {!!read.error && <View className="px-4"><ReadError error={read.error} retry={read.refresh} /></View>}
       {!read.error && !read.data && <TilesPending width={tile} />}
       {!inspo.selected && <View className="px-4"><Feedback {...action} /></View>}
-      {canFollow && adding && <View style={styles.joinPanel}>
-        <Text style={type.section} accessibilityRole="header">Join an Inspo Group</Text>
+      {(adding || none) && <View style={styles.joinPanel}>
+        <Text style={type.section} accessibilityRole="header">{none ? 'Join your first Inspo Group' : 'Join an Inspo Group'}</Text>
         <JoinGroup inspo={inspo} onJoined={join} />
       </View>}
-      {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound}
-        title={canFollow ? 'Join your first Inspo Group' : 'No Inspo Groups yet'}
-        description={canFollow ? 'Add a creator’s Instagram handle to see their new videos on Home.' : undefined} /> :
+      {read.data && !none && (
         <View role="list" style={styles.grid}>
           {read.data.followed.map((group, index) => <Animated.View key={group.handle}
             entering={index < LANDING ? landInAfter(index * 70) : undefined}>
@@ -1162,9 +1161,9 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
         {boards.map(item => <StandingCard key={item.handle} handle={item.handle} board={item.board}
           onOpen={() => inspo.open(item.handle, true)} />)}
       </View>}
-      {canFollow && !adding && <View style={styles.groupsDiscover}><DiscoverList inspo={inspo} onJoined={join} /></View>}
+      {!adding && !none && <View style={styles.groupsDiscover}><DiscoverList inspo={inspo} onJoined={join} /></View>}
     </TabPage>
-    <SelectedGroup inspo={inspo} canFollow={canFollow} />
+    <SelectedGroup inspo={inspo} canFollow={admitted} />
     {joined && <Cheer key={joined} icon={UsersRound} title={`You joined @${joined}.`} body="Their videos are in your Feed now."
       top={top + 52} onDone={endJoined} />}
   </>;

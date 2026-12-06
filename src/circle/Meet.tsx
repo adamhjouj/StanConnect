@@ -392,7 +392,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
         </StanCard>
       </Section> : data.matches.length + data.received.length + suggested.length === 0 && (circle.error
         ? <ReadError error={circle.error} retry={circle.refresh} />
-        : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
+        : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join one of your Inspo Groups." />
         : <PeoplePending />)}
     </View>
   </TabPage>;

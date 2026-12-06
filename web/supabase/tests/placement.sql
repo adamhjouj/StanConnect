@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(13);
+select plan(19);
 
 insert into public.circles (id, name, created_at)
 values ('c7000000-0000-4000-8000-000000000001', 'Synthetic placement test', '2000-01-01');
@@ -45,6 +45,23 @@ select is(public.sc_creator_feed('c7100000-0000-4000-8000-000000000001',
   'The feed shows every picked group');
 select is((select count(*)::int from public.audit_events
   where target_id = 'c7100000-0000-4000-8000-000000000001' and action = 'inspo_placement'), 1, 'Joining is audited once');
+
+-- Joining by handle is open to anyone signed in: the email-only account that placement turned away.
+select is(public.sc_creator_feed('c7100000-0000-4000-8000-000000000002',
+  'c7000000-0000-4000-8000-000000000001')->'followed', '[]'::jsonb, 'Someone in no Inspo Group reads an empty feed');
+select throws_ok($$select public.sc_creator_feed('c7100000-0000-4000-8000-000000000002',
+  'c7000000-0000-4000-8000-000000000001', 'tech.creator', false)$$, 'forbidden', 'There is no group to leave before joining one');
+select is(public.sc_creator_feed('c7100000-0000-4000-8000-000000000002',
+  'c7000000-0000-4000-8000-000000000001', 'tech.creator', true)->>'homeGroup', 'tech.creator',
+  'Typing a creator’s handle joins their group, with no Instagram account or invitation');
+select ok(public.sc_member_is_admitted('c7000000-0000-4000-8000-000000000001',
+  'c7100000-0000-4000-8000-000000000002'), 'The first group joined makes them a member');
+select is(public.sc_creator_feed('c7100000-0000-4000-8000-000000000002',
+  'c7000000-0000-4000-8000-000000000001', 'another.creator', true)->'followed',
+  '["another.creator", "tech.creator"]'::jsonb, 'The next handle is a follow');
+update public.memberships set status = 'suspended' where user_id = 'c7100000-0000-4000-8000-000000000002';
+select throws_ok($$select public.sc_creator_feed('c7100000-0000-4000-8000-000000000002',
+  'c7000000-0000-4000-8000-000000000001', 'third.creator', true)$$, 'forbidden', 'A suspended account cannot join');
 
 select * from finish();
 rollback;
