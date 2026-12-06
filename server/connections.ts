@@ -29,6 +29,7 @@ const NOT_JSON = 'The last reply was not the JSON object asked for.';
 const NO_PROFILE = 'The last reply confirmed no public profile.';
 const NO_CITY = 'The last reply left out the city they are based in.';
 const NO_SUCH = 'The profile links in the last reply do not exist.';
+const NO_OPEN = 'The Instagram account in the last reply does not exist now.';
 
 /** What a retry adds, by what went wrong last time. Only a search that found nobody is worth widening. */
 function again(feedback: string | null) {
@@ -36,6 +37,7 @@ function again(feedback: string | null) {
   if (feedback === NO_REPLY) return ['Your last answer to this never arrived. Answer in one message that ends with the request reference.'];
   if (feedback === NOT_JSON) return ['Your last answer was not the JSON object. Reply with only the JSON object and the request reference.'];
   if (feedback === NO_SUCH) return ['The profile links in your last answer do not exist. Give only links you opened yourself, and report found false if there are none.'];
+  if (feedback === NO_OPEN) return ['The Instagram account in your last answer does not exist now. If it was renamed, give the handle it has today. Otherwise leave Instagram out and keep the rest.'];
   if (feedback === NO_CITY) return ['Last time you found their profiles but not their city. Check their bios, websites and recent posts for where they are based, and return the same profiles with place filled in. Keep place null rather than guess.'];
   return ['Last time you found no profile. Search again more broadly: other spellings, nicknames, usernames and platforms. Still report found false rather than guess.'];
 }
@@ -87,7 +89,13 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
 }
 
 /** Whether a profile exists, asked of the platform itself. Null where the platform will not say or did not answer. */
-export async function profileExists(profile: SocialProfile, request: typeof fetch = fetch): Promise<boolean | null> {
+export async function profileExists(profile: SocialProfile, request: typeof fetch = fetch, lookup?: InstagramAvatarLookup): Promise<boolean | null> {
+  if (profile.platform === 'Instagram') {
+    if (!lookup) return null;
+    if (await lookup(profile.account.toLowerCase()).catch(() => null)) return true;
+    // Instagram often turns a server away. Only when it opens its own account right now does a miss mean missing.
+    return await lookup('instagram').catch(() => null) ? false : null;
+  }
   const ask = async (url: string) => {
     const response = await request(url, { headers: { 'Accept-Language': 'en' }, signal: AbortSignal.timeout(5_000) });
     await response.body?.cancel();
@@ -118,14 +126,26 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
 }
 
 /**
- * Drops the profiles their platform says do not exist. Stanley sometimes assumes a handle is the same everywhere.
- * Links saved on the contact card are the member's own and stay.
+ * Drops the profiles their platform says do not exist. Stanley sometimes assumes a handle is the same everywhere,
+ * or takes one from an old page. Links saved on the contact card are the member's own and stay.
  */
-export async function confirmResearch(checked: Checked<Researched>, saved: SocialProfile[], request: typeof fetch = fetch): Promise<Checked<Researched>> {
+export async function confirmResearch(checked: Checked<Researched>, saved: SocialProfile[], request: typeof fetch = fetch,
+  lookup?: InstagramAvatarLookup): Promise<Checked<Researched>> {
   if (!checked.value) return checked;
-  const real = (await Promise.all(checked.value.profiles.map(async profile =>
-    saved.some(mine => mine.url === profile.url) || await profileExists(profile, request) !== false ? [profile] : []))).flat();
-  return real.length ? { ...checked, value: { ...checked.value, profiles: real } } : { problems: [NO_SUCH] };
+  const mine = (profile: SocialProfile) => saved.some(card => card.url === profile.url);
+  const gone = new Set((await Promise.all(checked.value.profiles.map(async profile =>
+    !mine(profile) && await profileExists(profile, request, lookup) === false ? [profile] : []))).flat());
+  const real = checked.value.profiles.filter(profile => !gone.has(profile));
+  // On X he picks handles by likeness to the name: an audit found one that exists but is not the person's.
+  // His X link stays only when the same handle is theirs on another platform.
+  // X allows no dots, so ada.found and adafound count as the same handle.
+  const plain = (profile: SocialProfile) => profile.account.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const handles = new Set(real.filter(profile => profile.platform !== 'X').map(plain));
+  const profiles = real.filter(profile => profile.platform !== 'X' || mine(profile) || handles.has(plain(profile)));
+  if (!profiles.length) return { problems: [NO_SUCH] };
+  // The Instagram account is the one the app shows, so a dead one goes back to him: it may have been renamed.
+  const deadInstagram = [...gone].some(profile => profile.platform === 'Instagram');
+  return { value: { ...checked.value, profiles }, problems: deadInstagram ? [NO_OPEN] : checked.problems };
 }
 
 // Where a contact lands when nothing says where they are.
@@ -317,7 +337,7 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           // Linking a contact again makes a new row, and a fresh set of requests.
           connection, scope: `contact-research:${user}:${data.key}:${data.created_at}`, progress: { attempts: data.attempts, note: data.note },
           prompt: feedback => researchPrompt({ name, profiles: saved, hint: data.hint }, owner, feedback),
-          check: answer => confirmResearch(checkResearch(answer, saved, fallback), saved, request), observe, ask,
+          check: answer => confirmResearch(checkResearch(answer, saved, fallback), saved, request, lookup), observe, ask,
           save: async progress => {
             const { data: kept, error } = await edges().update(progress).match(row).select('key');
             // Unlinked while Stanley was working: stop asking about them.
