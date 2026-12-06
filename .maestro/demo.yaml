@@ -10,12 +10,19 @@ appId: com.apple.mobilesafari
 - tapOn: "Continue with Instagram"
 - tapOn: "Choose contacts"
 - assertVisible: "Maya Chen"
-- scrollUntilVisible:
-    element: "Add 6 contacts"
-- tapOn: "Add 6 contacts"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Add 6 contacts"
 - tapOn: "Marques Brownlee.*"
-- tapOn: "Arun Maini.*"
-- tapOn: "Peter McKinnon.*"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Arun Maini.*"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Peter McKinnon.*"
 - tapOn: "Continue"
 
 # Meanwhile Stanley has been looking his contacts up. The globe shows them, and Connectly lists what he found.
@@ -33,9 +40,10 @@ appId: com.apple.mobilesafari
 - tapOn: "Notification. Leon just joined.*"
 - assertVisible: "Connectly thinks you.d click with Leon"
 - runFlow: subflows/watch-montage.yaml
-- scrollUntilVisible:
-    element: "Want to Meet"
-- tapOn: "Want to Meet"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Want to Meet"
 - assertVisible: "Requested"
 
 # 3. Leon hears Parth wants to meet, watches his anime montage and says yes. He connects his calendar.
@@ -43,24 +51,28 @@ appId: com.apple.mobilesafari
 - tapOn: "Notification. Parth wants to meet you.*"
 - assertVisible: "Parth wants to meet you"
 - runFlow: subflows/watch-montage.yaml
-- scrollUntilVisible:
-    element: "Want to Meet"
-- tapOn: "Want to Meet"
-- scrollUntilVisible:
-    element: "Connect Google Calendar"
-- tapOn: "Connect Google Calendar"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Want to Meet"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Connect Google Calendar"
 - assertVisible: ".*Waiting for Parth to connect their calendar."
 
 # 4. Parth connects his calendar, passes on two spots, hearts Stan HQ and confirms the suggested time.
 - openLink: http://localhost:8090/demo/parth
 - tapOn: "Notification. Leon wants to meet you too.*"
-- scrollUntilVisible:
-    element: "Connect Google Calendar"
-- tapOn: "Connect Google Calendar"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Connect Google Calendar"
 - runFlow: subflows/pick-stan-hq.yaml
-- scrollUntilVisible:
-    element: "Confirm this time"
-- tapOn: "Confirm this time"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Confirm this time"
 - assertVisible: ".*Waiting for Leon to confirm theirs."
 
 # 5. Leon swipes to Stan HQ too. It's set, and he confirms the same time.
@@ -70,7 +82,8 @@ appId: com.apple.mobilesafari
 - assertVisible: "It.s set."
 - assertVisible: "Stan HQ"
 - tapOn: "Done"
-- scrollUntilVisible:
-    element: "Confirm this time"
-- tapOn: "Confirm this time"
+- runFlow:
+    file: subflows/tap.yaml
+    env:
+      TARGET: "Confirm this time"
 - assertVisible: "You.re meeting Parth"

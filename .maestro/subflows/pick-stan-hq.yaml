@@ -3,6 +3,7 @@ appId: com.apple.mobilesafari
 ---
 - scrollUntilVisible:
     element: "Thumbs down on Lazy Barista"
+    centerElement: true
 - swipe:
     from:
       text: "Lazy Barista.*"
