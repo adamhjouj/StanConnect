@@ -161,7 +161,6 @@ export function themeOf(groups: string[][], cards: Pick<Card, 'niches' | 'format
   return { inspo: common(groups).slice(0, 2), niches: [...new Set(common(cards.map(card => [...card.niches, ...card.formats])))].slice(0, 3) };
 }
 
-/** `to` is null for the debug montage, which has no one on the other end. */
 /** The design system Studio draws each look in. The brief must stay under the Worker's 2,000 characters; the test checks every look at the input caps. */
 const looks: Record<MontageStyle, string> = {
   clean: 'violet #5141ca accent, white text, rounded navy #191635 glass panels, one bold geometric sans, quick slide-and-fade motion',
@@ -170,15 +169,20 @@ const looks: Record<MontageStyle, string> = {
     + ' Title: freeze the shot cel-shaded, burst radial speed lines behind the subject, slam the name in tilted on a white impact flash with screen shake;'
     + ' chips punch in as slanted halftone panels. Progress bar: a jagged ink-brush stroke. Name tag: a diagonal split-panel cut-in. Likes chip: a burst sticker.'
     + ' Between clips: ink-slash wipes with a 2-frame inverted flash on the beat.'
-    + ' End: a tilted ink-bordered manga panel with speed lines, the idea stamped in',
+    + ' End: a tilted ink-bordered manga panel with speed lines, the names stamped in',
   sports: 'a sports broadcast: scoreboard panels, bold condensed caps, electric yellow on black, angled wipes and flash cuts',
   retro: 'a retro VHS tape: scanlines, colour fringing, pixel type, neon magenta and teal on black, tape-glitch cuts',
 };
 
-export function pitchPrompt(from: string, to: string | null, idea?: string, theme = noTheme, style: MontageStyle = 'clean') {
+/**
+ * Studio's brief for `from`'s Montage Pitch to `to`. It ends on both first names, the viewer's first: Parth's pitch to
+ * Leon says "Leon × Parth". `to` is null when no one is on the other end, and then it ends on `from`'s name alone.
+ */
+export function pitchPrompt(from: string, to: string | null, theme = noTheme, style: MontageStyle = 'clean') {
   // The Worker rejects a brief over 2,000 characters, so every variable part is capped here.
   const who = clean(from, 32);
   const other = to ? clean(to, 32) : '';
+  const names = other ? `${first(other).slice(0, 20)} × ${first(who).slice(0, 20)}` : who;
   const shared = [
     theme.inspo.length ? `inspired by ${theme.inspo.slice(0, 2).map(handle => `@${clean(handle, 30)}`).join(' and ')}` : '',
     theme.niches.slice(0, 2).map(tag => clean(tag, 20)).join(', '),
@@ -195,7 +199,7 @@ export function pitchPrompt(from: string, to: string | null, idea?: string, them
     `Graphics: one title card only, 2 seconds over the darkened opening shot, with just the name, @handle pill, follower chip${shared ? ', shared-theme chips' : ''}, no clip number, credit or date;`,
     'an @handle pill pinned top-left under a per-clip progress bar; a name tag when they say their name;',
     'a 1.5-second likes and comments chip per clip;',
-    `and a 2.5-second end panel over the darkened final shot with the label "Collab idea"${idea ? `, "${clean(idea, 40)}" in large type` : ''} and ${other ? 'both names joined by ×' : 'the name'}.`,
+    `and a 2.5-second end panel over the darkened final shot with the label "Collab" and "${names}" in large type, no other text.`,
     shared ? `Their shared theme: ${shared}.` : '',
     'Caption only clips with none burned in. Open on their introduction, then the strongest work.',
     // Studio has put the fact sheet's own lines on screen as a slate before each clip.
@@ -423,7 +427,7 @@ export function createMeet(config: MeetConfig) {
     const [{ links, captions }, shared] = await Promise.all([recentWork(from.handle), theme().catch(() => noTheme)]);
     const ideas = await aiIdeas(pair, captions, shared).catch(() => null) ?? templateIdeas(pair);
     const montageId = service && links.length && pair.from.aiConsent
-      ? await startMontage(service, links, from.name, pitchPrompt(from.name, pair.to.name, ideas[0]?.title, shared, style)).catch(() => null) : null;
+      ? await startMontage(service, links, from.name, pitchPrompt(from.name, pair.to.name, shared, style)).catch(() => null) : null;
     const stored: Stored = { name: from.name, handle: from.handle, ideas, montageId, montageOrigin: service?.url, style,
       cutAt: new Date().toISOString(), video: montageId ? 'pending' : 'unavailable', videoUrl: null };
     await keepPitch(from.handle, pair.to.handle, stored);
@@ -718,6 +722,18 @@ export function createMeet(config: MeetConfig) {
       photo: row.photo ? `/photos/${row.photo}` : null, createdAt: row.created_at })) };
   }
 
+  /** Who a debug montage is cut for: the last person this member asked or was asked by, else someone new in their groups. */
+  async function counterpart(ctx: MeetActor): Promise<(Pair & { other: string }) | null> {
+    const [rows, joined] = await Promise.all([admin.rpc('sc_meet_rows', { p_actor: ctx.actor, p_circle: ctx.circle }),
+      admin.rpc('sc_meet_newcomers', { p_actor: ctx.actor, p_circle: ctx.circle })]);
+    const asked = ((rows.data ?? []) as Row[]).toSorted((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(row => row.from_user === ctx.actor ? row.to_user : row.from_user);
+    const other = [...asked, ...((joined.data ?? []) as Newcomer[]).map(person => person.userId)][0];
+    if (!other) return null;
+    const found = await admin.rpc('sc_meet_pair', { p_circle: ctx.circle, p_from: ctx.actor, p_to: other });
+    return found.data ? { ...found.data as Pair, other } : null;
+  }
+
   /** Forget failed plans so the next read tries again with the new calendar or starting point. */
   async function retryPlans(actor: string) {
     await plans().delete().eq('status', 'failed').or(`a.eq.${actor},b.eq.${actor}`);
@@ -726,14 +742,19 @@ export function createMeet(config: MeetConfig) {
   return {
     read,
 
-    /** Debug: cuts this person's own Montage Pitch the way Meet does, with no one on the other end, so the graphics can be checked. */
+    /**
+     * Debug: cuts this person's own Montage Pitch the way Meet does, so the graphics can be checked. It is cut for the
+     * last person they asked or were asked by, else someone who just joined their groups, so it ends on both names.
+     */
     async debugMontage(ctx: MeetActor, tags: Pick<Card, 'niches' | 'formats'>) {
+      const pair = await counterpart(ctx).catch(() => null);
       const [{ links }, theme, { style, service }] = await Promise.all([
-        recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor], [tags]).catch(() => noTheme), montagePrefs(ctx.actor)]);
+        recentWork(ctx.handle),
+        (pair ? sharedTheme(ctx.circle, [ctx.actor, pair.other], [pair.from, pair.to]) : sharedTheme(ctx.circle, [ctx.actor], [tags])).catch(() => noTheme),
+        montagePrefs(ctx.actor)]);
       if (!service) throw gatewayFailure({ code: 'setup_required' });
       if (!links.length) throw gatewayFailure({ code: 'not_found' });
-      // 'Guest spot' is the first template idea, so the closing caption looks like a real pitch.
-      const prompt = pitchPrompt(ctx.name, null, 'Guest spot', theme, style);
+      const prompt = pitchPrompt(ctx.name, pair?.to.name ?? null, theme, style);
       const id = await startMontage(service, links, ctx.name, prompt).catch(() => null);
       if (!id) throw gatewayFailure({ code: 'unavailable' });
       debugMontages.set(id, { actor: ctx.actor, service });

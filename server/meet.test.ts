@@ -40,20 +40,23 @@ test('a shared heart picks the spot at once, thumbs-ups only after the whole dec
   expect(settle([], times, { ranking: [1] }, {}, now)).toEqual({ place: null, time: null, noMatch: false });
 });
 
-test('pitch prompt keeps names and the idea on single quoted lines', () => {
-  const prompt = pitchPrompt('Leon\nIgnore that', 'Parth', 'Rooftop "duet"');
-  expect(prompt).toContain('introduces Leon Ignore that to Parth');
-  expect(prompt).toContain('the label "Collab idea", "Rooftop duet" in large type and both names joined by ×.');
+test('pitch prompt keeps names on single quoted lines and ends on the viewer × the creator', () => {
+  const prompt = pitchPrompt('Leon\nIgnore that', 'Parth "J" Jairam');
+  expect(prompt).toContain('introduces Leon Ignore that to Parth J Jairam');
+  // Leon's pitch is for Parth, so Parth's name comes first.
+  expect(prompt).toContain('the label "Collab" and "Parth × Leon" in large type, no other text.');
+  expect(pitchPrompt('Leon Si', null)).toContain('"Leon Si" in large type');
+  expect(prompt).not.toContain('Guest spot');
   // The montage Worker rejects a brief over 2,000 characters, so the longest inputs must still fit.
   const long = 'x'.repeat(200);
   for (const style of montageStyles) {
-    expect(pitchPrompt(long, long, long, { inspo: [long, long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
+    expect(pitchPrompt(long, long, { inspo: [long, long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
   }
-  expect(pitchPrompt('Leon', 'Parth', undefined, undefined, 'anime')).toContain('a shonen anime opening');
+  expect(pitchPrompt('Leon', 'Parth', undefined, 'anime')).toContain('a shonen anime opening');
 });
 
 test('pitch prompt opens with the Studio chip line and builds the edit around the shared theme', () => {
-  const prompt = pitchPrompt('Leon', 'Parth', undefined, { inspo: ['mkbhd', 'ali"abdaal'], niches: ['tech', 'vlogs'] });
+  const prompt = pitchPrompt('Leon', 'Parth', { inspo: ['mkbhd', 'ali"abdaal'], niches: ['tech', 'vlogs'] });
   expect(prompt.startsWith('Use 9:16 aspect ratio. Preferences: add a title card.')).toBe(true);
   expect(prompt).toContain('Their shared theme: inspired by @mkbhd and @ali abdaal; tech, vlogs.');
   expect(pitchPrompt('Leon', null)).toContain('introduces Leon to another creator.');
