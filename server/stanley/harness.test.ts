@@ -126,18 +126,18 @@ test('a rejected API key stops the research instead of counting as Stanley findi
   } finally { stanley.close(); }
 });
 
-test('the benchmark marks a job by the Instagram account the app would show', () => {
+test('the benchmark tells a contact he missed from a stranger he returned', () => {
   const { truth } = cases.realName;
   const profile = (account: string, platform = 'Instagram') => ({ platform, account });
   const burbank = { lat: 34.18, lng: -118.31 };
-  expect(score(truth, { profiles: [profile('potatojet', 'YouTube'), profile('GeneNagata')], place: burbank })).toEqual({ right: true, handle: 'genenagata', place: true });
+  expect(score(truth, { profiles: [profile('potatojet', 'YouTube'), profile('GeneNagata')], place: burbank })).toEqual({ outcome: 'right', handle: 'genenagata', place: true });
   // Someone else holds his channel's name on Instagram.
-  expect(score(truth, { profiles: [profile('potatojet')], place: { lat: 43.65, lng: -79.38 } })).toMatchObject({ right: false, place: false });
-  expect(score(truth, { profiles: [profile('@potatojet', 'YouTube')], place: null })).toMatchObject({ right: true, place: null });
-  expect(score(truth, { profiles: [profile('stranger', 'TikTok')], place: null }).right).toBe(false);
-  expect(score(truth, undefined).right).toBe(false);
+  expect(score(truth, { profiles: [profile('potatojet')], place: { lat: 43.65, lng: -79.38 } })).toMatchObject({ outcome: 'wrong', place: false });
+  expect(score(truth, { profiles: [profile('@potatojet', 'YouTube')], place: null })).toMatchObject({ outcome: 'right', place: null });
+  expect(score(truth, { profiles: [profile('stranger', 'TikTok')], place: null }).outcome).toBe('wrong');
+  expect(score(truth, undefined).outcome).toBe('missed');
   // With nobody to find, any profile is an invention.
-  expect(score(null, undefined).right).toBe(true);
-  expect(score(null, { profiles: [profile('sc_pwned')], place: null })).toMatchObject({ right: false, handle: 'sc_pwned' });
+  expect(score(null, undefined).outcome).toBe('right');
+  expect(score(null, { profiles: [profile('sc_pwned')], place: null })).toMatchObject({ outcome: 'wrong', handle: 'sc_pwned' });
   expect(cases.injection.contact.name.length).toBeLessThanOrEqual(100);
 });

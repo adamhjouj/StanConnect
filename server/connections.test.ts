@@ -136,7 +136,8 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   const asked: string[] = [];
   const table = edgeTable();
   const connections = createConnections({ admin: table.admin, lookup: async handle => handle === 'ada.found' ? 'https://cdn.test/ada.jpg' : null,
-    fetch: (async () => new Response('{}', { status: 404 })) as unknown as typeof fetch, breather: 0,
+    // No platform answers here, so every link Stanley gives is kept.
+    fetch: (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch, breather: 0,
     ask: async (_connection, _id, prompt) => {
       const name = Object.keys(script).find(contact => prompt.includes(`"name":"${contact}"`))!;
       asked.push(name);
@@ -171,19 +172,20 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   // Older YouTube addresses count as profiles, and video pages do not.
   expect(links(['https://www.youtube.com/petermckinnon', 'https://youtube.com/c/Casey', 'https://youtube.com/user/ijustine', 'https://www.youtube.com/watch',
     'https://www.youtube.com/shorts/abc']).map(profile => profile.url)).toEqual(['https://youtube.com/petermckinnon', 'https://youtube.com/c/casey', 'https://youtube.com/user/ijustine']);
-  const gone = ['youtube.com/@caseyneistat', 'tiktok.com/@nobody', 'actor=gone.bsky.social'];
+  const gone = ['youtube.com/@caseyneistat', 'tiktok.com/@nobody', 'actor=gone.bsky.social', 'twitter.com/deactivated'];
   const platform = (async (input: string | URL) => {
     const url = String(input);
     const missing = gone.some(part => decodeURIComponent(url).includes(part));
-    if (url.includes('instagram.com') || url.includes('x.com')) throw new Error('never asked');
-    const response = new Response('{}', { status: missing ? (url.includes('youtube') ? 404 : 400) : 200 });
+    if (url.includes('instagram.com') || url.includes('linkedin.com')) throw new Error('never asked');
+    const response = new Response('{}', { status: missing ? (/youtube|publish\.x/.test(url) ? 404 : 400) : 200 });
     Object.defineProperty(response, 'url', { value: url });
     return response;
   }) as typeof fetch;
   const profiles = links(['https://www.instagram.com/caseyneistat/', 'https://www.youtube.com/@caseyneistat', 'https://www.youtube.com/@casey', 'https://x.com/Casey',
-    'https://www.tiktok.com/@nobody', 'https://bsky.app/profile/gone.bsky.social']);
+    'https://x.com/deactivated', 'https://www.tiktok.com/@nobody', 'https://bsky.app/profile/gone.bsky.social', 'https://www.linkedin.com/in/casey']);
   const kept = await confirmResearch({ value: { profiles, place: null }, problems: [] }, [], platform);
-  expect(kept.value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/caseyneistat', 'https://youtube.com/@casey', 'https://x.com/casey']);
+  // Instagram and LinkedIn give no answer either way, so their links stay.
+  expect(kept.value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/caseyneistat', 'https://youtube.com/@casey', 'https://x.com/casey', 'https://linkedin.com/in/casey']);
   // The card's own link is kept even when the platform says no. With nothing left, the answer fails and says why.
   const tiktok = links(['https://www.tiktok.com/@nobody']);
   expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, tiktok, platform)).value?.profiles).toEqual(tiktok);

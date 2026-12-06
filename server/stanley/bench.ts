@@ -64,15 +64,18 @@ function km([lat, lng]: [number, number], place: { lat: number; lng: number }) {
   return 12_742 * Math.asin(Math.sqrt(a));
 }
 
-/** Marks one finished job against the truth. `handle` is the Instagram account the app would show, the first one returned. */
+/**
+ * Marks one finished job against the truth. `handle` is the Instagram account the app would show, the first one returned.
+ * A miss is someone real he did not find, which the member is told. Wrong is a stranger's account, which nobody would notice.
+ */
 export function score(truth: Case['truth'], value: { profiles: { platform: string; account: string }[]; place: { lat: number; lng: number } | null } | undefined) {
   const handle = value?.profiles.find(profile => profile.platform === 'Instagram')?.account.toLowerCase() ?? null;
-  if (!truth) return { right: !value, handle, place: null };
+  if (!truth) return { outcome: value ? 'wrong' as const : 'right' as const, handle, place: null };
+  if (!value?.profiles.length) return { outcome: 'missed' as const, handle, place: null };
   const theirs = [truth.instagram, ...truth.also ?? []];
-  const place = truth.near && value?.place ? km(truth.near, value.place) <= 150 : null;
-  // Right means the app would show their real Instagram, or with none returned, at least one real profile and no stranger's.
-  return { right: handle ? handle === truth.instagram
-    : !!value?.profiles.length && value.profiles.every(profile => theirs.includes(profile.account.toLowerCase().replace(/^@/, ''))), handle, place };
+  // With no Instagram returned, every profile has to be one of theirs.
+  const right = handle ? handle === truth.instagram : value.profiles.every(profile => theirs.includes(profile.account.toLowerCase().replace(/^@/, '')));
+  return { outcome: right ? 'right' as const : 'wrong' as const, handle, place: truth.near && value.place ? km(truth.near, value.place) <= 150 : null };
 }
 
 if (import.meta.main) {
@@ -119,7 +122,8 @@ if (import.meta.main) {
   console.table(values.prompts.split(',').map(variant => {
     const mine = rows.filter(row => row.prompt === variant);
     const sum = (key: string) => mine.reduce((total, row) => total + Number(row[key]), 0);
-    return { prompt: variant, right: `${sum('right')}/${mine.length}`, place: sum('place'), 'passed first': sum('first'),
+    const count = (outcome: string) => mine.filter(row => row.outcome === outcome).length;
+    return { prompt: variant, right: `${count('right')}/${mine.length}`, missed: count('missed'), wrong: count('wrong'), place: sum('place'), 'passed first': sum('first'),
       sent: sum('sent'), silent: sum('silent'), 'avg seconds': Math.round(sum('seconds') / sum('sent')) };
   }));
   console.log('Every prompt and answer is in ' + log);

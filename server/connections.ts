@@ -100,6 +100,10 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
       const embed = await ask('https://www.tiktok.com/oembed?url=' + encodeURIComponent(profile.url.replace('https://tiktok.com', 'https://www.tiktok.com')));
       return embed.ok ? true : embed.status === 400 ? false : null;
     }
+    if (profile.platform === 'X') {
+      const embed = await ask('https://publish.x.com/oembed?url=' + encodeURIComponent('https://twitter.com/' + profile.account));
+      return embed.ok ? true : embed.status === 404 ? false : null;
+    }
     if (profile.platform === 'Bluesky') {
       const actor = await ask('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' + encodeURIComponent(profile.account));
       return actor.ok ? true : actor.status === 400 ? false : null;
