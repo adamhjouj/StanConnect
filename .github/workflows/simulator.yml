@@ -1,0 +1,49 @@
+name: Stan Connect simulator build
+
+# Builds an iOS Simulator app with its JavaScript bundled in, for Appetize.io or any Mac's Simulator.
+# Run it from the Actions tab. It needs no signing. Without the three EXPO_PUBLIC_* repository variables
+# the app stops at the welcome screen, as the TestFlight build does.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build for the iOS Simulator
+        env:
+          EXPO_NO_DOTENV: 1
+          EXPO_PUBLIC_STANCONNECT_API_URL: ${{ vars.EXPO_PUBLIC_STANCONNECT_API_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/expo prebuild --platform ios --clean --no-install
+          pod install --project-directory=ios
+          xcodebuild -quiet build -workspace ios/StanConnect.xcworkspace -scheme StanConnect \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/StanConnect.app" StanConnect-simulator.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StanConnect-simulator
+          path: StanConnect-simulator.zip
+          retention-days: 14
