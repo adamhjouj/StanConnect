@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(13);
+select plan(14);
 
 insert into public.circles (id, name, created_at)
 values ('c8000000-0000-4000-8000-000000000001', 'Synthetic Inspo Group test', '2000-01-01');
@@ -40,11 +40,8 @@ insert into public.meet_settings (user_id, push_token)
 values ('c8100000-0000-4000-8000-000000000002', 'ExponentPushToken[synthetic]');
 insert into sc_instagram_private.identities (instagram_id, user_id, handle, verified_at)
 values ('17841409999999982', 'c8100000-0000-4000-8000-000000000001', 'synthetic.leon', now());
-insert into sc_instagram_private.placement_jobs (user_id, circle_id, request_id, inspirations, input, expires_at)
-values ('c8100000-0000-4000-8000-000000000001', 'c8000000-0000-4000-8000-000000000001',
-  'c8200000-0000-4000-8000-000000000001', array['chrispathway', 'nicktarmo'], '{}', now() + interval '5 minutes');
-insert into public.memberships (circle_id, user_id, path, status, admitted_at, inspiration_handle)
-values ('c8000000-0000-4000-8000-000000000001', 'c8100000-0000-4000-8000-000000000001', 'stanley', 'admitted', now(), 'nicktarmo');
+select is(public.sc_placement('c8100000-0000-4000-8000-000000000001', array['nicktarmo', 'chrispathway'])->>'status',
+  'joined', 'Picking two groups joins both at once');
 select is(array(select title from sc_push_private.queue where user_id = 'c8100000-0000-4000-8000-000000000002'),
   array['Leon just joined @nicktarmo’s Inspo Group'], 'Placement into two shared groups announces the home group once');
 

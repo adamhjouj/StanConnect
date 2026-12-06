@@ -45,7 +45,7 @@ For an unpublished app, invite the exact professional Instagram username from **
 
 When terminating TLS at a reverse proxy, preserve the registered public `Host` and have the proxy set `X-Forwarded-Proto: https` for the callback. Keep OAuth callback query strings out of access logs. Use `INSTAGRAM_GRAPH_VERSION` on the server to pin a supported Graph API version if needed.
 
-## Enable Stanley discovery and placement
+## Enable Stanley discovery and suggestions
 
 Set `STANLEY_API_KEY` in the Bun API environment along with `SUPABASE_SECRET_KEY`. `STANLEY_API_URL` optionally points to a different Stanley service. It defaults to the hosted [Stanley API](../server/stanley/README.md), which uses Telegram through Beeper and can fall back to WhatsApp.
 
@@ -57,9 +57,7 @@ The mobile Web tab can also link phone contacts. Direct contacts use solid green
 
 A member has two kinds of edge, both in `connection_edges` (apply `20261205001300_connection_edges.sql`): a Contact Edge to each linked contact, and an Inspo Edge to each creator Stanley matched them with. **Link all contacts** in the profile sends every contact's name, saved links and city to the API. A background worker then looks each one up with Brave's Web Search API (set `BRAVE_SEARCH_API_KEY`; skipped without it), Bluesky's public directory and Open-Meteo geocoding, and the profile shows its progress. When nothing is found, the contact gets a guessed Instagram username and a city picked from their name, so both are approximate. Meet lists circle members you're tied to through either kind of edge first.
 
-Once a circle is active, a new member with a linked Instagram account can finish their profile and pick up to 12 inspirations. Stanley suggests creators to pick: the first page reuses the creator map, and each later page asks Stanley for creators the member hasn’t seen yet. Each inspiration becomes an Inspo Group when placement succeeds. Apply `20261205001100_placement_inspirations.sql` to raise the limit from three in existing databases. The backend sends their public inspiration handles and the niche and format tags from their profile. It prefers an existing group for a named creator, and can start a group around one of the named creators. A validated reply admits the member to that group in the Toronto circle and grants two invitation slots. A personal invitation assigns the recipient to the inviter’s group when they redeem it. Profile sharing, moderation and weekly introductions use the parent circle.
-
-A waiting placement resumes when the creator opens the screen again. They can retry an expired or unusable response, or apply privately. The regular application and invitation routes work with no Stanley key.
+Once a circle is active, a new member with a linked Instagram account can finish their profile and pick up to 12 inspirations. Stanley suggests creators to pick: the first page reuses the creator map, and each later page asks Stanley for creators the member hasn’t seen yet. An Inspo Group is just a creator’s handle, so nobody has to create one first, and joining is immediate: `sc_placement` (apply `20261206000500_instant_inspo_groups.sql`) admits the member to the Toronto circle with two invitation slots, makes their first pick their home group (`memberships.inspiration_handle`) and writes each other pick to `creator_group_follows`. Stanley doesn’t choose the group, so placement works without a Stanley key and never waits on a reply. A personal invitation assigns the recipient to the inviter’s home group when they redeem it. Profile sharing, moderation and weekly introductions use the parent circle.
 
 ## Native creator feed
 

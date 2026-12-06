@@ -191,7 +191,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
           <ProfilePage me={me} onboarding onComplete={saved => next(saved.hasVerifiedEmail ? 'inspirations' : 'email')} />
         </ScrollView>)}
       {step === 'email' && <Step mark={<Mark icon={Mail} tone="sky" />} title="Add a *recovery* email"
-        description="Verify your email to recover your account and let Stanley place you in a creator group."
+        description="Verify your email to recover your account and join Inspo Groups."
         footer={<Button tone={me.hasVerifiedEmail ? 'primary' : 'ghost'} disabled={action.busy}
           onClick={() => next('inspirations')}>{me.hasVerifiedEmail ? 'Continue' : 'Skip for now'}</Button>}>
         {!me.hasVerifiedEmail && <Panel><AccountEmailForm /></Panel>}

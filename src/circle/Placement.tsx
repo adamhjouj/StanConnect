@@ -12,7 +12,7 @@ import { Button, Link, Loading, ReadError } from '../ui/Kit';
 import { emphasise, PersonAvatar, StanButton } from '../ui/StanKit';
 import { useErrorToast } from '../ui/toast';
 import { StanleyFace, StanleyThinking } from './Stanley';
-import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './runtime';
+import { requestUuid, useAction, useRead, useRuntime } from './runtime';
 
 const maxPicks = 12;
 const maxSuggestions = 100; // The suggestions API accepts up to 100 handles to exclude.
@@ -35,11 +35,9 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
   const eligible = me.destination === '/placement' && (!invite || Boolean(onboarding));
   const read = useRead<PlacementStatus>(eligible ? '/me/placement' : null);
   const [progress, setProgress] = useState<PlacementStatus>();
-  const [pollError, setPollError] = useState('');
   const action = useAction();
   const busy = action.busy || Boolean(onboarding?.busy);
   const state = progress ?? read.data;
-  const pending = eligible && state?.status === 'pending';
   const joined = state?.status === 'joined' || Boolean(onboarding && me.membership?.status === 'admitted');
 
   useEffect(() => {
@@ -53,73 +51,41 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
     }
   }, [accountPath, eligible, invite, joined, me.destination, navigate, onboarding, refresh]);
 
-  useEffect(() => {
-    if (!pending) return;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => { timer = setTimeout(poll, 5000); };
-    async function poll() {
-      if (pageVisible()) {
-        try {
-          const next = await request<PlacementStatus>('/me/placement', 'POST', {});
-          if (!active) return;
-          setProgress(next);
-          setPollError('');
-          if (next.status !== 'pending') return;
-        } catch (error) {
-          if (!active) return;
-          setPollError(errorMessage(error));
-        }
-      }
-      schedule();
-    }
-    schedule();
-    return () => { active = false; clearTimeout(timer); };
-  }, [pending, request]);
-  const inlinePollError = useErrorToast(pending ? pollError : null);
-
   // The web app has no safe-area provider; its page header already sits above this screen.
   const Frame = Platform.OS === 'web' || onboarding ? View : SafeAreaView;
   if (onboarding && joined) return <Frame style={[styles.page, styles.content]}>
-    <Heading title="Your group is ready" description="Open your profile to finish onboarding." />
+    <Heading title="You’re in your Inspo Groups" description="Open your profile to finish onboarding." />
     <Button disabled={busy} onClick={onboarding.onJoined}>Open Profile</Button>
   </Frame>;
   if (!eligible || joined) return <Loading />;
   if (!state && read.error) return <ReadError error={read.error} retry={read.refresh} />;
   if (!state) return <Loading />;
-  const inspirations = 'inspirations' in state ? state.inspirations : [];
-  if (onboarding && !['pending', 'ready', 'failed'].includes(state.status)) {
-    return <InspoPicker initial={onboarding.initial} busy={busy} error={action.error}
+  if (state.status !== 'ready') {
+    return onboarding ? <InspoPicker initial={onboarding.initial} busy={busy} error={action.error}
       notice="Group placement is unavailable right now. You can still save your picks."
-      onPicksChange={onboarding.onPicksChange} onSkip={onboarding.onSkip} onContinue={onboarding.onSkip} />;
+      onPicksChange={onboarding.onPicksChange} onSkip={onboarding.onSkip} onContinue={onboarding.onSkip} />
+      : <Frame style={styles.page}><View style={styles.content}>
+        <Heading title="Who inspires your videos?" description="Group placement is unavailable right now." />
+        <Link to="/apply">Apply to the circle instead</Link>
+      </View></Frame>;
   }
 
+  // Joining is one request: it returns 'joined' straight away.
   return <Frame style={styles.page}>
-    {pending ? <ScrollView contentContainerStyle={styles.content}>
-      <Heading title="Creating your Inspo Groups"
-        description="Stanley is choosing your home group. Then each creator gets an Inspo Group with their latest videos." />
-      <StanleyThinking label="Finding your group" />
-      <View style={styles.chips}>{inspirations.map(handle => <Chip key={handle} pick={{ handle }} />)}</View>
-      <Text style={styles.muted}>You can close the app and come back while Stanley works.</Text>
-      {inlinePollError ? <Text role="alert" style={styles.error}>{inlinePollError}</Text> : null}
-    </ScrollView> : state.status === 'ready' || state.status === 'failed' ? <InspoPicker
-      initial={onboarding?.initial.length ? onboarding.initial : inspirations.length ? inspirations : me.onboarding?.inspirations ?? []}
-      failed={state.status === 'failed'} busy={busy} error={action.error}
+    <InspoPicker initial={onboarding?.initial.length ? onboarding.initial : me.onboarding?.inspirations ?? []}
+      busy={busy} error={action.error}
       onPicksChange={onboarding?.onPicksChange}
       onSkip={onboarding?.onSkip}
       placement
       onContinue={inspirations => void action.run(async () => {
         await onboarding?.onSubmit(inspirations);
         setProgress(await request<PlacementStatus>('/me/placement', 'POST', { inspirations }));
-      })} /> : <View style={styles.content}>
-      <Heading title="Who inspires your videos?" description="Group placement is unavailable right now." />
-      <Link to="/apply">Apply to the circle instead</Link>
-    </View>}
+      })} />
   </Frame>;
 }
 
-export function InspoPicker({ initial, failed, busy, error, notice, onContinue, onPicksChange, onSkip, placement = false }: {
-  initial: string[]; failed?: boolean; busy: boolean; error: string; onContinue: (handles: string[]) => void;
+export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksChange, onSkip, placement = false }: {
+  initial: string[]; busy: boolean; error: string; onContinue: (handles: string[]) => void;
   notice?: string; onPicksChange?: (handles: string[]) => void; onSkip?: (handles: string[]) => void; placement?: boolean;
 }) {
   const { request } = useRuntime();
@@ -130,7 +96,6 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
   const [end, setEnd] = useState<'failed' | 'unavailable' | 'exhausted' | null>(null);
   const shown = useRef(new Set<string>());
   const viewport = useRef({ height: 0, offset: 0, content: 0 });
-  const failedNotice = useErrorToast(failed ? 'Stanley couldn’t place you in a group. Change your picks and try again.' : null);
   const inlineError = useErrorToast(error);
 
   // Each page is one Stanley request. Poll it with the same key until Stanley replies.
@@ -211,9 +176,8 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
       }}>
       {/* In onboarding the progress bar says where you are, so the heading needs no label above it. */}
       <Heading eyebrow={onPicksChange ? undefined : 'Inspo Groups'} title="Who *inspires* your videos?"
-        description={`Pick up to ${maxPicks} creators you learn from. ${placement ? 'Each one becomes an Inspo Group with their latest videos.' : 'Your picks are saved as you go.'}`} />
+        description={`Pick up to ${maxPicks} creators you learn from. ${placement ? 'You join each one’s Inspo Group, with their latest videos.' : 'Your picks are saved as you go.'}`} />
       {notice && <Text style={styles.muted}>{notice}</Text>}
-      {failedNotice && <Text role="alert" style={[styles.notice, styles.error]}>{failedNotice}</Text>}
 
       <View style={styles.search}>
         <Search size={18} color={colors.muted} aria-hidden />
@@ -285,10 +249,10 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
       {inlineError ? <Text role="alert" style={styles.error}>{inlineError}</Text> : null}
       <Text style={[styles.muted, styles.count, styles.figures]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
       <View style={styles.primary}>
-        <StanButton label={busy ? 'Creating…' : 'Continue'} size="lg" wide disabled={!picks.length || busy}
+        <StanButton label={busy ? 'Joining…' : 'Continue'} size="lg" wide disabled={!picks.length || busy}
           onPress={() => onContinue(picks.map(pick => pick.handle))} />
       </View>
-      {placement && <Text style={styles.fine}>Members of your group can see the creator Stanley places you with.</Text>}
+      {placement && <Text style={styles.fine}>Other members of these Inspo Groups can see that you joined.</Text>}
       {onSkip && <Pressable disabled={busy} accessibilityRole="button" onPress={() => onSkip(picks.map(pick => pick.handle))}
         style={({ pressed }) => [styles.skip, (pressed || busy) && styles.dim]}>
         <Text style={styles.skipText}>Skip for now</Text>
@@ -339,7 +303,6 @@ const styles = StyleSheet.create({
   description: { color: colors.muted, fontFamily: font.regular, fontSize: 17, lineHeight: 24 },
   muted: { color: colors.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
   error: { color: stan.danger, fontSize: 14, lineHeight: 20 },
-  notice: { padding: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.dangerTint },
   // Stan's field: white, a soft outline, their input radius.
   search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
     backgroundColor: stan.surface, borderWidth: 1.5, borderColor: stan.fieldLine },

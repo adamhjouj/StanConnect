@@ -1754,17 +1754,13 @@ export type Database = {
         Args: { p_circle: string; p_user?: string; p_apply?: boolean }
         Returns: Json
       }
+      sc_placement: {
+        Args: { p_user: string; p_inspirations?: string[] }
+        Returns: Json
+      }
       sc_placement_eligible: {
         Args: { p_user: string; p_circle: string }
         Returns: boolean
-      }
-      sc_placement_finish: {
-        Args: { p_user: string; p_request: string; p_inspiration: string }
-        Returns: Json
-      }
-      sc_placement_job: {
-        Args: { p_user: string; p_request?: string; p_inspirations?: string[] }
-        Returns: Json
       }
       sc_redact_member: {
         Args: { p_user: string; p_evidence: string; p_scope: string }
