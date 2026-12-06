@@ -18,7 +18,8 @@ import { openAiNarrator } from './stanley/narrator';
 const usage = `Usage:
   bun server/demo.ts status --handle <instagram handle>
   bun server/demo.ts reset  --handle <instagram handle> [--live <contact name> | --live -]
-  bun server/demo.ts enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City"   (names as saved in their address book)
+  bun server/demo.ts enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City https://instagram.com/theirs"
+                            (names as saved in their address book; a city or profile link is what the member knows beyond the card)
   bun server/demo.ts precut --from <handle> --to <handle> [--style ${montageStyles.join('|')}] [--shared <inspo handle>] [--wait]`;
 
 type Person = PrecutPerson & { style: MontageStyle | null; circle: string | null };
@@ -61,9 +62,13 @@ async function main() {
     if (!who.userId) throw new Error(`@${who.handle} has not signed in yet. Stanley researches contacts for an account.`);
     const stanley = memberStanley(config.stanleyChannels, 'telegram', who.handle) ?? config.stanley;
     if (!stanley) throw new Error('Set STANLEY_API_KEY so Stanley can be asked.');
-    // "Name @ City" gives the city their contact card would, when the member knows where they are based.
-    const names = [...new Map((values.contacts ?? '').split(/[;\n]/).map(entry => entry.split(' @ ').map(part => part.trim()))
-      .filter(([name]) => name).map(([name, city]) => [name, { name, ...(city && { city }) }])).values()];
+    // "Name @ City link" adds what the member knows beyond the name on the card: where they are based, and a profile
+    // that is theirs. Stanley starts from a link the way he does from one saved on the card.
+    const names = [...new Map((values.contacts ?? '').split(/[;\n]/).map(entry => {
+      const urls = entry.match(/https?:\/\/\S+/g) ?? [];
+      const [name, city] = entry.replace(/https?:\/\/\S+/g, ' ').split(' @ ').map(part => part.trim().replace(/\s+/g, ' '));
+      return { name, ...(city && { city }), ...(urls.length && { urls }) };
+    }).filter(contact => contact.name).map(contact => [contact.name, contact])).values()];
     if (!names.length) throw new Error(usage);
     // Each of Stanley's answers is printed as it is checked, so a contact he could not confirm shows why.
     const tell = openAiNarrator(config.openAiKey, config.contactSearchModel, false);
@@ -90,6 +95,15 @@ async function main() {
           profiles: contact.profiles.map(profile => profile.url), byName: contact.byName ?? false }));
         // The edge was only a way to run the research. What Stanley found stays in his memory.
         await connections.unlink(who.userId, contact.id, via);
+        // His memory is kept under the card as he was given it. The card on the member's phone holds only the name, so
+        // what he found from a link given here is kept under the name alone.
+        const given = round.find(item => item.id === contact.id)!;
+        if (given.urls && contact.status === 'ready') {
+          const key = { user_id: who.userId, key: contactMemoryKey(given) };
+          await admin.from('contact_memory').delete().match({ user_id: who.userId, key: contactMemoryKey({ name: given.name }) });
+          const moved = await admin.from('contact_memory').update({ key: contactMemoryKey({ name: given.name }) }).match(key);
+          if (moved.error) throw new Error(`Could not keep ${given.name} under their name: ${moved.error.message}`);
+        }
       }
     }
   } else if (command === 'precut') {

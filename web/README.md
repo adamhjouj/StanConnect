@@ -97,12 +97,12 @@ A creator typed into the inspiration picker by handle is looked up by Stanley st
 
 ```sh
 bun run demo status --handle <instagram handle>
-bun run demo enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City"
+bun run demo enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City https://instagram.com/theirs"
 bun run demo precut --from <handle> --to <handle> [--style anime] [--shared <inspo handle>] --wait
 bun run demo reset  --handle <instagram handle> [--live "<contact name>" | --live -]
 ```
 
-- `enrich` has Stanley research those people as the member's contacts, the way linking them in the app does. He remembers what he finds under each name and the links saved on the card, so when the member links the same people from their phone they come back at once. Use the names as the address book has them. `Name @ City` gives the city a contact card would, for someone the member knows the whereabouts of. Onboarding offers remembered contacts first.
+- `enrich` has Stanley research those people as the member's contacts, the way linking them in the app does. He remembers what he finds under each name and the links saved on the card, so when the member links the same people from their phone they come back at once. Use the names as the address book has them. A city after ` @ ` and a profile link add what the member knows beyond the name: Stanley starts from the link as he does from one saved on the card, and what he finds is kept under the name alone, as the phone's card has it. Onboarding offers remembered contacts first.
 - `precut` cuts the pitch one creator would send another before either asks. Either can be an account that has not signed in yet, as long as `provision:members` has a setup waiting for it. `--shared` names the Inspo Group both will be in.
 - `reset` takes a member back to the contacts step of onboarding. Their contacts, Inspo Groups, membership, wants, plans, chats and XP are cleared, on both sides of every pair they were in. What Stanley found, his inspiration suggestions and every Montage Pitch are kept. One remembered contact is marked for Stanley to research again, so linking the same contacts has him research exactly that one live. It is the same contact every time: the one `--live` last named, or else the one he researched last. `--live -` marks none. If he does not answer, what he found for them before stands. Creators the member sent Stanley to look up are forgotten, so adding them again has him look again.
 
