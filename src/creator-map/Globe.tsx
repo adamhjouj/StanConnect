@@ -1,9 +1,9 @@
-import { stan } from '../ui/theme';
+import { brand, palette, stan } from '../ui/theme';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import type { GlobeScene } from '../globe/scene';
+import type { GlobeLook, GlobeScene } from '../globe/scene';
 import { ConnectionGlobe } from '../native/ConnectionGlobe';
 import { UserRound } from '../ui/glyphs';
 import { buttonFeedback } from '../ui/nativeMotion';
@@ -62,10 +62,21 @@ type GlobeProps = {
   selected?: string;
   onSelect: (person: WebPerson) => void;
   onFocus: (place: LngLat) => void;
+  /** Its colours; the white page's when unset. */
+  look?: GlobeLook;
+};
+
+/**
+ * The globe on Stan's purple: white coastlines over lighter purple land, routes in Stan's mint and yellow, and the mark
+ * in white, as Stan draws on its own colour.
+ */
+export const purpleGlobe: GlobeLook = {
+  ink: stan.onBrand, land: brand[400], routes: [stan.cta, palette.gold], hub: [stan.cta, stan.onBrand], shade: brand[200],
+  highlight: stan.onBrand, search: stan.cta,
 };
 
 /** The landing page globe with everyone in your network floating over where they are. */
-export function NetworkGlobe({ people, view, searching, active, selected, onSelect, onFocus }: GlobeProps) {
+export function NetworkGlobe({ people, view, searching, active, selected, onSelect, onFocus, look }: GlobeProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [scene, setScene] = useState<GlobeScene>();
   const clusters = useMemo(() => clusterPeople(people, view ? NEAR_DEGREES : FAR_DEGREES), [people, view]);
@@ -93,7 +104,7 @@ export function NetworkGlobe({ people, view, searching, active, selected, onSele
     setSize(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height });
   }}>
     {size.width > 0 && size.height > 0 && <ConnectionGlobe size={size.width} height={size.height} animate
-      paused={!active} spinRate={SPIN_RATE} onScene={setScene} onFrame={frame} />}
+      paused={!active} spinRate={SPIN_RATE} look={look} onScene={setScene} onFrame={frame} />}
     {markers.map(marker => <MarkerView key={marker.key} marker={marker} positions={positions}
       selected={marker.people.length === 1 && marker.people[0].id === selected}
       onPress={() => marker.people.length === 1 ? onSelect(marker.people[0]) : onFocus(marker.cluster.place)} />)}

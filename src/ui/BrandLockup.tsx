@@ -32,7 +32,7 @@ export function ConnectTitle({ light = false }: { light?: boolean }) {
   return <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={demo ? 'Stan Connect, test mode' : 'Stan Connect'}>
     {/* A logo, so it keeps its size: the mark is fixed and the bar has no room to grow. */}
     <Text style={text} allowFontScaling={false}>C</Text>
-    <Image source={brandMark} style={styles.titleMark} />
+    <Image source={brandMark} style={[styles.titleMark, light && styles.titleMarkLight]} />
     <Text style={text} allowFontScaling={false}>NNECT</Text>
     <DemoBadge above />
   </View>;
@@ -58,6 +58,8 @@ const styles = StyleSheet.create({
   side: { flex: 1, flexDirection: 'row' },
   // The mark stands in for the O: sized to the capitals and nudged onto their optical centre.
   titleMark: { width: 17, height: 17, marginHorizontal: 1.5, marginTop: 1 },
+  // On Stan's purple the mark gets a white ring, or its own purple would vanish into the page.
+  titleMarkLight: { borderRadius: 8.5, borderWidth: 1.5, borderColor: '#ffffff' },
   titleText: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: stan.ink },
   lightText: { color: '#fff' },
   badge: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: stan.accent, backgroundColor: stan.tint,

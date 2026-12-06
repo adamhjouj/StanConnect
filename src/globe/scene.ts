@@ -13,9 +13,14 @@ const ENDPOINTS = [
   [-118.24, 34.05], [28.05, -26.20], [139.69, 35.68], [77.21, 28.61], [151.21, -33.87],
   [103.82, 1.35], [23.73, 37.98],
 ] as const;
-const INK = '#4651d4';
-const LAND = '#f1f0fa';
-const COLORS = ['#4a5cff', '#9d5cff'];
+/** The globe's colours. `paperLook`, the default, draws it on white; a screen on another surface passes its own. */
+export type GlobeLook = {
+  ink: string; land: string; routes: readonly string[]; hub: readonly [string, string]; shade: string; highlight: string; search: string;
+};
+export const paperLook: GlobeLook = {
+  ink: '#4651d4', land: '#f1f0fa', routes: ['#4a5cff', '#9d5cff'], hub: ['#3445ff', '#4a5cff'], shade: '#5242b5', highlight: '#aaa0ea',
+  search: stan.accent,
+};
 const NORTH = new Vector3(0, 0, 1);
 const PREVIEW_ROUTES = 9;
 const FIELD_OF_VIEW = 35;
@@ -40,7 +45,6 @@ const FOCUS_ZOOM = 4;
 const FLIGHT_SECONDS = 1.4;
 const RADAR = 0.11;
 const SWEEP_SPEED = 2.2;
-const SEARCH = stan.accent;
 
 type View = { yaw: number; pitch: number; tilt: number; zoom: number };
 const wrap = (angle: number) => MathUtils.euclideanModulo(angle + Math.PI, TAU) - Math.PI;
@@ -57,7 +61,7 @@ function greatCircle(from: Vector3, to: Vector3, angle: number, progress: number
     .addScaledVector(to, Math.sin(progress * angle)).normalize();
 }
 
-function outlines(lines: readonly number[][], halfWidth: number, front: number, back: number) {
+function outlines(lines: readonly number[][], halfWidth: number, front: number, back: number, look: GlobeLook) {
   const positions: number[] = [];
   const offsets: number[] = [];
   const indices: number[] = [];
@@ -100,7 +104,7 @@ function outlines(lines: readonly number[][], halfWidth: number, front: number, 
   return new Mesh(geometry, new ShaderMaterial({
     transparent: true, depthWrite: false, side: DoubleSide,
     // Thinning shrinks the lines as the camera zooms so they stay hairlines.
-    uniforms: { tint: { value: new Color(INK) }, front: { value: front }, back: { value: back }, thinning: { value: 1 } },
+    uniforms: { tint: { value: new Color(look.ink) }, front: { value: front }, back: { value: back }, thinning: { value: 1 } },
     vertexShader: `
       attribute vec3 offset;
       uniform float thinning;
@@ -139,11 +143,11 @@ export function landMask() {
   return mask;
 }
 
-function land() {
+function land(look: GlobeLook) {
   // Only the near side is drawn, so land covers the mark while water and the far side stay see-through.
   const mesh = new Mesh(new SphereGeometry(1.004, 128, 64), new ShaderMaterial({
     transparent: true,
-    uniforms: { mask: { value: landMask() }, tint: { value: new Color(LAND) } },
+    uniforms: { mask: { value: landMask() }, tint: { value: new Color(look.land) } },
     vertexShader: `
       varying vec3 surface;
       void main() {
@@ -168,24 +172,24 @@ function land() {
   return mesh;
 }
 
-function rim() {
+function rim(look: GlobeLook) {
   // The silhouette of a sphere seen from the camera is a circle on a plane facing it.
   const radius = 1.014;
   const depth = radius ** 2 / CAMERA_DISTANCE;
   const silhouette = Math.sqrt(radius ** 2 - depth ** 2);
   const ring = new Mesh(new RingGeometry(silhouette - 0.0042, silhouette + 0.0042, 256), new MeshBasicMaterial({
-    color: INK, opacity: 0.55, transparent: true, depthWrite: false,
+    color: look.ink, opacity: 0.55, transparent: true, depthWrite: false,
   }));
   ring.position.z = depth;
   return ring;
 }
 
-function markMaterial() {
+function markMaterial(look: GlobeLook) {
   return new ShaderMaterial({
     transparent: true,
     uniforms: {
-      shade: { value: new Color('#5242b5') },
-      highlight: { value: new Color('#aaa0ea') },
+      shade: { value: new Color(look.shade) },
+      highlight: { value: new Color(look.highlight) },
       fade: { value: 1 },
     },
     vertexShader: `
@@ -217,7 +221,7 @@ function markMaterial() {
   });
 }
 
-function stanMark() {
+function stanMark(look: GlobeLook) {
   // One hook and its stem, traced around the center of the Stan mark's 400 px artboard.
   const hook = [
     [5, 123, 11, 117, 11, 110],
@@ -251,7 +255,7 @@ function stanMark() {
   const geometry = new ExtrudeGeometry(profiles, {
     depth, curveSegments: 10, bevelThickness: 4, bevelSize: 3, bevelSegments: 3,
   }).translate(0, 0, -depth / 2).scale(MARK_SCALE, MARK_SCALE, MARK_SCALE);
-  const mark = new Mesh(geometry, markMaterial());
+  const mark = new Mesh(geometry, markMaterial(look));
   mark.rotation.set(-0.1, 0.21, 0);
   mark.renderOrder = MARK_ORDER;
   return mark;
@@ -269,7 +273,7 @@ function routeLayer(...objects: (Mesh | Group)[]) {
   return group;
 }
 
-function connection(destination: readonly [number, number], index: number) {
+function connection(destination: readonly [number, number], index: number, look: GlobeLook) {
   const from = point(...TORONTO);
   const to = point(...destination);
   const angle = from.angleTo(to);
@@ -278,7 +282,7 @@ function connection(destination: readonly [number, number], index: number) {
     const t = step / 24;
     return greatCircle(from, to, angle, t).multiplyScalar(1.012 + Math.sin(Math.PI * t) * height);
   }));
-  const color = COLORS[index % COLORS.length];
+  const color = look.routes[index % look.routes.length]!;
   const trail = new Mesh(new TubeGeometry(path, 64, 0.0039, 5, false), new ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { head: { value: 0 }, tint: { value: new Color(color) } },
@@ -325,13 +329,13 @@ function fading(color: string) {
 }
 
 /** A radar on the surface: a sweeping wedge, rings rippling out, and blips that flash as the sweep passes. */
-function radar() {
-  const disc = new Mesh(new CircleGeometry(RADAR, 64), fading(SEARCH));
-  const edge = new Mesh(new RingGeometry(RADAR - 0.0022, RADAR, 96), fading(SEARCH));
-  const ripples = [0, 1, 2].map(() => new Mesh(new RingGeometry(0.93, 1, 64), fading(SEARCH)));
+function radar(look: GlobeLook) {
+  const disc = new Mesh(new CircleGeometry(RADAR, 64), fading(look.search));
+  const edge = new Mesh(new RingGeometry(RADAR - 0.0022, RADAR, 96), fading(look.search));
+  const ripples = [0, 1, 2].map(() => new Mesh(new RingGeometry(0.93, 1, 64), fading(look.search)));
   const sweep = new Mesh(new CircleGeometry(RADAR, 48, 0, Math.PI / 2), new ShaderMaterial({
     transparent: true, depthWrite: false, side: DoubleSide,
-    uniforms: { tint: { value: new Color(SEARCH) }, level: { value: 0 } },
+    uniforms: { tint: { value: new Color(look.search) }, level: { value: 0 } },
     vertexShader: `
       varying vec2 local;
       void main() {
@@ -353,7 +357,7 @@ function radar() {
   const blips = Array.from({ length: 7 }, (_, index) => {
     const angle = index * 2.4;
     const distance = RADAR * (0.3 + (index * 0.37) % 0.6);
-    const blip = new Mesh(new CircleGeometry(0.0042, 16), fading(SEARCH));
+    const blip = new Mesh(new CircleGeometry(0.0042, 16), fading(look.search));
     blip.position.set(Math.cos(angle) * distance, Math.sin(angle) * distance, 0.001);
     return { blip, angle };
   });
@@ -388,7 +392,7 @@ function radar() {
 
 export type GlobeScene = ReturnType<typeof createGlobeScene>;
 
-export function createGlobeScene(spinRate = SPIN_RATE) {
+export function createGlobeScene(spinRate = SPIN_RATE, look: GlobeLook = paperLook) {
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 20);
   camera.position.z = CAMERA_DISTANCE;
   const scene = new Scene();
@@ -401,22 +405,22 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
   const occluder = new Mesh(new SphereGeometry(1, 64, 48), new MeshBasicMaterial({ colorWrite: false, transparent: true }));
   occluder.renderOrder = OCCLUDER_ORDER;
   const lines = [
-    outlines(geography.coastlines, 0.0030, 0.62, 0.15),
-    outlines(geography.borders, 0.0024, 0.42, 0.09),
-    outlines(geography.lakeShorelines, 0.0022, 0.42, 0.09),
+    outlines(geography.coastlines, 0.0030, 0.62, 0.15, look),
+    outlines(geography.borders, 0.0024, 0.42, 0.09, look),
+    outlines(geography.lakeShorelines, 0.0022, 0.42, 0.09, look),
   ];
-  const ground = land();
+  const ground = land(look);
   const world = new Group().add(ground, occluder, ...lines);
   turn.rotation.y = MathUtils.degToRad(44);
-  const mark = stanMark();
+  const mark = stanMark(look);
   // The mark stays at the scene origin while the world rotates around it.
-  scene.add(rim(), mark, axis.add(turn.add(world)));
+  scene.add(rim(look), mark, axis.add(turn.add(world)));
 
-  const hub = routeLayer(marker(0.012, '#3445ff'), marker(0.024, '#4a5cff', 0.3));
+  const hub = routeLayer(marker(0.012, look.hub[0]), marker(0.024, look.hub[1], 0.3));
   hub.position.copy(point(...TORONTO, 1.018));
-  let routes = ENDPOINTS.map(connection);
+  let routes = ENDPOINTS.map((place, index) => connection(place, index, look));
   let custom = false;
-  const search = radar();
+  const search = radar(look);
   world.add(hub, search.group, ...routes.map(route => route.objects));
   let elapsed = 0;
   let spin = 0;
@@ -488,7 +492,7 @@ export function createGlobeScene(spinRate = SPIN_RATE) {
         release(route.objects);
       }
       const home = point(...TORONTO);
-      routes = places.filter(place => point(...place).angleTo(home) > 0.02).map(connection);
+      routes = places.filter(place => point(...place).angleTo(home) > 0.02).map((place, index) => connection(place, index, look));
       if (routes.length) world.add(...routes.map(route => route.objects));
       custom = true;
     },

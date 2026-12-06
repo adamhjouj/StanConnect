@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, Image, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import { WebGLRenderer } from 'three';
-import { createGlobeScene, type GlobeScene } from '../globe/scene';
+import { createGlobeScene, type GlobeLook, type GlobeScene } from '../globe/scene';
 import { Globe } from '../ui/glyphs';
 
 const poster = require('../globe/globe-poster.webp');
@@ -28,9 +28,9 @@ export function nativeRenderer(gl: ExpoWebGLRenderingContext) {
   return renderer;
 }
 
-function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number) {
+function createGlobe(gl: ExpoWebGLRenderingContext, spinRate?: number, look?: GlobeLook) {
   const renderer = nativeRenderer(gl);
-  const globe = createGlobeScene(spinRate);
+  const globe = createGlobeScene(spinRate, look);
   globe.resize(gl.drawingBufferWidth, gl.drawingBufferHeight);
   let presented = false;
 
@@ -70,11 +70,13 @@ type GlobeProps = {
   paused?: boolean;
   /** Radians a second; the scene's default when unset. */
   spinRate?: number;
+  /** Its colours, for the surface it sits on; the white page's when unset. */
+  look?: GlobeLook;
   onScene?: (scene: GlobeScene) => void;
   onFrame?: (scene: GlobeScene) => void;
 };
 
-export function ConnectionGlobe({ count, size, height = size, animate = false, paused = false, spinRate, onScene, onFrame }: GlobeProps) {
+export function ConnectionGlobe({ count, size, height = size, animate = false, paused = false, spinRate, look, onScene, onFrame }: GlobeProps) {
   const [globe, setGlobe] = useState<ReturnType<typeof createGlobe>>();
   const [failed, setFailed] = useState(false);
   const [rendered, setRendered] = useState(false);
@@ -108,7 +110,7 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
   function onContextCreate(context: ExpoWebGLRenderingContext) {
     setRendered(false);
     try {
-      const created = createGlobe(context, spinRate);
+      const created = createGlobe(context, spinRate, look);
       setGlobe(created);
       onScene?.(created.scene);
     }

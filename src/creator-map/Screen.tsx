@@ -1,4 +1,4 @@
-import { font, stan, type } from '../ui/theme';
+import { brand, font, stan, type } from '../ui/theme';
 import { StatusBar } from 'expo-status-bar';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -7,15 +7,14 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet
 import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
-import { RoundButton } from '../circle/MemberTabs';
 import { ProfileSheet, type ProfilePerson } from '../circle/Profile';
-import { Press } from '../ui/StanKit';
+import { Press, RoundButton } from '../ui/StanKit';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { GlobeGlow } from '../ui/GlobeGlow';
 import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, Search, X } from '../ui/glyphs';
 import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
-import { MapAvatar, NetworkGlobe } from './Globe';
+import { MapAvatar, NetworkGlobe, purpleGlobe } from './Globe';
 import { useMapInsets } from './insets';
 import { nearby, personLabel, personPlace, webColors, type ContactSearch, type LngLat, type WebPerson } from './people';
 import type { ResearchActivity } from './researchUpdates';
@@ -157,21 +156,22 @@ export function CreatorMapScreen({
     select();
     setView(place);
   };
+  // With the feed, the globe sits on Stan's purple under a purple bar; alone (onboarding) it keeps the white page.
   const globe = <NetworkGlobe people={people} view={view} searching={ask.status === 'searching'} active={active} selected={selection?.id}
-    onSelect={select} onFocus={setView} />;
+    onSelect={select} onFocus={setView} look={feed ? purpleGlobe : undefined} />;
 
   return <View style={styles.screen}>
-    {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
+    {active && Platform.OS !== 'web' && <StatusBar style={feed ? 'light' : 'dark'} />}
     {feed ? <>
       <Reanimated.View style={[styles.stage, stageStyle]}>
-        <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}><GlobeGlow />{globe}</Reanimated.View>
+        <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}><GlobeGlow color={stan.onBrand} strength={1.3} />{globe}</Reanimated.View>
         {small && !showUpdates && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={() => resize(false)}
           style={[StyleSheet.absoluteFill, { top: barBottom }]} />}
         <View style={[styles.topBar, { marginTop: top, paddingLeft: left + 16, paddingRight: right + 16 }]}>
           {/* The More menu has nothing in it yet. */}
-          <RoundButton label="More" icon={Ellipsis} onPress={() => {}} />
-          <ConnectTitle />
-          <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Search} onPress={() => {
+          <RoundButton label="More" icon={Ellipsis} tone="white" size={44} onPress={() => {}} />
+          <ConnectTitle light />
+          <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Search} tone="white" size={44} onPress={() => {
             if (asking) onDismissAsk();
             else resize(false);
             setAsking(!asking);
@@ -328,7 +328,8 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: stan.page },
-  stage: { overflow: 'hidden' },
+  // Stan's purple, from the status bar down behind the globe, until the feed's white sheet.
+  stage: { overflow: 'hidden', backgroundColor: brand[500] },
   fill: { flex: 1 },
   hidden: { display: 'none' },
   workingDot: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#ffffff',

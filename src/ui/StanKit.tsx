@@ -113,13 +113,20 @@ export function StanButton({ label, onPress, tone = 'cta', size = 'md', icon: Ic
 }
 
 /** A round button for one glyph: a sheet's close, a toolbar action. White on colour, tinted on white. */
-export function RoundButton({ icon: Icon, label, onPress, onBrand = false, size = 36 }: {
-  icon: Glyph; label: string; onPress: () => void; onBrand?: boolean; size?: number;
+/**
+ * A round icon button. `soft` sits on white, `veil` is a quiet one on purple, and `white` is Stan's white circle on
+ * purple, for a bar's main controls. Children (a badge, a dot) sit over its corner.
+ */
+export function RoundButton({ icon: Icon, label, onPress, tone = 'soft', size = 36, children }: {
+  icon: Glyph; label: string; onPress: () => void; tone?: 'soft' | 'veil' | 'white'; size?: number; children?: ReactNode;
 }) {
-  return <Press onPress={onPress} label={label} sink={0.9}
-    style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, onBrand ? styles.roundOnBrand : styles.roundOnWhite]}>
-    <Icon size={Math.round(size * 0.5)} color={onBrand ? stan.onBrand : stan.ink} weight="bold" aria-hidden />
-  </Press>;
+  return <View>
+    <Press onPress={onPress} label={label} sink={0.9}
+      style={[styles.round, { width: size, height: size, borderRadius: size / 2 }, roundTones[tone]]}>
+      <Icon size={Math.round(size * 0.48)} color={tone === 'veil' ? stan.onBrand : stan.ink} weight="bold" aria-hidden />
+    </Press>
+    {children}
+  </View>;
 }
 
 // ——— Cards ———
@@ -363,8 +370,9 @@ const styles = StyleSheet.create({
   buttonText: { fontFamily: font.bold, flexShrink: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
   buttonTextHeavy: { fontFamily: font.heavy, letterSpacing: -0.2 },
   round: { alignItems: 'center', justifyContent: 'center' },
-  roundOnBrand: { backgroundColor: 'rgba(255, 255, 255, 0.18)' },
-  roundOnWhite: { backgroundColor: stan.soft },
+  roundVeil: { backgroundColor: 'rgba(255, 255, 255, 0.18)' },
+  roundSoft: { backgroundColor: stan.soft },
+  roundWhite: { backgroundColor: stan.surface, boxShadow: shadow.onBrand },
   card: { borderRadius: radius.card, borderCurve: 'continuous', padding: 16 },
   initialsTile: { alignItems: 'center', justifyContent: 'center' },
   initials: { fontFamily: font.heavy },
@@ -396,3 +404,4 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 13, lineHeight: 17, color: stan.muted },
 });
 
+const roundTones = { soft: styles.roundSoft, veil: styles.roundVeil, white: styles.roundWhite };
