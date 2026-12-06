@@ -164,7 +164,8 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
 
 /**
  * Drops the profiles their platform says do not exist. Stanley sometimes assumes a handle is the same everywhere,
- * or takes one from an old page. Links saved on the contact card are the member's own and stay.
+ * or takes one from an old page. Links saved on the contact card are the member's own: they are spared the checks
+ * that only cast doubt, and go only when the platform says the account is gone.
  */
 export async function confirmResearch(checked: Checked<Researched>, saved: SocialProfile[], request: typeof fetch = fetch,
   lookup?: InstagramAvatarLookup): Promise<Checked<Researched>> {
@@ -174,9 +175,10 @@ export async function confirmResearch(checked: Checked<Researched>, saved: Socia
   // so a link there stays only when the platform confirms it.
   const unsure = (profile: SocialProfile) => profile.platform === 'Threads' || profile.platform === 'LinkedIn';
   const gone = new Set((await Promise.all(checked.value.profiles.map(async profile => {
-    if (mine(profile)) return [];
     const exists = await profileExists(profile, request, lookup);
-    return exists === false || (unsure(profile) && exists !== true) ? [profile] : [];
+    // A link its platform says is gone is wrong whoever saved it: a card can hold a mistyped or long-dead handle.
+    if (exists === false) return [profile];
+    return !mine(profile) && unsure(profile) && exists !== true ? [profile] : [];
   }))).flat());
   const real = checked.value.profiles.filter(profile => !gone.has(profile));
   // On X he picks handles by likeness to the name: an audit found one that exists but is not the person's.
