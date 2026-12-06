@@ -1,4 +1,4 @@
-import { creatorHue, stan, type } from '../ui/theme';
+import { creatorHue, palette, stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,6 +21,7 @@ import { NetworkPulse } from './NetworkPulse';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
+import { Cheer } from './Alive';
 import { CaughtUp, PostCard } from './FeedCards';
 import { ClimbToast, rankOf, StandingCard, Standings } from './Leaderboard';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
@@ -49,11 +50,13 @@ const styles = StyleSheet.create({
   groupsLead: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 16, textAlign: 'left' },
   joinPanel: { gap: 12, marginHorizontal: 16, marginBottom: 16, padding: 16, borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.page },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 20, paddingHorizontal: 16 },
+  groupsSection: { gap: 10, paddingHorizontal: 16, paddingTop: 30 },
+  groupsDiscover: { paddingHorizontal: 16, paddingTop: 12 },
   tile: { gap: 2 },
   tileCover: { aspectRatio: 1, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
     marginBottom: 8 },
   tileBlur: { transform: [{ scale: 1.3 }] },
-  duotone: { backgroundColor: stan.accent, mixBlendMode: 'color' },
+  duotone: { mixBlendMode: 'color' },
   tileFace: { borderRadius: 40, padding: 3, backgroundColor: 'rgba(255,255,255,0.9)' },
   tileBadge: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
     backgroundColor: 'rgba(17,13,36,0.35)' },
@@ -642,33 +645,41 @@ export function RoundButton({ label, icon: Icon, onPress, disabled, children }: 
   </View>;
 }
 
-function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: () => void }) {
-  const { read, action, follow } = inspo;
+function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: string) => void }) {
+  const { action, follow } = inspo;
   return <>
     <Form onSubmit={async (values, _, reset) => {
-      if (await follow(stringValue(values, 'handle'), true)) {
+      const handle = stringValue(values, 'handle');
+      if (await follow(handle, true)) {
         reset();
-        onJoined();
+        onJoined(handle.replace(/^@/, ''));
       }
     }}>
       <Field label="Creator’s Instagram handle"><Input name="handle" placeholder="@creator" required maxLength={100} autoCapitalize="none" /></Field>
       <Button type="submit" disabled={action.busy}>Join Inspo Group</Button>
     </Form>
-    {!!read.data?.discover.length && <View role="list">
-      <Text style={[type.section, styles.discoverTitle]} accessibilityRole="header">Other Inspo Groups</Text>
-      {read.data.discover.map((handle, index) => <View key={handle}>
-        {index > 0 && <View style={[styles.rowDivider, styles.discoverDivider]} />}
-        <View style={styles.discoverRow}>
-          <Avatar name={handle} size={40} />
-          <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
-          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Join @${handle}`}
-            isDisabled={action.busy} onPress={async () => { if (await follow(handle, true)) onJoined(); }} style={styles.joinPill}>
-            <Text style={styles.joinPillText}>Join</Text>
-          </PressableFeedback>
-        </View>
-      </View>)}
-    </View>}
+    <DiscoverList inspo={inspo} onJoined={onJoined} />
   </>;
+}
+
+/** Inspo Groups other members follow, each a tap from joining. */
+function DiscoverList({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: string) => void }) {
+  const { read, action, follow } = inspo;
+  if (!read.data?.discover.length) return null;
+  return <View role="list">
+    <Text style={[type.section, styles.discoverTitle]} accessibilityRole="header">Other Inspo Groups</Text>
+    {read.data.discover.map((handle, index) => <View key={handle}>
+      {index > 0 && <View style={[styles.rowDivider, styles.discoverDivider]} />}
+      <View style={styles.discoverRow}>
+        <Avatar name={handle} size={40} />
+        <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
+        <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Join @${handle}`}
+          isDisabled={action.busy} onPress={async () => { if (await follow(handle, true)) onJoined(handle); }} style={styles.joinPill}>
+          <Text style={styles.joinPillText}>Join</Text>
+        </PressableFeedback>
+      </View>
+    </View>)}
+  </View>;
 }
 
 function NewGroupScreen({ active }: { active: boolean }) {
@@ -902,6 +913,12 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   const { width } = useWindowDimensions();
   // Two columns across the page, 16 from each edge and 12 between.
   const tile = (Math.min(width, 672) - 16 * 2 - 12) / 2;
+  const boards = useGroupBoards(read.data, active && canFollow);
+  const { top } = useSafeAreaInsets();
+  // A group just joined, cheered for a moment over the page.
+  const [joined, setJoined] = useState<string>();
+  const endJoined = useCallback(() => setJoined(undefined), []);
+  const join = (handle: string) => { setAdding(false); setJoined(handle); };
 
   return <>
     <TabPage title="Groups" wash="sky" refreshControl={pull} toolbar={canFollow && <Stack.Toolbar placement="right">
@@ -914,7 +931,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
       {!inspo.selected && <View className="px-5"><Feedback {...action} /></View>}
       {canFollow && adding && <View style={styles.joinPanel}>
         <Text style={type.section} accessibilityRole="header">Join an Inspo Group</Text>
-        <JoinGroup inspo={inspo} onJoined={() => setAdding(false)} />
+        <JoinGroup inspo={inspo} onJoined={join} />
       </View>}
       {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound}
         title={canFollow ? 'Join your first Inspo Group' : 'No Inspo Groups yet'}
@@ -923,8 +940,17 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
           {read.data.followed.map(group => <GroupTile key={group.handle} group={group} width={tile}
             home={read.data?.homeGroup === group.handle} onOpen={() => inspo.open(group.handle)} />)}
         </View>)}
+      {/* What's happening in each group this week, then more groups to join: real things to do under the tiles. */}
+      {boards.length > 0 && <View style={styles.groupsSection}>
+        <Text style={type.section} accessibilityRole="header">This week</Text>
+        {boards.map(item => <StandingCard key={item.handle} handle={item.handle} board={item.board}
+          onOpen={() => inspo.open(item.handle, true)} />)}
+      </View>}
+      {canFollow && !adding && <View style={styles.groupsDiscover}><DiscoverList inspo={inspo} onJoined={join} /></View>}
     </TabPage>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
+    {joined && <Cheer key={joined} icon={UsersRound} title={`You joined @${joined}.`} body="Their videos are in your Feed now."
+      top={top + 52} onDone={endJoined} />}
   </>;
 }
 
@@ -935,14 +961,16 @@ function GroupTile({ group, home, width, onOpen }: { group: CreatorGroup; home: 
   const filling = populating(group);
   const fresh = postedRecently(latest);
   const knownFor = filling ? `${populatingStatus(group)}…` : group.knownFor ?? (home ? 'Your home group' : 'Inspo Group');
+  // The creator's own Stan colour, as their covers in the Feed have.
+  const hue = creatorHue(group.handle);
   return <Pressable accessibilityRole="button" accessibilityLabel={`@${group.handle}${home ? ', your home group' : ''}. ${knownFor}`}
     accessibilityHint="Opens Inspo Group" testID={`inspo-row-${group.handle}`} onPress={onOpen} unstable_pressDelay={100}
     style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressedDim]}>
     <View style={styles.tileCover}>
-      <LinearGradient colors={[stan.accent, '#2b2a7a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[hue, palette.navy]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {group.avatar && !failed && <>
         <Image source={{ uri: group.avatar }} blurRadius={16} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, styles.tileBlur]} />
-        <View style={[StyleSheet.absoluteFill, styles.duotone]} />
+        <View style={[StyleSheet.absoluteFill, styles.duotone, { backgroundColor: hue }]} />
       </>}
       <View style={styles.tileFace}><CreatorAvatar group={group} size={64} /></View>
       {latest && <View style={[styles.tileBadge, fresh && styles.tileBadgeFresh]}>

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import type { LucideIcon } from '../ui/icons';
 import Animated, {
-  interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
+  FadeOut, interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
 } from 'react-native-reanimated';
-import { easeOut } from '../ui/nativeMotion';
-import { palette } from '../ui/theme';
+import { easeOut, settleIn } from '../ui/nativeMotion';
+import { lift, palette } from '../ui/theme';
 
 // What has already counted or grown this session. A number counts up the first time it is seen, not on every visit.
 const seen = new Set<string>();
@@ -126,7 +127,32 @@ function Bit({ t, angle, distance, size, color, square }: { t: SharedValue<numbe
     marginLeft: -size / 2, marginTop: -size / 2, backgroundColor: color }, style]} />;
 }
 
+/**
+ * A short, floating note for a moment worth celebrating, with its one burst: a new rank, a group joined. It sits over the
+ * page `top` points down for a few seconds and leaves, so nothing under it moves. Screen readers hear it once.
+ */
+export function Cheer({ icon: Icon, title, body, top, onDone }: {
+  icon: LucideIcon; title: string; body?: string; top: number; onDone: () => void;
+}) {
+  useEffect(() => {
+    const timer = setTimeout(onDone, 3500);
+    return () => clearTimeout(timer);
+  }, [onDone]);
+  return <Animated.View entering={settleIn} exiting={FadeOut.duration(200)} pointerEvents="none" style={[styles.cheer, { top }]}
+    accessible accessibilityLiveRegion="polite" accessibilityLabel={body ? `${title} ${body}` : title}>
+    <View style={styles.cheerIcon}><Icon size={18} color={palette.mintDark} strokeWidth={2.25} aria-hidden /></View>
+    <Text style={styles.cheerText}><Text style={styles.cheerStrong}>{title}</Text>{body ? ` ${body}` : ''}</Text>
+    <Burst trigger={1} />
+  </Animated.View>;
+}
+
 const styles = StyleSheet.create({
+  cheer: { position: 'absolute', left: 16, right: 16, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 10,
+    padding: 12, borderRadius: 18, borderCurve: 'continuous', backgroundColor: palette.mintLight,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: palette.mintSoft, boxShadow: lift },
+  cheerIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
+  cheerText: { flex: 1, fontSize: 15, lineHeight: 20, color: palette.mintDark },
+  cheerStrong: { fontWeight: '700' },
   track: { overflow: 'hidden' },
   burst: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 10 },
   bit: { position: 'absolute' },

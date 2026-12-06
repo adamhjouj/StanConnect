@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { groupXp, type GroupLeaderboard } from '../../web/lib/contracts/feed';
 import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy, type LucideIcon } from '../ui/icons';
 import { Avatar } from '../ui/Kit';
-import { easeOut, riseIn, settleIn } from '../ui/nativeMotion';
-import { lift, palette, stan, type } from '../ui/theme';
-import { Burst, CountUp, GrowBar, StanleyMood, useFirstSight } from './Alive';
+import { easeOut, riseIn } from '../ui/nativeMotion';
+import { palette, stan, type } from '../ui/theme';
+import { Burst, Cheer, CountUp, GrowBar, StanleyMood, useFirstSight } from './Alive';
 
 type Entry = GroupLeaderboard['entries'][number];
 /** Places each member moved since this phone last showed the board: up is positive, `new` wasn't on it then. */
@@ -49,21 +49,9 @@ export function rankOf(board: GroupLeaderboard) {
   return index < 0 ? board.entries.length + 1 : index + 1;
 }
 
-/**
- * Floats at the top of the group's sheet for a few seconds when a post or a check-in has just carried you up the board,
- * with the one burst it earns. It floats, rather than sitting in the list, so nothing moves under the keyboard.
- */
+/** When a post or a check-in has just carried you up the board: cheered at the top of the group's sheet. */
 export function ClimbToast({ from, to, onDone }: { from: number; to: number; onDone: () => void }) {
-  useEffect(() => {
-    const timer = setTimeout(onDone, 3500);
-    return () => clearTimeout(timer);
-  }, [onDone]);
-  return <Animated.View entering={settleIn} exiting={FadeOut.duration(200)} style={styles.toast} accessibilityLiveRegion="polite"
-    accessible accessibilityLabel={`You’re ${ordinal(to)} now, up from ${ordinal(from)}.`}>
-    <View style={styles.toastIcon}><Trophy size={18} color={palette.mintDark} strokeWidth={2.25} aria-hidden /></View>
-    <Text style={styles.toastText}><Text style={styles.toastStrong}>You’re {ordinal(to)} now.</Text> Up from {ordinal(from)}.</Text>
-    <Burst trigger={from - to} />
-  </Animated.View>;
+  return <Cheer icon={Trophy} title={`You’re ${ordinal(to)} now.`} body={`Up from ${ordinal(from)}.`} top={56} onDone={onDone} />;
 }
 
 /**
@@ -419,12 +407,6 @@ const styles = StyleSheet.create({
   standingText: { flex: 1, minWidth: 0, gap: 2 },
   standingTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
   standingDetail: { fontSize: 14, lineHeight: 19, color: stan.muted, fontVariant: ['tabular-nums'] },
-  toast: { position: 'absolute', top: 56, left: 16, right: 16, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 10,
-    padding: 12, borderRadius: 18, borderCurve: 'continuous', backgroundColor: palette.mintLight,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: palette.mintSoft, boxShadow: lift },
-  toastIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
-  toastText: { flex: 1, fontSize: 15, lineHeight: 20, color: palette.mintDark },
-  toastStrong: { fontWeight: '700' },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 8 },
   emptyTitle: { ...type.figure, fontSize: 18, lineHeight: 23, color: stan.ink },
   emptyBody: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },
