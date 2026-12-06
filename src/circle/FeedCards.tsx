@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { MessagesSquare, Search } from '../ui/glyphs';
 import { PersonAvatar, Press } from '../ui/StanKit';
 import { font, palette, personTone, stan } from '../ui/theme';
@@ -8,8 +8,10 @@ import { StanleyMood } from '../ui/StanleyMood';
  * A member's post in one of your Inspo Groups, between the videos: who, where and when, what they said in their own
  * colour, the XP it earned, and the way to answer. Opens the group's posts.
  */
-export function PostCard({ name, handle, text, xp, when, onOpen, onPerson }: {
+export function PostCard({ name, handle, text, xp, when, photo, onOpen, onPerson }: {
   name: string; handle: string; text: string; xp: number; when: string; onOpen: () => void;
+  /** A meetup photo, shown under the words. */
+  photo?: string | null;
   /** Opens the author's profile card from their face or name. */
   onPerson?: (event?: GestureResponderEvent) => void;
 }) {
@@ -31,6 +33,7 @@ export function PostCard({ name, handle, text, xp, when, onOpen, onPerson }: {
     <View style={[styles.bubble, { backgroundColor: personTone(name).fill }]}>
       <Text lineBreakStrategyIOS="push-out" style={styles.bubbleText}>{text}</Text>
     </View>
+    {!!photo && <Image source={{ uri: photo }} accessibilityLabel={`${name}’s meetup photo`} style={styles.photo} />}
     <View style={styles.reply}>
       <MessagesSquare size={15} color={stan.accent} aria-hidden />
       <Text style={styles.replyText}>Reply in the group</Text>
@@ -67,6 +70,9 @@ const styles = StyleSheet.create({
   bubble: { marginLeft: 50, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, borderTopLeftRadius: 6,
     borderCurve: 'continuous' },
   bubbleText: { fontFamily: font.regular, fontSize: 16, lineHeight: 22, color: stan.ink },
+  // The photo sits where the words do, turned a little, as Stan lays its pictures.
+  photo: { marginLeft: 50, width: 220, aspectRatio: 3 / 4, borderRadius: 22, borderCurve: 'continuous', borderWidth: 4, borderColor: stan.surface,
+    backgroundColor: stan.soft, transform: [{ rotate: '-1.5deg' }] },
   reply: { marginLeft: 50, flexDirection: 'row', alignItems: 'center', gap: 6 },
   replyText: { fontSize: 14, fontFamily: font.semibold, color: stan.accent },
   caught: { alignItems: 'center', gap: 6, paddingHorizontal: 32, paddingTop: 28, paddingBottom: 12 },

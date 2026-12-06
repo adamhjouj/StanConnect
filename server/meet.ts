@@ -772,7 +772,8 @@ export function createMeet(config: MeetConfig) {
         if (theirs.data) {
           await say(ctx.circle, ctx.actor, other, 'You both want to meet! This chat is just the two of you.'
             + ` I’m ${google ? 'checking both your calendars for' : 'finding'} a time you’re both free, and spots to meet at.`).catch(() => {});
-          void push([other], `${ctx.name} wants to meet you too`, 'You both said yes. Open your chat to choose a location.', `/meet/chat/${ctx.actor}`).catch(() => {});
+          // Opens Meet, which shows the match before it shows the chat.
+          void push([other], `${ctx.name} wants to meet you too`, 'You both said yes. Open your chat to choose a location.').catch(() => {});
         } else {
           void push([other], `${ctx.name} wants to meet you`, 'Connectly is cutting their Montage Pitch for you.').catch(() => {});
           void pitch(ctx, other, pair.data as Pair).catch(() => {});

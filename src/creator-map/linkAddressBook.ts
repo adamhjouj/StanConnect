@@ -1,4 +1,4 @@
-import { contactBatches, researchLimit, type LinkContact } from '../../web/lib/contracts/contacts';
+import { contactBatches, researchLimit, type ContactEdges, type LinkContact } from '../../web/lib/contracts/contacts';
 import { demoContacts, demoEnabled } from '../demoFlow';
 import { readAllContacts } from './allContacts';
 
@@ -21,11 +21,17 @@ export async function linkAddressBook(request: Request) {
   await linkContacts(request, await addressBook());
 }
 
-/** The contacts onboarding offers: the top of the address book by name. */
+/**
+ * The contacts onboarding offers: the ones Stanley has researched for this member before come first, since linking
+ * them again costs him nothing, then the top of the address book by name.
+ */
 // ponytail: Stanley takes one prompt at a time, so only these few are offered. Page through the rest once he has a queue of his own.
-export async function topContacts() {
+export async function topContacts(request: Request) {
   if (demoEnabled) return demoContacts();
-  const contacts = (await addressBook()).sort((a, b) => a.name.localeCompare(b.name)).slice(0, researchLimit);
+  const [book, linked] = await Promise.all([addressBook(), (request('/me/contacts', 'GET', undefined) as Promise<ContactEdges>).catch(() => null)]);
+  const known = new Set(linked?.remembered);
+  const byName = book.sort((a, b) => a.name.localeCompare(b.name));
+  const contacts = [...byName.filter(contact => known.has(contact.id)), ...byName.filter(contact => !known.has(contact.id))].slice(0, researchLimit);
   if (!contacts.length) throw new Error('Your address book has no named contacts.');
   return contacts;
 }

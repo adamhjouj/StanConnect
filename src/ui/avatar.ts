@@ -12,6 +12,11 @@ export function avatarAddress(handle?: string | null) {
   return apiUrl && clean ? `${apiUrl}/avatars/${clean}` : null;
 }
 
+/** Where a meetup photo loads from. The API names it by path, like `/photos/<id>`. */
+export function photoAddress(path?: string | null) {
+  return apiUrl && path && /^\/photos\/[0-9a-f-]{36}$/.test(path) ? `${apiUrl}${path}` : null;
+}
+
 function hashed(text: string) {
   let hash = 5381;
   for (let index = 0; index < text.length; index++) hash = (hash * 33 + text.charCodeAt(index)) >>> 0;
