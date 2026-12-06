@@ -63,8 +63,15 @@ async function main() {
     if (!stanley) throw new Error('Set STANLEY_API_KEY so Stanley can be asked.');
     const names = [...new Set((values.contacts ?? '').split(/[;\n]/).map(name => name.trim()).filter(Boolean))];
     if (!names.length) throw new Error(usage);
+    // Each of Stanley's answers is printed as it is checked, so a contact he could not confirm shows why.
+    const tell = openAiNarrator(config.openAiKey, config.contactSearchModel, false);
     const connections = createConnections({ admin, lookup: createInstagramAvatarLookup(config.discovery), braveKey: config.braveKey,
-      narrate: openAiNarrator(config.openAiKey, config.contactSearchModel, false) });
+      narrate: (subject, event, steps) => {
+        if (event.type === 'answered') {
+          console.error(`[${subject.name}] answer ${event.attempt + 1}: ${event.answer ?? 'no reply'}${event.problems.length ? `\n  not accepted: ${event.problems.join(' ')}` : ''}`);
+        }
+        return tell(subject, event, steps);
+      } });
     const via = { connection: stanley, owner: { handle: who.handle, city: (who.card as { city?: string } | undefined)?.city } };
     // Stanley takes a few at a time for one member, so they go in rounds.
     for (let start = 0; start < names.length; start += researchLimit) {
