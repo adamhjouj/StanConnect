@@ -1,17 +1,18 @@
-import { stan } from '../ui/theme';
+import { font, stan, type } from '../ui/theme';
 import { StatusBar } from 'expo-status-bar';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View,
   useWindowDimensions, type ScrollViewProps } from 'react-native';
-import Reanimated, { ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { RoundButton } from '../circle/MemberTabs';
+import { ProfileSheet, type ProfilePerson } from '../circle/Profile';
+import { Press } from '../ui/StanKit';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { GlobeGlow } from '../ui/GlobeGlow';
-import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, MapPin, Search, X } from '../ui/glyphs';
+import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, Search, X } from '../ui/glyphs';
 import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
@@ -52,6 +53,23 @@ type ScreenProps = {
   /** What Stanley has been doing with your contacts. Connectly shows it in place of the globe and the feed. */
   research?: ResearchActivity | null;
 };
+
+/** Someone on your web, as the profile card shows them. */
+function webProfile(person: WebPerson, { lane, video, extra }: { lane?: string | null; video?: string; extra: ReactNode }): ProfilePerson {
+  const watch = video ? { label: 'Watch their new video', onPress: () => void Linking.openURL(video).catch(() => {}) } : undefined;
+  if (person.kind === 'you') return { key: 'you', kind: 'you', name: person.profile.name || 'You', handle: person.profile.handle || null,
+    photo: person.profile.avatar, knownFor: lane ?? null, extra };
+  if (person.kind === 'contact') {
+    const profiles = person.contact.profiles ?? [];
+    return { key: person.id, kind: 'contact', name: personLabel(person), photo: person.profile.avatar ?? person.linkedAvatar,
+      handle: profiles.find(profile => profile.platform === 'Instagram')?.account ?? null, place: person.contact.place?.name,
+      platforms: profiles.map(profile => ({ platform: profile.platform, url: profile.url })), tie: 'In your contacts', extra,
+      ...(watch ? { action: watch } : {}) };
+  }
+  return { key: person.id, kind: 'creator', name: personLabel(person), handle: person.profile.handle, photo: person.profile.avatar,
+    place: person.profile.place?.name, knownFor: person.profile.reason, tags: person.profile.topics,
+    tie: person.kind === 'found' ? 'Found by Connectly' : 'Makes work like yours', extra, ...(watch ? { action: watch } : {}) };
+}
 
 const BAR = 64;
 // The globe's height once the feed is scrolled.
@@ -225,96 +243,31 @@ export function CreatorMapScreen({
       </PressableFeedback>}
     </View> : null}
     </>}
-    {selection && <Sheet onClose={() => select()} header={<View style={styles.identity}>
-      <MapAvatar person={selection} size={56} />
-      <View style={styles.identityText}>
-        <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>
-          {selection.kind === 'you' ? selection.profile.name || 'You' : personLabel(selection)}
-        </Text>
-        <Text style={[styles.category, { color: webColors[selection.kind] }]}>
-          {selection.kind === 'creator' || selection.kind === 'found'
-            ? `@${selection.profile.handle} · ${selection.kind === 'found' ? 'Found by Connectly' : 'Inspired contact'}`
-            : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
-        </Text>
-      </View>
-      <IconButton label="Close details" onPress={() => select()}><X size={20} color={stan.muted} /></IconButton>
-    </View>}>
-      {!!place && <View style={styles.place}>
-        <MapPin size={15} color={stan.muted} aria-hidden /><Text style={styles.noticeBody}>{place.name}</Text>
-      </View>}
-      {focusedVideo && <Pressable accessibilityRole="link" style={linkStyle}
-        onPress={() => void Linking.openURL(focusedVideo).catch(() => {})}>
-        <Text style={styles.link}>Watch video on Instagram</Text><ArrowUpRight size={16} color={stan.accent} />
-      </Pressable>}
-      {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
-        <Text style={styles.detailBody}>{selection.profile.reason}</Text>
-        {selection.profile.topics.length > 0 && <View style={styles.topics}>{selection.profile.topics.map((topic, index) =>
-          <Text key={index} style={styles.topic}>{topic}</Text>)}</View>}
-      </ScrollView>}
-      {(selection.kind === 'creator' || selection.kind === 'found') && <Pressable accessibilityRole="link" style={linkStyle}
-        onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
-        <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color={stan.accent} />
-      </Pressable>}
-      {near.length > 0 && !!place && <View style={styles.near}>
-        <Text style={styles.nearTitle}>Also in {place.name} <Text style={styles.nearCount}>{near.length}</Text></Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nearList}>
-          {near.slice(0, 20).map(person => <PressableFeedback key={person.id} animation={buttonFeedback} accessibilityRole="button"
-            accessibilityLabel={personLabel(person)} accessibilityHint="Shows their details" onPress={() => select(person)}
-            style={styles.nearPerson}>
-            <MapAvatar person={person} size={44} />
-            <Text numberOfLines={1} style={styles.nearName}>{personLabel(person)}</Text>
-          </PressableFeedback>)}
-        </ScrollView>
-      </View>}
-      {selection.kind === 'you' && result?.lane && <ScrollView style={styles.detailScroll}>
-        <Text style={styles.detailBody}>{result.lane}</Text>
-      </ScrollView>}
-      {selection.kind === 'contact' && <>
-        <ContactProfiles profiles={selection.contact.profiles ?? []} search={contactSearch} onSearch={onSearch}
-          onToggle={onToggleSocial} disabled={updatingContact} />
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: updatingContact || contactSearch?.status === 'loading' }}
-          disabled={updatingContact || contactSearch?.status === 'loading'} onPress={onRemove} style={linkStyle}>
-          <Text style={styles.link}>Unlink contact</Text>
-        </Pressable>
-      </>}
-    </Sheet>}
+    {selection && <ProfileSheet key={selection.id} onClosed={() => select()} person={webProfile(selection, {
+      lane: result?.lane, video: focusedVideo,
+      extra: <>
+        {selection.kind === 'contact' && <View style={styles.contactTools}>
+          <Text style={type.eyebrow}>Their socials</Text>
+          <ContactProfiles profiles={selection.contact.profiles ?? []} search={contactSearch} onSearch={onSearch}
+            onToggle={onToggleSocial} disabled={updatingContact} />
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: updatingContact || contactSearch?.status === 'loading' }}
+            disabled={updatingContact || contactSearch?.status === 'loading'} onPress={onRemove} style={linkStyle}>
+            <Text style={styles.unlink}>Unlink contact</Text>
+          </Pressable>
+        </View>}
+        {near.length > 0 && !!place && <View style={styles.near}>
+          <Text style={type.eyebrow}>Also in {place.name} <Text style={styles.nearCount}>{near.length}</Text></Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.nearList}>
+            {near.slice(0, 20).map(person => <Press key={person.id} label={personLabel(person)} hint="Shows their profile"
+              onPress={() => select(person)} sink={0.92} style={styles.nearPerson}>
+              <MapAvatar person={person} size={48} />
+              <Text numberOfLines={1} style={styles.nearName}>{personLabel(person)}</Text>
+            </Press>)}
+          </ScrollView>
+        </View>}
+      </>,
+    })} />}
   </View>;
-}
-
-/** Slides up over the map. Swipe it down, tap the map or close it to dismiss. */
-function Sheet({ onClose, header, children }: { onClose: () => void; header: ReactNode; children: ReactNode }) {
-  const reduceMotion = useReducedMotion();
-  const [drag] = useState(() => new Animated.Value(0));
-  // Only the grabber and header drag, so the sheet's own lists still scroll.
-  const [pan] = useState(() => {
-    // It settles back without a bounce, as system sheets do, carrying the speed it was let go at and stopping at rest.
-    const settle = (velocity = 0) => Animated.spring(drag, { toValue: 0, velocity, overshootClamping: true, bounciness: 0, speed: 14,
-      useNativeDriver: true }).start();
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx),
-      onPanResponderMove: (_, { dy }) => drag.setValue(Math.max(dy, 0)),
-      // A flick closes it however short the drag.
-      // The gesture reports points per millisecond and the spring wants them per second.
-      onPanResponderRelease: (_, { dy, vy }) => { if (dy > 80 || vy > 0.5) onClose(); else settle(vy * 1000); },
-      // A drag the system takes over ends here, not in release.
-      onPanResponderTerminate: () => settle(),
-    });
-  });
-  return <Modal transparent visible statusBarTranslucent navigationBarTranslucent
-    animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={onClose}>
-    <View style={styles.sheetFrame}>
-      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-      <Animated.View accessibilityViewIsModal onAccessibilityEscape={onClose} style={[styles.sheet, { transform: [{ translateY: drag }] }]}>
-        <SafeAreaView edges={['bottom']} style={styles.sheetBody}>
-          <View {...pan.panHandlers} style={styles.handle}>
-            <View style={styles.grabber} />
-            {header}
-          </View>
-          {children}
-        </SafeAreaView>
-      </Animated.View>
-    </View>
-  </Modal>;
 }
 
 function ContactProfiles({ profiles, search, onSearch, onToggle, disabled }: {
@@ -332,7 +285,7 @@ function ContactProfiles({ profiles, search, onSearch, onToggle, disabled }: {
     : search?.status === 'invalid-name' ? 'This contact’s name couldn’t be used for public search.'
     : search?.status === 'ready' && !search.profiles.length ? 'No likely public profiles found.' : null;
 
-  return <ScrollView style={styles.profileScroll} nestedScrollEnabled>
+  return <View style={styles.profiles}>
     {profiles.map(profile => <SocialRow key={profile.url} profile={profile} action="Remove" onToggle={onToggle} disabled={disabled} />)}
     {suggestions.length > 0 && <>
       <Text style={styles.noticeBody}>Open a possible match to check that it belongs to this contact before saving it.</Text>
@@ -345,7 +298,7 @@ function ContactProfiles({ profiles, search, onSearch, onToggle, disabled }: {
         <Text style={styles.link}>Find public socials</Text><ArrowRight size={16} color={stan.accent} />
       </Pressable>
     </>}
-  </ScrollView>;
+  </View>;
 }
 
 function SocialRow({ profile, action, onToggle, disabled }: {
@@ -386,11 +339,14 @@ const styles = StyleSheet.create({
   feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff',
     borderTopWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   near: { gap: 8 },
+  contactTools: { gap: 6 },
+  profiles: { gap: 2 },
+  unlink: { fontFamily: font.bold, fontSize: 15, color: stan.danger },
   nearTitle: { color: stan.ink, fontSize: 13, fontWeight: '600' },
-  nearCount: { color: stan.muted, fontWeight: '400', fontVariant: ['tabular-nums'] },
+  nearCount: { color: stan.muted, fontVariant: ['tabular-nums'] },
   nearList: { gap: 12 },
   nearPerson: { width: 64, alignItems: 'center', gap: 4, overflow: 'visible' },
-  nearName: { maxWidth: 64, color: stan.muted, fontSize: 11 },
+  nearName: { maxWidth: 64, fontFamily: font.semibold, color: stan.muted, fontSize: 12 },
   header: { position: 'absolute', gap: 10 },
   legendItem: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: stan.line, borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ffffff' },
@@ -405,26 +361,9 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,
     minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line, borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#ffffff' },
   noticeBody: { flexShrink: 1, color: stan.muted, fontSize: 12, lineHeight: 17 },
-  sheetFrame: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { width: '100%', maxWidth: 560, maxHeight: '80%', alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous',
-    backgroundColor: '#ffffff', boxShadow: '0 -6px 24px rgba(25, 22, 53, 0.14)' },
-  sheetBody: { flexShrink: 1, paddingHorizontal: 18, paddingBottom: 12, gap: 10 },
-  handle: { gap: 10, paddingTop: 8 },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: '#d9d8de' },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  identityText: { flex: 1, gap: 3 },
-  name: { color: stan.ink, fontWeight: '700', fontSize: 18 },
-  category: { fontSize: 12, fontWeight: '600' },
-  detailScroll: { flexGrow: 0, flexShrink: 1 },
-  profileScroll: { flexGrow: 0, flexShrink: 1 },
   socialRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   socialLink: { flex: 1, minWidth: 0 },
   profileLabel: { flexShrink: 1 },
-  detailBody: { color: stan.muted, fontSize: 14, lineHeight: 19 },
-  topics: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 5 },
-  topic: { color: stan.muted, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, overflow: 'hidden',
-    backgroundColor: stan.soft, fontSize: 11 },
   connect: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5 },
   link: { color: stan.accent, fontWeight: '700', fontSize: 13 },
   continue: { width: '100%', maxWidth: 560, alignSelf: 'center', minHeight: 49, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',

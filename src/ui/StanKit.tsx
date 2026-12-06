@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type AccessibilityRole, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, Text, View, type AccessibilityRole, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { ArrowRight, glyph, GlyphProvider, X, type Glyph } from './glyphs';
@@ -56,8 +56,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  * their overshoot, so it bounces a little. Reduce Motion dims instead.
  */
 export function Press({ children, onPress, onLongPress, disabled, style, label, hint, role = 'button', selected, sink = 0.97, testID }: {
-  children: ReactNode; onPress?: () => void; onLongPress?: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>;
-  label?: string; hint?: string; role?: AccessibilityRole; selected?: boolean; sink?: number; testID?: string;
+  children: ReactNode; onPress?: (event: GestureResponderEvent) => void; onLongPress?: () => void; disabled?: boolean;
+  style?: StyleProp<ViewStyle>; label?: string; hint?: string; role?: AccessibilityRole; selected?: boolean; sink?: number; testID?: string;
 }) {
   const down = useSharedValue(0);
   const still = useReducedMotion();
@@ -134,7 +134,7 @@ const cardTones: Record<CardTone, string> = {
  */
 export function StanCard({ children, tone = 'white', tilt, onBrand = false, flat = false, style, onPress, onLongPress, label, hint }: {
   children: ReactNode; tone?: CardTone; tilt?: number; onBrand?: boolean; flat?: boolean; style?: StyleProp<ViewStyle>;
-  onPress?: () => void; onLongPress?: () => void; label?: string; hint?: string;
+  onPress?: (event: GestureResponderEvent) => void; onLongPress?: () => void; label?: string; hint?: string;
 }) {
   const look = [styles.card, { backgroundColor: cardTones[tone], boxShadow: flat ? undefined : onBrand ? shadow.onBrand : shadow.card },
     tilt ? { transform: [{ rotate: `${tilt}deg` }] } : null, style];
@@ -187,7 +187,8 @@ export function FacePile({ people, size = 28, max = 3, surface = stan.surface }:
  * 64 points tall at least, text starting 16 past the leading item.
  */
 export function Row({ leading, title, subtitle, meta, trailing, onPress, onLongPress, label, hint, tone }: {
-  leading?: ReactNode; title: ReactNode; subtitle?: ReactNode; meta?: string; trailing?: ReactNode; onPress?: () => void;
+  leading?: ReactNode; title: ReactNode; subtitle?: ReactNode; meta?: string; trailing?: ReactNode;
+  onPress?: (event: GestureResponderEvent) => void;
   onLongPress?: () => void; label?: string; hint?: string; tone?: string;
 }) {
   const body = <>
@@ -322,6 +323,30 @@ export function Stat({ value, label, onBrand = false }: { value: ReactNode; labe
     <Text style={[type.figure, onBrand && { color: stan.onBrand }]}>{value}</Text>
     <Text style={[styles.statLabel, onBrand && { color: stan.onBrandSoft }]}>{label}</Text>
   </View>;
+}
+
+/**
+ * A number that counts up to itself when it arrives, as Stan's revenue figures roll in: 0.7s on a strong ease-out,
+ * after `delay`. Reduce Motion shows it at once; VoiceOver always reads the final value.
+ */
+export function CountUp({ value, delay = 0, format = String, style }: {
+  value: number; delay?: number; format?: (value: number) => string; style?: StyleProp<TextStyle>;
+}) {
+  const still = useReducedMotion();
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (still) return;
+    let frame = 0;
+    const start = Date.now() + delay;
+    const tick = () => {
+      const t = Math.min(1, Math.max(0, (Date.now() - start) / 700));
+      setShown(Math.round(value * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, delay, still]);
+  return <Text accessibilityLabel={format(value)} style={style}>{format(still ? value : shown)}</Text>;
 }
 
 const styles = StyleSheet.create({

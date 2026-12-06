@@ -24,6 +24,7 @@ import { InstagramVideo } from './InstagramVideo';
 import { Cheer } from './Alive';
 import { CaughtUp, PostCard } from './FeedCards';
 import { ClimbToast, rankOf, StandingCard, Standings } from './Leaderboard';
+import { ProfileProvider } from './Profile';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -1081,6 +1082,8 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
+    {/* Its own host for profile cards: iOS presents a card over this sheet only from inside it. */}
+    <ProfileProvider>
     <SafeAreaView style={[styles.grow, { backgroundColor: stan.surface }]} edges={['left', 'right', 'bottom']} accessibilityViewIsModal>
       <View style={styles.grabber} />
       <Pressable accessibilityRole="button" accessibilityLabel="Close Inspo Group" hitSlop={10} onPress={close}
@@ -1124,6 +1127,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
       </ScrollView>
       {climb && <ClimbToast key={climb.at} from={climb.from} to={climb.to} onDone={endClimb} />}
     </SafeAreaView>
+    </ProfileProvider>
   </Modal>;
 }
 

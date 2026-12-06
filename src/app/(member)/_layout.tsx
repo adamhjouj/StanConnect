@@ -1,6 +1,7 @@
 import { font, palette, stan } from '../../ui/theme';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useMeetTab } from '../../circle/Meet';
+import { ProfileProvider } from '../../circle/Profile';
 import { useCircleSession } from '../../circle/StanConnect';
 import { useStanleyAgent } from '../../circle/StanleyChat';
 import { useContactResearch } from '../../creator-map/contactResearch';
@@ -11,7 +12,8 @@ export default function MemberLayout() {
   useStanleyAgent(read.data);
   useContactResearch(read.data?.userId);
   // Like Strava, the map comes first and is where members land.
-  return <NativeTabs tintColor={stan.accent} iconColor={{ default: stan.muted, selected: stan.accent }} badgeBackgroundColor={palette.coral}
+  // Anyone tapped on any tab opens the same profile card, over the tabs.
+  return <ProfileProvider><NativeTabs tintColor={stan.accent} iconColor={{ default: stan.muted, selected: stan.accent }} badgeBackgroundColor={palette.coral}
     labelStyle={{ default: { fontFamily: font.semibold, fontSize: 10, color: stan.muted }, selected: { fontFamily: font.bold, fontSize: 10, color: stan.accent } }}
     backBehavior="initialRoute" sidebarAdaptable={false} hidden={!signedIn} minimizeBehavior="never">
     <NativeTabs.Trigger name="web">
@@ -36,5 +38,5 @@ export default function MemberLayout() {
       <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle.fill', selected: 'person.crop.circle.fill' }} md="account_circle" />
     </NativeTabs.Trigger>
-  </NativeTabs>;
+  </NativeTabs></ProfileProvider>;
 }
