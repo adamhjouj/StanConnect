@@ -54,6 +54,9 @@ export function instagramFlow(configured: boolean, update: (status: InstagramSta
     },
     verifier: async () => {
       if (!configured) throw new ApiError(503, 'setup_required', 'Instagram sign-in is not configured.');
+      if (!native && !window.isSecureContext) {
+        throw new ApiError(400, 'instagram_https_required', 'Open Stan CONNECT over HTTPS to connect Instagram.');
+      }
       const bytes = await getRandomBytesAsync(32);
       return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
     },

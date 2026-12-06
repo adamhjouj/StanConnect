@@ -95,6 +95,7 @@ export function instagramCallback(value: string, webOrigin?: string): InstagramC
 
 function displayError(error: unknown) {
   if (error instanceof ApiError) {
+    if (error.code === 'instagram_https_required') return 'Open Stan CONNECT over HTTPS to connect Instagram.';
     if (error.status === 409) return 'This Instagram account could not be linked. If you connected it before, open Stan CONNECT on the same device or sign in with your recovery email.';
     if (error.status === 429) return 'Too many connection attempts. Wait a moment and try again.';
     if (error.code === 'setup_required') return 'Instagram sign-in is unavailable until Stan CONNECT is configured.';
