@@ -32,3 +32,18 @@
     }
   }
 }
+
+/* iOS sets body text near 1.35; HeroUI's 1.75 is a web page's, and reads airy on a phone. */
+@layer components {
+  .text__root--type-body {
+    line-height: 22px;
+  }
+
+  .text__root--type-body-sm {
+    line-height: 19px;
+  }
+
+  .text__root--type-body-xs {
+    line-height: 16px;
+  }
+}

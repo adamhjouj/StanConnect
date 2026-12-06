@@ -3,6 +3,8 @@ import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
@@ -43,38 +45,59 @@ function SummaryText({ value }: { value: Summary }) {
   </Block>;
 }
 
-/** The Profile tab: your player card from the CONNECT bar down to the tabs. Edit, top right, opens the profile itself. */
+/**
+ * The Profile tab: your player card on a dark stage, lit from behind in Stan's indigo so its foil catches the eye as the phone tilts.
+ * Edit, top right, opens the profile itself.
+ */
 export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
   const { navigate, refresh } = useRuntime();
   const [look] = useHoloLook(me.userId, active);
   const reset = useAction();
-  return <SafeAreaView style={cardPage.page} edges={['top', 'left', 'right', 'bottom']}>
-    <View style={cardPage.bar}>
-      <View style={cardPage.side}>
-        <ProfileMenu me={me} onReset={() => void reset.run(async () => {
-          if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
-          await saveOnboarding(me.userId, initialOnboarding(me));
-          refresh();
-          navigate('/onboarding', true);
-        })} />
+  return <View style={cardPage.page}>
+    {/* Light status text only while this tab shows; the other tabs are light pages. */}
+    {active && <StatusBar style="light" />}
+    <Svg style={StyleSheet.absoluteFill} aria-hidden pointerEvents="none">
+      <Defs>
+        <RadialGradient id="glow" cx="50%" cy="46%" rx="70%" ry="48%">
+          <Stop offset="0" stopColor={stan.accent} stopOpacity={0.55} />
+          <Stop offset="0.55" stopColor="#2b2a7a" stopOpacity={0.25} />
+          <Stop offset="1" stopColor={stage} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#glow)" />
+    </Svg>
+    <SafeAreaView style={cardPage.grow} edges={['top', 'left', 'right', 'bottom']}>
+      <View style={cardPage.bar}>
+        <View style={cardPage.side}>
+          <ProfileMenu me={me} onReset={() => void reset.run(async () => {
+            if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
+            await saveOnboarding(me.userId, initialOnboarding(me));
+            refresh();
+            navigate('/onboarding', true);
+          })} />
+        </View>
+        <ConnectTitle light />
+        <View style={[cardPage.side, cardPage.end]}>
+          <RoundButton label="Edit profile" icon={Pencil} onPress={() => navigate('/profile/edit')} />
+        </View>
       </View>
-      <ConnectTitle />
-      <View style={[cardPage.side, cardPage.end]}>
-        <RoundButton label="Edit profile" icon={Pencil} onPress={() => navigate('/profile/edit')} />
-      </View>
-    </View>
-    <Feedback error={reset.error} />
-    <View style={cardPage.card}><HoloCard me={me} look={look} active={active} full /></View>
-  </SafeAreaView>;
+      <Feedback error={reset.error} />
+      <View style={cardPage.card}><View style={cardPage.halo}><HoloCard me={me} look={look} active={active} full /></View></View>
+    </SafeAreaView>
+  </View>;
 }
 
+const stage = '#0e0c1d';
 const cardPage = StyleSheet.create({
-  page: { flex: 1, backgroundColor: stan.page },
+  page: { flex: 1, backgroundColor: stage },
+  grow: { flex: 1 },
   // Feed's top bar: the same height and edges, with the title centred between two equal sides.
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
   side: { flex: 1, flexDirection: 'row' },
   end: { justifyContent: 'flex-end' },
-  card: { flex: 1, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14 },
+  card: { flex: 1, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
+  // The card glows off the stage in its own indigo.
+  halo: { flex: 1, borderRadius: 20, borderCurve: 'continuous', boxShadow: '0 10px 60px 0 rgba(79, 86, 246, 0.5)' },
 });
 
 export function ProfilePage({ me, onboarding = false, active = true, onComplete }: {

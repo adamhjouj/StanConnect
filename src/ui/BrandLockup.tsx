@@ -25,13 +25,14 @@ export function BrandLockup({ compact = false }: { compact?: boolean }) {
 }
 
 /** CONNECT with the Stan mark as its O, centred in a top bar, alone or between its buttons. */
-export function ConnectTitle() {
+export function ConnectTitle({ light = false }: { light?: boolean }) {
   const demo = useContext(DemoContext);
+  const text = [styles.titleText, light && styles.lightText];
   return <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={demo ? 'Stan Connect, test mode' : 'Stan Connect'}>
     {/* A logo, so it keeps its size: the mark is fixed and the bar has no room to grow. */}
-    <Text style={styles.titleText} allowFontScaling={false}>C</Text>
+    <Text style={text} allowFontScaling={false}>C</Text>
     <Image source={brandMark} style={styles.titleMark} />
-    <Text style={styles.titleText} allowFontScaling={false}>NNECT</Text>
+    <Text style={text} allowFontScaling={false}>NNECT</Text>
     <DemoBadge above />
   </View>;
 }
@@ -57,6 +58,7 @@ const styles = StyleSheet.create({
   // The mark stands in for the O: sized to the capitals and nudged onto their optical centre.
   titleMark: { width: 17, height: 17, marginHorizontal: 1.5, marginTop: 1 },
   titleText: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: stan.ink },
+  lightText: { color: '#fff' },
   badge: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: stan.accent, backgroundColor: stan.tint,
     borderRadius: 6, paddingHorizontal: 5, overflow: 'hidden' },
   // Sits in the bar's spare room over the title, so the bar keeps its height.

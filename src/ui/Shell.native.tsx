@@ -49,9 +49,13 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
     showsHorizontalScrollIndicator={false} style={styles.sections} contentContainerClassName={spacing}>
     {nav.map(item => {
       const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
-      return <Button key={item.path} size="sm" className="min-h-11" animation={buttonFeedback}
-        variant={selected ? 'secondary' : 'ghost'} accessibilityState={{ selected }}
-        onPress={() => navigate(item.path)}><Button.Label>{item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}</Button.Label></Button>;
+      // The section you're in sits on the indigo wash; the others are plain words, as a scope bar draws them.
+      return <Button key={item.path} size="sm" className={selected ? 'min-h-9 bg-accent-soft' : 'min-h-9'} animation={buttonFeedback}
+        variant="ghost" accessibilityState={{ selected }} onPress={() => navigate(item.path)}>
+        <Button.Label className={selected ? 'text-accent' : 'text-muted'}>
+          {item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}
+        </Button.Label>
+      </Button>;
     })}
   </ScrollView>;
 

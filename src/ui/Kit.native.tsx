@@ -20,7 +20,8 @@ import { buttonFeedback, settleIn } from './nativeMotion';
 /** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
 const smooth = { borderCurve: 'continuous' } as const;
 /** A card's edge is a hairline, as a system group's is. A class can only ask for a whole point. */
-const edge = { borderWidth: StyleSheet.hairlineWidth } as const;
+// Grouped content is white on the grey page, as iOS draws it: no outline.
+const edge = { borderWidth: 0, borderCurve: 'continuous' } as const;
 /** A label that counts down keeps its width. */
 const figures = { fontVariant: ['tabular-nums'] } as const;
 
@@ -31,7 +32,7 @@ export function Link({ to, children, replace = false, current, className }: {
   const isPanel = className?.split(' ').includes('panel');
   return <Pressable accessibilityRole="link" accessibilityState={current === undefined ? undefined : { selected: current }}
     onPress={() => navigate(to, replace)} className={isPanel ? 'rounded-2xl active:opacity-75' : 'min-h-11 justify-center active:opacity-70'}>
-    {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-2xl border-border">
+    {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-3xl">
       {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
       <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={16} color="#c4c2cc" strokeWidth={2.5} aria-hidden />
     </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
@@ -89,13 +90,13 @@ export function Panel({ title, description, children, id }: {
 }) {
   const content = textChildren(children);
   const heading = (title || description) && <View className="gap-1 px-1">
-    {title && <Typography weight="semibold" accessibilityRole="header" className="text-[17px] leading-[22px]">{title}</Typography>}
+    {title && <Text accessibilityRole="header" style={styles.panelTitle}>{title}</Text>}
     {description && <Typography type="body-sm" color="muted">{description}</Typography>}
   </View>;
-  // A section: its title and note sit on the page, and only its content is boxed.
-  return <View nativeID={id} className="gap-2.5">
+  // A section: its title and note sit on the page, and only its content is grouped.
+  return <View nativeID={id} className="gap-2.5 pt-2">
     {heading}
-    {content.length > 0 && <Card style={edge} className="gap-3 rounded-2xl border-border">{content}</Card>}
+    {content.length > 0 && <Card style={edge} className="gap-3 rounded-3xl">{content}</Card>}
   </View>;
 }
 
@@ -103,11 +104,11 @@ export function Empty({ title, description, icon: Icon = Coffee, children }: {
   title: string; description?: string; icon?: LucideIcon; children?: ReactNode;
 }) {
   // Nothing here yet: centred on the page with no box, so it reads as the state of the screen and not as one more card.
-  return <View className="items-center gap-3 px-6 py-8">
-    <View className="size-14 items-center justify-center rounded-full bg-accent-soft"><Icon size={26} color={stan.accent} strokeWidth={1.75} aria-hidden /></View>
-    <View className="items-center gap-1">
-      <Typography weight="semibold" accessibilityRole="header" className="text-center text-[17px] leading-[22px]">{title}</Typography>
-      {description && <Typography type="body-sm" color="muted" className="text-center">{description}</Typography>}
+  return <View className="items-center gap-4 px-8 py-10">
+    <View style={styles.emptyMark}><Icon size={34} color={stan.accent} strokeWidth={1.75} aria-hidden /></View>
+    <View className="items-center gap-1.5">
+      <Text accessibilityRole="header" style={styles.emptyTitle}>{title}</Text>
+      {description && <Text style={styles.emptyBody}>{description}</Text>}
     </View>
     {children}
   </View>;
@@ -152,7 +153,7 @@ export function Feedback({ busy, error, success }: { busy?: boolean; error?: str
 }
 
 export function Chip({ children }: { children: ReactNode }) {
-  return <HeroChip className="self-start"><HeroChip.Label>{children}</HeroChip.Label></HeroChip>;
+  return <HeroChip variant="soft" color="accent" className="self-start"><HeroChip.Label>{children}</HeroChip.Label></HeroChip>;
 }
 
 export function Tags({ values }: { values: readonly string[] }) {
@@ -195,6 +196,10 @@ export function EvidenceChips({ evidence, sources = [] }: {
 }
 
 const styles = StyleSheet.create({
+  panelTitle: { ...brandTypeface, fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: stan.ink },
+  emptyMark: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  emptyTitle: { ...brandTypeface, fontSize: 20, lineHeight: 25, letterSpacing: -0.45, color: stan.ink, textAlign: 'center' },
+  emptyBody: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
   avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
   initials: { ...brandTypeface, color: stan.accent },
 });

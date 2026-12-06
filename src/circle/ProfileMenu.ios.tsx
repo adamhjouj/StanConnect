@@ -34,11 +34,12 @@ export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
     </Host>
     <Feedback busy={action.busy} error={action.error} />
     <MontageSheet open={montage} onClose={() => setMontage(false)} />
+    {/* Like the Montage sheet: content inside an RNHostView, which also holds it to the sheet's width. */}
     <BottomSheet isPresented={advanced} onDismiss={() => setAdvanced(false)} snapPoints={['full']}>
-      <View className="gap-3 pb-6">
+      <RNHostView><ScrollView contentContainerClassName="gap-3 pb-6" keyboardShouldPersistTaps="handled">
         <Typography type="h3" accessibilityRole="header">Advanced</Typography>
         {advanced && <MontageService />}
-      </View>
+      </ScrollView></RNHostView>
     </BottomSheet>
   </View>;
 }
