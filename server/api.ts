@@ -22,6 +22,7 @@ import type { StanleyInput } from '../web/lib/contracts/stanley';
 import type { MessagePartner } from '../web/lib/contracts/round';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
 import { createMeet, meetCallbackPath } from './meet';
+import { startPushQueue } from './pushes';
 
 type Json = Record<string, unknown>;
 type Environment = Record<string, string | undefined>;
@@ -480,6 +481,7 @@ if (import.meta.main) {
     return handle(request);
   } });
   console.info(`Stan Connect API listening on ${config.hostname}:${config.port}`);
+  if (config.secretKey) startPushQueue(createClient(config.supabaseUrl, config.secretKey, options));
   if (!config.openAiKey || !config.model || !config.secretKey) console.info('AI provider is unconfigured. Evidence summaries and match briefs use templates.');
   if (!config.braveKey) console.info('BRAVE_SEARCH_API_KEY is unset. Meet deals no spots, because every spot needs a photo.');
 }
