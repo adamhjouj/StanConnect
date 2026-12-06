@@ -276,11 +276,17 @@ function saveFeeds(links, key) {
   dialog.close();
 }
 
+// A screen share from the VDO.Ninja app never reports `view-connection: true`, so a feed goes live when its video
+// track arrives, and waits again when VDO.Ninja reports the connection closed.
 window.addEventListener('message', (event) => {
-  if (event.origin !== vdoOrigin || event.data?.action !== 'view-connection') return;
+  if (event.origin !== vdoOrigin) return;
   const feed = feeds.find((candidate) => candidate.frame?.contentWindow === event.source);
-  if (feed && typeof event.data.value === 'boolean') {
-    setStatus(feed, event.data.value ? 'live' : 'waiting');
+  const { action, value } = event.data ?? {};
+  if (!feed) return;
+  if (action === 'new-video-track-added' || (action === 'view-connection' && value === true)) {
+    setStatus(feed, 'live');
+  } else if (action === 'end-view-connection' || (action === 'view-connection' && value === false)) {
+    setStatus(feed, 'waiting');
   }
 });
 
