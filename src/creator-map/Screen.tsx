@@ -8,7 +8,7 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming 
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { ProfileSheet, type ProfilePerson } from '../circle/Profile';
-import { Press, RoundButton } from '../ui/StanKit';
+import { Press, RoundButton, StanButton } from '../ui/StanKit';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { GlobeGlow } from '../ui/GlobeGlow';
 import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, Search, X } from '../ui/glyphs';
@@ -238,9 +238,7 @@ export function CreatorMapScreen({
           </IconButton>
         </View>}
       </View>
-      {onContinue && <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={onContinue} style={styles.continue}>
-        <Text style={styles.continueText}>{nextLabel}</Text><ArrowRight size={19} color="#ffffff" />
-      </PressableFeedback>}
+      {onContinue && <View style={styles.continue}><StanButton label={nextLabel ?? 'Continue'} size="lg" wide onPress={onContinue} /></View>}
     </View> : null}
     </>}
     {selection && <ProfileSheet key={selection.id} onClosed={() => select()} person={webProfile(selection, {
@@ -367,7 +365,5 @@ const styles = StyleSheet.create({
   profileLabel: { flexShrink: 1 },
   connect: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5 },
   link: { color: stan.accent, fontFamily: font.bold, fontSize: 13 },
-  continue: { width: '100%', maxWidth: 560, alignSelf: 'center', minHeight: 49, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 14, borderCurve: 'continuous', backgroundColor: stan.accent, paddingHorizontal: 12, paddingVertical: 8 },
-  continueText: { color: '#ffffff', fontFamily: font.heavy, fontSize: 14, flexShrink: 1, textAlign: 'center' },
+  continue: { width: '100%', maxWidth: 560, alignSelf: 'center' },
 });
