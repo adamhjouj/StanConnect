@@ -79,6 +79,7 @@
       "bin": {
         "_dev": "./_dev.mjs",
         "_ios": "./_ios.mjs",
+        "_iweb": "./_iweb.mjs",
       },
       "dependencies": {
         "mprocs": "0.9.6",
