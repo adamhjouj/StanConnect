@@ -41,15 +41,17 @@ For Instagram sign-in and membership testing, set the GitHub Actions variables `
 
 ### Demo script
 
-`EXPO_PUBLIC_DEMO=1` builds the app in demo mode: no backend and no sign-in, with Leon and Parth both simulated on one phone ([src/demoFlow.ts](src/demoFlow.ts)). Continue with Instagram signs in whoever is next, and the links `stanconnect://demo/leon` and `stanconnect://demo/parth` hand the phone to the other one. `stanconnect://demo/reset` starts over. Notifications show as an in-app banner.
+`EXPO_PUBLIC_DEMO=1` builds the app in demo mode: no backend and no sign-in, with Leon and Parth both simulated on one phone ([src/demoFlow.ts](src/demoFlow.ts)). Continue with Instagram signs in whoever is next. Notifications show as an in-app banner.
 
-[.maestro/demo.yaml](.maestro/demo.yaml) drives the whole two-minute demo with [Maestro](https://maestro.mobile.dev):
+[.maestro/demo.yaml](.maestro/demo.yaml) drives the whole two-minute demo with [Maestro](https://maestro.mobile.dev), in Safari on an iOS Simulator against the web build:
 
-1. Set the repository variable `EXPO_PUBLIC_DEMO` to `1` and run the **Stan Connect simulator build** workflow, or build locally with `EXPO_PUBLIC_DEMO=1 bun run ios -- --configuration Release`.
-2. Install the app on a booted iOS Simulator: `xcrun simctl install booted StanConnect.app`.
-3. `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
+1. `EXPO_NO_DOTENV=1 EXPO_PUBLIC_DEMO=1 bunx expo export --platform web --output-dir dist`
+2. `bun scripts/serve-demo.ts` serves it on port 8090.
+3. Boot a simulator, then `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
 
-The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs (Parth's is the anime cut). Without them the pitches show their collab ideas and no video.
+The pages `/demo/leon` and `/demo/parth` hand the phone to the other one, and `/demo/reset` starts over. In the browser the script's state is kept in localStorage, so it survives each page load. A native build made with `EXPO_PUBLIC_DEMO=1` runs the same script, with the links `stanconnect://demo/leon`, `/parth` and `/reset`, but no Maestro flow drives it yet.
+
+The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs when exporting (Parth's is the anime cut). Without them the pitches show their collab ideas and no video, and the flow skips playing them.
 
 ### Database migrations
 
