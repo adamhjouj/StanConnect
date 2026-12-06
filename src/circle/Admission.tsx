@@ -201,7 +201,8 @@ export function useSignOut(onDone?: () => void) {
     rememberInvite(null);
     refresh();
     if (onDone) onDone();
-    else navigate('/sign-in', true);
+    // Back to Welcome, the signed-out home. /sign-in would open the email sheet over it unasked.
+    else navigate('/', true);
   }) };
 }
 

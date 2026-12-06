@@ -11,12 +11,22 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const authConfigured = Boolean(url && key);
 let client: SupabaseClient | undefined;
 
+/**
+ * One session per device. Supabase names its storage after the server's host, and a development build rewrites that
+ * host to whichever address reached Metro, so each address kept a session of its own. Logging out cleared only the one
+ * in use, and opening the app through another address signed back in to whatever account was left there. The key is
+ * named after the configured server instead, as Supabase would name it, so a release build keeps the key it had.
+ */
+function sessionKey() {
+  return `sb-${new URL(process.env.EXPO_PUBLIC_SUPABASE_URL!).hostname.split('.')[0]}-auth-token`;
+}
+
 function auth() {
   if (!url || !key) throw new ApiError(503, 'setup_required', 'Stan CONNECT authentication is not configured.');
   if (!client) {
     const native = Platform.OS !== 'web';
     const supabase = createClient(url, key, { auth: {
-      ...(native ? { storage: secureSessionStorage, lock: processLock } : {}),
+      ...(native ? { storage: secureSessionStorage, storageKey: sessionKey(), lock: processLock } : {}),
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
