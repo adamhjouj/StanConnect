@@ -4,6 +4,9 @@ Branch `ui-revamp`. JS only, so the existing dev build loads it from Metro with 
 
 ## Direction
 
+> The fourth pass (below) replaces this direction where they conflict: the app is now on Stan's own colours, type,
+> shapes, icons and motion, from `docs/ui-revamp/STAN_SYSTEM.md`.
+
 - **Product.** Stan CONNECT puts creators into small groups around the creators who inspire them, and gets them to meet.
 - **Character.** Warm, confident, a little playful.
 - **World.** Stan's own: the indigo of the app icon, and Stanley, the periwinkle orb in a glass dome.
@@ -204,9 +207,172 @@ arrows appear when the board differs from the one this Simulator last showed.
 - **Bundle size**: the four Stanley gifs add about 9MB to the app. React Native decodes their frames on demand into a
   bounded buffer, so they don't sit decoded in memory.
 
+## Fourth pass: a Stan product
+
+Brief: `docs/ui-revamp/BRIEF-4.md`. It replaces the direction above where they conflict: the app is no longer a quiet
+indigo iOS app with three rich moments, but a member of Stan's family, on Stan's colours, type, shapes, icons and motion.
+The source for every value is `docs/ui-revamp/STAN_SYSTEM.md`, read from Stan's own CSS and pages (stan.store, the admin
+sign-up, a public creator store, Our Mission, the blog, getstanley.ai, and the App Store screenshots of Stan's two apps).
+Screens before this pass are in `docs/ui-revamp/pass4/before/`, after in `pass4/after/`, motion in `pass4/motion/`.
+
+### System
+
+- **Tokens.** `src/ui/theme.ts` and `src/native/global.css` were rebuilt from STAN_SYSTEM.md; each colour names its Stan
+  source. Stan's purple (#6355ff) with the admin's 50–950 scale, Stan's navy text (#131f60), the grey section page
+  (#f2f4f8) under white cards, the mint call to action (#30ffb4 on navy), cream, gold, sky and coral secondaries, Stan's
+  card/brand/on-colour shadows, the gloss gradient, radii and a type scale. Pass 3's per-tab washes are gone.
+- **Type.** Plus Jakarta Sans, Stan's face, in 400, 500, 600, 700, 800 and the 800 italic, through expo-font from the
+  package already installed. Every native text style names a family, paragraphs included (getstanley.ai sets its whole
+  page in it), so nothing falls back to SF Pro. A headline may set one word in the italic, as Stan's hero does
+  (`emphasise('Who *inspires* your videos?')`).
+- **Icons.** Phosphor (`phosphor-react-native`, plain JS on react-native-svg) through `src/ui/glyphs.tsx`: bold beside
+  text, fill for an on state or a glyph on colour, duotone for two Stan colours; four sizes. Stan CONNECT's own glossy
+  icons (`src/ui/StanArt.tsx`: podium, ticket, coffee, globe, calendar, pin, chat, spark, crown, group, play, wave) sit in
+  bubble badges where identity matters: empty states, Meet's setup, the Feed's coffee card, the leaderboard. Tab icons are
+  the filled SF Symbols in both states, tinted Stan's muted and purple.
+- **One surface on top.** Every stack draws Stan's purple bar with white titles and a light status bar, and every tab
+  root and pushed page opens on a purple band that carries the bar down and ends in the slanted edge of Stan's home hero.
+  At rest, pulled and scrolled, bar, status bar and page are one surface. The Network tab's globe sits on the same purple.
+- **One kit** (`src/ui/StanKit.tsx`), which the shared `Kit` now draws through:
+  - one press response (sink to 97% on Stan's store curve, spring back on their overshoot; Reduce Motion dims);
+  - one button: Stan's pill, mint with an arrow for the loudest action, then purple, white, soft, ghost, on-colour and
+    danger; `inline` centres it on a row;
+  - one card (white, cream, tint, brand, navy, mint, gold; Stan's shadow; optional tilt);
+  - one avatar (photo or initials in Stan Community's tints, optional ring) and a face pile;
+  - one row, one section header, one sheet header, one chip, one bubble badge, a coin, Stan's highlighter and hand-drawn
+    ring and underline, a stat and a count-up number;
+  - one entrance for cards landing (`landIn`: up 14 and from 94% on Stan's overshoot), and `landInAfter(delay)` for the
+    first cards of a list;
+  - one count-up (`CountUp`): with an `id` it counts the first time a figure is seen in a session and then just shows it
+    (the frequency rule); without one it counts each time, for a moment that is itself rare. Alive's second copy is gone;
+  - one empty state (`Empty`): Stanley for a screen, or `art` for a glossy badge inside a panel;
+  - two round buttons, on purpose: the kit's for surfaces of ours, and a glass one (`MemberTabs` `RoundButton`) for the
+    bars we draw ourselves (a chat, the Profile stage), so it matches the system's glass buttons on every other bar.
+
+### One profile card
+
+Every tap on a person opens the same card (`src/circle/Profile.tsx`), built like the creator cards on Stan's home page:
+their photo filling the top (or their initials on the purple gloss), name, handle, a tag and their city; what they make,
+real numbers counting up, where they stand, who you are both inspired by on a tilted cream sticker, their links, and one
+mint action. It grows out of the tap with Stan's overshoot and a small untilt, drags down to close and goes back into the
+tap; Reduce Motion fades it.
+
+Opens from: the globe (replacing its own sheet), the group leaderboard (replacing the expanding row), a post's author on
+the Feed and in groups, the circle directory, a match's partner, the person in a chat's bar, the creator at the top of a
+group's sheet, Other Inspo Groups, and every face in Meet (pitches, the ticket, planning, people in your circle).
+
+### Screens
+
+- **Meet** (redone with the unslop process; audit first). The audit found grey hairlines cutting the page into a settings
+  list, a grey intro repeating the title, the system font at 600 everywhere, 37 raw colours from no palette, icons in
+  tinted circles, a purple primary where Stan's is mint, an indigo cover on the pitch video, Liquid Glass on a white page
+  and grey shadows. Rebuilt in the brief's order:
+  - Connectly speaks from the purple band in a white bubble, over three bubble badges that count up (want to meet,
+    planning, coming up).
+  - The next meetup is a white Stan ticket laid over the band's slanted edge and turned a little: the spot's photo, how
+    soon in mint, when and where, a perforation, and the person with a mint Maps button.
+  - Pitches are Stan cards: the pitch video on Stan's gloss with the person's face and a white play button, Connectly's
+    collab ideas on cream tiles numbered on yellow coins, a wide mint Want to meet beside a quiet Not now. They land on
+    Stan's overshoot.
+  - Planning: setup steps on a cream card with the glossy calendar and pin; spot cards in Stan's colours with a white
+    chip, mint and coral stamps, a tilted card waiting under them, white vote buttons and a glossy purple heart; the time
+    ranker is a cream card with Stan's pills and coins; the suggest field is Stan's pill input.
+  - Copy uses first names; no raw colours are left.
+- **Meet reveal** (kept as a rich moment): now on Stan's purple. White rims on the faces, a mint shock ring, a burst in
+  white, mint, yellow and lilac, the spot landing as a tilted white ticket, Open in Maps as the mint pill and Done as a
+  white-on-purple pill. Motion: `docs/ui-revamp/pass4/motion/p4-reveal.mp4`.
+- **Network.** The bar, status bar and globe sit on Stan's purple down to the feed's white sheet. The globe takes a look:
+  white coastlines and rim over lighter purple land, routes in mint and yellow, the mark lit white, a mint radar. The
+  white-page look stays the default for onboarding and the website. CONNECT turns white with a ringed mark; the bar's
+  buttons are Stan's white circles.
+- **Feed.** The first four cards land one after another on Stan's overshoot, once a session and again for a new post.
+  Your groups sit on the band as faces ringed in white (mint for a video in the last two days; New group is
+  dashed). Stanley talks from a white speech bubble. Coffee this week is a white card with the glossy cup in a gold
+  bubble and the mint pill. Section headings are Stan's; a busy group's count is a gold chip; video covers have Stan's
+  white play button.
+- **Groups.** The lead line moves onto the band in white. Tiles are framed in white with Stan's shadow, turned a little
+  either way, and land one after another; Home is a mint chip. "This week" and "Other Inspo Groups" get Stan's section
+  headings, and the discover list is a white card. Its Join pills are Stan's soft purple: six mint pills made the
+  loudest colour ordinary. (These edits landed inside the merge commits another agent made in this worktree, 7b587d4
+  and b2f9028, not in commits of their own.)
+- **A group's sheet.** The mint Home chip the tiles use and a soft Instagram pill, centred on one row; an empty Videos tab
+  is the glossy play badge, matching its Leaderboard tab.
+- **Leaderboard.** Rows and the podium open the profile card. Your place sits in a yellow bubble badge, turned a little,
+  and your progress bar is mint.
+- **Player card** (kept as a rich moment): its foils and card stocks are rebuilt from Stan's colours (Stan purple, navy,
+  deep purple, orchid; prism, aurora, sunset and gold foils from Stan's coral, yellow, mint, sky and lilac), with Stan's
+  radius and on-colour shadow. Saved choices still load. The Profile stage is Stan's darkest purple (`brand[950]`) in
+  place of an off-palette near-black.
+- **Onboarding.** Each step's mark is Stan CONNECT's art in a turned bubble badge (three people for contacts, the
+  sparkle for a finished profile); each headline sets one word in the italic; the creator picker's Continue is the mint
+  pill, a pick a mint check, the search field Stan's white outlined input; the Network step's Continue is the kit's mint
+  pill in place of its own purple button.
+- **Messages, Stanley and a chat.** Both composers and Search are Stan's white outlined field, and Send is the mint disc
+  with a navy arrow. A chat's bar, the last white bar in the app, is Stan's purple with the person ringed in white;
+  tapping them opens their card.
+- **New Inspo Group.** The @ sits in a bubble badge and "creator" is set in the italic.
+- **Pushed pages** (your group, This round, Connections, Inbox): section pills inset from the edge and the first line
+  clear of the band's slant (see below).
+
+### Alignment fixes
+
+Found by eye in the Simulator, screen by screen, before and after each change:
+
+- **Buttons in rows rode high.** The kit's pill aligns itself to the start so it keeps its width in a column, which in a
+  row pinned it to the top: Join sat 12 points above its row's centre, and Find a match, Maps, Not now and Ask again rode
+  high too. An `inline` button centres on its row. Chips do the same, so the group sheet's row centres its children.
+- **Group tiles touched the band.** The grid starts 16 points under the slanted edge.
+- **An unreadable pill.** The group sheet's "Creator profile" set white text on Stan's pale tint; it is the kit's soft
+  pill.
+- **Stanley's row touched the bar** in Messages: 14 points above it.
+- **Section pills met the screen's edge** on pushed pages: the selected one touched it. Their inset was a class on the
+  scroll view's content container, which didn't apply; it is a style.
+- **Text on the slant.** A pushed page's first line sat on the band's slanted edge, which runs deepest on the left where
+  text starts: 14 points.
+- **A note ran into its card** (3 points apart) in every `Panel`: its `gap-2.5` class didn't apply. Its spacing is a
+  style, and every other half-step class in native code (`gap-1.5`, `gap-0.5`, `h-3.5`, `py-2.5`, `size-0.5`) became a
+  style with the same value.
+- **Search was a 40-point grey capsule** beside 48-point white fields elsewhere: it is Stan's field.
+- **Player card figures crowded** ("Building" against "Short video"): 24 to 22 points.
+- **The contacts badge read as a cloud**: three overlapping white heads merged at badge size. The art is redrawn so three
+  people read, the middle one forward in yellow.
+
+### For the native pass
+
+These need a native rebuild or native code, so they were not done in JS:
+
+- **Stan's display face.** Stan's site sets its biggest headlines in a custom display cut; the closest loadable face is
+  Plus Jakarta Sans 800, which is what every title uses (see STAN_SYSTEM.md, Type).
+- **The tab bar.** NativeTabs draws the system's Liquid Glass bar; it takes Stan's colours, filled SF Symbols and Plus
+  Jakarta Sans labels, but not Stan's own icons or a purple bar. Custom tab images or a JS tab bar would need the tab
+  layout rebuilt.
+- **Bar buttons on Feed and Groups** are native toolbar items, drawn as the system's glass circles on the purple bar.
+  Stan's white circles (used on Network, where the bar is ours) need either a JS header or custom bar button views.
+- **Haptics** for presses, votes and the reveal: expo-haptics is not in the installed dev build.
+- **Shared-element transitions** from a tapped face into the profile card: Reanimated's shared transitions need a build
+  flag. The card grows out of the tap point instead.
+- **Splash screen and app icon** in Stan's purple, and **dark mode**: native config.
+- **Status bar on sheets**: system sheets keep their own status bar style.
+- **The Feed's collapsed title sits left of centre**: its bar has one native button on the left and three on the right,
+  and the system lays the title out between them.
+
+### Not verified
+
+- **The Welcome landing and email sign-in.** In this Simulator build the session can't be read from the keychain, so the
+  app opens on its offline state (`pass4/after/offline.jpg`) and the landing never loads. Its code already uses Stan's
+  patterns (marker swipe, drawn underline, the globe, Instagram's own gradient on its button) and was left as it was,
+  apart from one half-step class.
+- **An open round and a match page**: test mode has no open round, so This round shows its empty state.
+- **Message sides in test mode.** The demo thread puts every message on the left, as the other person's: its authors
+  don't match the demo persona's id. That is the demo data, not the layout.
+- **Video of the Feed's landing cards**: watched frame by frame in a recording, which was deleted for disk space (the
+  disk had under 1 GB free, and Stim would not start for the same reason).
+- The keychain message ("Your saved contacts couldn't be loaded") comes from the Simulator build, as before.
+- iPad, Android and dark mode were not looked at.
+
 ## Left alone on purpose
 
-- The globe scene's colours, shared with the Network tab's 3D scene.
+- The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.
 - PlusJakartaSans 800 for titles and figures: it is the brand face.
 - The section links row (Circle, This round, Connections, Profile, Curator) still sits under the bar on pushed pages.
   Connections and Curator have no other way in, so removing it needs a navigation decision.
