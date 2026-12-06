@@ -9,11 +9,11 @@ appId: com.apple.mobilesafari
     waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd
 - assertVisible: "Lazy Barista"
-# A swipe that lands while the card is still arriving does nothing, so each one repeats until its card has gone.
+# A swipe that lands while the card is still arriving does nothing, so each one repeats until the next card shows.
 - repeat:
     times: 4
     while:
-      visible: "Lazy Barista"
+      notVisible: "Balzac.s Distillery District"
     commands:
       - swipe:
           start: 88%, 72%
@@ -22,7 +22,7 @@ appId: com.apple.mobilesafari
 - repeat:
     times: 4
     while:
-      visible: "Balzac.s Distillery District"
+      notVisible: "Stan HQ"
     commands:
       - swipe:
           start: 88%, 72%
