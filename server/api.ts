@@ -13,7 +13,8 @@ import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
-import { createCreatorCache, creatorProfile, creatorProfiles } from './creatorProfile';
+import { creatorProfile, creatorProfiles } from './creatorProfile';
+import { createStanleyCache } from './stanleyCache';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
@@ -48,8 +49,8 @@ type Config = {
   studio?: { token: string; baseUrl: string };
   montage?: { url: string; key: string };
   google?: { clientId: string; clientSecret: string; redirectUri: string };
-  /** Where Stanley's finished creator profiles are kept in Cloudflare KV. The hosted Worker sets it; a laptop has none. */
-  creatorCacheUrl?: string;
+  /** Where Stanley's finished answers are kept in Cloudflare KV. The hosted Worker sets it; a laptop has none. */
+  stanleyCacheUrl?: string;
   /** Lets a member take their own account back to before onboarding, to run through it again. Off unless asked for. */
   demoReset: boolean;
 };
@@ -100,7 +101,7 @@ export function apiConfig(env: Environment): Config {
     montage: env.MONTAGE_API_KEY
       ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
     google: googleConfig(env),
-    creatorCacheUrl: env.CREATOR_CACHE_URL?.trim() || undefined,
+    stanleyCacheUrl: env.STANLEY_CACHE_URL?.trim() || undefined,
     demoReset: env.STANCONNECT_DEMO_RESET === '1',
   };
 }
@@ -219,11 +220,11 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
   const searchContacts = config.openAiKey && config.contactSearchModel
     ? createContactSearch(config.openAiKey, config.contactSearchModel) : null;
   const { stanley } = config;
-  const { feed, activity } = createCreatorFeed(config.discovery, stanley);
+  const cache = createStanleyCache(config.stanleyCacheUrl);
+  const { feed, activity } = createCreatorFeed(config.discovery, stanley, fetch, undefined, cache);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
   const avatarImages = createAvatarImages(avatarLookup);
-  const creatorPlaces = createCreatorPlaces();
-  const creatorCache = createCreatorCache(config.creatorCacheUrl);
+  const creatorPlaces = createCreatorPlaces(undefined, cache);
   const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
     avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
   const instagram = config.instagram && config.secretKey ? createInstagram(config.instagram,
@@ -232,7 +233,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         ...init, signal: AbortSignal.any([AbortSignal.timeout(8_000), ...(init?.signal ? [init.signal] : [])]),
       }), { preconnect: fetch.preconnect }) },
     }), instagramDependencies) : null;
-  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey,
+  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey, cache,
     narrate: openAiNarrator(config.openAiKey, config.contactSearchModel, config.contactSearchModel === defaultContactSearchModel) }) : null;
   const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
     discovery: config.discovery, montage: config.montage, google: config.google, braveKey: config.braveKey }) : null;
@@ -361,19 +362,19 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         }
         if (isProfile) {
           if (!admin) throw gatewayFailure({ code: 'setup_required' });
-          const data = await creatorProfile(admin, stanley, actor, body.handle as string, avatarLookup, undefined, creatorCache);
+          const data = await creatorProfile(admin, stanley, actor, body.handle as string, avatarLookup, undefined, cache);
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isSuggestions) {
           const data = account.instagramHandle
             ? await inspoSuggestions(admin, stanley, actor, account.instagramHandle.toLowerCase(), requestKey!,
-              body.exclude as string[], avatarLookup)
+              body.exclude as string[], avatarLookup, cache)
             : { status: 'unavailable' };
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isCreatorMap) {
           const data = account.instagramHandle
-            ? await creatorMap(admin, stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup)
+            ? await creatorMap(admin, stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup, cache)
             : { status: 'unavailable' };
           // Each creator Stanley matched becomes an Inspo Edge, so Meet can match on shared inspiration.
           if ('result' in data) void connections?.inspire(actor, data.result.matches).then(null, () => {});

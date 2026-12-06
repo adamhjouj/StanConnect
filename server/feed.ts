@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { CreatorFeed, CreatorGroup, CreatorPost, NetworkActivityFeed } from '../web/lib/contracts/feed';
 import { instagramCdnUrl } from './instagram';
 import { askStanley, type StanleyConnection } from './stanley/ask';
+import type { StanleyCache } from './stanleyCache';
 
 export type DiscoveryConfig = { accountId: string; accessToken: string; version: string };
 type GroupList = { homeGroup: string | null; followed: string[]; discover: string[] };
@@ -41,6 +42,13 @@ const answer = z.object({
 type Dated = Pick<Post, 'publishedAt'>;
 const newest = (first: Dated, second: Dated) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt);
 const cacheKey = (post: Post) => `${post.id}:${Bun.hash(post.caption ?? '')}`;
+// Stanley's word on a video, and on what a creator is known for, kept in the Stanley cache under the creator's handle.
+const videoKey = (handle: string, post: Post) => `video:${handle}:${cacheKey(post)}`;
+const knownForKey = (handle: string) => `known-for:${handle}`;
+const keptPreview = z.union([z.strictObject({ status: z.literal('ready'), text: z.string().trim().min(1).max(600), source: z.enum(['video', 'caption']) }),
+  z.strictObject({ status: z.literal('unavailable') })]);
+const keptKnownFor = z.strictObject({ label: z.string().trim().min(1).max(60).nullable() });
+const day = 24 * 60 * 60_000;
 const unavailable: Preview = { status: 'unavailable' };
 const pending: Preview = { status: 'pending' };
 const emptyMedia = { avatar: null, latestReel: null, posts: [] };
@@ -90,13 +98,18 @@ function remember<T>(cache: Map<string, Timed<T>>, key: string, value: T, durati
   }
 }
 
+/**
+ * Inspo Groups' latest videos, each described by Stanley. He describes a video once: what he says is kept in memory
+ * and in the Stanley cache, so after a restart a video he has seen comes back from the cache in `CACHED_MS`.
+ */
 export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanley: StanleyConnection | undefined,
-  fetchMedia = fetch, summarize = askStanley) {
+  fetchMedia = fetch, summarize = askStanley, cache?: StanleyCache) {
   const media = new Map<string, Timed<Media>>();
   const loading = new Map<string, Promise<Media>>();
   const previews = new Map<string, Timed<Preview>>();
-  // ponytail: in-memory per process, persist knownFor on the group if restarts make it flicker.
   const knownFor = new Map<string, Timed<string | null>>();
+  // Cache keys this process found nothing under, so a feed that polls doesn't look for them again.
+  const missing = new Set<string>();
   let summarizing = false;
 
   async function load(handle: string): Promise<Media> {
@@ -129,8 +142,29 @@ export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanle
     return saved && saved.until > Date.now() ? saved.value : undefined;
   }
 
-  async function generatePreviews(posts: Post[], creators: { handle: string; posts: Post[] }[], connection: StanleyConnection) {
+  /** Brings back what Stanley said before about these groups' videos, and what each creator is known for. */
+  async function recall(groups: { handle: string; latestReel: Post | null; posts: Post[] }[]) {
+    if (!cache) return;
+    const since = Date.now();
+    const look = <T>(key: string, schema: z.ZodType<T>, use: (value: T) => void) => {
+      if (missing.has(key)) return [];
+      return [cache.get(key, schema, since).then(value => {
+        if (value) return use(value);
+        missing.add(key);
+        if (missing.size > 5000) missing.delete(missing.values().next().value!);
+      })];
+    };
+    await Promise.all(groups.flatMap(({ handle, latestReel, posts }) => [
+      ...[...(latestReel ? [latestReel] : []), ...posts].filter(post => post.video && !cachedPreview(post))
+        .flatMap(post => look(videoKey(handle, post), keptPreview, value => remember(previews, cacheKey(post), value, day, 1000))),
+      ...cachedKnownFor(handle) === undefined
+        ? look(knownForKey(handle), keptKnownFor, value => remember(knownFor, handle, value.label, day, 300)) : [],
+    ]));
+  }
+
+  async function generatePreviews(batch: { handle: string; post: Post }[], creators: { handle: string; posts: Post[] }[], connection: StanleyConnection) {
     summarizing = true;
+    const posts = batch.map(item => item.post);
     const videos = posts.map(({ id, url, caption }) => ({ id, url, caption }));
     const groups = creators.map(({ handle, posts }) => ({ handle, captions: posts.flatMap(post => post.caption ?? []) }));
     const prompt = [
@@ -146,13 +180,22 @@ export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanle
       const result = answer.parse(JSON.parse(reply));
       const summaries = new Map(result.videos.map(item => [item.id, item]));
       const labels = new Map(result.creators.map(item => [item.handle, item.knownFor]));
-      for (const post of posts) {
+      const keeping: Promise<void>[] = [];
+      for (const { handle, post } of batch) {
         const summary = summaries.get(post.id);
         const value = summary && (summary.source === 'video' || post.caption)
           ? { status: 'ready' as const, text: summary.text, source: summary.source } : unavailable;
-        remember(previews, cacheKey(post), value, 24 * 60 * 60_000, 1000);
+        remember(previews, cacheKey(post), value, day, 1000);
+        missing.delete(videoKey(handle, post));
+        if (cache) keeping.push(cache.put(videoKey(handle, post), value));
       }
-      for (const { handle } of creators) remember(knownFor, handle, labels.get(handle) ?? null, 24 * 60 * 60_000, 300);
+      for (const { handle } of creators) {
+        const label = labels.get(handle) ?? null;
+        remember(knownFor, handle, label, day, 300);
+        missing.delete(knownForKey(handle));
+        if (cache) keeping.push(cache.put(knownForKey(handle), { label }));
+      }
+      await Promise.all(keeping);
     } catch {
       for (const post of posts) remember(previews, cacheKey(post), unavailable, 2 * 60_000, 1000);
       for (const { handle } of creators) remember(knownFor, handle, null, 2 * 60_000, 300);
@@ -203,13 +246,14 @@ export function createCreatorFeed(discovery: DiscoveryConfig | undefined, stanle
       const bTime = b.posts[0] ? Date.parse(b.posts[0].publishedAt) : 0;
       return bTime - aTime || a.handle.localeCompare(b.handle);
     });
+    await recall(followed);
     if (stanley && !summarizing) {
       const candidates = [
-        ...followed.flatMap(group => group.latestReel ? [group.latestReel] : []),
-        ...followed.flatMap(group => group.posts),
+        ...followed.flatMap(({ handle, latestReel }) => latestReel ? [{ handle, post: latestReel }] : []),
+        ...followed.flatMap(({ handle, posts }) => posts.map(post => ({ handle, post }))),
       ];
-      const batch = [...new Map(candidates.filter(post => post.video && !cachedPreview(post))
-        .map(post => [post.id, post])).values()].slice(0, 6);
+      const batch = [...new Map(candidates.filter(({ post }) => post.video && !cachedPreview(post))
+        .map(item => [item.post.id, item])).values()].slice(0, 6);
       const creators = followed.filter(group => group.posts.some(post => post.caption)
         && cachedKnownFor(group.handle) === undefined).slice(0, 6);
       if (batch.length || creators.length) void generatePreviews(batch, creators, stanley);

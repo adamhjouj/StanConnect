@@ -8,6 +8,7 @@ import type { InstagramAvatarLookup } from './instagramAvatar';
 import { notify } from './pushes';
 import type { StanleyConnection } from './stanley/ask';
 import { NO_REPLY, pursue, type Checked, type HarnessEvent, type settle } from './stanley/harness';
+import { live, type StanleyCache } from './stanleyCache';
 import { createNarrator, type Narrator } from './stanley/narrator';
 
 /** Supabase returns at most 1000 rows a read, so that is also how many contacts one person can link. */
@@ -250,12 +251,17 @@ type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; braveKey?:
   /** Writes the progress feed for contacts Stanley researches. Without one the feed is plain. */
   narrate?: Narrator;
   /** For tests: how Stanley is asked, and the pause before each contact. */
-  ask?: typeof settle; breather?: number };
+  ask?: typeof settle; breather?: number;
+  /** Keeps what Stanley found for each of a member's contacts, so he researches each one once. */
+  cache?: StanleyCache };
 type Found = Pick<ContactEdge, 'handle' | 'profiles' | 'place' | 'avatar'>;
 /** What Stanley found for a contact, kept after the Contact Edge is gone. */
 type Remembered = Found & { steps: Step[]; note: string | null; attempts: number };
+// Written only by this file, so a light check is enough.
+const keptContact = z.custom<Remembered>(value => typeof value === 'object' && value !== null
+  && Array.isArray((value as Remembered).profiles) && Array.isArray((value as Remembered).steps));
 
-export function createConnections({ admin, lookup, braveKey, fetch: request = fetch, narrate = createNarrator(), ask, breather = BREATHER }: Config) {
+export function createConnections({ admin, lookup, braveKey, fetch: request = fetch, narrate = createNarrator(), ask, breather = BREATHER, cache }: Config) {
   const edges = () => admin.from('connection_edges');
   const memory = () => admin.from('contact_memory');
   // ponytail: in-memory, one API process. Pending rows stay in the table, so the next read after a restart resumes them.
@@ -361,6 +367,19 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         const saved = data.profiles as SocialProfile[];
         // Without a link on the card, a first name or a name cut to an initial is not sent to Stanley at all.
         const short = !saved.length && tooShort(name);
+        const memoryKey = contactMemoryKey({ name, urls: saved.map(profile => profile.url) });
+        // Kept per member, since who a name is depends on whose address book it is in. The demo's live contact never is.
+        const cacheKey = `contact:${user}:${Bun.hash(memoryKey).toString(36)}`;
+        const keepable = !short && !live(name, ...saved.map(profile => profile.url));
+        const cached = keepable && cache ? await cache.get(cacheKey, keptContact) : null;
+        if (cached) {
+          const { attempts: _, ...edge } = cached;
+          const at = new Date().toISOString();
+          const { error } = await edges().update({ ...edge, status: 'ready', finished_at: at }).match(row);
+          if (error) return;
+          await memory().upsert({ user_id: user, key: memoryKey, name, result: cached, again: false, researched_at: at }, { onConflict: 'user_id,key' });
+          continue;
+        }
         if (!short) await new Promise(resolve => setTimeout(resolve, breather));
         const fallback = data.hint && !short ? await geocode(data.hint).catch(() => null) : null;
         // The progress feed. Each event is narrated in turn and saved, without holding up the harness.
@@ -400,8 +419,9 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const { steps: _, attempts: __, ...edge } = found;
           const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
           if (error) return;
+          if (keepable && !live(handle)) await cache?.put(cacheKey, found);
           // Kept past the edge, so linking this contact again does not send Stanley after them twice.
-          await memory().upsert({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }), name,
+          await memory().upsert({ user_id: user, key: memoryKey, name,
             result: found, again: false, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
         } else if (await recall(user, row, name, saved)) {
           // Stanley was asked again and did not come through. What he found for them before still stands.
@@ -414,7 +434,8 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const { steps: _, attempts: __, ...edge } = placed;
           const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
           if (error) return;
-          await memory().upsert({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }), name,
+          if (keepable) await cache?.put(cacheKey, placed);
+          await memory().upsert({ user_id: user, key: memoryKey, name,
             result: placed, again: false, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short

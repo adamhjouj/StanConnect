@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { type CreatorCache, createCreatorCache, creatorProfile, creatorProfilePrompt, KNOWN_CREATOR_MS, parseCreatorProfile } from './creatorProfile';
+import { creatorProfile, creatorProfilePrompt, parseCreatorProfile } from './creatorProfile';
+import { z } from 'zod';
+import { CACHED_MS, createStanleyCache, live } from './stanleyCache';
 import type { stanleyRequest } from './stanley/ask';
 
 test('a creator profile keeps what Stanley could say and drops a place that is not one', () => {
@@ -49,15 +51,18 @@ test('Stanley is asked once about a creator, and his answer is kept for everyone
   expect(prompts).toHaveLength(1);
 });
 
+/** The hosted Worker's side of the Stanley cache (server/hosted/worker.ts), over a map. */
+function workerCache(kept = new Map<string, string>()) {
+  return { kept, cache: createStanleyCache('http://stanley-cache.internal', (async (input: URL, init?: RequestInit) => {
+    const key = decodeURIComponent(input.pathname.slice('/kv/'.length));
+    if (init?.method === 'PUT') { kept.set(key, init.body as string); return new Response(null, { status: 204 }); }
+    const value = kept.get(key);
+    return value ? new Response(value) : new Response(null, { status: 404 });
+  }) as typeof fetch)! };
+}
+
 test('once Stanley has looked a creator up, the cache answers in half a second with no database or Stanley', async () => {
-  const kept = new Map<string, string>();
-  // The hosted Worker's side of the cache, as server/hosted/worker.ts serves it.
-  const cache = createCreatorCache('http://creator-cache.internal', (async (input: URL, init?: RequestInit) => {
-    const handle = input.pathname.split('/').pop()!;
-    if (init?.method === 'PUT') { kept.set(handle, init.body as string); return new Response(null, { status: 204 }); }
-    const profile = kept.get(handle);
-    return profile ? new Response(profile) : new Response(null, { status: 404 });
-  }) as typeof fetch)!;
+  const { kept, cache } = workerCache();
   const profile = { name: 'Nick Tarmo', about: 'Builds Stan and films it.', place: { name: 'Toronto, Canada', lat: 43.65, lng: -79.38 } };
   let reads = 0;
   const row = { status: 'ready', ...profile, requested_at: new Date().toISOString() };
@@ -71,24 +76,33 @@ test('once Stanley has looked a creator up, the cache answers in half a second w
   // Known only to the database, from before the cache: it is answered and copied into the cache.
   let started = performance.now();
   expect(await creatorProfile(admin, undefined, 'parth', 'nicktarmo', lookup, ask, cache)).toEqual(ready);
-  expect(performance.now() - started).toBeGreaterThanOrEqual(KNOWN_CREATOR_MS - 5);
-  expect(JSON.parse(kept.get('nicktarmo')!)).toEqual(profile);
+  expect(performance.now() - started).toBeGreaterThanOrEqual(CACHED_MS - 5);
+  expect(JSON.parse(kept.get('creator:nicktarmo')!)).toEqual(profile);
   expect(reads).toBe(1);
 
   started = performance.now();
   expect(await creatorProfile(admin, undefined, 'leon', 'nicktarmo', lookup, ask, cache)).toEqual(ready);
   const took = performance.now() - started;
-  expect(took).toBeGreaterThanOrEqual(KNOWN_CREATOR_MS - 5);
-  expect(took).toBeLessThan(KNOWN_CREATOR_MS + 250);
+  expect(took).toBeGreaterThanOrEqual(CACHED_MS - 5);
+  expect(took).toBeLessThan(CACHED_MS + 250);
   expect(reads).toBe(1);
 });
 
-test('a cache that fails falls back to the database', async () => {
-  const cache: CreatorCache = { get: async () => { throw new Error('down'); }, put: async () => { throw new Error('down'); } };
+test('a cache that cannot be reached falls back to the database', async () => {
+  const cache = createStanleyCache('http://stanley-cache.internal', (async () => { throw new Error('down'); }) as unknown as typeof fetch);
   const row = { status: 'ready', name: 'Nick Tarmo', about: null, place: null, requested_at: new Date().toISOString() };
   const chain: Record<string, unknown> = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: row, error: null }) };
   const admin = { from: () => chain } as unknown as SupabaseClient;
   const lookup = async () => 'https://scontent.cdninstagram.com/nick.jpg';
   expect(await creatorProfile(admin, undefined, 'leon', 'nicktarmo', lookup, undefined, cache)).toEqual({ status: 'ready',
     profile: { handle: 'nicktarmo', name: 'Nick Tarmo', about: null, place: null, avatar: 'https://scontent.cdninstagram.com/nick.jpg' } });
+});
+
+test('Anthony Sistilli is never read from or kept in the cache', async () => {
+  const { kept, cache } = workerCache(new Map([['creator:asistilli', JSON.stringify({ name: 'Anthony Sistilli', about: null, place: null })]]));
+  expect(await cache.get('creator:asistilli', z.unknown())).toBeNull();
+  await cache.put('place:asistilli', { place: null, area: null });
+  expect(kept.has('place:asistilli')).toBe(false);
+  expect(live('Anthony Sistilli')).toBe(true);
+  expect(live('Nick Tarmo', 'https://www.instagram.com/nicktarmo/')).toBe(false);
 });

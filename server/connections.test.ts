@@ -5,6 +5,7 @@ import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
 import { memoryEdges } from './stanley/acceptance';
 import { checkResearch, confirmResearch, createConnections, likelyPlace, researchPrompt, searchProfiles, tooShort } from './connections';
+import { createStanleyCache } from './stanleyCache';
 
 test('search results keep one profile a platform whose username holds part of the name', () => {
   const html = '<a href="https://www.instagram.com/mkbhd\\u003C/strong>/">x</a> https://www.instagram.com/marquesb/ '
@@ -240,4 +241,46 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   // A platform that does not answer says nothing either way.
   const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
   expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, [], down)).value?.profiles).toEqual(tiktok);
+});
+
+test('a contact Stanley researched comes back from the Stanley cache without him, except Anthony Sistilli', async () => {
+  const kept = new Map<string, string>();
+  const cache = createStanleyCache('http://stanley-cache.internal', (async (input: URL, init?: RequestInit) => {
+    const key = decodeURIComponent(input.pathname.slice('/kv/'.length));
+    if (init?.method === 'PUT') { kept.set(key, init.body as string); return new Response(null, { status: 204 }); }
+    return kept.has(key) ? new Response(kept.get(key)) : new Response(null, { status: 404 });
+  }) as typeof fetch);
+  const mississauga = { name: 'Mississauga', country: 'Canada', latitude: 43.59, longitude: -79.64 };
+  const asked: string[] = [];
+  const research = (table: ReturnType<typeof memoryEdges>) => createConnections({ admin: table.admin, lookup: async () => null, breather: 0, cache,
+    fetch: (async (input: string | URL) => String(input).includes('geocoding-api') ? Response.json({ results: [mississauga] })
+      : new Response('{}', { status: 503 })) as unknown as typeof fetch,
+    ask: async (_connection, _id, prompt) => {
+      asked.push(JSON.parse(prompt.split('\n')[2]).name);
+      return '{"found":false, "profiles":[], "place":null, "evidence":"searched and found nobody"}';
+    } });
+  const via = { connection: { apiKey: 'k'.repeat(32) }, owner: { handle: 'leon', city: 'Toronto' } };
+  const contacts = [{ id: 'a', name: 'Arlo Private', city: 'Mississauga' }, { id: 'b', name: 'Anthony Sistilli', city: 'Mississauga' }];
+  async function run(connections: ReturnType<typeof createConnections>) {
+    let state = await connections.link('member', contacts, via, true);
+    for (let turn = 0; state.done < state.total && turn < 400; turn++) {
+      await Bun.sleep(5);
+      state = await connections.read('member', via);
+    }
+    return Object.fromEntries(state.contacts.map(contact => [contact.name, contact]));
+  }
+
+  const first = await run(research(memoryEdges()));
+  expect(first['Arlo Private']).toMatchObject({ status: 'ready', place: { name: 'Mississauga, Canada' } });
+  expect(asked.filter(name => name === 'Arlo Private').length).toBeGreaterThan(0);
+  // The edge shows as found a moment before the answer is in the cache.
+  for (let turn = 0; !kept.size && turn < 100; turn++) await Bun.sleep(5);
+  expect([...kept.keys()]).toHaveLength(1);
+
+  // A fresh database, as after the member's memory is gone: Arlo is found in the cache, and only Anthony is asked about.
+  asked.length = 0;
+  const again = await run(research(memoryEdges()));
+  expect(again['Arlo Private']).toMatchObject({ status: 'ready', place: { name: 'Mississauga, Canada' } });
+  expect(again['Anthony Sistilli']).toMatchObject({ status: 'ready' });
+  expect(new Set(asked)).toEqual(new Set(['Anthony Sistilli']));
 });
