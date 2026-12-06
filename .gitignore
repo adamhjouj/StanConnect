@@ -53,6 +53,7 @@ yarn-error.*
 !*.env.example
 /web/supabase/.temp/
 /web/supabase/.branches/
+/supabase/.temp/
 /private-pilot/
 /operator-inputs/
 /.playwright-cli/
