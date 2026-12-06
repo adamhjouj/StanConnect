@@ -32,7 +32,7 @@ import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
-import { BubbleBadge, Chip, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
+import { BubbleBadge, Chip, emphasise, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
 import { StanArt } from '../ui/StanArt';
 import { ArrowRight, ArrowUp, ArrowUpRight, Bell, ChevronLeft, Clapperboard, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
@@ -75,10 +75,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', backgroundColor: stan.soft },
   sheetBody: { paddingHorizontal: 16, paddingBottom: 24 },
   sheetHero: { alignItems: 'center', gap: 8, paddingTop: 24, paddingBottom: 20 },
-  sheetActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingTop: 6 },
-  sheetPill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: stan.tint },
-  homeChip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 17, backgroundColor: stan.soft },
-  homeChipText: { fontSize: 15, fontFamily: font.semibold, color: stan.ink },
+  sheetActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 6 },
   sheetFoot: { gap: 8, paddingTop: 12 },
   sheetSegments: { marginBottom: 20 },
   board: { gap: 16 },
@@ -88,13 +85,14 @@ const styles = StyleSheet.create({
   groupPost: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
   postDividerInset: { marginLeft: 46 },
   postDate: { fontSize: 13, fontFamily: font.medium, color: stan.faint, paddingHorizontal: 4 },
-  searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, marginHorizontal: 16, marginTop: 4, marginBottom: 8,
-    paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.soft },
-  searchInput: { flex: 1, height: 40, fontFamily: font.regular, fontSize: 17, color: stan.ink },
+  // Stan's field: white, a soft outline, their input radius.
+  searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, marginHorizontal: 16, marginTop: 12, marginBottom: 8,
+    paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous', backgroundColor: stan.surface, borderWidth: 1.5,
+    borderColor: stan.fieldLine },
+  searchInput: { flex: 1, height: 46, fontFamily: font.regular, fontSize: 17, color: stan.ink },
   noMatch: { paddingHorizontal: 24, paddingTop: 24 },
   newHero: { alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 8 },
-  newMark: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
-  newAt: { ...type.title, fontSize: 34, lineHeight: 40, color: stan.accent },
+  newAt: { ...type.title, fontSize: 38, lineHeight: 44, color: stan.onBrand },
   newBody: { maxWidth: 300 },
   center: { textAlign: 'center' },
   left: { textAlign: 'left' },
@@ -104,7 +102,7 @@ const styles = StyleSheet.create({
   discoverWho: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   discoverDivider: { marginLeft: 52 },
   listSection: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 },
-  pinned: { paddingHorizontal: 16, paddingBottom: 4 },
+  pinned: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
   rowPressed: { backgroundColor: stan.soft },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // Sits on the avatar's shoulder, ringed in the page colour, as a badge does.
@@ -149,16 +147,17 @@ const styles = StyleSheet.create({
   theirTail: { borderBottomLeftRadius: 6 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 },
   composerField: { flex: 1, minHeight: 40, maxHeight: 128, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderRadius: 20,
-    borderCurve: 'continuous', fontFamily: font.regular, fontSize: 16, lineHeight: 20, color: stan.ink, backgroundColor: stan.soft },
-  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
-  sendIdle: { backgroundColor: stan.tintLine },
+    borderCurve: 'continuous', fontFamily: font.regular, fontSize: 16, lineHeight: 20, color: stan.ink, backgroundColor: stan.surface,
+    borderWidth: 1.5, borderColor: stan.fieldLine },
+  // Send is the mint call to action, as Meet's suggest bar has it.
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.cta },
+  sendIdle: { backgroundColor: stan.soft },
   closed: { paddingHorizontal: 20, paddingVertical: 12, textAlign: 'center', fontFamily: font.regular, fontSize: 14, color: stan.muted },
   hint: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },
   signed: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   faceSpace: { width: 28 },
   stanleyIntro: { alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 },
   pill: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
-  pillText: { color: '#fff', fontSize: 14, fontFamily: font.semibold },
   pressedDim: { opacity: 0.6 },
   // The first ring's edge lands 16 from the screen's, under the large title.
   rail: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 8, gap: 4 },
@@ -232,7 +231,7 @@ function populatingStatus(group: CreatorGroup) {
 
 function unavailableVideos(group: CreatorGroup) {
   if (group.mediaStatus === 'unconfigured') return 'Instagram posts aren’t connected yet.';
-  return group.mediaStatus === 'unavailable' ? 'Recent videos could not be loaded.' : 'No recent public videos.';
+  return group.mediaStatus === 'unavailable' ? 'Recent videos could not be loaded.' : `@${group.handle} hasn’t posted a public video lately.`;
 }
 
 function postedAt(value: string) {
@@ -695,8 +694,8 @@ function NewGroupScreen({ active }: { active: boolean }) {
   const inspo = useInspo(active);
   return <Pushed title="New Inspo Group">
     <View style={styles.newHero}>
-      <View style={styles.newMark}><Text style={styles.newAt}>@</Text></View>
-      <Text style={[type.title, styles.center]}>Follow a creator</Text>
+      <BubbleBadge size={84} tilt={-6}><Text style={styles.newAt}>@</Text></BubbleBadge>
+      <Text style={[type.title, styles.center]}>{emphasise('Follow a *creator*')}</Text>
       <Text style={[styles.hint, styles.newBody]}>Each group follows one creator. Stanley pulls their latest videos into your Home feed.</Text>
     </View>
     <JoinGroup inspo={inspo} onJoined={() => { if (router.canGoBack()) router.back(); else navigate('/feed', true); }} />
@@ -783,7 +782,7 @@ function Composer({ value, onChange, placeholder, busy, onSend }: {
       multiline accessibilityLabel="Message" style={styles.composerField} />
     <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
       isDisabled={!ready} onPress={onSend} style={[styles.send, !ready && styles.sendIdle]}>
-      <ArrowUp size={20} color="#fff" aria-hidden />
+      <ArrowUp size={20} color={ready ? stan.ctaInk : stan.faint} aria-hidden />
     </PressableFeedback>
   </View>;
 }
@@ -1128,11 +1127,11 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
           <Text style={[type.title, styles.center]} accessibilityRole="header" numberOfLines={1}>@{group.handle}</Text>
           <Text style={[styles.hint, styles.newBody]}>{group.knownFor ?? 'Inspo Group'}</Text>
           <View style={styles.sheetActions}>
-            {home && <View style={styles.homeChip}><Text style={styles.homeChipText}>Your home group</Text></View>}
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://www.instagram.com/${group.handle}/`).catch(() => {})}
-              style={({ pressed }) => [styles.sheetPill, pressed && styles.pressedDim]}>
-              <Text style={styles.pillText}>Creator profile</Text><ArrowUpRight size={15} color={stan.accent} aria-hidden />
-            </Pressable>
+            {/* Wrapped so the chip centres on the row; the kit's chip keeps its width in a column by aligning to the start. */}
+            {home && <View><Chip label="Your home group" emoji="🏠" tone="mint" /></View>}
+            <StanButton label="Instagram" tone="soft" size="sm" icon={ArrowUpRight} arrow={false} inline
+              accessibilityLabel={`Open @${group.handle} on Instagram`}
+              onPress={() => void Linking.openURL(`https://www.instagram.com/${group.handle}/`).catch(() => {})} />
           </View>
         </View>
         {canFollow && <View style={styles.sheetSegments}>
@@ -1144,7 +1143,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
             <StanleyThinking label="Populating Inspo Group" />
             <Copy className="muted">{populatingStatus(group)}…</Copy>
           </View>}
-          {videos.length === 0 && group.mediaStatus !== 'pending' && <Text style={styles.hint}>{unavailableVideos(group)}</Text>}
+          {videos.length === 0 && group.mediaStatus !== 'pending' && <Empty art="play" title="No videos yet" description={unavailableVideos(group)} />}
           {videos.length > 0 && group.mediaStatus === 'unavailable' && <Text style={styles.hint}>Showing the last available videos.</Text>}
           {videos.map((post, index) => <ActivityCard key={post.id} first={index === 0} activity={{ group, post }} inspo={inspo} />)}
         </View>}

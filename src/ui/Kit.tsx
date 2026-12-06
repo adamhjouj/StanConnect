@@ -14,7 +14,8 @@ import { useErrorToast } from './toast';
 import { ArrowRight, ArrowUpRight, ChevronRight, glyph, GlyphProvider, type Glyph } from './glyphs';
 import { settleIn } from './nativeMotion';
 import { StanleyMood, type StanleyMoodName } from './StanleyMood';
-import { BubbleBadge, Chip as StanChip, PersonAvatar, Press, StanCard, type ButtonTone } from './StanKit';
+import { StanArt, type ArtName } from './StanArt';
+import { BubbleBadge, Chip as StanChip, PersonAvatar, Press, StanCard, type BubbleTone, type ButtonTone } from './StanKit';
 
 /** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
 const smooth = { borderCurve: 'continuous' } as const;
@@ -109,18 +110,20 @@ export function Panel({ title, description, children, id }: {
   </View>;
 }
 
-export function Empty({ title, description, icon: Icon, mood = 'sleeping', children }: {
+export function Empty({ title, description, icon: Icon, art, tone = 'brand', mood = 'sleeping', children }: {
   title: string; description?: string; icon?: Glyph; children?: ReactNode;
+  /** Stan CONNECT's glossy art in a bubble badge, in place of Stanley: for a panel inside a screen, such as a sheet's tab. */
+  art?: ArtName; tone?: BubbleTone;
   /** Stanley asleep while there's nothing yet; idle when something went wrong and he's waiting on you. */
   mood?: StanleyMoodName;
 }) {
   // Nothing here yet: centred on the page with no box, so it reads as the state of the screen and not as one more card.
   // Stanley holds the space, with the screen's own glyph in a Stan bubble badge beside him.
   return <View className="items-center gap-4 px-8 py-10">
-    <View>
+    {art ? <BubbleBadge size={88} tone={tone} tilt={-6}><StanArt name={art} size={50} /></BubbleBadge> : <View>
       <StanleyMood mood={mood} size={92} />
       {Icon && <View style={styles.emptyBadge}><BubbleBadge icon={Icon} size={44} tilt={8} /></View>}
-    </View>
+    </View>}
     <View className="items-center gap-1.5">
       <Text accessibilityRole="header" lineBreakStrategyIOS="push-out" style={styles.emptyTitle}>{title}</Text>
       {description && <Text lineBreakStrategyIOS="push-out" style={styles.emptyBody}>{description}</Text>}
