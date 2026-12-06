@@ -1,7 +1,7 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import { saveOnboarding } from '../auth';
@@ -78,12 +78,23 @@ function ProfileEditSheet({ me, open, onClose, cardLook }: {
   me: Me; open: boolean; onClose: () => void; cardLook: ReturnType<typeof useHoloLook>;
 }) {
   const { height } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', event => setKeyboardHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  // An auto-sized iOS sheet moves up for the keyboard. Leave room for its close button.
+  const sheetHeight = Math.min(height * 0.77, Math.max(height * 0.3, height - top - keyboardHeight - 32));
 
   return <BottomSheet isPresented={open} onDismiss={onClose} containerColor="#f7f7f8"
     contentPadding={{ top: 8, left: 20, right: 20 }} testID="profile-edit-sheet">
     <RNHostView matchContents={{ vertical: true }}>
-      <View style={{ height: height * 0.77 }} accessibilityViewIsModal>
+      <View style={{ height: sheetHeight }} accessibilityViewIsModal>
         <View style={cardPage.sheetClose}>
           <RoundButton label="Close profile editor" icon={X} onPress={onClose} />
         </View>
