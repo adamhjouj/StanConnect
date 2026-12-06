@@ -35,7 +35,7 @@ The app record and App Store Connect provisioning profile use `store.stan.stagin
 | `STANCONNECT_ASC_ISSUER_ID` | Issuer ID for the upload key's team |
 | `STANCONNECT_ASC_PRIVATE_KEY` | Contents of the App Store Connect `.p8` upload key |
 
-For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. With all three omitted, the build opens the welcome screen in preview mode. The upload workflow uses the GitHub run number and attempt as the iOS build number.
+For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. With all three omitted, the build opens the welcome screen in preview mode. Set the variable `EXPO_PUBLIC_PREVIEW` to `1` for a build that skips sign-in and opens as a member on made-up data, for UI work; delete it and push again to go back. The upload workflow uses the GitHub run number and attempt as the iOS build number.
 
 ### Database migrations
 
