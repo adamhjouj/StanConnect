@@ -4,7 +4,7 @@ Paste 1–4 public Instagram links and get back a short vertical montage cut by 
 
 Code: `server/studio/worker/`. The HTTP shape is in `server/studio/worker/README.md`. This file is the state another agent needs.
 
-## Verified deployment
+## Initial verified deployment
 
 On December 5, 2026, `studio-montage` version `cbff01a0-9308-4ae2-ae75-fecf9bd6d863` was deployed to `https://montage.typefloat.com`. The health endpoint reported Studio and Browser Run configured. The old Worker at `https://montage.leonsilicon.com` still returned HTTP 200.
 
@@ -19,24 +19,17 @@ Job `ffa30a28-a382-4b53-930f-9a0cdead71fc` completed through `server/studio/work
 
 The first export, job `413dd089-f808-49c5-8c61-6c97e96ae807`, omitted the date and counts on clip 2. The verified version shortened the brief and placed both clips' stats before the bio and caption notes.
 
-## Open: deploy the removal of the brief limit
+## Current deployment
 
-The Worker used to reject a `prompt` over 2,000 characters. Nothing needed that rule: `readJson` caps the whole request body at 32 KB, the job row and Workflow params hold far more, and Studio already receives the prompt plus an uncapped fact sheet (so briefs past 2,000 characters have already rendered). The repo no longer has the rule (`src/index.ts`, `src/prompt.ts`, `src/page.ts`). Studio's own ceiling is untested; a brief it refuses fails the job with "Stanley Studio rejected the montage prompt."
+On December 5, 2026 at 19:38 EST, `studio-montage` version `ec8fec3a-c366-4758-ae17-8bccce143b0d` was deployed to `https://montage.typefloat.com` from commit `10415a0`. The health endpoint reported Studio and Browser Run configured. All 44 server tests passed, and the Worker's TypeScript check was clean.
 
-The deployed Worker at `montage.typefloat.com` still rejects anything over 2,000, because nothing has deployed since. Adam's Mac is not logged in to Cloudflare (`bunx wrangler whoami` says not authenticated).
+The Worker accepts prompts over 2,000 characters within its 32 KB request body limit. Job `05c98ef9-d16a-4167-9fdd-ae4e68e77cc5` returned HTTP 202 with a 2,500-character prompt (2,419 characters after trimming) and exported a 23.13-second edit. It used both reels and had an opening player card, a title card for each clip, and a closing card. It omitted both clips' dates and engagement counts, which the workflow had fetched. The opening card showed 10.6K followers and 45 posts, values visible in the first source reel. The profile fetch supplied neither count. Studio's own maximum prompt length remains untested.
 
-Until it is deployed, `pitchPrompt` in `server/meet.ts` must stay at or under 2,000 characters; `server/meet.test.ts` checks every look at the input caps. The Anime look was cut from 1,083 to about 800 characters to fit.
+`pitchPrompt` in `server/meet.ts` still uses the earlier input caps, which `server/meet.test.ts` covers.
 
-To finish:
+## Export fixes
 
-1. `bunx wrangler login --config server/studio/worker/wrangler.jsonc` as the account in `wrangler.jsonc` (`account_id` there), then `bunx wrangler whoami`.
-2. Run the three commands under Deploy below. Do not deploy while a montage job is exporting.
-3. Check it: `POST /v1/montages` with a 2,500-character `prompt` and a fresh UUID returns 202, not 400. Let that job finish and look at the frames, since it is also the first test of a long custom brief in Studio.
-4. Then the caps in `pitchPrompt` (`clean(from, 20)`, `clean(idea, 40)`, two niches) and the 2,000 in `meet.test.ts` can be raised, and the Anime look in `looks` can take more detail.
-
-## Open: deploy the export fixes
-
-On December 5, 2026, five of twelve test renders failed at the export step, on both Workers and with different briefs. The repo has fixes that are not deployed (same blocker as above: no Cloudflare login on Adam's Mac).
+Before this deployment, five of twelve test renders failed at the export step, on both Workers and with different briefs.
 
 What failed:
 
@@ -51,7 +44,16 @@ What changed (`src/export.ts`, `src/workflow.ts`, `src/job.ts`):
 - A refused upload is retried three times, then that blob is dropped and the wait continues for another. The final error carries the HTTP status.
 - A failed job's error ends with `First attempt: …` when the two attempts failed differently.
 
-None of this has run against Studio. After deploying, run `watch-job.sh` four or five times, two at once, and read any failure's `error`: the first-attempt text will say whether edits really outlast 12 minutes (raise the wait and the step's 18-minute timeout together) or the working check in `readEditor` is stuck.
+Four live jobs ran in two pairs after the rollout. All four finished on their first export step attempt. Each produced a 1080 × 1920, 30 fps MP4 with footage from both source reels, an opening card, a card for each clip, and a closing card. The export step took between 7 minutes 21 seconds and 10 minutes 48 seconds. Workflow retries and recovery from a refused upload remain unverified in live renders.
+
+| Job | Brief | Duration | Frame check |
+| --- | --- | --- | --- |
+| `80e47a5f-3ccb-468e-9d64-2ca31e75f155` | Default | 29.52 s | Both clip cards showed the correct date, likes, and comments. The profile fetch supplied no follower or post counts. |
+| `05c98ef9-d16a-4167-9fdd-ae4e68e77cc5` | Long custom | 23.13 s | Both clip cards omitted available dates, likes, and comments. |
+| `fd02bc0e-6b5b-4346-aabf-4262946f37d6` | Default | 26.02 s | The player card showed 41K followers and 40 posts. Both clip cards showed the correct date, likes, and comments. |
+| `eba7b31a-14e1-4052-9b92-d8986077b8e8` | Default | 19.52 s | The player card showed 41K followers and 40 posts. Both clip cards showed the correct date, likes, and comments. |
+
+For a failed live render, check the job's `error` and the Cloudflare Workflow's `export montage` attempts. The attempt errors can help distinguish the 12-minute edit wait expiring from the working indicator in `readEditor` staying active.
 
 ## Running the Worker on your own Cloudflare account
 
@@ -147,6 +149,8 @@ bun test server/studio/montage.test.ts
 bunx tsc -p server/studio/worker/tsconfig.json --noEmit
 bunx wrangler deploy --config server/studio/worker/wrangler.jsonc --containers-rollout=immediate
 ```
+
+Check `wrangler whoami` for the account in `wrangler.jsonc` and use `wrangler workflows instances list studio-montage` to check that no montage jobs are running or queued before deploying.
 
 The root `tsconfig.json` excludes this Worker. Page functions passed to Puppeteer must stand alone, because Puppeteer serializes only that function. Poll the API with curl and a Mozilla user agent. Python urllib gets Cloudflare 1010.
 
