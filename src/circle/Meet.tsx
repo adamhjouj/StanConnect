@@ -602,7 +602,7 @@ export function SpotCard({ spot, label, more, onVote, tall = false }: {
 }
 
 /** A field for a spot of your own: it lands on top of the other person's cards, already hearted by you. */
-export function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name: string) => Promise<boolean> }) {
+function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name: string) => Promise<boolean> }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const ready = text.trim().length >= 2 && !busy;

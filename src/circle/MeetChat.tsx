@@ -16,7 +16,7 @@ import { riseIn } from '../ui/nativeMotion';
 import { Press, RoundButton, StanButton } from '../ui/StanKit';
 import { brand, font, radius, shadow, stan, type } from '../ui/theme';
 import { firstName } from './Leaderboard';
-import { revealKey, SpotCard, SuggestBar, useConnectCalendar, useSpotVotes } from './Meet';
+import { revealKey, SpotCard, useConnectCalendar, useSpotVotes } from './Meet';
 import { Bubble, ChatBar, Composer, showGroupBoard, Thread } from './MemberTabs';
 import { memberProfile, useProfile } from './Profile';
 import { dateTime, requestUuid, TORONTO, useAction, useRead, useRuntime } from './runtime';
@@ -191,7 +191,7 @@ function Callout({ icon, thumb, title, detail, action }: {
 
 /** The spots, one at a time across the whole screen: swipe to pass, heart the one you love. */
 function Deck({ open, match, plan, onClose }: { open: boolean; match: Match; plan: MeetPlan; onClose: () => void }) {
-  const { deck, vote, suggest, error } = useSpotVotes(match.userId, plan);
+  const { deck, vote, error } = useSpotVotes(match.userId, plan);
   const name = firstName(match.name);
   const top = deck[0];
   return <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose} statusBarTranslucent>
@@ -212,8 +212,6 @@ function Deck({ open, match, plan, onClose }: { open: boolean; match: Match; pla
             </Text>
             <StanButton label="Back to your chat" tone="cta" onPress={onClose} />
           </View>}
-        {/* A spot of your own lands on top of their cards, already hearted by you. */}
-        <SuggestBar partner={name} onSuggest={suggest} />
         {!!error && <Feedback error={error} />}
       </SafeAreaView>
     </GestureHandlerRootView>
