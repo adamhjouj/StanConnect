@@ -27,7 +27,7 @@ Tells are named after the Expo design-system skill's native-slop list.
 | Stanley | A code-drawn robot head with antenna and magnifying glass that looked nothing like Stan's Stanley | The real render, cropped to his dome. He floats while he works; the speech bubble lost its drawn tail and outline |
 | AI markers | Sparkle icon on collab ideas, "It's set", Suggested, Ask Connectly, the map's Connectly button and both map notices, plus a sparkle on the Welcome tagline | Numbers on the ideas, a map pin on the confirmed spot, Stanley's face on his suggestions, a search glyph on Ask, an info glyph on notices. No sparkles left in the native app |
 | Welcome | Tagline mixed four type treatments in three lines: marker chip, sparkle, serif italic, bold | Marker swipe and the drawn underline stay (they are the brand's hand). Serif italic, bold run and sparkle are gone |
-| Meet tab | The Montage style setting sat above the people waiting on an answer. Two shadows at 0.16 to 0.18 opacity (Shadowboxing) | Ordered by what needs you: requests, plans, people to ask, then the setting. Shadows at 0.08 |
+| Meet tab | Two shadows at 0.16 to 0.18 opacity (Shadowboxing) | Shadows at 0.08. (main reordered the tab itself; that order is kept) |
 | Feed | `weight="bold"` on seven labels, a "more" ellipsis that actually opened a page | Semibold; a chevron |
 | Inspo Group sheet | Closed only by an X (X-Button Sheet) | Grabber added; swipe down already worked. X kept for VoiceOver and Android |
 | Onboarding | Steps swapped with a hard cut | Each step rises 8pt and fades in, 220ms. Reduce Motion keeps only the fade |

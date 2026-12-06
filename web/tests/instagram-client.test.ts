@@ -175,4 +175,17 @@ describe('Instagram returns', () => {
     expect(state.status).toMatchObject({ phase: 'error', returned: true, retry: false });
     expect(calls).toHaveLength(2);
   });
+
+  test('a Data Use Checkup block offers email sign-in and clears the pending attempt', async () => {
+    const { state, calls, create } = fixture();
+    const flow = create();
+    await flow.begin(null);
+    const callback = instagramCallback(`${nativeReturn}#error=data_use_checkup`);
+    expect(callback).toEqual({ error: 'data_use_checkup' });
+    await flow.receive(callback!);
+    expect(state.status).toMatchObject({ phase: 'error', returned: true, retry: false,
+      message: 'Instagram sign-in is temporarily unavailable. Sign in with email.' });
+    expect(state.stored).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
 });

@@ -37,6 +37,18 @@ The app record and App Store Connect provisioning profile use `store.stan.stagin
 
 For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. With all three omitted, the build opens the welcome screen in preview mode. Set the variable `EXPO_PUBLIC_PREVIEW` to `1` for a build that skips sign-in and opens as a member on made-up data, for UI work; delete it and push again to go back. The upload workflow uses the GitHub run number and attempt as the iOS build number.
 
+### Demo script
+
+`EXPO_PUBLIC_DEMO=1` builds the app in demo mode: no backend and no sign-in, with Leon and Parth both simulated on one phone ([src/demoFlow.ts](src/demoFlow.ts)). Continue with Instagram signs in whoever is next, and the links `stanconnect://demo/leon` and `stanconnect://demo/parth` hand the phone to the other one. `stanconnect://demo/reset` starts over. Notifications show as an in-app banner.
+
+[.maestro/demo.yaml](.maestro/demo.yaml) drives the whole two-minute demo with [Maestro](https://maestro.mobile.dev):
+
+1. Set the repository variable `EXPO_PUBLIC_DEMO` to `1` and run the **Stan Connect simulator build** workflow, or build locally with `EXPO_PUBLIC_DEMO=1 bun run ios -- --configuration Release`.
+2. Install the app on a booted iOS Simulator: `xcrun simctl install booted StanConnect.app`.
+3. `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
+
+The two Montage Pitches are videos the build streams. Set `EXPO_PUBLIC_DEMO_MONTAGE_LEON` and `EXPO_PUBLIC_DEMO_MONTAGE_PARTH` to public `.mp4` URLs (Parth's is the anime cut). Without them the pitches show their collab ideas and no video.
+
 ### Database migrations
 
 Every push to `main` that touches `web/supabase/migrations` runs the **Stan Connect migrations** workflow, which applies the pending migrations to the hosted database with `supabase db push`. Set the GitHub Actions secret `STANCONNECT_SUPABASE_DB_URL` to the project's Postgres connection string (Supabase dashboard, **Connect**, session pooler URI, with the database password filled in). If earlier migrations were pasted into the SQL editor by hand, mark them as applied once with `supabase --workdir web migration repair --status applied <version>...`, or the first run stops on a table that already exists.

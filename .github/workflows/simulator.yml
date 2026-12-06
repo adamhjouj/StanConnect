@@ -32,6 +32,10 @@ jobs:
           EXPO_PUBLIC_STANCONNECT_API_URL: ${{ vars.EXPO_PUBLIC_STANCONNECT_API_URL }}
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          # Set EXPO_PUBLIC_DEMO to 1 for the build .maestro/demo.yaml drives. The montage variables are the two videos it plays.
+          EXPO_PUBLIC_DEMO: ${{ vars.EXPO_PUBLIC_DEMO }}
+          EXPO_PUBLIC_DEMO_MONTAGE_LEON: ${{ vars.EXPO_PUBLIC_DEMO_MONTAGE_LEON }}
+          EXPO_PUBLIC_DEMO_MONTAGE_PARTH: ${{ vars.EXPO_PUBLIC_DEMO_MONTAGE_PARTH }}
         run: |
           set -euo pipefail
           ./node_modules/.bin/expo prebuild --platform ios --clean --no-install

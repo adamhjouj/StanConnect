@@ -103,6 +103,18 @@ function providerAccount(idValue: unknown, username: unknown) {
 }
 
 class InstagramAccountSelection extends Error {}
+class InstagramDataUseCheckupRequired extends Error {}
+
+async function refusal(summary: string, response: Response) {
+  const body: unknown = await response.json().catch(() => null);
+  const error = record(body) && record(body.error) ? body.error : body;
+  if (record(error) && error.error_subcode === 5258001) {
+    return new InstagramDataUseCheckupRequired(`${summary} Meta requires Data Use Checkup (5258001).`);
+  }
+  const message = record(error) ? error.message ?? error.error_message : null;
+  const detail = typeof message === 'string' ? ` ${message.slice(0, 300)}` : '';
+  return new Error(`${summary} HTTP ${response.status}.${detail}`);
+}
 
 export async function verifyConnectedAccount(config: Config, code: string, fetchMeta: MetaFetch = fetch) {
   if (!config.meta) throw new Error('Meta business login is not configured.');
@@ -111,7 +123,7 @@ export async function verifyConnectedAccount(config: Config, code: string, fetch
     client_id: config.meta.appId, client_secret: config.meta.appSecret, code, redirect_uri: config.redirectUri,
   }).toString();
   const tokenResponse = await fetchMeta(exchange, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(8_000) });
-  if (!tokenResponse.ok) throw new Error('Meta rejected the exchange.');
+  if (!tokenResponse.ok) throw await refusal('Meta rejected the exchange.', tokenResponse);
   const { access_token: token } = metaRecord(await tokenResponse.json());
   if (typeof token !== 'string' || !/^[A-Za-z0-9._~-]{1,8192}$/.test(token)) throw new Error('Invalid Meta access token.');
 
@@ -119,7 +131,7 @@ export async function verifyConnectedAccount(config: Config, code: string, fetch
   accounts.search = new URLSearchParams({ fields: 'id,username', limit: '2' }).toString();
   const response = await fetchMeta(accounts, { method: 'GET', redirect: 'error',
     headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8_000) });
-  if (!response.ok) throw new Error('Meta refused to verify the account.');
+  if (!response.ok) throw await refusal('Meta refused to verify the account.', response);
   const result: unknown = await response.json();
   if (!record(result) || !Array.isArray(result.data)) throw new Error('Invalid Meta account response.');
   if (result.data.length !== 1 || (record(result.paging) && result.paging.next)) throw new InstagramAccountSelection();
@@ -141,7 +153,7 @@ export async function verifyInstagramAccount(config: Config, code: string, fetch
   const exchange = await fetchMeta(new URL('https://api.instagram.com/oauth/access_token'), {
     method: 'POST', body: form, redirect: 'error', signal: AbortSignal.timeout(8_000),
   });
-  if (!exchange.ok) throw new Error('Meta rejected the exchange.');
+  if (!exchange.ok) throw await refusal('Meta rejected the exchange.', exchange);
   const exchanged = metaRecord(await exchange.json());
   const accessToken = exchanged.access_token;
   if (typeof accessToken !== 'string' || !/^[A-Za-z0-9._~-]{1,8192}$/.test(accessToken)) throw new Error('Invalid Meta access token.');
@@ -150,7 +162,7 @@ export async function verifyInstagramAccount(config: Config, code: string, fetch
   graphUrl.searchParams.set('fields', 'user_id,username');
   graphUrl.searchParams.set('access_token', accessToken);
   const response = await fetchMeta(graphUrl, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(8_000) });
-  if (!response.ok) throw new Error('Meta refused to verify the account.');
+  if (!response.ok) throw await refusal('Meta refused to verify the account.', response);
   const verified = metaRecord(await response.json());
   return providerAccount(verified.user_id, verified.username);
 }
@@ -177,7 +189,7 @@ export function createInstagram(config: Config, admin: SupabaseClient,
     return data as T;
   }
 
-  function handoff(target: Platform, result: { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' }, headers: Headers) {
+  function handoff(target: Platform, result: { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' | 'data_use_checkup' }, headers: Headers) {
     const returnUrl = target === 'native' ? nativeReturn : config.webReturn;
     headers.set('Location', `${returnUrl}#${new URLSearchParams(result)}`);
     return new Response(null, { status: 303, headers });
@@ -208,6 +220,11 @@ export function createInstagram(config: Config, admin: SupabaseClient,
         throw gatewayFailure({ code: 'not_found' });
       }
       let target: Platform = 'web';
+      // Return only recognized failure codes to the app.
+      const failed = (reason: unknown) => {
+        console.error('Instagram callback failed:', reason instanceof Error ? reason.message : reason);
+        return handoff(target, { error: reason instanceof InstagramDataUseCheckupRequired ? 'data_use_checkup' : 'failed' }, headers);
+      };
       try {
         const states = url.searchParams.getAll('state');
         const state = url.search.length <= 8192 && states.length === 1 ? statePattern.exec(states[0]) : null;
@@ -224,17 +241,18 @@ export function createInstagram(config: Config, admin: SupabaseClient,
           return handoff(target, { error: 'cancelled' }, headers);
         }
         if (errors.length || codes.length !== 1 || !/^[\x21-\x7e]{1,4096}$/.test(codes[0])) {
-          return handoff(target, { error: 'failed' }, headers);
+          const said = ['error', 'error_description', 'error_message'].map(name => url.searchParams.get(name)?.slice(0, 200) ?? null);
+          return failed(`Meta sent no usable code. ${JSON.stringify(said)}`);
         }
         const { id, handle } = meta ? await verifyConnectedAccount(config, codes[0], dependencies.fetchMeta)
           : await verifyInstagramAccount(config, codes[0], dependencies.fetchMeta);
         const ticket = secret();
         const issued = await rpc<boolean>(meta ? 'sc_instagram_issue_asset' : 'sc_instagram_issue',
           { p_state: stateHash, p_ticket: hash(ticket), p_instagram: id, p_handle: handle });
-        if (!issued) return handoff(target, { error: 'failed' }, headers);
+        if (!issued) return failed('The sign-in ticket could not be issued.');
         return handoff(target, { ticket }, headers);
       } catch (error) {
-        return handoff(target, { error: error instanceof InstagramAccountSelection ? 'account_selection' : 'failed' }, headers);
+        return error instanceof InstagramAccountSelection ? handoff(target, { error: 'account_selection' }, headers) : failed(error);
       }
     },
 

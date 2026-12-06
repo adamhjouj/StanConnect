@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiConfig, createApi } from '../../server/api';
@@ -175,6 +175,48 @@ test('callbacks consume state once and return a fixed destination on cancellatio
   expect(issued).toEqual([{ p_state: hash(state!), p_ticket: hash(rawTicket), p_instagram: accountId, p_handle: 'selected.creator' }]);
   expect((await instagram.callback(new Request(success), success, new Headers())).headers.get('Location')).toBe(`${web}/instagram/return#error=failed`);
   expect(providerCalls).toBe(2);
+});
+
+test('a refused sign-in logs the reason Meta gave and never the code', async () => {
+  const admin = { rpc: async (name: string) => ({ data: name === 'sc_instagram_claim' ? 'native' : null }) } as unknown as SupabaseClient;
+  const instagram = createInstagram(config, admin, { fetchMeta: async () =>
+    Response.json({ error_type: 'OAuthException', code: 400, error_message: 'Insufficient developer role' }, { status: 400 }) });
+  const refused = new URL(`${callback}?state=instagram.${'a'.repeat(64)}&code=signed-code`);
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const result = await instagram.callback(new Request(refused), refused, new Headers());
+    expect(result.headers.get('Location')).toBe('stanconnect://instagram/return#error=failed');
+    const output = logged.mock.calls.flat().join(' ');
+    expect(output).toContain('Insufficient developer role');
+    expect(output).not.toContain('signed-code');
+  } finally {
+    logged.mockRestore();
+  }
+});
+
+test('a Meta Data Use Checkup block returns an app outage without issuing a ticket', async () => {
+  const operations: string[] = [];
+  const admin = { async rpc(name: string) {
+    operations.push(name);
+    return { data: name === 'sc_instagram_claim' ? 'native' : null };
+  } } as unknown as SupabaseClient;
+  const instagram = createInstagram(config, admin, {
+    async fetchMeta(_url, init) {
+      if (init.method === 'POST') return Response.json({ access_token: 'provider-token' });
+      return Response.json({ error: { message: 'API access disrupted. Go to the App Dashboard and complete Data Use Checkup.',
+        type: 'OAuthException', code: 200, error_subcode: 5258001 } }, { status: 403 });
+    },
+  });
+  const url = new URL(`${callback}?state=instagram.${'a'.repeat(64)}&code=signed-code`);
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const result = await instagram.callback(new Request(url), url, new Headers());
+    expect(result.headers.get('Location')).toBe('stanconnect://instagram/return#error=data_use_checkup');
+    expect(operations).toEqual(['sc_instagram_claim']);
+    expect(logged.mock.calls.flat().join(' ')).toContain('Data Use Checkup (5258001)');
+  } finally {
+    logged.mockRestore();
+  }
 });
 
 test('a magic link returned for a reassigned email is withheld from the client', async () => {

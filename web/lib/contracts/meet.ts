@@ -81,6 +81,11 @@ export type Meet = {
   sent: string[];
   /** Members you're tied to through contacts or shared inspiration. */
   ties: MeetTie[];
+  /**
+   * Members who just joined an Inspo Group you're in, each with a montage of their work. Nobody has asked to meet yet.
+   * ponytail: only demo mode (src/demoFlow.ts) fills this in. The API needs a join hook that cuts the montage and sends the push.
+   */
+  suggested?: { userId: string; name: string; handle: string | null; group: string; pitch: MeetPitch }[];
   received: { userId: string; name: string; handle: string | null; createdAt: string; pitch: MeetPitch }[];
   matches: {
     userId: string;
