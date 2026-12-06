@@ -82,10 +82,11 @@ try {
   // Parth is set up before he signs in, as `provision:members` does, and is in the group first.
   const tags = { stage: 'established', nicheTags: ['tech'], formatTags: ['short video'], strengthTags: ['editing'], needTags: ['collaborators'] };
   await admin.rpc('sc_operator_provision_member', { p_handle: parth.handle, p_home_group: group, p_follows: [],
-    p_profile: { displayName: parth.name, bio: 'Tech creator.', city: 'Toronto', ...tags } }).throwOnError();
+    p_profile: { displayName: parth.name, bio: 'Tech creator.', city: 'Toronto', montageStyle: 'anime', ...tags } }).throwOnError();
   await parth.link();
   await sql`update public.memberships set admitted_at = now() - interval '1 day' where user_id = ${parth.id}`;
-  check((await parth.call<Meet>('/meet')).suggested?.length === 0, 'Parth is in the group, with nobody new in it yet');
+  const before = await parth.call<Meet>('/meet');
+  check(before.suggested?.length === 0 && before.montageStyle === 'anime', 'Parth is in the group in the look his setup named, with nobody new in it yet');
 
   // Leon has a profile and Instagram, and has not picked his Inspo Groups.
   await sql`insert into public.creator_cards (user_id, display_name, bio, city, timezone, stage, niche_tags, format_tags, strength_tags, need_tags, card_share)
