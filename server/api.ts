@@ -67,15 +67,16 @@ export function apiConfig(env: Environment): Config {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('STANCONNECT_API_PORT must be a valid TCP port.');
   const accountId = env.INSTAGRAM_DISCOVERY_ACCOUNT_ID;
   const accessToken = env.INSTAGRAM_DISCOVERY_ACCESS_TOKEN;
-  const instagram = instagramConfig(env, appOrigin);
+  const allowedOrigins = new Set([appOrigin, ...(env.STANCONNECT_ALLOWED_ORIGINS ?? '').split(',').map((value) => value.trim())
+    .filter(Boolean).map((value) => origin(value, 'STANCONNECT_ALLOWED_ORIGINS'))]);
+  const instagram = instagramConfig(env, appOrigin, allowedOrigins);
   const version = instagram?.graphVersion ?? 'v27.0';
   if ((accountId || accessToken) && (!accountId || !/^\d{1,30}$/.test(accountId) || !accessToken)) {
     throw new Error('Configure both Instagram Discovery credentials with a numeric account ID.');
   }
   return {
     supabaseUrl, publishableKey, origin: appOrigin, port, hostname: env.STANCONNECT_API_HOST || '127.0.0.1',
-    allowedOrigins: new Set([appOrigin, ...(env.STANCONNECT_ALLOWED_ORIGINS ?? '').split(',').map((value) => value.trim())
-      .filter(Boolean).map((value) => origin(value, 'STANCONNECT_ALLOWED_ORIGINS'))]),
+    allowedOrigins,
     secretKey: env.SUPABASE_SECRET_KEY, openAiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL,
     contactSearchModel: env.OPENAI_CONTACT_SEARCH_MODEL?.trim() || defaultContactSearchModel,
     braveKey: env.BRAVE_SEARCH_API_KEY?.trim() || undefined,
@@ -268,7 +269,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           const { actor } = await userClient(request, config);
           return Response.json({ data: await instagram.link(await boundedJson(request), actor) }, { headers });
         }
-        const data = await instagram[instagramAction](await boundedJson(request));
+        const input = await boundedJson(request);
+        const data = instagramAction === 'start' ? await instagram.start(input, requestedOrigin) : await instagram.resolve(input);
         return Response.json({ data }, { headers });
       }
 

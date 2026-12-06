@@ -10,10 +10,10 @@ const platform = z.enum(['web', 'native']);
 // login: signing in from Welcome. connect: linking a professional account through Meta in onboarding.
 const purpose = z.enum(['login', 'connect']);
 const startInput = z.strictObject({ platform, challenge: hex, purpose: purpose.default('login') });
-// Which login Meta ran rides in the state, whose digest is stored, so it can't be changed on the way back.
+// The full state is stored as a digest, binding the login type and any alternate browser origin.
 // instagram: Instagram's own login, which proves the person and signs a returning member in.
 // meta: Meta's business login (Unified login), which proves access to an account a business portfolio manages.
-const statePattern = /^(instagram|meta)\.[0-9a-f]{64}$/;
+const statePattern = /^(instagram|meta)\.[0-9a-f]{64}(?:\.([0-9a-f]{64}))?$/;
 const ticketInput = z.strictObject({ ticket: hex, verifier: hex });
 const handleSchema = z.string().regex(/^[A-Za-z0-9._]{1,30}$/);
 const scope = 'instagram_business_basic';
@@ -25,7 +25,8 @@ type OAuthApp = { appId: string; appSecret: string };
  * instagram is an app with API setup with Instagram login. Meta no longer offers it to new apps.
  * meta is a Meta app and its Facebook Login for Business configuration. Signing in uses it when instagram is unset.
  */
-type Config = { redirectUri: string; webReturn: string; graphVersion: string; instagram?: OAuthApp; meta?: OAuthApp & { configId: string } };
+type Config = { redirectUri: string; webReturn: string; alternateReturns: Map<string, string>; graphVersion: string;
+  instagram?: OAuthApp; meta?: OAuthApp & { configId: string } };
 type MetaFetch = (url: URL, init: RequestInit) => Promise<Response>;
 type Json = Record<string, unknown>;
 
@@ -38,7 +39,11 @@ export function instagramCdnUrl(value: unknown) {
     /(^|\.)(?:cdninstagram\.com|fbcdn\.net)$/.test(url.hostname) ? url.href : null;
 }
 
-export function instagramConfig(env: Record<string, string | undefined>, appOrigin: string): Config | null {
+const secureWebOrigin = (url: URL) => url.protocol === 'https:' ||
+  (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+
+export function instagramConfig(env: Record<string, string | undefined>, appOrigin: string,
+  allowedOrigins: Iterable<string> = []): Config | null {
   const redirectUri = env.INSTAGRAM_REDIRECT_URI;
   const configId = env.INSTAGRAM_CONFIG_ID || undefined;
   const graphVersion = env.INSTAGRAM_GRAPH_VERSION || 'v27.0';
@@ -63,12 +68,18 @@ export function instagramConfig(env: Record<string, string | undefined>, appOrig
     throw new Error(`INSTAGRAM_REDIRECT_URI must be an exact HTTPS URL ending in ${callbackPath}.`);
   }
   const web = new URL(appOrigin);
-  if (web.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(web.hostname)) {
+  if (!secureWebOrigin(web)) {
     throw new Error('APP_BASE_URL must use HTTPS for Instagram, except for loopback development.');
   }
   if (!/^v[1-9]\d{0,2}\.\d{1,2}$/.test(graphVersion)) throw new Error('INSTAGRAM_GRAPH_VERSION must be a Graph API version such as v27.0.');
   if (configId && !/^\d{1,32}$/.test(configId)) throw new Error('INSTAGRAM_CONFIG_ID must be a Meta configuration ID.');
-  return { redirectUri, webReturn: web.origin + '/instagram/return', graphVersion,
+  const alternateReturns = new Map<string, string>();
+  for (const origin of allowedOrigins) {
+    if (origin !== web.origin && secureWebOrigin(new URL(origin))) {
+      alternateReturns.set(hash(origin), origin + '/instagram/return');
+    }
+  }
+  return { redirectUri, webReturn: web.origin + '/instagram/return', alternateReturns, graphVersion,
     instagram: instagramId && instagramSecret ? { appId: instagramId, appSecret: instagramSecret } : undefined,
     meta: metaId && metaSecret && configId ? { appId: metaId, appSecret: metaSecret, configId } : undefined };
 }
@@ -189,20 +200,21 @@ export function createInstagram(config: Config, admin: SupabaseClient,
     return data as T;
   }
 
-  function handoff(target: Platform, result: { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' | 'data_use_checkup' }, headers: Headers) {
-    const returnUrl = target === 'native' ? nativeReturn : config.webReturn;
+  function handoff(returnUrl: string, result: { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' | 'data_use_checkup' }, headers: Headers) {
     headers.set('Location', `${returnUrl}#${new URLSearchParams(result)}`);
     return new Response(null, { status: 303, headers });
   }
 
   return {
-    async start(input: unknown) {
+    async start(input: unknown, origin: string | null = null) {
       const body = readInput(startInput, input);
       // Instagram's login never offers Facebook, so signing in uses it whenever it's set up.
       const instagram = body.purpose === 'login' ? config.instagram : undefined;
       const meta = instagram ? undefined : config.meta;
       if (!instagram && !meta) throw gatewayFailure({ code: 'setup_required' });
-      const state = `${instagram ? 'instagram' : 'meta'}.${secret()}`;
+      const originHash = body.platform === 'web' && origin ? hash(origin) : '';
+      const alternate = config.alternateReturns.has(originHash) ? `.${originHash}` : '';
+      const state = `${instagram ? 'instagram' : 'meta'}.${secret()}${alternate}`;
       await rpc('sc_instagram_start', { p_state: hash(state), p_platform: body.platform, p_challenge: body.challenge });
       const params = { redirect_uri: config.redirectUri, response_type: 'code', state };
       const authorizeUrl = new URL(instagram ? 'https://www.instagram.com/oauth/authorize' : 'https://www.facebook.com/dialog/oauth');
@@ -219,26 +231,26 @@ export function createInstagram(config: Config, admin: SupabaseClient,
       if (!https || `https://${url.host}${url.pathname}` !== config.redirectUri || url.username || url.password) {
         throw gatewayFailure({ code: 'not_found' });
       }
-      let target: Platform = 'web';
+      let returnUrl = config.webReturn;
       // Return only recognized failure codes to the app.
       const failed = (reason: unknown) => {
         console.error('Instagram callback failed:', reason instanceof Error ? reason.message : reason);
-        return handoff(target, { error: reason instanceof InstagramDataUseCheckupRequired ? 'data_use_checkup' : 'failed' }, headers);
+        return handoff(returnUrl, { error: reason instanceof InstagramDataUseCheckupRequired ? 'data_use_checkup' : 'failed' }, headers);
       };
       try {
         const states = url.searchParams.getAll('state');
         const state = url.search.length <= 8192 && states.length === 1 ? statePattern.exec(states[0]) : null;
-        if (!state) return handoff(target, { error: 'failed' }, headers);
+        if (!state) return handoff(returnUrl, { error: 'failed' }, headers);
         const meta = state[1] === 'meta';
         const stateHash = hash(states[0]);
         const claimed = await rpc<Platform | null>('sc_instagram_claim', { p_state: stateHash });
-        if (claimed !== 'native' && claimed !== 'web') return handoff(target, { error: 'failed' }, headers);
-        target = claimed;
+        if (claimed !== 'native' && claimed !== 'web') return handoff(returnUrl, { error: 'failed' }, headers);
+        returnUrl = claimed === 'native' ? nativeReturn : config.alternateReturns.get(state[2]) ?? returnUrl;
 
         const errors = url.searchParams.getAll('error');
         const codes = url.searchParams.getAll('code');
         if (errors.length === 1 && errors[0] === 'access_denied' && codes.length === 0) {
-          return handoff(target, { error: 'cancelled' }, headers);
+          return handoff(returnUrl, { error: 'cancelled' }, headers);
         }
         if (errors.length || codes.length !== 1 || !/^[\x21-\x7e]{1,4096}$/.test(codes[0])) {
           const said = ['error', 'error_description', 'error_message'].map(name => url.searchParams.get(name)?.slice(0, 200) ?? null);
@@ -250,9 +262,9 @@ export function createInstagram(config: Config, admin: SupabaseClient,
         const issued = await rpc<boolean>(meta ? 'sc_instagram_issue_asset' : 'sc_instagram_issue',
           { p_state: stateHash, p_ticket: hash(ticket), p_instagram: id, p_handle: handle });
         if (!issued) return failed('The sign-in ticket could not be issued.');
-        return handoff(target, { ticket }, headers);
+        return handoff(returnUrl, { ticket }, headers);
       } catch (error) {
-        return error instanceof InstagramAccountSelection ? handoff(target, { error: 'account_selection' }, headers) : failed(error);
+        return error instanceof InstagramAccountSelection ? handoff(returnUrl, { error: 'account_selection' }, headers) : failed(error);
       }
     },
 

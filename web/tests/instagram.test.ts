@@ -177,6 +177,29 @@ test('callbacks consume state once and return a fixed destination on cancellatio
   expect(providerCalls).toBe(2);
 });
 
+test('returns a web connection to its allowlisted preview origin only after claiming the original state', async () => {
+  const preview = 'https://preview.example.test:10000';
+  const lan = 'http://192.168.1.10:8084';
+  const previewConfig = instagramConfig({ ...env, ...metaEnv }, web, [web, preview, lan])!;
+  const states = new Set<string>();
+  const admin = { async rpc(name: string, args: Record<string, string>) {
+    if (name === 'sc_instagram_start') states.add(args.p_state);
+    return { data: name === 'sc_instagram_claim' && states.delete(args.p_state) ? 'web' : null };
+  } } as unknown as SupabaseClient;
+  const instagram = createInstagram(previewConfig, admin);
+  const input = { platform: 'web', challenge: hash(verifier), purpose: 'connect' };
+  const start = async (origin: string) => new URL((await instagram.start(input, origin)).authorizeUrl).searchParams.get('state')!;
+  const cancel = async (state: string) => {
+    const url = new URL(`${callback}?state=${state}&error=access_denied`);
+    return (await instagram.callback(new Request(url), url, new Headers())).headers.get('Location');
+  };
+
+  const state = await start(preview);
+  expect(await cancel(state.slice(0, state.lastIndexOf('.')))).toBe(`${web}/instagram/return#error=failed`);
+  expect(await cancel(state)).toBe(`${preview}/instagram/return#error=cancelled`);
+  expect(await cancel(await start(lan))).toBe(`${web}/instagram/return#error=cancelled`);
+});
+
 test('a refused sign-in logs the reason Meta gave and never the code', async () => {
   const admin = { rpc: async (name: string) => ({ data: name === 'sc_instagram_claim' ? 'native' : null }) } as unknown as SupabaseClient;
   const instagram = createInstagram(config, admin, { fetchMeta: async () =>
