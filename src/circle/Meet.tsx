@@ -1,4 +1,4 @@
-import { stan, type } from '../ui/theme';
+import { palette, stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
@@ -303,17 +303,35 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   </TabPage>;
 }
 
+const calendarDay = new Intl.DateTimeFormat('en-CA', { timeZone: TORONTO });
+
+/** How soon a meetup is, as a glance: in 20 min, today, tomorrow, in 3 days. Nothing once it's an hour past. */
+function countdown(startAt: string) {
+  const start = Date.parse(startAt);
+  const minutes = Math.round((start - Date.now()) / 60_000);
+  if (!Number.isFinite(minutes) || minutes <= -60) return null;
+  if (minutes <= 0) return 'Happening now';
+  if (minutes < 60) return `In ${minutes} min`;
+  // Calendar days in Toronto, so 11 p.m. to 9 a.m. is "tomorrow" and not "today".
+  const days = Math.round((Date.parse(calendarDay.format(start)) - Date.parse(calendarDay.format(Date.now()))) / 86_400_000);
+  return days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
+}
+
 /** A meetup that's set, as a ticket: the spot's photo, who, when and where, and the way there. */
 function Meetup({ match }: { match: Meet['matches'][number] }) {
   const plan = match.plan;
   const [failed, setFailed] = useState(false);
   if (!plan?.startAt) return null;
   const place = plan.place;
+  const soon = countdown(plan.startAt);
   return <View style={styles.ticket}>
     {place?.imageUrl && !failed ? <View style={styles.ticketPhoto}>
       <Image source={{ uri: place.imageUrl }} onError={() => setFailed(true)} accessibilityLabel={`Photo of ${place.name}`} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(25,22,53,0)', stan.ink]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
     </View> : <LinearGradient colors={[PURPLE, stan.ink]} style={styles.ticketBand} />}
+    {soon && <View style={[styles.ticketSoon, !(place?.imageUrl && !failed) && styles.ticketSoonInline]}>
+      <Text style={styles.ticketSoonText}>{soon}</Text>
+    </View>}
     <View style={styles.ticketBody}>
       <Text style={styles.ticketOverline}>Up next</Text>
       <Text style={[type.title, styles.white]}>You’re meeting {match.name}</Text>
@@ -602,6 +620,11 @@ const styles = StyleSheet.create({
   askedText: { color: PURPLE },
   ticket: { overflow: 'hidden', borderRadius: 24, borderCurve: 'continuous', backgroundColor: stan.ink, marginBottom: 8 },
   ticketPhoto: { height: 170 },
+  // How soon, in mint on the photo's corner: the one thing to know at a glance.
+  ticketSoon: { position: 'absolute', top: 14, left: 16, zIndex: 1, height: 28, paddingHorizontal: 12, borderRadius: 14,
+    justifyContent: 'center', backgroundColor: palette.mintLight },
+  ticketSoonInline: { position: 'relative', top: 0, left: 0, alignSelf: 'flex-start', marginTop: 16, marginLeft: 20, marginBottom: -4 },
+  ticketSoonText: { fontSize: 13, fontWeight: '700', color: palette.mintDark, fontVariant: ['tabular-nums'] },
   ticketBand: { height: 10 },
   ticketBody: { gap: 8, padding: 20, paddingTop: 14 },
   ticketOverline: { ...type.overline, color: '#aeb2ff' },
