@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(18);
 
 insert into public.circles (id, name, created_at)
 values ('c8000000-0000-4000-8000-000000000001', 'Synthetic Inspo Group test', '2000-01-01');
@@ -40,10 +40,12 @@ insert into public.meet_settings (user_id, push_token)
 values ('c8100000-0000-4000-8000-000000000002', 'ExponentPushToken[synthetic]');
 insert into sc_instagram_private.identities (instagram_id, user_id, handle, verified_at)
 values ('17841409999999982', 'c8100000-0000-4000-8000-000000000001', 'synthetic.leon', now());
-select is(public.sc_placement('c8100000-0000-4000-8000-000000000001', array['nicktarmo', 'chrispathway'])->>'status',
+-- Leon picks @chrispathway first, so it is his home group, and @nicktarmo is Parth's.
+select is(public.sc_placement('c8100000-0000-4000-8000-000000000001', array['chrispathway', 'nicktarmo'])->>'status',
   'joined', 'Picking two groups joins both at once');
 select is(array(select title from sc_push_private.queue where user_id = 'c8100000-0000-4000-8000-000000000002'),
-  array['Leon just joined @nicktarmo’s Inspo Group'], 'Placement into two shared groups announces the home group once');
+  array['Leon just joined @nicktarmo’s Inspo Group'],
+  'Placement into two shared groups notifies once, naming the member''s own home group');
 
 set local role service_role;
 select is((select array_agg(token || ' ' || path) from public.sc_push_take()), array['ExponentPushToken[synthetic] /meet'],
@@ -51,11 +53,23 @@ select is((select array_agg(token || ' ' || path) from public.sc_push_take()), a
 select is((select count(*)::int from public.sc_push_take()), 0, 'A push is taken once');
 reset role;
 
+-- A later join is a transaction of its own. The test is one transaction, so the earlier one is moved into the past.
 delete from public.creator_group_follows where user_id = 'c8100000-0000-4000-8000-000000000001';
-update sc_push_private.queue set created_at = now() - interval '5 minutes';
+update sc_push_private.queue set created_at = now() - interval '30 seconds';
 insert into public.creator_group_follows (circle_id, user_id, handle)
-values ('c8000000-0000-4000-8000-000000000001', 'c8100000-0000-4000-8000-000000000001', 'chrispathway');
-select is((select count(*)::int from sc_push_private.queue where sent_at is null), 1, 'Following a shared group later announces it');
+values ('c8000000-0000-4000-8000-000000000001', 'c8100000-0000-4000-8000-000000000001', 'nicktarmo');
+select is((select count(*)::int from sc_push_private.queue where sent_at is null), 1,
+  'Joining a shared group again, even seconds later, notifies again');
+
+-- The demo reset takes Leon out of every group. Joining @nicktarmo after it tells Parth again.
+select is(public.sc_demo_reset('c8100000-0000-4000-8000-000000000001', '-') ->> 'userId', 'c8100000-0000-4000-8000-000000000001',
+  'The demo reset takes Leon out of his groups');
+select is((select count(*)::int from sc_push_private.queue where about = 'c8100000-0000-4000-8000-000000000001'), 0,
+  'It clears the notifications about him');
+select is(public.sc_placement('c8100000-0000-4000-8000-000000000001', array['chrispathway', 'nicktarmo'])->>'status',
+  'joined', 'He goes through placement again');
+select is(array(select title from sc_push_private.queue where user_id = 'c8100000-0000-4000-8000-000000000002' and sent_at is null),
+  array['Leon just joined @nicktarmo’s Inspo Group'], 'Rejoining @nicktarmo after a demo reset notifies Parth again');
 
 -- With no active circle the setup cannot apply, and the sign-in still links.
 update public.circles set active = false;
