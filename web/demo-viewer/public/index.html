@@ -97,6 +97,7 @@
                 <div class="chat-empty" id="beeper-empty">
                   <p id="beeper-status" role="status">Sign in to see the Stanley chat here.</p>
                   <button type="button" id="beeper-connect" class="button button-light">Connect Beeper</button>
+                  <button type="button" id="beeper-verify-live" class="button button-primary" hidden>Verify viewer</button>
                 </div>
                 <div id="beeper-chat" class="beeper-chat" aria-label="Stanley chat" tabindex="0" hidden>
                   <ol id="beeper-messages" class="beeper-messages"></ol>
@@ -164,11 +165,23 @@
         <select id="beeper-room" required></select>
         <div class="dialog-actions"><button type="submit" class="button button-primary">Show chat</button></div>
       </form>
-      <form id="beeper-unlock" method="dialog" hidden>
-        <label for="beeper-recovery">Beeper recovery key</label>
-        <input id="beeper-recovery" type="password" autocomplete="off" required>
-        <div class="dialog-actions"><button type="submit" class="button button-dark">Unlock encrypted replies</button></div>
+      <form id="beeper-verify" method="dialog" hidden>
+        <p id="beeper-verify-prompt" role="status">Verify this viewer with a signed-in Beeper app to receive new messages.</p>
+        <output id="beeper-verify-code" class="verification-code" hidden></output>
+        <div class="dialog-actions">
+          <button type="submit" class="button button-primary">Verify with Beeper</button>
+          <button type="button" id="beeper-verify-match" class="button button-primary" hidden>They match</button>
+          <button type="button" id="beeper-verify-cancel" class="button button-dark" hidden>Cancel verification</button>
+        </div>
       </form>
+      <details id="beeper-unlock" hidden>
+        <summary>Use recovery key</summary>
+        <form method="dialog">
+          <label for="beeper-recovery">Beeper recovery key</label>
+          <input id="beeper-recovery" type="password" autocomplete="off" required>
+          <div class="dialog-actions"><button type="submit" class="button button-dark">Verify viewer</button></div>
+        </form>
+      </details>
       <p id="beeper-notice" class="form-error" role="status"></p>
       <div id="beeper-account-actions" class="dialog-actions" hidden>
         <button type="button" id="beeper-reload" class="button button-dark">Refresh chats</button>

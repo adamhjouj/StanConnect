@@ -10,7 +10,7 @@ If the mobile app generates a different Viewer Link after restarting a broadcast
 
 ## Show Stanley during the demo
 
-On the laptop, click **Connect Beeper**, sign in with a Beeper Matrix password, and select the Stanley conversation. The connection stays in that browser tab. The Matrix SDK retrieves the selected Stanley chat directly from Beeper, and the presentation link carries only phone feeds and API activity. **Chat settings** accepts the Beeper recovery key when encrypted replies need unlocking.
+On the laptop, click **Connect Beeper**, sign in with your Beeper Matrix password, and select the Stanley conversation. Choose **Verify viewer** for Telegram or other encrypted chats. Accept the verification request in a signed-in Beeper app and compare the emoji on both screens. You can also verify with your Beeper recovery key. Keep that browser tab open for the demo. Messages sent during the session appear as chat bubbles. The presentation link carries only phone feeds and API activity.
 
 To show API calls as they happen, run `node web/demo-viewer/relay.mjs` from the repository root on a laptop signed into Wrangler. Open the printed viewer URL, or paste the printed API activity key into an existing viewer configuration. Keep the command running during the demo. The viewer counts successful `POST /v1/requests` calls. Activity clears two hours after the last call.
 

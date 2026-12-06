@@ -387,21 +387,34 @@ main {
 
 .chat-empty p { margin: 0; }
 .beeper-chat { height: 100%; overflow-y: auto; scrollbar-color: #514663 #141325; }
-.beeper-messages { display: grid; gap: 10px; margin: 0; padding: 12px; list-style: none; }
+.beeper-messages {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 11px;
+  list-style: none;
+}
+
+.beeper-row { display: flex; align-items: end; gap: 7px; }
+.beeper-row.mine { justify-content: end; }
 .beeper-message {
-  justify-self: start;
-  width: fit-content;
-  max-width: 92%;
+  min-width: 0;
+  max-width: 87%;
   padding: 8px 10px;
   border: 1px solid #3d344e;
-  border-radius: 9px;
-  background: #211a30;
+  border-radius: 13px 13px 13px 4px;
+  background: #241e36;
   color: #f0eafa;
   overflow-wrap: anywhere;
 }
-.beeper-message.mine { justify-self: end; background: #202941; border-color: #35415e; }
-.beeper-message span { font-size: .71rem; color: var(--muted); }
-.beeper-message p { margin: 3px 0 0; font-size: .85rem; line-height: 1.45; white-space: pre-wrap; }
+.beeper-row.mine .beeper-message { background: #293858; border-color: #3b4c72; border-radius: 13px 13px 4px 13px; }
+.beeper-sender { font-size: .72rem; font-weight: 650; color: #d1beff; }
+.beeper-row.mine .beeper-sender { color: #c3d8ff; }
+.beeper-message p { margin: 3px 0 0; font-size: .88rem; line-height: 1.45; white-space: pre-wrap; }
+.beeper-message time { display: block; margin-top: 4px; color: var(--muted); text-align: right; font-size: .68rem; }
 
 .chat-controls {
   display: flex;
@@ -508,6 +521,9 @@ dialog input[aria-invalid='true'] { border-color: #ffaab2; }
 .privacy-note { color: var(--muted); font-size: .8rem; }
 .dialog-actions { margin-top: 14px; }
 #beeper-notice:empty { display: none; }
+.verification-code { display: block; font-size: 1.5rem; overflow-wrap: anywhere; }
+#beeper-unlock { margin-top: 14px; }
+#beeper-unlock summary { cursor: pointer; color: #d6cfe8; font-size: .89rem; }
 
 @media (max-width: 760px) {
   .feeds { grid-template-columns: minmax(0, 1fr); }
