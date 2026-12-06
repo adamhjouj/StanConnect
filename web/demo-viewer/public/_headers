@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; frame-src https://vdo.ninja; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://matrix.beeper.com; frame-src https://vdo.ninja; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), display-capture=()
   X-Content-Type-Options: nosniff

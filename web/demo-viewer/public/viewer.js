@@ -22,7 +22,6 @@ const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => 
   return {
     key,
     name,
-    frameTitle: section.dataset.frameTitle ?? `${name}’s phone screen`,
     status: section.querySelector('.feed-status'),
     placeholder: section.querySelector('[data-placeholder]'),
     video: section.querySelector('.video'),
@@ -76,7 +75,7 @@ function showFeeds(values) {
     for (const option of ['cleanoutput', 'transparent', 'noaudio']) source.searchParams.set(option, '1');
 
     const frame = document.createElement('iframe');
-    frame.title = feed.frameTitle;
+    frame.title = `${feed.name}’s phone screen`;
     frame.allow = 'autoplay';
     frame.tabIndex = -1;
     frame.referrerPolicy = 'no-referrer';
@@ -217,7 +216,7 @@ form.addEventListener('submit', (event) => {
   }
   const active = links.filter(Boolean);
   if (new Set(active.map(link => link.href)).size !== active.length) {
-    formError.textContent = 'Use a different viewer link for each screen.';
+    formError.textContent = 'Use a different viewer link for each phone.';
     formError.hidden = false;
     return;
   }
@@ -252,3 +251,16 @@ document.addEventListener('fullscreenchange', () => {
 
 window.addEventListener('hashchange', readSharedLink);
 readSharedLink();
+
+const connectBeeper = document.querySelector('#beeper-connect');
+connectBeeper.addEventListener('click', async () => {
+  connectBeeper.disabled = true;
+  try {
+    const { openChatSettings } = await import('/beeper/beeper.js');
+    openChatSettings();
+  } catch {
+    document.querySelector('#beeper-status').textContent = 'Could not load the Beeper connection. Try again.';
+  } finally {
+    connectBeeper.disabled = false;
+  }
+});
