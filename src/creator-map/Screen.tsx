@@ -10,6 +10,7 @@ import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { RoundButton } from '../circle/MemberTabs';
 import { ConnectTitle } from '../ui/BrandLockup';
+import { GlobeGlow } from '../ui/GlobeGlow';
 import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, MapPin, Search, X } from '../ui/icons';
 import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
@@ -134,7 +135,7 @@ export function CreatorMapScreen({
     {active && Platform.OS !== 'web' && <StatusBar style="dark" />}
     {feed ? <>
       <Reanimated.View style={[styles.stage, stageStyle]}>
-        <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}>{globe}</Reanimated.View>
+        <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}><GlobeGlow />{globe}</Reanimated.View>
         {small && !showUpdates && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={() => resize(false)}
           style={[StyleSheet.absoluteFill, { top: barBottom }]} />}
         <View style={[styles.topBar, { marginTop: top, paddingLeft: left + 16, paddingRight: right + 16 }]}>

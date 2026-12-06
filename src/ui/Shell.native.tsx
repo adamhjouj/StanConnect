@@ -3,11 +3,11 @@ import { BottomSheet, RNHostView } from '@expo/ui';
 import { router, Stack } from 'expo-router';
 import { Button } from 'heroui-native/button';
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRuntime } from '../circle/runtime';
 import { Welcome } from '../native/Welcome';
-import { BrandLockup, TitleBar } from './BrandLockup';
+import { BrandLockup, brandMark, TitleBar } from './BrandLockup';
 import { ChevronLeft, X } from './icons';
 import { PushedPage } from './Kit.native';
 import { buttonFeedback } from './nativeMotion';
@@ -108,9 +108,13 @@ function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose:
       <ScrollView style={{ maxHeight: height * 0.72 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: Math.max(24, insets.bottom) }}
         accessibilityViewIsModal>
-        <View className="mb-1 items-end">
-          <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
-            accessibilityLabel="Close sign in" onPress={onClose}><X size={22} color={stan.muted} aria-hidden /></Button>
+        {/* The mark says whose sign-in this is; the close button is the small round one sheets use. */}
+        <View style={styles.sheetHead}>
+          <Image source={brandMark} style={styles.sheetMark} accessible={false} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Close sign in" hitSlop={8} onPress={onClose}
+            style={({ pressed }) => [styles.sheetClose, pressed && styles.sheetClosePressed]}>
+            <X size={17} color={stan.muted} strokeWidth={2.5} aria-hidden />
+          </Pressable>
         </View>
         {children}
       </ScrollView>
@@ -127,4 +131,8 @@ const styles = StyleSheet.create({
   home: { flex: 1, justifyContent: 'center' },
   page: { flex: 1, backgroundColor: stan.page },
   content: { gap: 18 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 18 },
+  sheetMark: { width: 44, height: 44 },
+  sheetClose: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e9e9ee' },
+  sheetClosePressed: { opacity: 0.6 },
 });

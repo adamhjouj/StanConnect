@@ -11,6 +11,7 @@ import { BrandLockup, brandTypeface } from '../ui/BrandLockup';
 import { buttonFeedback, easeOut } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast.native';
 import { ConnectionGlobe } from './ConnectionGlobe';
+import { GlobeGlow } from '../ui/GlobeGlow';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -83,7 +84,10 @@ export function Welcome() {
       </View>
 
       <View style={styles.globeSpace} onLayout={({ nativeEvent: { layout } }) => setGlobeSpace(layout.height)}>
-        {globeSize > 0 && <ConnectionGlobe size={globeSize} />}
+        {globeSize > 0 && <View style={{ width: globeSize, height: globeSize }}>
+          <View style={styles.glow}><GlobeGlow strength={1.2} /></View>
+          <ConnectionGlobe size={globeSize} />
+        </View>}
       </View>
     </View>
 
@@ -154,6 +158,8 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 560, alignSelf: 'center', flex: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12, gap: 20 },
   header: { minHeight: 36, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
   hero: { flex: 1, minHeight: 0, alignItems: 'center', gap: 8 },
+  // The light spreads past the globe's square, so its edge never shows.
+  glow: { position: 'absolute', top: '-20%', bottom: '-20%', left: '-30%', right: '-30%' },
   globeSpace: { flex: 1, minHeight: 0, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   intro: { alignSelf: 'stretch', alignItems: 'center', gap: 16 },
   title: { ...brandTypeface, color: stan.ink, letterSpacing: -2.5, textAlign: 'center' },
