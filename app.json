@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "StanConnect",
-    "slug": "stanconnect",
+    "slug": "stan-connect",
+    "owner": "leonsilicon",
     "scheme": "stanconnect",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -44,6 +45,9 @@
     },
     "web": {
       "favicon": "./assets/stan-connect-mark.png"
+    },
+    "extra": {
+      "eas": { "projectId": "5e65e7fa-6555-4507-97a6-9b961d3ba687" }
     }
   }
 }
