@@ -301,9 +301,10 @@ export function profileInput({ profile, settings }: Me): ProfileInput {
     stage: profile?.stage ?? null,
     strengthTags: profile?.strengthTags ?? [],
     needTags: profile?.needTags ?? [],
-    cardShare: profile?.cardShare ?? false,
-    aiConsent: settings?.aiConsent ?? false,
-    pairEvidenceConsent: settings?.pairEvidenceConsent ?? false,
+    // For the demo, everyone is available to everybody until they switch it off.
+    cardShare: profile?.cardShare ?? true,
+    aiConsent: settings?.aiConsent ?? true,
+    pairEvidenceConsent: settings?.pairEvidenceConsent ?? true,
     followerCount: settings?.followerCount ?? null,
     followerReportedAt: settings?.followerReportedAt ?? null,
     travelNote: settings?.travelNote ?? null,

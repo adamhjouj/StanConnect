@@ -221,9 +221,9 @@ test('Stanley profile drafts fill only empty profile fields', () => {
   const result = enrichProfile(me as never, draft!);
   expect(result?.filled).toEqual(['bio', 'city', 'niches']);
   expect(result?.input).toMatchObject({ expectedVersion: 3, displayName: 'Parth J', bio: 'I make tech explainers.', city: 'Montreal',
-    links, nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: false });
+    links, nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: true });
   expect(profileInputSchema.safeParse(result?.input).success).toBe(true);
   expect(enrichProfile(me as never, { ...draft!, bio: null, city: null, nicheTags: [] })).toBeNull();
   expect(enrichProfile({ ...me, profile: null } as never, draft!)?.input).toMatchObject({
-    links: ['https://www.instagram.com/parth/'], cardShare: false, aiConsent: false, pairEvidenceConsent: false });
+    links: ['https://www.instagram.com/parth/'], cardShare: true, aiConsent: true, pairEvidenceConsent: true });
 });
