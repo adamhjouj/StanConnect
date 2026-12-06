@@ -23,7 +23,6 @@
   --brand-300: #a1a9ff;
   --brand-400: #7675ff;
   --brand-500: #6355ff;
-  --brand-600: #5536f5;
   --brand-700: #492ad8;
   --brand-900: #332689;
   --brand-950: #241d47;
@@ -57,8 +56,7 @@
   --gloss-top: #8377ff;
   --gloss-bottom: #4d3df2;
 
-  /* theme.ts `shadow`, exactly as Stan's CSS writes them (`card` is unused here: every card sits on the purple). */
-  --shadow-soft: 0 2px 7px rgba(99, 85, 255, .04), 0 14px 28px -10px rgba(77, 61, 242, .13);
+  /* theme.ts `shadow`, exactly as Stan's CSS writes them (`card` and `soft` are unused here: every card sits on the purple). */
   --shadow-brand: 0 12px 28px rgba(99, 85, 255, .18);
   --shadow-on-brand: 0 2px 7px rgba(99, 85, 255, .16), 0 18px 32px -10px rgba(36, 29, 71, .45);
   /* The same violet, thrown further, for objects that stand on the stage (Stan's "soft long shadows"). */
@@ -93,7 +91,7 @@ img { display: block; }
 em { font-style: italic; font-weight: 800; }
 
 :focus-visible { outline: 3px solid var(--brand-500); outline-offset: 3px; }
-.topbar :focus-visible, .feeds :focus-visible { outline-color: var(--white); }
+.topbar :focus-visible, .feed :focus-visible { outline-color: var(--white); }
 
 /* ——— The stage: Stan's purple as the surface, lit from the top like their hero ——— */
 
@@ -101,12 +99,13 @@ em { font-style: italic; font-weight: 800; }
   --pad: clamp(20px, 2.9vw, 56px);
   --gap: clamp(24px, 3vw, 64px);
   --left: clamp(280px, 21vw, 410px);
-  --right: clamp(330px, 22.5vw, 440px);
+  --right: clamp(360px, 30vw, 600px); /* the iPad */
   --topbar: clamp(64px, 7.6vh, 88px);
   --caption: clamp(48px, 6vh, 66px);
   --bottom: clamp(20px, 3.4vh, 44px);
   --pair-gap: clamp(36px, 3.2vw, 64px);
-  /* Both phones share one scale in millimetres, from Apple's body dimensions, as large as the stage allows. */
+  /* Both phones share one scale in millimetres, from Apple's body dimensions, as large as the stage allows beside the
+     iPad, which fills its column. */
   --stage-height: calc(100svh - var(--topbar) - var(--caption) - var(--bottom) - 28px);
   --center: calc(100vw - var(--left) - var(--right) - 2 * var(--gap) - 2 * var(--pad));
   --mm: max(2.2px, min(calc(var(--stage-height) / 149.6), calc((var(--center) - var(--pair-gap)) / 142)));
@@ -114,6 +113,7 @@ em { font-style: italic; font-weight: 800; }
   isolation: isolate;
   min-height: 100svh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--topbar) 1fr;
   overflow: hidden;
   background:
@@ -203,13 +203,8 @@ em { font-style: italic; font-weight: 800; }
 
 .button-cta:hover::after { translate: 4px 0; }
 .button-white { background: var(--white); color: var(--primary-dark); box-shadow: var(--shadow-on-brand); }
-.button-brand { background: var(--brand-500); color: var(--white); box-shadow: var(--shadow-brand); }
-.button-brand:hover { background: var(--brand-600); }
 .button-soft { background: var(--brand-100); color: var(--brand-700); }
 .button-soft:hover { background: var(--brand-200); }
-.button-ghost { background: transparent; color: var(--muted); }
-.button-ghost:hover { background: var(--soft); }
-.button-small { min-height: 36px; padding: 0 14px; font-size: 14px; }
 
 .button-on-brand {
   background: rgba(255, 255, 255, .14);
@@ -234,7 +229,6 @@ em { font-style: italic; font-weight: 800; }
 
 .glyph { display: inline-block; width: 1.25em; height: 1.25em; background: currentColor; mask: var(--icon) center / contain no-repeat; }
 .glyph-x { --icon: url('/icons/x.svg'); }
-.glyph-chat { --icon: url('/icons/chat-circle-dots.svg'); }
 
 .icon-button {
   flex: none;
@@ -254,7 +248,7 @@ em { font-style: italic; font-weight: 800; }
 .icon-button:hover { background: var(--brand-200); }
 .icon-button:active { scale: .94; }
 
-/* ——— Layout: the story on the left, the two phones, Stanley's chat on the right ——— */
+/* ——— Layout: the story on the left, the two phones, the iPad on the right ——— */
 
 .stage {
   min-height: 0;
@@ -269,32 +263,7 @@ em { font-style: italic; font-weight: 800; }
 .intro-copy { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(12px, 1.8vh, 22px); }
 .intro-copy > *, .stanley { animation: land-in .6s var(--ease-pop) both; }
 .intro-copy > :nth-child(2) { animation-delay: .06s; }
-.intro-copy > :nth-child(3) { animation-delay: .12s; }
 .stanley { animation-delay: .2s; }
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  padding: 8px 15px 8px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .16);
-  font-size: clamp(12px, .78vw, 15px);
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.eyebrow::before {
-  content: '';
-  width: .62em;
-  height: .62em;
-  border-radius: 50%;
-  background: var(--cta);
-  box-shadow: 0 0 0 0 rgba(48, 255, 180, .6);
-  animation: beacon 2.4s var(--ease-out) infinite;
-}
 
 h1 {
   margin: 0;
@@ -414,6 +383,18 @@ h1 em {
 .request-activity[data-recent] { background: var(--mint-light); }
 .request-activity[data-recent] code { background: var(--mint); color: var(--mint-dark); }
 .request-activity[data-recent] p { color: var(--mint-dark); font-weight: 700; }
+.request-activity + .request-activity { margin-top: -6px; }
+
+/* Stanley Studio's latest montage: gold while it works, mint when it's ready. */
+.studio-activity[data-tone='working'] { background: var(--cream); }
+.studio-activity[data-tone='working'] code { background: var(--gold); color: var(--ink); }
+.studio-activity[data-tone='working'] p { color: var(--ink); font-weight: 700; }
+.studio-activity[data-tone='ready'] { background: var(--mint-light); }
+.studio-activity[data-tone='ready'] code { background: var(--mint); color: var(--mint-dark); }
+.studio-activity[data-tone='ready'] p { color: var(--mint-dark); font-weight: 700; }
+.studio-activity[data-tone='failed'] { background: var(--danger-tint); }
+.studio-activity[data-tone='failed'] code { background: var(--danger); color: var(--white); }
+.studio-activity[data-tone='failed'] p { color: var(--danger); font-weight: 700; }
 
 /* Before anything is set up Stanley invites you to; after, he reports his calls. */
 .stanley:not([data-configured]) .request-activity,
@@ -464,7 +445,7 @@ h1 em {
 
 .count-bubble.bumped { animation: bump .55s var(--ease-pop), float 7s ease-in-out .6s infinite; }
 
-/* ——— The phones: glossy objects in Stan's colours, tilted towards each other ——— */
+/* ——— The devices: glossy objects in Stan's colours, tilted towards each other ——— */
 
 .feeds { min-width: 0; display: grid; place-items: center; }
 
@@ -483,10 +464,9 @@ h1 em {
 }
 
 .feed-parth { animation-delay: .18s; }
+.feed-ipad { animation-delay: .28s; }
 
-.phone {
-  --rail-inline: 1.6%;
-  --rail-block: .8%;
+.device {
   --shadow:
     inset 0 0 0 1px rgba(255, 255, 255, .7),
     inset 0 -3px 5px rgba(36, 29, 71, .16),
@@ -495,19 +475,27 @@ h1 em {
     0 70px 90px -36px rgba(36, 29, 71, .6);
   position: relative;
   isolation: isolate;
-  border-radius: 14.5% / 7%;
+  border-radius: var(--body-radius);
   background: var(--metal);
   box-shadow: var(--shadow);
 }
 
 /* The glass and the black border around the display. */
-.phone::before {
+.device::before {
   content: '';
   position: absolute;
   inset: var(--rail-block) var(--rail-inline);
-  border-radius: 13.6% / 6.6%;
+  border-radius: var(--glass-radius);
   background: var(--brand-950);
   box-shadow: inset 0 0 0 1px rgba(36, 29, 71, .9), inset 0 1px 1px rgba(255, 255, 255, .18);
+}
+
+.phone {
+  --body-radius: 14.5% / 7%;
+  --glass-radius: 13.6% / 6.6%;
+  --screen-radius: 11% / 5.1%;
+  --rail-inline: 1.6%;
+  --rail-block: .8%;
 }
 
 .feed-leon .phone { rotate: -2.5deg; }
@@ -533,20 +521,39 @@ h1 em {
   --screen-block: 1.6%;
 }
 
-.feed[data-state='live'] .phone { animation: went-live 1.6s var(--ease-out); }
+/*
+  iPad Pro 13″ (M4) in landscape: a 281.6 × 215.5 mm body and a 264.8 × 198.6 mm display (2752 × 2064 at 264 ppi),
+  so an even 8.4 mm border. Its corners are concentric, 12 mm outside and 3.6 mm on the display. Silver, in Stan's
+  silvers, and as wide as its column.
+*/
+.tablet {
+  width: 100%;
+  aspect-ratio: 281.6 / 215.5;
+  --metal: linear-gradient(150deg, var(--brand-50) 0%, var(--line) 22%, var(--silver) 50%, var(--soft) 64%, var(--silver) 100%);
+  --body-radius: 4.26% / 5.57%;
+  --rail-inline: .32%;
+  --rail-block: .42%;
+  --glass-radius: 3.97% / 5.19%;
+  --screen-inline: 2.98%;
+  --screen-block: 3.92%;
+  --screen-radius: 1.36% / 1.81%;
+  rotate: -1.5deg;
+}
 
-.phone-screen {
+.feed[data-state='live'] .device { animation: went-live 1.6s var(--ease-out); }
+
+.screen {
   position: absolute;
   z-index: 1;
   inset: var(--screen-block) var(--screen-inline);
   overflow: hidden;
-  border-radius: 11% / 5.1%;
+  border-radius: var(--screen-radius);
   background: var(--brand-950);
 }
 
-.phone-buttons { position: absolute; inset: 0; z-index: -1; }
+.device-buttons { position: absolute; inset: 0; z-index: -1; }
 
-.phone-button {
+.device-button {
   position: absolute;
   left: -.9%;
   width: 1.8%;
@@ -555,13 +562,33 @@ h1 em {
   background: linear-gradient(90deg, var(--brand-50), var(--silver));
 }
 
-.phone-seventeen .phone-button { background: linear-gradient(90deg, var(--brand-100), var(--brand-300)); }
+.phone-seventeen .device-button { background: linear-gradient(90deg, var(--brand-100), var(--brand-300)); }
 .phone-action { top: 18%; height: 3%; }
 .phone-volume-up { top: 24%; }
 .phone-volume-down { top: 32%; }
 .phone-side, .phone-camera { right: -.9%; left: auto; scale: -1 1; }
 .phone-side { top: 27%; height: 9%; }
 .phone-camera { top: 63%; height: 7%; }
+
+/* In landscape the iPad's volume buttons are on its top edge, at the left, and its top button is on the left edge. */
+.tablet-volume-up, .tablet-volume-down { top: -.55%; width: 5.4%; height: 1.1%; background: linear-gradient(180deg, var(--brand-50), var(--silver)); }
+.tablet-volume-up { left: 6.5%; }
+.tablet-volume-down { left: 12.8%; }
+.tablet-top { top: 7.5%; left: -.42%; width: .84%; height: 8.5%; }
+
+/* Its front camera, in the middle of the long top edge. */
+.tablet-camera {
+  position: absolute;
+  z-index: 2;
+  top: 2.17%;
+  left: 50%;
+  width: .8%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 36%, var(--brand-900), var(--brand-950) 45%, var(--ink) 75%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .06);
+}
 
 .phone-cutout {
   position: absolute;
@@ -611,8 +638,8 @@ h1 em {
 
 .phone-mini .phone-cutout::after { right: auto; left: 12%; }
 
-/* A sheen across the glass, so the phone reads as an object under light. */
-.phone-glass {
+/* A sheen across the glass, so each device reads as an object under light. */
+.glass {
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -646,11 +673,16 @@ h1 em {
 .placeholder-dots i:nth-child(2) { animation-delay: .15s; }
 .placeholder-dots i:nth-child(3) { animation-delay: .3s; }
 .feed[data-state='waiting'] .placeholder-dots { display: flex; }
+.tablet .placeholder { padding: 8%; }
+.tablet .placeholder-mark { width: 16%; }
 
 .video { z-index: 1; pointer-events: none; }
 .video iframe { width: 100%; height: 100%; border: 0; }
 
-/* Each person in a bubble badge over their phone's corner: purple with no feed, yellow while waiting, mint when live. */
+/*
+  A bubble badge over each device's outer corner, with whoever is on it: Leon and Parth on their phones, Stanley's chat
+  on the iPad. Purple with no feed, yellow while waiting, mint when live.
+*/
 .person-bubble {
   --size: max(84px, calc(var(--mm) * 25));
   position: absolute;
@@ -661,8 +693,9 @@ h1 em {
 
 .feed-leon .person-bubble { left: calc(var(--mm) * -14); rotate: -8deg; }
 .feed-parth .person-bubble { right: calc(var(--mm) * -14); rotate: 8deg; }
+.feed-ipad .person-bubble { top: calc(var(--size) * -.42); right: calc(var(--size) * -.28); rotate: 8deg; }
 
-.person-bubble img {
+.person-bubble > img, .bubble-face {
   position: absolute;
   top: 13%;
   left: 50%;
@@ -674,6 +707,14 @@ h1 em {
   object-fit: cover;
   box-shadow: var(--shadow-on-brand);
 }
+
+/* Stanley is purple, so he sits on a white disc, as he does in his card. */
+.bubble-face {
+  overflow: hidden;
+  background: radial-gradient(circle at 36% 28%, var(--white) 0%, var(--brand-50) 46%, var(--brand-100) 100%);
+}
+
+.bubble-face img { position: absolute; top: -12%; left: 50%; width: 185%; max-width: none; height: auto; translate: -50% 0; }
 
 .feed[data-state='waiting'] .person-bubble { --fill: var(--gold); --ring: var(--gold-soft); --label: var(--ink); }
 .feed[data-state='live'] .person-bubble { --fill: var(--mint); --ring: var(--mint-soft); --label: var(--mint-dark); }
@@ -729,127 +770,6 @@ h1 em {
 .feed-status[data-state='waiting'] { background: var(--gold); color: var(--ink); }
 .feed-status[data-state='live'] { background: var(--cta); color: var(--ink); animation: said .5s var(--ease-pop); }
 .feed-status[data-state='live']::before { animation: blink 1.6s ease-in-out infinite; }
-
-/* ——— Stanley's chat, a white card on the stage ——— */
-
-.services {
-  display: flex;
-  height: clamp(440px, calc(var(--mm) * 146), 900px);
-  animation: land-in .65s var(--ease-pop) .26s both;
-}
-
-.service {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-large);
-  background: var(--white);
-  color: var(--ink);
-  box-shadow: var(--shadow-on-brand), var(--shadow-long);
-}
-
-.service-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 20px 16px;
-}
-
-.avatar { flex: none; border-radius: 50%; background: var(--brand-100); object-fit: contain; }
-.service-header .avatar { width: 48px; height: 48px; padding: 4px; }
-.service-header h3 { margin: 0 0 3px; font-size: clamp(18px, 1.2vw, 22px); font-weight: 800; letter-spacing: -.015em; }
-.service-header p { margin: 0; overflow: hidden; color: var(--muted); font-size: clamp(13px, .82vw, 15px); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-
-.service-header .chat-readonly {
-  padding: 6px 11px;
-  border-radius: 999px;
-  background: var(--brand-100);
-  color: var(--brand-700);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.beeper-panel {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  margin-inline: 12px;
-  border-radius: var(--radius-card);
-  background: var(--brand-50);
-}
-
-.chat-empty {
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 24px;
-  color: var(--muted);
-  text-align: center;
-  font-size: clamp(15px, 1vw, 18px);
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.chat-empty p { max-width: 24ch; margin: 0; }
-.chat-bubble { --size: 84px; color: var(--white); font-size: 34px; rotate: -6deg; animation: float 7s ease-in-out infinite; }
-
-.beeper-chat { height: 100%; overflow-y: auto; scrollbar-color: var(--brand-200) transparent; }
-
-.beeper-messages {
-  display: flex;
-  min-height: 100%;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 14px;
-  margin: 0;
-  padding: 18px 14px;
-  list-style: none;
-}
-
-.beeper-row { display: flex; align-items: flex-end; gap: 8px; transform-origin: 0 100%; }
-.beeper-row.mine { justify-content: flex-end; transform-origin: 100% 100%; }
-.beeper-row.arrived { animation: land-in .5s var(--ease-pop) both; }
-.beeper-row .avatar { width: 30px; height: 30px; padding: 2px; }
-
-.beeper-message {
-  min-width: 0;
-  max-width: 86%;
-  padding: 11px 14px 9px;
-  border-radius: 20px 20px 20px 6px;
-  background: var(--white);
-  color: var(--ink);
-  box-shadow: var(--shadow-soft), 0 1px 2px rgba(26, 20, 102, .06);
-  overflow-wrap: anywhere;
-}
-
-.beeper-row.mine .beeper-message { border-radius: 20px 20px 6px 20px; background: var(--brand-500); color: var(--white); box-shadow: var(--shadow-brand); }
-.beeper-sender { font-size: 13px; font-weight: 800; color: var(--brand-700); }
-.beeper-row.mine .beeper-sender { color: var(--brand-100); }
-.beeper-message p { margin: 3px 0 0; font-size: clamp(15px, 1.05vw, 21px); font-weight: 500; line-height: 1.45; white-space: pre-wrap; }
-.beeper-message time { display: block; margin-top: 5px; color: var(--faint); text-align: right; font-size: 12px; font-weight: 600; }
-.beeper-row.mine .beeper-message time { color: var(--brand-100); }
-
-.chat-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 18px 16px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.chat-controls output { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ——— A note that lands at the bottom ——— */
 
@@ -937,7 +857,7 @@ dialog label {
   font-weight: 700;
 }
 
-dialog input, dialog select {
+dialog input {
   width: 100%;
   height: 48px;
   padding: 0 14px;
@@ -950,14 +870,8 @@ dialog input, dialog select {
   transition: border-color .3s var(--ease), box-shadow .3s var(--ease);
 }
 
-dialog select {
-  appearance: none;
-  padding-right: 40px;
-  background: var(--white) url('/icons/caret-down.svg') right 14px center / 16px no-repeat;
-}
-
 dialog input::placeholder { color: var(--faint); }
-dialog input:focus, dialog select:focus { outline: none; border-color: var(--brand-500); box-shadow: 0 0 0 4px var(--brand-100); }
+dialog input:focus { outline: none; border-color: var(--brand-500); box-shadow: 0 0 0 4px var(--brand-100); }
 dialog input[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 4px var(--danger-tint); }
 
 /* Stanley's optional settings on one of Stan's cream cards. */
@@ -977,42 +891,6 @@ dialog input[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0
 dialog .form-error { color: var(--danger); font-weight: 600; }
 dialog .privacy-note { color: var(--faint); font-size: 14px; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
-.dialog-notice { padding: 11px 14px; border-radius: var(--radius-field); background: var(--brand-50); }
-dialog .dialog-notice { color: var(--brand-700); font-weight: 600; }
-#beeper-notice:empty { display: none; }
-
-.verification-code {
-  display: block;
-  margin: 10px 0 4px;
-  padding: 18px;
-  border-radius: var(--radius-card);
-  background: var(--cream);
-  text-align: center;
-  font-size: 40px;
-  line-height: 1.3;
-  letter-spacing: .12em;
-  overflow-wrap: anywhere;
-  animation: land-in .5s var(--ease-pop) both;
-}
-
-/* While the emoji are up, the one thing to do is say whether they match. */
-.verification-code:not([hidden]) + .dialog-actions button[type='submit'] { display: none; }
-
-#beeper-unlock { margin-top: 18px; }
-#beeper-unlock summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--brand-700);
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 700;
-  list-style: none;
-}
-
-#beeper-unlock summary::-webkit-details-marker { display: none; }
-#beeper-unlock summary::after { content: ''; width: .9em; height: .9em; background: currentColor; mask: url('/icons/caret-down.svg') center / contain no-repeat; transition: rotate .4s var(--ease-pop); }
-#beeper-unlock[open] summary::after { rotate: 180deg; }
 
 /* ——— Motion (STAN_SYSTEM.md): land on the overshoot, float, pulse ——— */
 
@@ -1027,7 +905,6 @@ dialog .dialog-notice { color: var(--brand-700); font-weight: 600; }
 @keyframes bump { 0% { scale: 1; } 35% { scale: 1.16; } 100% { scale: 1; } }
 @keyframes said { from { opacity: .3; scale: .96; } }
 @keyframes pulse { 0% { opacity: .9; scale: 1; } 100% { opacity: 0; scale: 1.45; } }
-@keyframes beacon { 0% { box-shadow: 0 0 0 0 rgba(48, 255, 180, .6); } 100% { box-shadow: 0 0 0 10px rgba(48, 255, 180, 0); } }
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes dot { 0%, 60%, 100% { translate: 0 0; opacity: .5; } 30% { translate: 0 -6px; opacity: 1; } }
 @keyframes went-live {
@@ -1037,12 +914,13 @@ dialog .dialog-notice { color: var(--brand-700); font-weight: 600; }
 
 /* ——— Smaller screens ——— */
 
-/* A narrower laptop: the story runs across the top, phones and chat below. */
+/* A narrower laptop: the story runs across the top, the phones and the iPad below. */
 @media (max-width: 1180px) {
   .viewer {
     --stage-height: calc(100svh - var(--topbar) - var(--caption) - var(--bottom) - 40px);
     --center: calc(100vw - var(--right) - var(--gap) - 2 * var(--pad));
-    overflow: visible;
+    /* The page scrolls down here, but the bubbles' rings never widen it. */
+    overflow: clip visible;
   }
 
   .stage { grid-template-columns: minmax(0, 1fr) var(--right); row-gap: clamp(28px, 5vh, 48px); padding-top: 12px; }
@@ -1054,14 +932,15 @@ dialog .dialog-notice { color: var(--brand-700); font-weight: 600; }
 
 @media (max-width: 760px) {
   .viewer { --pad: 16px; --pair-gap: 28px; --mm: calc((100vw - 2 * var(--pad) - var(--pair-gap) - 24px) / 142); }
-  .topbar { flex-wrap: wrap; padding-block: 12px; }
+  .topbar, .topbar-actions { flex-wrap: wrap; }
+  .topbar { padding-block: 12px; }
   .viewer { grid-template-rows: auto 1fr; }
   .stage { grid-template-columns: minmax(0, 1fr); }
   .intro { display: flex; }
   .lead { max-width: none; }
   .stanley { max-width: 420px; }
   .feeds { padding-top: 24px; }
-  .services { height: 70svh; }
+  .feed-ipad { width: calc(100% - 32px); justify-self: start; padding-top: 52px; }
   .feed-caption { flex-direction: column; gap: 6px; }
 }
 

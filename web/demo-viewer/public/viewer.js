@@ -10,6 +10,16 @@ const clearFeeds = document.querySelector('#clear-feeds');
 const notice = document.querySelector('#notice');
 const activityInput = document.querySelector('#activity-key');
 const activityRow = document.querySelector('#stanley-activity');
+const studioRow = document.querySelector('#studio-row');
+const studioActivity = document.querySelector('#studio-activity');
+const studioLabels = {
+  queued: 'Queued',
+  resolving: 'Fetching clips',
+  editing: 'Editing',
+  exporting: 'Preparing export',
+  ready: 'Ready',
+  failed: 'Failed',
+};
 const setupInvite = document.querySelector('#setup-invite');
 const stanley = document.querySelector('#stanley');
 const stanleyArt = document.querySelector('#stanley-art');
@@ -42,10 +52,10 @@ const moods = {
 
 const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => {
   const key = section.dataset.feed;
-  const name = section.querySelector('h2, h3').textContent.trim();
   return {
     key,
-    name,
+    name: section.dataset.name,
+    screen: section.dataset.screen,
     section,
     status: section.querySelector('.feed-status'),
     placeholder: section.querySelector('[data-placeholder]'),
@@ -101,7 +111,7 @@ function showFeeds(values) {
     for (const option of ['cleanoutput', 'transparent', 'noaudio']) source.searchParams.set(option, '1');
 
     const frame = document.createElement('iframe');
-    frame.title = `${feed.name}’s phone screen`;
+    frame.title = feed.screen;
     frame.allow = 'autoplay';
     frame.tabIndex = -1;
     frame.referrerPolicy = 'no-referrer';
@@ -182,6 +192,16 @@ function showActivity(message, call) {
   showCount(activityKey ? call?.count ?? 0 : null);
 }
 
+/** Stanley Studio's latest montage job, shown only once the relay has seen one. */
+function showStudio(job) {
+  studioRow.hidden = !job;
+  if (!job) return;
+  const stage = Object.hasOwn(studioLabels, job.stage) ? job.stage : null;
+  const text = `Studio · ${stage ? studioLabels[stage] : 'Accepted'}`;
+  if (studioActivity.textContent !== text) studioActivity.textContent = text;
+  studioRow.dataset.tone = stage === 'ready' || stage === 'failed' ? stage : 'working';
+}
+
 function announce(text, fleeting = false) {
   clearTimeout(noticeTimer);
   notice.textContent = text;
@@ -195,6 +215,7 @@ function watchActivity(key) {
   activityPrimed = false;
   clearTimeout(activityTimer);
   showActivity(key ? 'Waiting for API calls' : 'Activity relay off');
+  showStudio(null);
   if (!key) return;
 
   async function poll() {
@@ -204,9 +225,10 @@ function watchActivity(key) {
         signal: AbortSignal.timeout(4000),
       });
       if (!response.ok) throw new Error('Activity unavailable');
-      const { stanley } = await response.json();
+      const { stanley, studio } = await response.json();
       if (activityVersion === version) {
         showActivity('Waiting for API calls', stanley);
+        showStudio(studio);
         activityPrimed = true;
       }
     } catch {
@@ -307,7 +329,7 @@ form.addEventListener('submit', (event) => {
   }
   const active = links.filter(Boolean);
   if (new Set(active.map(link => link.href)).size !== active.length) {
-    formError.textContent = 'Use a different viewer link for each phone.';
+    formError.textContent = 'Use a different viewer link for each device.';
     formError.hidden = false;
     return;
   }
@@ -355,16 +377,3 @@ reducedMotion.addEventListener('change', () => setMood(activityMood));
 
 window.addEventListener('hashchange', readSharedLink);
 readSharedLink();
-
-const connectBeeper = document.querySelector('#beeper-connect');
-connectBeeper.addEventListener('click', async () => {
-  connectBeeper.disabled = true;
-  try {
-    const { openChatSettings } = await import('/beeper/beeper.js');
-    openChatSettings();
-  } catch {
-    document.querySelector('#beeper-status').textContent = 'Could not load the Beeper connection. Try again.';
-  } finally {
-    connectBeeper.disabled = false;
-  }
-});

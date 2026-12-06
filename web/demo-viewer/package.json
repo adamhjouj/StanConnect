@@ -5,11 +5,7 @@
   "scripts": {
     "build": "bun run build.mjs"
   },
-  "dependencies": {
-    "matrix-js-sdk": "45.1.0"
-  },
   "devDependencies": {
-    "@expo-google-fonts/plus-jakarta-sans": "0.4.2",
-    "esbuild": "0.28.1"
+    "@expo-google-fonts/plus-jakarta-sans": "0.4.2"
   }
 }

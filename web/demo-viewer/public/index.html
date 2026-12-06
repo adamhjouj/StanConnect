@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#6355ff">
-    <meta name="description" content="Watch Leon and Parth demo Stan Connect side by side.">
+    <meta name="description" content="Watch Leon and Parth demo Stan Connect, with Stanley’s chat on the iPad.">
     <title>Stan Connect · Matching demo</title>
     <link rel="icon" href="/stan-connect.png" type="image/png">
     <link rel="preload" href="/fonts/PlusJakartaSans_800ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
@@ -39,11 +39,15 @@
             </div>
             <div class="stanley-card">
               <h2 id="stanley-title">Hi, I’m Stanley 👋</h2>
-              <p class="stanley-invite">Set up the two phone feeds and I’ll show my research here as it happens.</p>
+              <p class="stanley-invite">Set up the phone and iPad feeds and I’ll show my research here as it happens.</p>
               <button type="button" id="setup-invite" class="button button-cta">Set up feeds</button>
               <div class="request-activity">
                 <code>POST /v1/requests</code>
                 <p id="stanley-activity" role="status">Activity relay off</p>
+              </div>
+              <div class="request-activity studio-activity" id="studio-row" hidden>
+                <code>POST /v1/montages</code>
+                <p id="studio-activity" role="status"></p>
               </div>
             </div>
             <div class="bubble count-bubble" id="call-count" aria-hidden="true" hidden>
@@ -58,15 +62,15 @@
 
         <div class="feeds">
           <div class="feed-pair">
-            <section class="feed feed-leon" data-feed="leon" data-state="empty" aria-labelledby="leon-name">
-              <div class="phone phone-mini">
-                <div class="phone-buttons" aria-hidden="true">
-                  <span class="phone-button phone-action"></span>
-                  <span class="phone-button phone-volume-up"></span>
-                  <span class="phone-button phone-volume-down"></span>
-                  <span class="phone-button phone-side"></span>
+            <section class="feed feed-leon" data-feed="leon" data-name="Leon" data-screen="Leon’s phone screen" data-state="empty" aria-labelledby="leon-name">
+              <div class="device phone phone-mini">
+                <div class="device-buttons" aria-hidden="true">
+                  <span class="device-button phone-action"></span>
+                  <span class="device-button phone-volume-up"></span>
+                  <span class="device-button phone-volume-down"></span>
+                  <span class="device-button phone-side"></span>
                 </div>
-                <div class="phone-screen">
+                <div class="screen">
                   <div class="placeholder">
                     <img class="placeholder-mark" src="/stan-connect.png" width="72" height="72" alt="">
                     <span data-placeholder>Waiting for setup</span>
@@ -74,7 +78,7 @@
                   </div>
                   <div class="video"></div>
                   <span class="phone-cutout" aria-hidden="true"></span>
-                  <span class="phone-glass" aria-hidden="true"></span>
+                  <span class="glass" aria-hidden="true"></span>
                 </div>
               </div>
               <div class="bubble person-bubble" aria-hidden="true">
@@ -91,16 +95,16 @@
               </footer>
             </section>
 
-            <section class="feed feed-parth" data-feed="parth" data-state="empty" aria-labelledby="parth-name">
-              <div class="phone phone-seventeen">
-                <div class="phone-buttons" aria-hidden="true">
-                  <span class="phone-button phone-action"></span>
-                  <span class="phone-button phone-volume-up"></span>
-                  <span class="phone-button phone-volume-down"></span>
-                  <span class="phone-button phone-side"></span>
-                  <span class="phone-button phone-camera"></span>
+            <section class="feed feed-parth" data-feed="parth" data-name="Parth" data-screen="Parth’s phone screen" data-state="empty" aria-labelledby="parth-name">
+              <div class="device phone phone-seventeen">
+                <div class="device-buttons" aria-hidden="true">
+                  <span class="device-button phone-action"></span>
+                  <span class="device-button phone-volume-up"></span>
+                  <span class="device-button phone-volume-down"></span>
+                  <span class="device-button phone-side"></span>
+                  <span class="device-button phone-camera"></span>
                 </div>
-                <div class="phone-screen">
+                <div class="screen">
                   <div class="placeholder">
                     <img class="placeholder-mark" src="/stan-connect.png" width="72" height="72" alt="">
                     <span data-placeholder>Waiting for setup</span>
@@ -108,7 +112,7 @@
                   </div>
                   <div class="video"></div>
                   <span class="phone-cutout" aria-hidden="true"></span>
-                  <span class="phone-glass" aria-hidden="true"></span>
+                  <span class="glass" aria-hidden="true"></span>
                 </div>
               </div>
               <div class="bubble person-bubble" aria-hidden="true">
@@ -127,33 +131,37 @@
           </div>
         </div>
 
-        <aside class="services" aria-labelledby="stanley-name">
-          <section class="service">
-            <header class="service-header">
-              <img class="avatar" src="/stanley.png" width="48" height="48" alt="">
-              <div>
-                <h3 id="stanley-name">Stanley AI</h3>
-                <p>Live from Beeper</p>
-              </div>
-              <p class="chat-readonly">Read-only</p>
-            </header>
-            <div class="beeper-panel">
-              <div class="chat-empty" id="beeper-empty">
-                <span class="bubble chat-bubble" aria-hidden="true"><span class="glyph glyph-chat"></span></span>
-                <p id="beeper-status" role="status">Sign in to see the Stanley chat here.</p>
-                <button type="button" id="beeper-connect" class="button button-brand">Connect Beeper</button>
-                <button type="button" id="beeper-verify-live" class="button button-brand" hidden>Verify viewer</button>
-              </div>
-              <div id="beeper-chat" class="beeper-chat" aria-label="Stanley chat" tabindex="0" hidden>
-                <ol id="beeper-messages" class="beeper-messages"></ol>
-              </div>
+        <section class="feed feed-ipad" data-feed="ipad" data-name="the iPad" data-screen="Leon’s iPad screen" data-state="empty" aria-labelledby="ipad-name">
+          <div class="device tablet">
+            <div class="device-buttons" aria-hidden="true">
+              <span class="device-button tablet-volume-up"></span>
+              <span class="device-button tablet-volume-down"></span>
+              <span class="device-button tablet-top"></span>
             </div>
-            <div id="beeper-controls" class="chat-controls" hidden>
-              <output id="beeper-thread"></output>
-              <button type="button" id="beeper-settings" class="button button-soft button-small">Chat settings</button>
+            <span class="tablet-camera" aria-hidden="true"></span>
+            <div class="screen">
+              <div class="placeholder">
+                <img class="placeholder-mark" src="/stan-connect.png" width="72" height="72" alt="">
+                <span data-placeholder>Waiting for setup</span>
+                <span class="placeholder-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              </div>
+              <div class="video"></div>
+              <span class="glass" aria-hidden="true"></span>
             </div>
-          </section>
-        </aside>
+          </div>
+          <div class="bubble person-bubble" aria-hidden="true">
+            <span class="bubble-face"><img src="/stanley/still.png" width="300" height="311" alt=""></span>
+            <svg class="bubble-label" viewBox="0 0 120 120">
+              <path id="ipad-arc" d="M 15 60 A 45 45 0 0 0 105 60" fill="none"/>
+              <text><textPath href="#ipad-arc" startOffset="50%" text-anchor="middle">IPAD</textPath></text>
+            </svg>
+          </div>
+          <footer class="feed-caption">
+            <p class="feed-status" data-state="empty" role="status">No feed</p>
+            <h2 id="ipad-name">iPad</h2>
+            <p class="device-model">Pro · 13″</p>
+          </footer>
+        </section>
       </div>
 
       <p class="notice" id="notice" role="status"></p>
@@ -166,14 +174,16 @@
           <h2 id="setup-title">Set up the <em>feeds</em></h2>
           <button type="button" id="close-setup" class="icon-button" aria-label="Close"><span class="glyph glyph-x"></span></button>
         </header>
-        <p>Start a VDO.Ninja screen share on each iPhone, then open Stan Connect. Paste each phone’s <strong>Viewer Link</strong> into its matching field below.</p>
+        <p>Start a VDO.Ninja screen share on each device, then open Stan Connect on the phones and Stanley’s chat on the iPad. Paste each device’s <strong>Viewer Link</strong> into its matching field below.</p>
         <p class="app-links">
-          <a href="https://apps.apple.com/us/app/vdo-ninja/id1607609685" target="_blank" rel="noreferrer">iPhone app</a>
+          <a href="https://apps.apple.com/us/app/vdo-ninja/id1607609685" target="_blank" rel="noreferrer">iPhone and iPad app</a>
         </p>
         <label for="leon-link">Leon’s viewer link <span class="input-model">iPhone 13 mini</span></label>
         <input id="leon-link" type="url" autofocus inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
         <label for="parth-link">Parth’s viewer link <span class="input-model">iPhone 17</span></label>
         <input id="parth-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
+        <label for="ipad-link">iPad viewer link <span class="input-model">iPad Pro 13″</span></label>
+        <input id="ipad-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
         <fieldset class="service-setup">
           <legend>Stanley activity <span class="input-model">Optional</span></legend>
           <label for="activity-key">API activity key</label>
@@ -186,48 +196,6 @@
           <button type="button" id="clear-feeds" class="button button-soft" hidden>Clear feeds</button>
         </div>
       </form>
-    </dialog>
-
-    <dialog id="beeper-dialog" aria-labelledby="beeper-title">
-      <header class="dialog-header">
-        <h2 id="beeper-title">Stanley <em>chat</em></h2>
-        <button type="button" id="beeper-close" class="icon-button" aria-label="Close"><span class="glyph glyph-x"></span></button>
-      </header>
-      <form id="beeper-sign-in" method="dialog">
-        <p>Sign in to Beeper with your Matrix password. Your chat is visible in this browser tab.</p>
-        <label for="beeper-user">Beeper email or Matrix username</label>
-        <input id="beeper-user" autocomplete="username" required autofocus>
-        <label for="beeper-password">Matrix password</label>
-        <input id="beeper-password" type="password" autocomplete="current-password" required>
-        <div class="dialog-actions"><button type="submit" class="button button-cta">Sign in</button></div>
-      </form>
-      <form id="beeper-choose" method="dialog" hidden>
-        <label for="beeper-room">Stanley conversation</label>
-        <select id="beeper-room" required></select>
-        <div class="dialog-actions"><button type="submit" class="button button-cta">Show chat</button></div>
-      </form>
-      <form id="beeper-verify" method="dialog" hidden>
-        <p id="beeper-verify-prompt" role="status">Verify this viewer with a signed-in Beeper app to receive new messages.</p>
-        <output id="beeper-verify-code" class="verification-code" hidden></output>
-        <div class="dialog-actions">
-          <button type="submit" class="button button-cta">Verify with Beeper</button>
-          <button type="button" id="beeper-verify-match" class="button button-cta" hidden>They match</button>
-          <button type="button" id="beeper-verify-cancel" class="button button-soft" hidden>Cancel verification</button>
-        </div>
-      </form>
-      <details id="beeper-unlock" hidden>
-        <summary>Use recovery key</summary>
-        <form method="dialog">
-          <label for="beeper-recovery">Beeper recovery key</label>
-          <input id="beeper-recovery" type="password" autocomplete="off" required>
-          <div class="dialog-actions"><button type="submit" class="button button-brand">Verify viewer</button></div>
-        </form>
-      </details>
-      <p id="beeper-notice" class="dialog-notice" role="status"></p>
-      <div id="beeper-account-actions" class="dialog-actions" hidden>
-        <button type="button" id="beeper-reload" class="button button-soft">Refresh chats</button>
-        <button type="button" id="beeper-disconnect" class="button button-ghost">Disconnect Beeper</button>
-      </div>
     </dialog>
   </body>
 </html>

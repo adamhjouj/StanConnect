@@ -533,8 +533,11 @@ feed padded to 15 rows by a local change that was not committed.
 ## The stream viewer (stream.typefloat.com)
 
 Brief: `docs/ui-revamp/BRIEF-5-stream.md`, plus Adam's note to build it from the pass 4 system rather than near it. The
-viewer is the page on the projector: two phones on VDO.Ninja feeds, Stanley's Beeper chat, and his API activity. It is
-now a Stan page in the same family as the app. Screenshots are in `docs/ui-revamp/stream/`.
+viewer is the page on the projector: Leon's and Parth's phones and Leon's iPad on VDO.Ninja feeds, and Stanley's API
+activity. It is now a Stan page in the same family as the app. Screenshots are in `docs/ui-revamp/stream/`.
+
+Adam's follow-up replaced the Beeper chat card with the iPad. Telegram, open on Stanley's chat, is now the third live
+feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the policy's Beeper address are gone.
 
 ### System
 
@@ -551,7 +554,7 @@ now a Stan page in the same family as the app. Screenshots are in `docs/ui-revam
 - **Type.** Plus Jakarta Sans in 400, 500, 600, 700, 800 and the 800 italic. The build copies the files, with their
   OFL licence, from `@expo-google-fonts/plus-jakarta-sans` 0.4.2, the package the app loads through expo-font, into
   `public/fonts/`. The files are served from the page's own origin, as its content security policy requires.
-- **Icons.** Phosphor bold, the app's set: link, full screen, close, chat, arrow and caret. Their paths are copied from
+- **Icons.** Phosphor bold, the app's set: link, full screen, close and arrow. Their paths are copied from
   `phosphor-react-native` 3.0.6 into `public/icons/`, with its MIT licence, and drawn as masks in the text colour. Stan's
   yellow swoosh is the kit's `Scribble` underline path.
 - **Stanley's moods** come from his own animations in `assets/stanley/`:
@@ -569,7 +572,6 @@ now a Stan page in the same family as the app. Screenshots are in `docs/ui-revam
 - **Top bar.** Stan's mobile top bar: white logo on purple, no line under it. Set up feeds or Edit feeds is Stan's white
   "Sign Up" pill. Copy viewer link and Full screen are white-on-purple pills with Phosphor glyphs.
 - **Story column.**
-  - A Live demo chip with a mint beacon.
   - "Watch creators *connect*", in 800 with tight tracking: one italic word on the yellow swoosh.
   - A lead in Stan's light purple.
   - Stanley in a white bubble over a white speech card, turned 1°. The card's title follows his mood ("Hi, I'm Stanley
@@ -593,44 +595,49 @@ now a Stan page in the same family as the app. Screenshots are in `docs/ui-revam
   - mint: live, with two mint rings breathing out over 2.4 s.
 
   Under each phone, the status is a chip in the same colour, then the name in 800 and the model.
-- **Chat.** Stanley's chat is a white card, radius 28:
-  - Stanley's bubbles are white on Stan's faintest purple, yours are Stan purple;
-  - the text is 21 px on a 1920 screen;
-  - only a message not shown before lands, on the overshoot. Every render rebuilds the list, so `beeper.js` remembers
-    which events it has shown.
-
-  Before sign-in the card shows the chat glyph in a bubble badge and a purple Connect Beeper pill.
-- **Empty state.** Before anything is set up, Stanley waves from his card: "Set up the two phone feeds and I'll show my
-  research here as it happens", with the page's one mint pill, Set up feeds →.
+- **iPad.** The third feed, in the column the chat card had, as a glossy object like the phones:
+  - an iPad Pro 13″ in landscape, at Apple's proportions: a 281.6 × 215.5 mm body, a 264.8 × 198.6 mm display behind an
+    even 8.4 mm border, and concentric corners;
+  - the front camera in the middle of the long top edge, the volume buttons on the top edge and the top button on the
+    left, where they sit on the M4 model in landscape;
+  - Stan's silvers, the same dark glass, sheen and long violet shadow, turned −1.5°;
+  - as wide as its column, 30% of the screen (576 px at 1920). The phones share the rest, so they are about a fifth
+    smaller than before;
+  - the same bubble badge, tones, rings, caption and Waiting for setup screen. Its bubble holds Stanley on a white disc,
+    labelled IPAD, because he is purple and would vanish on the purple bubble.
+- **Studio.** Stanley's card has a second row for Stanley Studio's latest montage, shown only once the relay has seen a
+  `POST /v1/montages`: gold while it works ("Studio · Editing"), mint when ready, red if it failed. Adam's brief asked to
+  keep the Studio badge. It had been taken off the page on `main` in 9dfc297, while the relay still reported it, so it
+  is back in this smaller form.
+- **Empty state.** Before anything is set up, Stanley waves from his card: "Set up the phone and iPad feeds and I'll
+  show my research here as it happens", with the page's one mint pill, Set up feeds →.
 - **Motion.**
   - The page arrives once: the top bar fades in, the copy and cards land on Stan's overshoot, the phones rise on the
     strong ease-out, and the bubbles pop.
   - Bubbles and Stanley float 7 px over 7 s.
   - When a feed goes live, a mint ring rolls off the phone.
   - Reduce Motion stops all of it and shows numbers at their values.
-- **Full screen for the projector.** Only the stage and the logo remain. Exit full screen shows while the pointer
-  moves, and the pointer and button hide 2.5 s after it stops.
-- **Dialogs.** Stan's sheet: white, radius 28, a 32 px heading with one italic word ("Set up the *feeds*", "Stanley
-  *chat*"), and the round close button.
-  - Fields are 48 px with Stan's outline and a purple focus ring, and the first field takes focus.
+- **Full screen for the projector.** Only the stage and the logo remain, with the three devices side by side. Exit full
+  screen shows while the pointer moves, and the pointer and button hide 2.5 s after it stops.
+- **Dialog.** Stan's sheet: white, radius 28, a 32 px heading with one italic word ("Set up the *feeds*"), and the round
+  close button.
+  - Fields are 48 px with Stan's outline and a purple focus ring, and the first field takes focus. The iPad's field
+    follows the phones'.
   - Stanley's optional activity key sits on a cream card.
-  - The mint pill is the action. While the emoji are up, They match is the only one.
+  - The mint pill is the action.
   - Errors use Stan's red on its tint.
 
 ### Behaviour kept
 
 The following are unchanged:
-- VDO.Ninja feed assignment and its link checks.
-- The iframes' `cleanoutput`, `transparent` and `noaudio`, so audio stays muted.
-- The viewer link's hash format.
+- VDO.Ninja feed assignment and its link checks, now for three feeds.
+- The iframes' `cleanoutput`, `transparent` and `noaudio`, so audio stays muted on the iPad too.
+- The viewer link's hash format. It gains `ipad=` after `parth=`; a link without it opens with the iPad waiting for setup.
 - Clear feeds.
-- Beeper sign-in, room choice, emoji verification and the recovery key.
 - The relay's activity polling.
-- Every element ID the scripts use.
+- Every element ID the scripts use, apart from the Beeper card's.
 
-Copy viewer link's note now clears after 4 seconds. The Studio stage badge in the brief had already been removed from
-the viewer on `main` (9dfc297, "Fix Beeper chat discovery in the stream viewer"). `activity.js` still records Studio
-calls, but nothing shows them, so it was not brought back.
+Copy viewer link's note now clears after 4 seconds.
 
 ### Checked
 
@@ -641,20 +648,27 @@ Run with `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`, with the re
   - Full screen, which the headless browser draws at 1366×768, before and after the pointer rests;
   - Reduce Motion, emulated.
 
-  1920×1080 was checked again in headless Chromium.
+  1920×1080 was checked again in headless Chromium, in the window and in full screen.
 - **Flows.** These were walked in the browser:
   - set up through the form, then clear;
   - a bad link (the error and the red field);
   - a new API call (working, count-up, bump);
-  - Copy viewer link (the note lands and clears);
-  - Connect Beeper (the sign-in sheet).
-- **Simulated.** VDO.Ninja's "live" message only comes from its own origin, and the chat needs a Beeper sign-in. So the
-  live screenshots set those states by script. Their phone screens are pass 4 screenshots, and the chat is sample text.
+  - Copy viewer link (the note lands and clears).
+
+  With the iPad, again in the browser:
+  - all three links through the form: the hash carries `ipad=`, and all three frames load with `noaudio=1`;
+  - an old two-feed link: both phones wait for their streams and the iPad waits for setup;
+  - the same link on two devices, and a bad iPad link, refused with "the iPad" named;
+  - a montage accepted and then editing, through the local activity store: the Studio row appears in gold.
+- **Simulated.** VDO.Ninja's "live" message only comes from its own origin. So the live screenshots set that state by
+  script. The phone screens are pass 4 screenshots. The iPad's is a plain chat drawn for the test, not Telegram.
 
 **Fixed while checking:**
 - Each phone's long shadow fell across its caption, greying the name; the caption now sits above it.
 - Leon's bubble ran off the left edge at 1024 px.
 - The story column spread apart at 1024 px and aligned right on a phone.
+- With the iPad: its bubble's rings widened the page at 1024 px, and on a phone the top bar's three buttons stretched it
+  to 493 px. The page now clips sideways and the buttons wrap.
 
 **The pass 4 test.** Put beside `reference/stan-home-hero.webp` and the finished app's Feed (`stream/three-way.jpg`), the
 viewer reads as the same company. The three share:
@@ -667,8 +681,8 @@ The differences:
 - Once the feeds are live, mint is in the live badges rather than a pill, because the page has no action left to push.
 
 **Not verified:**
-- A real VDO.Ninja stream.
-- A signed-in Beeper chat.
+- A real VDO.Ninja stream, from the phones or the iPad.
+- Telegram on the iPad: how large its text needs to be to read on the projector.
 - The projector itself.
 - Chrome on the presentation laptop, beyond headless Chromium at 1920×1080.
 
