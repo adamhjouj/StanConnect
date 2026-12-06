@@ -7,6 +7,7 @@ import { generate, openAiProvider, type Provider } from '../web/lib/ai/provider'
 import { createInstagram, instagramConfig, instagramRoute } from './instagram';
 import { createInstagramAvatarLookup, type InstagramAvatarLookup } from './instagramAvatar';
 import { avatarPath, createAvatarImages } from './avatarImages';
+import { createCreatorPlaces } from './creatorPlaces';
 import { createCreatorFeed, type DiscoveryConfig } from './feed';
 import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
@@ -217,6 +218,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
   const { feed, activity } = createCreatorFeed(config.discovery, config.stanley);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
   const avatarImages = createAvatarImages(avatarLookup);
+  const creatorPlaces = createCreatorPlaces();
   const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
     avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
   const instagram = config.instagram && config.secretKey ? createInstagram(config.instagram,
@@ -288,13 +290,14 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isCreatorMap = path[0] === 'me' && path[1] === 'creator-map';
       const isContactSearch = path[0] === 'me' && path[1] === 'contact-socials';
       const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
+      const isPlaces = path[0] === 'me' && path[1] === 'creator-places';
       const isStanley = path[0] === 'me' && path[1] === 'stanley';
       const isAsk = path[0] === 'me' && path[1] === 'ask';
       const isContacts = path[0] === 'me' && path[1] === 'contacts';
       const isAvatar = path[0] === 'me' && path[1] === 'avatar';
       const isNetworkActivity = path[0] === 'me' && path[1] === 'network-activity';
       if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch
-        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isAsk || isStanley) {
+        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isPlaces || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -338,6 +341,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         if (isStanley) {
           const data = await stanleyReply(stanley, actor, account, requestKey!, body as StanleyInput);
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
+        }
+        if (isPlaces) {
+          return Response.json({ data: await creatorPlaces(stanley, body.handles as string[]) }, { headers });
         }
         if (isSuggestions) {
           const data = account.instagramHandle

@@ -7,7 +7,7 @@
 // the preview fixtures. Move this behind the real API if the demo ever needs two phones.
 import type { SocialProfile } from '../web/lib/contracts/contact-socials';
 import type { ContactEdges, LinkContact, ResearchStep } from '../web/lib/contracts/contacts';
-import type { CreatorMapStatus, CreatorMatch, Place } from '../web/lib/contracts/creator-map';
+import type { CreatorMapStatus, CreatorMatch, CreatorPlaces, Place } from '../web/lib/contracts/creator-map';
 import type { CreatorFeed, GroupLeaderboard } from '../web/lib/contracts/feed';
 import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MontageStyle } from '../web/lib/contracts/meet';
 import type { CircleDirectory, Me, MemberDetail } from '../web/lib/contracts/member';
@@ -43,6 +43,17 @@ const creators = [
   creator('ali.abdaal', 'Ali Abdaal', 'Calm, structured videos on working and creating better.', 'London', 51.51, -0.13),
   creator('nicktarmo', 'Nick Tarmossin', 'Navigates social media, tech and entrepreneurship while building Stan.', 'Toronto', 43.65, -79.38),
 ];
+
+// Test mode's creators arrive with only their country, as a creator Stanley names without a city does. He finds each
+// city a few seconds apart once the globe asks, so the rough markers can be seen gliding home.
+const country = {
+  us: { name: 'United States', lat: 39.8, lng: -98.6 },
+  uk: { name: 'United Kingdom', lat: 54, lng: -2.5 },
+  ca: { name: 'Canada', lat: 56.1, lng: -106.3 },
+} satisfies Record<string, Place>;
+const creatorAreas: Record<string, Place> = { mkbhd: country.us, mrwhosetheboss: country.uk, petermckinnon: country.ca,
+  ijustine: country.us, caseyneistat: country.us, 'ali.abdaal': country.uk, nicktarmo: country.ca };
+const locatingSince = new Map<string, number>();
 
 type Found = LinkContact & { handle: string | null; place: Place; profiles: SocialProfile[]; note: string };
 const social = (platform: SocialProfile['platform'], account: string): SocialProfile => ({ platform, account,
@@ -369,7 +380,21 @@ export const demoRequest: Gateway = async (target, method, body) => {
     data = edges(persona);
   } else if (path === '/me/creator-map') {
     data = { status: 'ready', result: { lane: people[persona].bio, avatar: null,
-      matches: creators.filter(item => state.follows[persona].includes(item.handle)) } } satisfies CreatorMapStatus;
+      matches: creators.filter(item => state.follows[persona].includes(item.handle))
+        .map(item => ({ ...item, place: null, area: creatorAreas[item.handle] ?? null })) } } satisfies CreatorMapStatus;
+  } else if (path === '/me/creator-places') {
+    const now = Date.now();
+    const places: CreatorPlaces['places'] = {};
+    const pending: string[] = [];
+    for (const handle of input.handles as string[]) {
+      if (!locatingSince.has(handle)) locatingSince.set(handle, now);
+      const creator = creators.find(item => item.handle === handle);
+      const turn = Math.max(0, state.follows[persona].indexOf(handle));
+      if (!creator || now - locatingSince.get(handle)! >= 4000 + turn * 3000) {
+        places[handle] = { place: creator?.place ?? null, area: creatorAreas[handle] ?? null };
+      } else pending.push(handle);
+    }
+    data = { places, pending } satisfies CreatorPlaces;
   } else if (path === '/me/inspo-suggestions') {
     // Long enough to see Stanley thinking.
     await pause(900);

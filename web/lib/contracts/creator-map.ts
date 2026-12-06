@@ -5,7 +5,11 @@ export const creatorMapInput = z.strictObject({ retryOf: z.uuid().optional() });
 export type MapProfile = { handle: string; name?: string | null; avatar?: string | null };
 /** A city on the globe. */
 export type Place = { name: string; lat: number; lng: number };
-export type CreatorMatch = MapProfile & { reason: string; topics: string[]; place?: Place | null };
+/**
+ * `place` is the city they are based in. `area` is the country or region they are in, at its rough centre, for when that
+ * is all that is known so far: the globe shows them there, marked as rough, until Stanley finds the city.
+ */
+export type CreatorMatch = MapProfile & { reason: string; topics: string[]; place?: Place | null; area?: Place | null };
 export type CreatorMapResult = { lane: string | null; matches: CreatorMatch[]; avatar: string | null };
 
 export type CreatorMapStatus =
@@ -31,4 +35,11 @@ export const askCreatorsInput = z.strictObject({
   query, place: placeSchema.nullable(), exclude: inspoSuggestionsInput.shape.exclude,
 });
 export type AskPlace = { place: Place | null };
+
+/** Creators whose city isn't known yet; Stanley looks each one up in the background. Poll with the same handles. */
+export const creatorPlacesInput = z.strictObject({
+  handles: z.array(z.string().regex(/^[a-z0-9._]{1,30}$/)).min(1).max(24),
+});
+/** What Stanley found for each handle he has finished with; `pending` names those he is still looking up. */
+export type CreatorPlaces = { places: Record<string, { place: Place | null; area: Place | null }>; pending: string[] };
 export type AskCreators = { creators: CreatorMatch[] };

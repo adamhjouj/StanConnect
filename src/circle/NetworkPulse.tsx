@@ -22,12 +22,14 @@ export function NetworkPulse({ people, fresh, view, onFly }: {
 }) {
   const others = useMemo(() => people.filter(person => person.kind !== 'you'), [people]);
   const places = useMemo(() => clusterPeople(others, 4).sort((a, b) => b.people.length - a.people.length), [others]);
+  // Countries or regions someone is only roughly placed in aren't cities.
+  const cities = places.filter(cluster => cluster.exact).length;
   if (!others.length) return null;
   return <View style={styles.pulse}>
     <View style={styles.tiles}>
       <Tile id="network-people" icon={UsersRound} value={others.length} label={others.length === 1 ? 'Person' : 'People'}
         tint={palette.primaryLight} mark={stan.accent} />
-      <Tile id="network-places" icon={MapPin} value={places.length} label={places.length === 1 ? 'City' : 'Cities'}
+      <Tile id="network-places" icon={MapPin} value={cities} label={cities === 1 ? 'City' : 'Cities'}
         tint={palette.skyLight} mark={palette.sky} />
       <Tile id="network-fresh" icon={Activity} value={fresh} label="This week" tint={palette.mintLight} mark={palette.mintDark} />
     </View>
@@ -37,7 +39,7 @@ export function NetworkPulse({ people, fresh, view, onFly }: {
         hint="Shows the whole globe" mark={<View style={styles.everywhere}><Globe size={15} color={!view ? '#fff' : stan.accent} aria-hidden /></View>} />
       {places.map(cluster => {
         const on = !!view && Math.abs(view[0] - cluster.place[0]) < SAME_PLACE && Math.abs(view[1] - cluster.place[1]) < SAME_PLACE;
-        return <Chip key={cluster.id} label={placeName(cluster.people[0])} count={cluster.people.length} on={on}
+        return <Chip key={cluster.id} label={placeName(cluster.people[0]) ?? ''} count={cluster.people.length} on={on}
           hint="Flies the globe there" onPress={() => onFly(cluster.place)}
           mark={<View style={styles.faces}>
             {cluster.people.slice(0, 3).map((person, index) => <View key={person.id} style={[styles.face, index > 0 && styles.faceStacked]}>

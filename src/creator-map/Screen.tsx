@@ -14,6 +14,7 @@ import { GlobeGlow } from '../ui/GlobeGlow';
 import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, Search, X } from '../ui/glyphs';
 import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
+import { FindingPlaces } from './FindingPlaces';
 import { MapAvatar, NetworkGlobe, purpleGlobe } from './Globe';
 import { useMapInsets } from './insets';
 import { nearby, personLabel, personPlace, webColors, type ContactSearch, type LngLat, type WebPerson } from './people';
@@ -51,6 +52,8 @@ type ScreenProps = {
   }) => ReactNode;
   /** What Stanley has been doing with your contacts. Connectly shows it in place of the globe and the feed. */
   research?: ResearchActivity | null;
+  /** People Stanley is still finding the city of; the globe's corner counts them down. */
+  locating?: WebPerson[];
 };
 
 /** Someone on your web, as the profile card shows them. */
@@ -66,7 +69,7 @@ function webProfile(person: WebPerson, { lane, video, extra }: { lane?: string |
       ...(watch ? { action: watch } : {}) };
   }
   return { key: person.id, kind: 'creator', name: personLabel(person), handle: person.profile.handle, photo: person.profile.avatar,
-    place: person.profile.place?.name, knownFor: person.profile.reason, tags: person.profile.topics,
+    place: person.profile.place?.name ?? person.profile.area?.name, knownFor: person.profile.reason, tags: person.profile.topics,
     tie: person.kind === 'found' ? 'Found by Connectly' : 'Makes work like yours', extra, ...(watch ? { action: watch } : {}) };
 }
 
@@ -80,7 +83,7 @@ const SAME_PLACE = 0.6;
 
 export function CreatorMapScreen({
   people, active, onboarding, status, networkError, contactError, updatingContact, contactSearch, selection, ask, nextLabel, onContinue,
-  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed, research,
+  onRetry, onRemove, onSearch, onToggleSocial, onClearError, onSelect, onAsk, onDismissAsk, feed, research, locating = [],
 }: ScreenProps) {
   const { bottom, left, right, top } = useMapInsets();
   const [view, setView] = useState<readonly [number, number] | null>(null);
@@ -187,13 +190,14 @@ export function CreatorMapScreen({
             <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color={stan.muted} /></IconButton>
           </View> : null}
         </View> : null}
-        {(view || showNotice) && !showUpdates ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
+        {!showUpdates ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
           style={[styles.bottom, styles.bottomRow, { bottom: 12, left: left + 16, right: right + 16 }, fade]}>
           {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
             <Info size={16} color={webColors.creator} />
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
             <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}><Text style={styles.link}>Retry</Text></Pressable>
           </View> : <View />}
+          <View style={styles.corner}><FindingPlaces people={locating} /></View>
           {view && <View style={styles.controls}>
             <IconButton label="Show the whole globe" onPress={() => { select(); setView(null); }}>
               <Focus size={18} color={stan.accent} />
@@ -232,6 +236,7 @@ export function CreatorMapScreen({
             <Text style={styles.link}>Retry</Text>
           </Pressable>}
         </View> : null}
+        <View style={styles.corner}><FindingPlaces people={locating} /></View>
         {view && <View style={styles.controls}>
           <IconButton label="Show the whole globe" onPress={() => { select(); setView(null); }}>
             <Focus size={18} color={stan.accent} />
@@ -354,7 +359,9 @@ const styles = StyleSheet.create({
   bottom: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   mapNotice: { flexShrink: 1 },
-  controls: { marginLeft: 'auto', flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 15, borderCurve: 'continuous', borderColor: stan.line, backgroundColor: '#ffffff' },
+  // The globe's bottom-right corner, for the note on finding where people are.
+  corner: { marginLeft: 'auto', alignSelf: 'flex-end' },
+  controls: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 15, borderCurve: 'continuous', borderColor: stan.line, backgroundColor: '#ffffff' },
   icon: { justifyContent: 'center', alignItems: 'center', width: 44, height: 44, borderRadius: 13 },
   mutedPress: { opacity: 0.72 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,

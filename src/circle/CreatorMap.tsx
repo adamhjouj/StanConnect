@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { contactSearchInput, socialProfiles, type SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
-import type { AskCreators, AskPlace, CreatorMapStatus, CreatorMatch } from '../../web/lib/contracts/creator-map';
+import type { AskCreators, AskPlace, CreatorMapStatus, CreatorMatch, CreatorPlaces } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
 import type { AskState } from '../creator-map/AskConnect';
 import { contactPhotoUri } from '../creator-map/contactPhotos';
@@ -104,6 +104,36 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
 
   const result = handle && status.status === 'ready' ? status.result : undefined;
   const ownAvatar = handle ? status.status === 'ready' ? status.result.avatar : status.avatar : undefined;
+
+  // Creators Stanley named without a city: he looks each one up in the background, and the globe shows them in their
+  // country meanwhile, if he knew it, and moves them to their city as each is found.
+  const [whereabouts, setWhereabouts] = useState<CreatorPlaces['places']>({});
+  const unplaced = useMemo(() => [...new Set([...result?.matches ?? [], ...found]
+    .filter(match => !match.place).map(match => match.handle.toLowerCase()))].sort(), [found, result]);
+  const unknown = unplaced.filter(entry => !whereabouts[entry]);
+  const lookups = unknown.join(',');
+  useEffect(() => {
+    if (!active || !lookups) return;
+    let mounted = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      if (pageVisible()) {
+        try {
+          const answer = await request<CreatorPlaces>('/me/creator-places', 'POST', { handles: lookups.split(',').slice(0, 24) });
+          if (!mounted) return;
+          setWhereabouts(known => ({ ...known, ...answer.places }));
+          if (!answer.pending.length) return;
+        } catch { /* Tried again on the next tick. */ }
+      }
+      if (mounted) timer = setTimeout(poll, 5000);
+    }
+    void poll();
+    return () => { mounted = false; clearTimeout(timer); };
+  }, [active, lookups, request]);
+  const placed = useCallback((match: CreatorMatch): CreatorMatch => {
+    const answer = match.place ? undefined : whereabouts[match.handle.toLowerCase()];
+    return answer ? { ...match, place: answer.place, area: answer.area ?? match.area } : match;
+  }, [whereabouts]);
   const people = useMemo<WebPerson[]>(() => {
     const instagramHandles = (contact: WebContact) => (contact.profiles ?? [])
       .filter(profile => profile.platform === 'Instagram').map(profile => profile.account.toLowerCase());
@@ -112,16 +142,23 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     return [
       { id: 'you', kind: 'you', profile: { handle: handle ?? '', name: displayName || handle || 'You', avatar: ownAvatar } },
       ...(result?.matches ?? []).filter(match => !linkedHandles.has(match.handle.toLowerCase()))
-        .map(match => ({ id: `creator:${match.handle}`, kind: 'creator' as const, profile: match })),
+        .map(match => ({ id: `creator:${match.handle}`, kind: 'creator' as const, profile: placed(match) })),
       ...allContacts.map(contact => ({
         id: `contact:${contact.id}`, kind: 'contact' as const, contact,
         profile: { handle: '', name: contact.name, avatar: contactPhotoUri(userId, contact.photoFile) ?? contact.avatar },
         linkedAvatar: instagramHandles(contact).map(username => matchAvatars.get(username)).find(avatar => !!avatar) ?? undefined,
       })),
       ...found.filter(match => !matchAvatars.has(match.handle) && !linkedHandles.has(match.handle))
-        .map(match => ({ id: `found:${match.handle}`, kind: 'found' as const, profile: match })),
+        .map(match => ({ id: `found:${match.handle}`, kind: 'found' as const, profile: placed(match) })),
     ];
-  }, [allContacts, displayName, found, handle, ownAvatar, result, userId]);
+  }, [allContacts, displayName, found, handle, ownAvatar, placed, result, userId]);
+  // Who Stanley is still finding the city of: creators he hasn't answered for, and contacts he is still researching.
+  const researching = useMemo(() => new Set((linked.data?.contacts ?? [])
+    .filter(contact => contact.status === 'pending' || contact.status === 'researching').map(contact => contact.id)), [linked.data]);
+  const locating = useMemo(() => people.filter(person => person.kind === 'contact'
+    ? !person.contact.place && researching.has(person.contact.id)
+    : person.kind !== 'you' && !person.profile.place && !whereabouts[person.profile.handle.toLowerCase()]),
+  [people, researching, whereabouts]);
   const selection = people.find(person => person.id === selected);
   const research = useMemo(() => researchActivity(linked.data, displayName?.trim().split(/\s+/)[0]), [displayName, linked.data]);
 
@@ -205,7 +242,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
   return <CreatorMapScreen people={people} active={active} onboarding={onboarding} status={handle ? status : undefined}
     feed={onboarding ? undefined : ({ focus, fly, view, scroll }) => <NetworkFeed me={me} active={active} people={people}
       onFocus={focus} onFly={fly} view={view} scroll={scroll} />}
-    research={research} networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
+    research={research} locating={locating} networkError={networkError} contactError={contactError} updatingContact={updatingContact} selection={selection} ask={ask}
     onAsk={query => void askConnect(query)}
     onDismissAsk={() => { asking.current++; setAsk({ status: 'idle' }); }}
     onClearError={() => setContactError('')}

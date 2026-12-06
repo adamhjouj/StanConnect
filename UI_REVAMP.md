@@ -444,6 +444,48 @@ empty space.
 **Shots:** `group-setting-up` (before and after), `group-tile-setting-up`, and `group-set-up` (the same sheet once the
 group is ready, untouched; test mode has no videos, so it ends on its empty state).
 
+### The Network shows rough locations, then finds the real ones
+
+**What was wrong.** Anyone whose city wasn't known was put in Toronto: creators Stanley named without a city, and
+contacts he was still researching. They piled into one pill there, and zoomed in, the pile fanned into a ring around
+Toronto, claiming people were somewhere they weren't. Nothing went back to find the cities.
+
+**Now:**
+
+- **Stanley looks creators' cities up in the background.**
+  - `POST /api/me/creator-places` (`server/creatorPlaces.ts`) takes up to 24 handles of creators with no city and asks
+    Stanley where each is based, one keyed request per creator.
+  - The first read asks him and later reads collect his answer, so nothing new is stored. A creator's whereabouts are
+    public, so an answer is kept in memory for everyone.
+  - He answers with a city, or with the country or region alone when that is all a public source says, or nothing.
+  - The Network asks every 5 s while any creator is unanswered.
+- **Three states on the globe** (`whereabouts` in `people.ts`):
+  - **A city**, exact, as before.
+  - **A country or region**, at its rough centre. The marker has a dashed edge and a slow radar ping behind it. People
+    placed roughly group only with each other. Zoomed in, they stay one pill and never fan into a ring.
+  - **Nothing yet.** They stay off the globe until Stanley knows something, rather than standing in Toronto.
+
+  You are still in Toronto, the circle's home.
+- **Found, they glide.** When a city arrives for someone shown in their country, their marker glides there over 1.6 s,
+  lifting and growing a little mid-way, then joins anyone already in that city. A new route arc runs to it. Someone who
+  arrives with nothing known before pops in where they are.
+- **A note in the globe's bottom-right corner** (`FindingPlaces`) counts the search down: a pin with a radar ring going
+  out from it, "Finding 2 locations" and the faces still being found. When the last is found it says "All found" with a
+  mint tick, then fades. It counts creators Stanley hasn't answered for and contacts he is still researching, and is a
+  polite live region for VoiceOver.
+- **The tiles and chips are honest.** "Cities" counts only real cities. A place chip for someone placed roughly names the
+  country. Their profile card shows the country until the city is known.
+- **Test mode** creators arrive with only their country and are found a few seconds apart.
+
+**Shots:**
+- before: `network-locations` and `network-locations-zoomed` (the creator, who is in Nottingham, piled with you in
+  Toronto and fanned into a ring);
+- after: `network-locations` (rough markers in the US and the UK, the corner note) and `network-locations-found`;
+- `network-locations-glide`: four frames of mkbhd gliding from the US's centre to New York.
+
+**Not verified end to end:** Stanley's own answers to the new prompt. The lookup is unit-tested against his request
+shapes (`server/creatorPlaces.test.ts`), and test mode shows the client side, but no real lookup has run.
+
 ## Left alone on purpose
 
 - The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.
