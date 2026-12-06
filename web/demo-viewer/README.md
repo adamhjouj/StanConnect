@@ -4,6 +4,8 @@ Open [the viewer](https://stream.typefloat.com) on the presentation laptop. Star
 
 Select **Set up feeds** on the laptop. Paste the iPhone 13 mini’s **Viewer Link** into Leon’s field and the iPhone 17’s into Parth’s. The viewer uses those fields to assign the streams. Choose **Full screen** for a projector or **Copy viewer link** to open the same pair of feeds on another device. The copied link includes both streams, so send it to the intended viewers only. Viewers receive video with the audio muted.
 
+Only one page at a time shows the feeds, because each page watching them is another stream that every phone encodes and uploads, and that slows all of them. The first page opened keeps the feeds while it stays open, even if it reloads. Any other page shows **Showing on another screen**. Select **Show feeds here** on it to move the feeds there, which pauses the page that had them. Close VDO.Ninja links opened directly on other devices too, because those count as viewers as well.
+
 The phone frames share a scale based on the body dimensions in Apple’s specifications. [iPhone 13 mini](https://support.apple.com/en-us/111873) · [iPhone 17](https://www.apple.com/iphone-17/specs/)
 
 If the mobile app generates a different Viewer Link after restarting a broadcast, update it using **Edit feeds** and copy the new viewer link.

@@ -2,6 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { resetDemo } from './reset.js';
 import { montageIdPattern, montageStages } from './studio-status.js';
 
+export { DemoDisplay } from './display.js';
+
 const lifetime = 2 * 60 * 60_000;
 const headers = { 'cache-control': 'private, no-store' };
 
@@ -50,6 +52,7 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/reset') return resetDemo(request, env);
+    if (pathname === '/api/display') return env.DISPLAY.getByName('display').fetch(request);
     if (pathname !== '/api/activity') return new Response(null, { status: 404 });
     const key = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('Authorization') ?? '')?.[1];
     if (!key) return new Response(null, { status: 401, headers });

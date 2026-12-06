@@ -4,13 +4,22 @@
   "account_id": "596e13ca52f6471d85eac10fd916bb82",
   "compatibility_date": "2026-12-05",
   "build": { "command": "bun install --frozen-lockfile && bun run build", "cwd": "web/demo-viewer" },
-  "assets": { "directory": "./public", "run_worker_first": ["/api/activity", "/api/reset"] },
+  "assets": { "directory": "./public", "run_worker_first": ["/api/activity", "/api/display", "/api/reset"] },
   // Reset demo (reset.js) takes this member back to contacts on this Supabase project. It also needs the secrets
   // SUPABASE_SECRET_KEY (that project's service key) and DEMO_RESET_KEY (the passcode Reset demo asks for), set with
   // `npx wrangler secret put <name> --config web/demo-viewer/wrangler.jsonc`.
   "vars": { "SUPABASE_URL": "https://ntllzercbdbjnidawifd.supabase.co", "DEMO_RESET_HANDLE": "leonsilicon" },
-  "durable_objects": { "bindings": [{ "name": "ACTIVITY", "class_name": "DemoActivity" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DemoActivity"] }],
+  // DISPLAY (display.js) lets one viewer page at a time load the phone feeds.
+  "durable_objects": {
+    "bindings": [
+      { "name": "ACTIVITY", "class_name": "DemoActivity" },
+      { "name": "DISPLAY", "class_name": "DemoDisplay" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DemoActivity"] },
+    { "tag": "v2", "new_sqlite_classes": ["DemoDisplay"] }
+  ],
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "stream.typefloat.com", "custom_domain": true }]

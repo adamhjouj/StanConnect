@@ -10,11 +10,17 @@ const clearFeeds = document.querySelector('#clear-feeds');
 const notice = document.querySelector('#notice');
 const activityInput = document.querySelector('#activity-key');
 const activityRow = document.querySelector('#stanley-activity');
+const showHere = document.querySelector('#show-here');
 const activityKeyPattern = /^[a-f0-9]{64}$/;
 const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 let activityKey = '';
 let activityTimer;
 let activityVersion = 0;
+// Whether this page shows the feeds: 'pending' until the display lock (display.js) answers, then 'here' or 'elsewhere'.
+let display = 'pending';
+let displaySocket = null;
+let displayTimer;
+let displayRetries = 0;
 
 const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => {
   const key = section.dataset.feed;
@@ -53,6 +59,7 @@ function setStatus(feed, state) {
   const labels = {
     empty: ['No feed', 'Waiting for setup'],
     waiting: ['Waiting', 'Waiting for screen share'],
+    elsewhere: ['Paused', 'Showing on another screen'],
     live: ['Live', ''],
   };
   feed.status.dataset.state = state;
@@ -62,27 +69,109 @@ function setStatus(feed, state) {
 
 function showFeeds(values) {
   feeds.forEach((feed, index) => {
-    const link = values[index];
-    if (feed.link?.href === link?.href) return;
-
-    feed.link = link;
-    feed.video.replaceChildren();
-    feed.frame = null;
-    setStatus(feed, link ? 'waiting' : 'empty');
-    if (!link) return;
-
-    const source = new URL(link);
-    for (const option of ['cleanoutput', 'transparent', 'noaudio']) source.searchParams.set(option, '1');
-
-    const frame = document.createElement('iframe');
-    frame.title = `${feed.name}’s phone screen`;
-    frame.allow = 'autoplay';
-    frame.tabIndex = -1;
-    frame.referrerPolicy = 'no-referrer';
-    frame.src = source.href;
-    feed.frame = frame;
-    feed.video.append(frame);
+    feed.link = values[index];
   });
+  if (feeds.some((feed) => feed.link)) connectDisplay();
+  else disconnectDisplay();
+  loadFrames();
+}
+
+/** Loads each feed's VDO.Ninja viewer while this page shows the feeds, and removes them while it doesn't. */
+function loadFrames() {
+  for (const feed of feeds) {
+    const href = display === 'here' && feed.link ? feed.link.href : '';
+    if (feed.loaded !== href) {
+      feed.loaded = href;
+      feed.frame = null;
+      feed.video.replaceChildren();
+      if (href) {
+        const source = new URL(href);
+        // lowlatency shows each frame as soon as it arrives, instead of holding about 100 ms of video in a buffer.
+        for (const option of ['cleanoutput', 'transparent', 'noaudio', 'lowlatency']) source.searchParams.set(option, '1');
+
+        const frame = document.createElement('iframe');
+        frame.title = `${feed.name}’s phone screen`;
+        frame.allow = 'autoplay';
+        frame.tabIndex = -1;
+        frame.referrerPolicy = 'no-referrer';
+        frame.src = source.href;
+        feed.frame = frame;
+        feed.video.append(frame);
+        setStatus(feed, 'waiting');
+      }
+    }
+    if (!href) setStatus(feed, !feed.link ? 'empty' : display === 'elsewhere' ? 'elsewhere' : 'waiting');
+  }
+}
+
+function setDisplay(state) {
+  clearTimeout(displayTimer);
+  if (display === state) return;
+  display = state;
+  showHere.hidden = state !== 'elsewhere';
+  loadFrames();
+}
+
+// Every VDO.Ninja viewer is another stream each phone encodes and uploads, so one page at a time loads the feeds. The
+// page keeps an id for its tab, so a reload keeps the display. If the lock can't be reached, the page shows the feeds.
+const displayId = (() => {
+  try {
+    const saved = sessionStorage.getItem('display-id');
+    if (saved) return saved;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem('display-id', id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+})();
+
+function connectDisplay() {
+  if (displaySocket) return;
+  const address = new URL('/api/display', location.href);
+  address.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  address.searchParams.set('id', displayId);
+  let socket;
+  try {
+    socket = new WebSocket(address);
+  } catch {
+    setDisplay('here');
+    return;
+  }
+  displaySocket = socket;
+  if (display === 'pending') displayTimer = setTimeout(() => setDisplay('here'), 3000);
+  const keepalive = setInterval(() => {
+    if (socket.readyState === WebSocket.OPEN) socket.send('ping');
+  }, 30_000);
+  socket.addEventListener('open', () => {
+    displayRetries = 0;
+  });
+  socket.addEventListener('message', ({ data }) => {
+    if (data === 'pong') return;
+    try {
+      const { showing } = JSON.parse(data);
+      if (typeof showing === 'boolean') setDisplay(showing ? 'here' : 'elsewhere');
+    } catch {
+      // Not a display message.
+    }
+  });
+  socket.addEventListener('close', () => {
+    clearInterval(keepalive);
+    if (displaySocket !== socket) return;
+    displaySocket = null;
+    // A page keeps what it was showing while it reconnects.
+    if (display === 'pending') setDisplay('here');
+    displayTimer = setTimeout(connectDisplay, Math.min(30_000, 1000 * 2 ** displayRetries++));
+  });
+}
+
+function disconnectDisplay() {
+  clearTimeout(displayTimer);
+  const socket = displaySocket;
+  displaySocket = null;
+  socket?.close();
+  display = 'pending';
+  showHere.hidden = true;
 }
 
 function refreshControls() {
@@ -237,6 +326,11 @@ share.addEventListener('click', async () => {
   } catch {
     notice.textContent = 'Copy the viewer link from your browser’s address bar.';
   }
+});
+
+showHere.addEventListener('click', () => {
+  if (displaySocket?.readyState === WebSocket.OPEN) displaySocket.send('claim');
+  else setDisplay('here');
 });
 
 fullscreen.hidden = !document.fullscreenEnabled;
