@@ -62,12 +62,7 @@ if (import.meta.main) {
           ] }));
           return Response.json({ id, status: 'pending' }, { status: 202 });
         }
-        const { candidates, niches } = JSON.parse(prompt.split('\n').at(-1)!);
-        if (JSON.stringify(candidates) !== '["@synthetic.tech"]' || !niches.includes('technology')) {
-          return Response.json({ error: 'invalid_prompt' }, { status: 422 });
-        }
-        stanleyReplies.set(id, '@synthetic.tech');
-        return Response.json({ id, status: 'pending' }, { status: 202 });
+        return Response.json({ error: 'invalid_prompt' }, { status: 422 });
       }
       return new Response(null, { status: 404 });
     }

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { creatorMap, inspoSuggestions, parseCreatorMatches } from '../../server/creatorMap';
 import { createInstagramAvatarLookup } from '../../server/instagramAvatar';
-import { creatorPlacement, placementChoice } from '../../server/placement';
+import { creatorPlacement } from '../../server/placement';
 import { placementInput } from '../lib/contracts/placement';
 import { profileInputSchema } from '../lib/contracts/member';
 import { enrichProfile } from '../lib/contracts/stanley';
@@ -20,58 +20,19 @@ test('placement accepts Instagram handles and profile links and normalizes dupli
   expect(placementInput.safeParse({ inspirations: many }).success).toBe(false);
 });
 
-test('placement resumes the same Stanley request and accepts only an eligible inspiration', async () => {
-  const requestId = crypto.randomUUID();
-  const job = { status: 'pending' as const, requestId, inspirations: ['tech.creator', 'other.creator'],
-    input: { niches: ['tech'], formats: ['short video'], existingGroups: ['tech.creator'] } };
-  const requests: string[] = [];
-  let answer: string | null = null;
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(request) {
-    const url = new URL(request.url);
-    requests.push(request.method + ' ' + url.pathname);
-    expect(request.headers.get('authorization')).toBe('Bearer synthetic-test-key');
-    expect(request.headers.get('idempotency-key')).toBe(requestId);
-    if (request.method === 'POST') {
-      const { prompt } = await request.json() as { prompt: string };
-      expect(JSON.parse(prompt.split('\n').at(-1)!)).toEqual({
-        candidates: ['@tech.creator'], niches: ['tech'], formats: ['short video'],
-      });
-      return Response.json({ id: requestId, status: 'pending' }, { status: 202 });
-    }
-    return answer ? Response.json({ id: requestId, status: 'completed', answer, network: 'telegram' })
-      : Response.json({ error: 'not_found' }, { status: 404 });
-  } });
-  const connection = { apiKey: 'synthetic-test-key', baseUrl: server.url.origin };
-  try {
-    expect(await placementChoice(connection, job)).toBeUndefined();
-    answer = '@other.creator';
-    expect(await placementChoice(connection, job)).toBeNull();
-    answer = '@TECH.CREATOR';
-    expect(await placementChoice(connection, job)).toBe('tech.creator');
-    expect(requests).toEqual([
-      'GET /v1/requests/' + requestId, 'POST /v1/requests',
-      'GET /v1/requests/' + requestId, 'GET /v1/requests/' + requestId,
-    ]);
-  } finally {
-    server.stop();
-  }
-});
-
-test('the same client request key is stable for one actor and distinct across actors', async () => {
-  const ids: string[] = [];
-  const admin = { async rpc(_name: string, args: { p_request: string }) {
-    ids.push(args.p_request);
-    return { data: { status: 'ready' } };
+test('placement joins the picked Inspo Groups in one database call, with no Stanley request', async () => {
+  const actor = crypto.randomUUID();
+  const calls: unknown[] = [];
+  const admin = { async rpc(name: string, args: unknown) {
+    calls.push([name, args]);
+    return { data: { status: (args as { p_inspirations?: string[] }).p_inspirations ? 'joined' : 'ready' } };
   } } as unknown as SupabaseClient;
-  const connection = { apiKey: 'synthetic-test-key' };
-  const attempt = { requestId: crypto.randomUUID(), inspirations: ['tech.creator'] };
-  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
-  await creatorPlacement(admin, connection, first, attempt);
-  await creatorPlacement(admin, connection, first, attempt);
-  await creatorPlacement(admin, connection, second, attempt);
-  expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  expect(ids[1]).toBe(ids[0]);
-  expect(ids[2]).not.toBe(ids[0]);
+  expect(await creatorPlacement(admin, actor)).toEqual({ status: 'ready' });
+  expect(await creatorPlacement(admin, actor, ['tech.creator', 'other.creator'])).toEqual({ status: 'joined' });
+  expect(calls).toEqual([
+    ['sc_placement', { p_user: actor }],
+    ['sc_placement', { p_user: actor, p_inspirations: ['tech.creator', 'other.creator'] }],
+  ]);
 });
 
 test('the creator map keeps Stanley’s order, excludes self and duplicates, and rejects invalid handles', () => {

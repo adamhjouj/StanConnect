@@ -393,17 +393,12 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       if (path.length === 2 && path[0] === 'me' && path[1] === 'placement') {
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
         // Placement uses a service client, so first check the caller's bound device session.
-        // A chosen Stanley channel also needs the caller's verified Instagram handle.
-        let handle: string | null = null;
-        if (deviceSession || stanleyChannel) {
+        if (deviceSession) {
           const { data, error } = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
           if (error || data?.error) throw gatewayFailure(error ?? data.error);
           if (data?.data?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });
-          handle = data.data.instagramHandle ?? null;
         }
-        const stanley = memberStanley(config.stanleyChannels, stanleyChannel, handle) ?? config.stanley ?? null;
-        const data = await creatorPlacement(admin, stanley, actor,
-          requestKey ? { requestId: requestKey, inspirations: body.inspirations as string[] | undefined } : undefined);
+        const data = await creatorPlacement(admin, actor, body.inspirations as string[] | undefined);
         return Response.json({ data }, { headers });
       }
       if (path[0] === 'matches' && path[2] === 'partner') {

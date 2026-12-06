@@ -9,6 +9,5 @@ export const placementInput = z.strictObject({
   inspirations: z.array(instagramHandleInput).min(1).max(12).transform(values => [...new Set(values)]).optional(),
 });
 
-export type PlacementStatus =
-  | { status: 'ready' | 'ineligible' | 'unconfigured' | 'joined' }
-  | { status: 'pending' | 'failed'; inspirations: string[] };
+/** Joining is immediate, so a member is either ready to pick, already joined, or can't use placement. */
+export type PlacementStatus = { status: 'ready' | 'ineligible' | 'joined' };

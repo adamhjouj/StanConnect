@@ -319,7 +319,7 @@ test("a new creator joins through Instagram and a personal invitation, then sign
   }
 });
 
-test("Instagram onboarding places creators with a shared inspiration and invites their guest into the same group", { timeout: 360_000 }, async () => {
+test("Instagram onboarding puts creators who pick the same creator first in one group and invites their guest into it", { timeout: 360_000 }, async () => {
   requireDemo();
   assert.ok(project().local, "E2E runs on a disposable local project.");
   const origin = loopback(process.env.STANCONNECT_E2E_ORIGIN, "STANCONNECT_E2E_ORIGIN");
@@ -356,7 +356,8 @@ test("Instagram onboarding places creators with a shared inspiration and invites
 
     await second.login('stan-group-b-' + suffix, mail, undefined, 'group-b');
     await second.completeProfile('Synthetic group creator B');
-    await place(second, '@other.creator, https://www.instagram.com/synthetic.tech/');
+    // The first pick is the home group, so B shares A's group and follows the other one.
+    await place(second, 'https://www.instagram.com/synthetic.tech/, @other.creator');
     await second.command("run-code", `async page => {
       await page.getByRole('heading',{name:'Creators in your group'}).waitFor({timeout:15000});
       await page.getByRole('heading',{name:'Synthetic group creator A'}).waitFor({timeout:15000});
