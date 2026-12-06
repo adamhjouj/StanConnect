@@ -38,6 +38,8 @@ type Pair = { from: Card; to: Card };
 /** `style` and `cutAt` say which look the montage was cut in, and when Studio was asked. */
 type Stored = { name?: string; handle?: string | null; ideas?: MeetIdea[] | null; montageId?: string | null; montageOrigin?: string;
   style?: MontageStyle; cutAt?: string } & Partial<Omit<MeetPitch, 'ideas'>>;
+/** What Profile → More → Montage plays: this member's newest montage iPhones can play, and whose handle it was cut for. */
+export type LatestMontage = { videoUrl: string; cutAt: string | null; style: MontageStyle; to: string | null };
 type Newcomer = { userId: string; name: string; handle: string | null; group: string; joinedAt: string };
 /** Someone a Montage Pitch can be cut for or about before they have signed in: an operator names them by handle. */
 export type PrecutPerson = { handle: string; name: string; userId?: string | null; card?: Partial<Card>; groups?: string[] };
@@ -258,6 +260,14 @@ export async function placePhoto(request: typeof fetch, key: string, place: Pick
 const ideasSchema = z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
 const placesSchema = z.object({ places: z.array(z.object({ name: z.string(), address: z.string(), why: z.string() })) });
 
+/** Whether an MP4's first bytes put its index (`moov`) straight after `ftyp`, as the copies iPhones stream do. */
+export function indexFirst(head: Uint8Array) {
+  if (head.length < 16) return false;
+  const box = (at: number) => String.fromCharCode(...head.subarray(at + 4, at + 8));
+  const ftyp = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(0);
+  return box(0) === 'ftyp' && ftyp + 8 <= head.length && box(ftyp) === 'moov';
+}
+
 export function createMeet(config: MeetConfig) {
   const { admin, google, montage, discovery, model, braveKey } = config;
   const fetchImpl = config.fetch ?? fetch;
@@ -454,6 +464,68 @@ export function createMeet(config: MeetConfig) {
   }
 
   const shown = (stored: Stored): MeetPitch => ({ video: stored.video ?? 'pending', videoUrl: stored.videoUrl ?? null, ideas: stored.ideas ?? null });
+
+  // ponytail: in-memory like `cutting`; a restart only lets one more cut start.
+  /** When each pair's newcomer cut last started, so an onboarding that joins several groups starts one cut, not several. */
+  const freshCuts = new Map<string, number>();
+
+  /**
+   * Starts Studio on the newcomer's Montage Pitch for `to` right away, and returns the job id. With no pitch kept for the
+   * pair, this cut becomes the pitch. With one kept, Meet goes on showing that one, since a cut takes ten minutes or more,
+   * and this one only runs in Studio.
+   */
+  async function freshCut(from: Pick<MeetActor, 'actor' | 'circle'>, to: string, prefs: { style: MontageStyle; service?: Service }) {
+    const key = `${from.actor}:${to}:${prefs.style}`;
+    const now = Date.now();
+    if (!prefs.service || cutting.has(key) || now - (freshCuts.get(key) ?? 0) < 2 * 60_000) return null;
+    freshCuts.set(key, now);
+    const found = await admin.rpc('sc_meet_pair', { p_circle: from.circle, p_from: from.actor, p_to: to });
+    const pair = found.data as Pair | null;
+    if (!pair?.from.aiConsent || !pair.from.handle || !pair.to.handle) return null;
+    const sender: MeetActor = { ...from, name: pair.from.name, handle: pair.from.handle };
+    const theme = () => sharedTheme(from.circle, [from.actor, to], [pair.from, pair.to]);
+    const kept = await savedPitch(sender.handle, pair.to.handle, prefs.style);
+    if (!kept || kept.pitch.video === 'unavailable') {
+      // Held in `cutting`, as `introduce` does, so the other member opening Meet meanwhile does not start a second one.
+      cutting.add(key);
+      try {
+        const stored = await cut(sender, pair, theme, prefs);
+        if (stored.montageId) remember(from.actor, { id: stored.montageId, service: prefs.service,
+          cutAt: stored.cutAt ?? new Date().toISOString(), style: prefs.style, to: pair.to.handle });
+        return stored.montageId ?? null;
+      } finally {
+        cutting.delete(key);
+      }
+    }
+    const [{ links }, shared] = await Promise.all([recentWork(sender.handle), theme().catch(() => noTheme)]);
+    const id = links.length
+      ? await startMontage(prefs.service, links, sender.name, pitchPrompt(sender.name, pair.to.name, shared, prefs.style)) : null;
+    if (id) remember(from.actor, { id, service: prefs.service, cutAt: new Date().toISOString(), style: prefs.style, to: pair.to.handle });
+    return id;
+  }
+
+  // ponytail: in-memory; a restart forgets them, and Profile → Montage falls back to the kept pitches.
+  /** The latest cuts started for each sender by `freshCut` and the debug Montage sheet, newest first. Meet never plays these. */
+  const recentCuts = new Map<string, { id: string; service: Service; cutAt: string; style: MontageStyle; to: string | null }[]>();
+  function remember(actor: string, job: { id: string; service: Service; cutAt: string; style: MontageStyle; to: string | null }) {
+    recentCuts.set(actor, [job, ...recentCuts.get(actor) ?? []].slice(0, 5));
+  }
+
+  /** True when the video's index comes before its media, as in the copy iPhones play. Studio's own export puts it after. */
+  async function playsOnIphone(url: string) {
+    const response = await fetchImpl(url, { headers: { Range: 'bytes=0-63' }, redirect: 'error', signal: AbortSignal.timeout(5_000) });
+    const reader = response.body?.getReader();
+    const head = new Uint8Array(64);
+    let length = 0;
+    while (reader && length < head.length) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      head.set(value.subarray(0, head.length - length), length);
+      length += Math.min(value.length, head.length - length);
+    }
+    await reader?.cancel().catch(() => {});
+    return response.ok && indexFirst(head.subarray(0, length));
+  }
 
   /**
    * The montage of a member who just joined one of this person's Inspo Groups, cut for this person. Nobody has asked to
@@ -758,7 +830,57 @@ export function createMeet(config: MeetConfig) {
       const id = await startMontage(service, links, ctx.name, prompt).catch(() => null);
       if (!id) throw gatewayFailure({ code: 'unavailable' });
       debugMontages.set(id, { actor: ctx.actor, service });
+      remember(ctx.actor, { id, service, cutAt: new Date().toISOString(), style, to: pair?.to.handle ?? null });
       return { id, prompt, video: 'pending' as const, videoUrl: null };
+    },
+
+    /**
+     * Someone just joined `handles`' Inspo Groups. For each member already in one of them, up to three, Studio starts
+     * cutting the newcomer's Montage Pitch at once (see `freshCut`), so its project is in Stanley Studio within seconds
+     * instead of when that member next opens Meet. Returns the Studio job ids started.
+     */
+    async joined(ctx: { actor: string; circle?: string | null }, handles?: string[]) {
+      if (!montage) return [];
+      const circle = ctx.circle ?? ((await admin.from('memberships').select('circle_id')
+        .match({ user_id: ctx.actor, status: 'admitted' }).limit(1).maybeSingle()).data as { circle_id: string } | null)?.circle_id;
+      if (!circle) return [];
+      // Placement joins groups without naming them here: then it is every group they are in now.
+      const named = handles?.length ? handles : await groupsOf(circle, ctx.actor).catch((): string[] => []);
+      const groups = new Set(named.map(handle => handle.trim().toLowerCase().replace(/^@/, '')).filter(Boolean));
+      if (!groups.size) return [];
+      // Group follows are only readable through each member's feed, so every other admitted member's groups are read.
+      const { data: rows } = await admin.from('memberships').select('user_id')
+        .match({ circle_id: circle, status: 'admitted' }).neq('user_id', ctx.actor).limit(40);
+      const others = ((rows ?? []) as { user_id: string }[]).map(row => row.user_id);
+      const inGroup = await Promise.all(others.map(async other =>
+        (await groupsOf(circle, other).catch((): string[] => [])).some(handle => groups.has(handle.toLowerCase())) ? other : null));
+      const from = { actor: ctx.actor, circle };
+      const prefs = await montagePrefs(ctx.actor);
+      const started = await Promise.all(inGroup.filter((other): other is string => Boolean(other)).slice(0, 3)
+        .map(other => freshCut(from, other, prefs).catch(() => null)));
+      return started.filter((id): id is string => Boolean(id));
+    },
+
+    /**
+     * This member's newest montage that iPhones can play: a cut started since the API started (on joining a group, or
+     * from the Montage sheet) once Studio has finished it, else the newest Montage Pitch kept for any of their pairs.
+     */
+    async latestMontage(ctx: MeetActor): Promise<LatestMontage | null> {
+      type Row = { to_handle: string; style: MontageStyle; pitch: Stored };
+      const read = ctx.handle ? await montages().select('to_handle,style,pitch').eq('from_handle', ctx.handle.toLowerCase()) : null;
+      const rows = (read?.data ?? []) as Row[];
+      const kept = rows.flatMap(row => row.pitch.video === 'ready' && row.pitch.videoUrl
+        ? [{ videoUrl: row.pitch.videoUrl, cutAt: row.pitch.cutAt ?? null, style: row.style, to: row.to_handle }] : []);
+      const cuts = await Promise.all((recentCuts.get(ctx.actor) ?? []).map(async job => {
+        const status = await montageStatus(job.service, job.id).catch(() => null);
+        return status?.video === 'ready' && status.videoUrl
+          ? { videoUrl: status.videoUrl, cutAt: job.cutAt, style: job.style, to: job.to } : null;
+      }));
+      const newest = [...cuts.filter(item => item !== null), ...kept]
+        .sort((a, b) => Date.parse(b.cutAt ?? '') - Date.parse(a.cutAt ?? '') || 0);
+      // Studio's own export does not play on iPhone; the Worker serves the copy that does once it has been made.
+      for (const item of newest) if (await playsOnIphone(item.videoUrl).catch(() => false)) return item;
+      return null;
     },
 
     async debugMontageStatus(ctx: MeetActor, id: string): Promise<Pick<MeetPitch, 'video' | 'videoUrl'>> {

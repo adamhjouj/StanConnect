@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { montageStyles } from '../web/lib/contracts/meet';
-import { firstOpen, freeSlots, photoType, pitchPrompt, placePhoto, publicAddress, settle, themeOf } from './meet';
+import { firstOpen, freeSlots, indexFirst, photoType, pitchPrompt, placePhoto, publicAddress, settle, themeOf } from './meet';
 
 // 2026-12-07 is a Monday; Toronto is UTC-5 in December.
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
@@ -101,4 +101,15 @@ test('what two creators share is the groups both are in and the tags on both car
   expect(themeOf([['nicktarmo', 'mkbhd'], ['wesbos', 'nicktarmo']], [{ niches: ['tech'], formats: ['short video'] }, { niches: ['tech', 'ai'], formats: [] }]))
     .toEqual({ inspo: ['nicktarmo'], niches: ['tech'] });
   expect(themeOf([[], ['nicktarmo']], [{ niches: [], formats: [] }, { niches: ['tech'], formats: [] }])).toEqual({ inspo: [], niches: [] });
+});
+
+test('an MP4 plays on iPhone only when its index comes straight after ftyp', () => {
+  const box = (size: number, type: string) => [...new Uint8Array(new Uint32Array([size]).buffer).reverse(), ...[...type].map(c => c.charCodeAt(0))];
+  const pad = (bytes: number[]) => new Uint8Array([...bytes, ...new Array(64 - bytes.length).fill(0)]);
+  // The AAC copy made with -movflags +faststart: ftyp (32 bytes), then moov.
+  expect(indexFirst(pad([...box(32, 'ftyp'), ...new Array(24).fill(0), ...box(8000, 'moov')]))).toBe(true);
+  // Studio's own export: ftyp (28 bytes), then the media, with the index at the end.
+  expect(indexFirst(pad([...box(28, 'ftyp'), ...new Array(20).fill(0), ...box(9_000_000, 'mdat')]))).toBe(false);
+  expect(indexFirst(new Uint8Array(8))).toBe(false);
+  expect(indexFirst(pad([...box(200, 'ftyp')]))).toBe(false);
 });

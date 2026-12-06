@@ -18,6 +18,16 @@ import { ownMontage, savedMontages } from './savedMontages';
 import { Segments } from './TabPage';
 
 type Job = { id: string; prompt: string } & Pick<MeetPitch, 'video' | 'videoUrl'>;
+/** GET /meet/montage: your newest montage that plays on iPhone (see `latestMontage` in server/meet.ts), or null. */
+type Latest = { videoUrl: string; cutAt: string | null; to: string | null };
+
+const isLatest = (value: unknown): value is Latest => typeof value === 'object' && value !== null
+  && typeof (value as Latest).videoUrl === 'string' && (value as Latest).videoUrl.startsWith('https://');
+
+function cutTime(at: string | null) {
+  const date = at ? new Date(at) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
+}
 
 export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   const [montage, setMontage] = useState(false);
@@ -52,11 +62,28 @@ function MontageSheet({ open, onClose, handle }: { open: boolean; onClose: () =>
   const { request } = useRuntime();
   const action = useAction();
   const [job, setJob] = useState<Job | null>(null);
-  const [shown, setShown] = useState<string>(() => (ownMontage(handle) ?? savedMontages[0]).key);
+  const own = ownMontage(handle);
+  // Your own tab plays the newest montage Studio finished for you, read when the sheet opens. `undefined` while reading.
+  const [latest, setLatest] = useState<Latest | null | undefined>(undefined);
+  const [picked, setPicked] = useState<string | null>(null);
+  const shown = picked ?? own?.key ?? (latest ? 'you' : savedMontages[0].key);
   const pending = job?.video === 'pending';
   const saved = savedMontages.find(item => item.key === shown);
-  const options = [...savedMontages.map(item => ({ value: item.key as string, label: item.name })),
+  const mine = shown === 'you' || (saved && saved === own);
+  const clip = mine ? latest === undefined ? undefined : latest ? { url: latest.videoUrl, latest } : saved && { url: saved.url, latest: null }
+    : saved && { url: saved.url, latest: null };
+  const options = [...(latest && !own ? [{ value: 'you', label: 'You' }] : []),
+    ...savedMontages.map(item => ({ value: item.key as string, label: item.name })),
     ...(job ? [{ value: 'new', label: 'New cut' }] : [])];
+  const when = clip?.latest ? cutTime(clip.latest.cutAt) : null;
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    request<unknown>('/meet/montage').then(found => live && setLatest(isLatest(found) ? found : null), () => live && setLatest(null));
+    // Closing forgets it, so the next opening reads again and can find a cut that finished meanwhile.
+    return () => { live = false; setLatest(undefined); };
+  }, [open, request]);
 
   useEffect(() => {
     if (!open || !pending || !job) return;
@@ -70,15 +97,21 @@ function MontageSheet({ open, onClose, handle }: { open: boolean; onClose: () =>
     <RNHostView><ScrollView contentContainerClassName="gap-3 pb-6" keyboardShouldPersistTaps="handled">
       <Typography type="h3" accessibilityRole="header">Montage</Typography>
       <Copy className="muted">The Montage Pitches Studio cut for Leon and Parth. Generate montage cuts a new one from your latest reels with the Meet pitch brief, themed on your inspo groups and niches. Only you see it.</Copy>
-      <Segments value={shown} options={options} onChange={setShown} />
+      <Segments value={shown} options={options} onChange={setPicked} />
       {/* Mounted only while the sheet is open, so a closed sheet never plays. A new key starts a fresh player. */}
-      {!open ? null : saved ? <MontageVideo key={saved.url} url={saved.url} label={`${saved.name}’s montage`} />
+      {!open ? null : clip ? <>
+        <MontageVideo key={clip.url} url={clip.url} label={mine ? 'Your latest montage' : `${saved?.name}’s montage`} />
+        {clip.latest && <Copy className="muted">
+          {[clip.latest.to && `Cut for @${clip.latest.to}`, when && `started in Studio at ${when}`].filter(Boolean).join(', ') || 'Your latest montage'}
+        </Copy>}
+      </>
+        : clip === undefined && mine ? <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Finding your latest montage.</Copy></View>
         : job?.video === 'ready' && job.videoUrl ? <MontageVideo key={job.videoUrl} url={job.videoUrl} label="Your new montage" />
         : pending ? <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Studio is cutting it. This takes a few minutes.</Copy></View>
         : job?.video === 'unavailable' && <Copy role="alert">Studio couldn’t cut this one.</Copy>}
       <Button disabled={action.busy || pending} onClick={() => void action.run(async () => {
         setJob(await request<Job>('/meet/montage', 'POST', {}));
-        setShown('new');
+        setPicked('new');
       })}>{job ? 'Cut another' : 'Generate montage'}</Button>
       <Feedback {...action} />
       {job && shown === 'new' && <Typography type="body-sm" color="muted" selectable>{job.prompt}</Typography>}

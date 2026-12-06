@@ -388,6 +388,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           const ctx = { actor, circle: account.circle.id, name: account.profile?.displayName || 'A creator',
             handle: account.instagramHandle ?? null };
           const data = path[1] === 'montage' ? path[2] ? await meet.debugMontageStatus(ctx, path[2])
+            : request.method === 'GET' ? await meet.latestMontage(ctx)
             : await meet.debugMontage(ctx, { niches: account.profile?.nicheTags ?? [], formats: account.profile?.formatTags ?? [] })
             : path[2] === 'messages' ? request.method === 'GET' ? await meet.chat(ctx, path[1])
               : await meet.send(ctx, path[1], body.text as string, requestKey!)
@@ -410,6 +411,10 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           ...(request.method === 'PUT' ? { p_handle: body.handle, p_following: body.following } : {}),
         });
         if (groups.error || !groups.data) throw gatewayFailure(groups.error);
+        // Joining a group starts the newcomer's montage in Studio for the members already in it, without waiting for them.
+        if (request.method === 'PUT' && body.following === true && typeof body.handle === 'string') {
+          void meet?.joined({ actor, circle: account.circle?.id ?? null }, [body.handle]).catch(() => {});
+        }
         if (path[1] && path[1] !== 'follow') {
           // The leaderboard is for admitted members of this Inspo Group.
           const handle = body.handle as string;
@@ -440,6 +445,10 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
           if (data?.data?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });
         }
         const data = await creatorPlacement(admin, actor, body.inspirations as string[] | undefined);
+        // Placement joins Inspo Groups too, so the members already in them get the newcomer's montage started.
+        if (request.method === 'POST' && data.status === 'joined') {
+          void meet?.joined({ actor }).catch(() => {});
+        }
         return Response.json({ data }, { headers });
       }
       if (path.length === 2 && path[0] === 'me' && path[1] === 'reset') {
