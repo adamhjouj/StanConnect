@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import type { LucideIcon } from '../ui/icons';
 import Animated, {
   FadeOut, interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
@@ -56,25 +56,6 @@ export function GrowBar({ id, fraction, color, track = palette.silverLight, heig
   return <View style={[{ height, borderRadius: height / 2, backgroundColor: track }, styles.track, style]}>
     <Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: color }, fill]} />
   </View>;
-}
-
-const moods = {
-  idle: require('../../assets/stanley/idle.gif'),
-  waving: require('../../assets/stanley/waving.gif'),
-  sleeping: require('../../assets/stanley/sleeping.gif'),
-  scrolling: require('../../assets/stanley/scrolling-phone.gif'),
-};
-const still = require('../../assets/stanley-character.webp');
-export type StanleyMoodName = keyof typeof moods;
-
-/**
- * Stanley in a mood, from his own animations: idle while there's nothing to do, waving hello or well done,
- * sleeping when a page is empty, scrolling his phone while he looks something up. Reduce Motion shows him still.
- */
-export function StanleyMood({ mood, size = 96 }: { mood: StanleyMoodName; size?: number }) {
-  const reduce = useReducedMotion();
-  return <Image source={reduce ? still : moods[mood]} accessible={false} resizeMode="contain"
-    style={{ width: size, height: Math.round(size * 316 / 279) }} />;
 }
 
 // Stan's celebration colours: the positive mint, yellow, iris, sky and orange.

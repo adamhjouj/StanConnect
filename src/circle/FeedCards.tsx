@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MessagesSquare, Search } from '../ui/icons';
 import { Avatar } from '../ui/Kit';
 import { palette, personTone, stan } from '../ui/theme';
-import { StanleyMood } from './Alive';
+import { StanleyMood } from '../ui/StanleyMood';
 
 /**
  * A member's post in one of your Inspo Groups, between the videos: who, where and when, what they said in their own

@@ -1,4 +1,5 @@
 import { stan } from '../ui/theme';
+import { StanleyMood } from '../ui/StanleyMood';
 import { useEffect } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
@@ -22,7 +23,7 @@ function Dot({ clock, index }: { clock: SharedValue<number>; index: number }) {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-/** Stanley at work: he floats while the dots count. Both run off one looping clock. */
+/** Stanley at work: he scrolls his phone while the dots count. */
 export function StanleyThinking({ label }: { label: string }) {
   const reduceMotion = useReducedMotion();
   const clock = useSharedValue(0);
@@ -31,11 +32,11 @@ export function StanleyThinking({ label }: { label: string }) {
     clock.value = withRepeat(withTiming(1, { duration: 2400, easing: Easing.linear }), -1);
     return () => cancelAnimation(clock);
   }, [clock, reduceMotion]);
-  const float = useAnimatedStyle(() => ({ transform: [{ translateY: Math.sin(clock.value * turn) * 3 }] }));
 
   return <View style={styles.row} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite"
     accessibilityLabel={`Stanley is ${label.charAt(0).toLowerCase()}${label.slice(1)}`} accessibilityState={{ busy: true }}>
-    <Animated.View style={float}><StanleyFace size={48} /></Animated.View>
+    {/* Stanley on his phone, looking it up. Reduce Motion stills him. */}
+    <StanleyMood mood="scrolling" size={50} />
     <View style={styles.bubble}>
       <Text style={styles.label}>{label}</Text>
       {reduceMotion ? <Text style={styles.label}>…</Text>

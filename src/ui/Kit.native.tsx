@@ -1,4 +1,4 @@
-import { personTone, stan } from './theme';
+import { lift, personTone, stan } from './theme';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Chip as HeroChip } from 'heroui-native/chip';
@@ -14,8 +14,9 @@ import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content.native';
 import { useSubmit } from './Form.native';
 import { useErrorToast } from './toast.native';
-import { ArrowUpRight, ChevronRight, Coffee, LucideProvider, type LucideIcon } from './icons';
+import { ArrowUpRight, ChevronRight, LucideProvider, type LucideIcon } from './icons';
 import { buttonFeedback, settleIn } from './nativeMotion';
+import { StanleyMood, type StanleyMoodName } from './StanleyMood';
 
 /** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
 const smooth = { borderCurve: 'continuous' } as const;
@@ -100,12 +101,18 @@ export function Panel({ title, description, children, id }: {
   </View>;
 }
 
-export function Empty({ title, description, icon: Icon = Coffee, children }: {
+export function Empty({ title, description, icon: Icon, mood = 'sleeping', children }: {
   title: string; description?: string; icon?: LucideIcon; children?: ReactNode;
+  /** Stanley asleep while there's nothing yet; idle when something went wrong and he's waiting on you. */
+  mood?: StanleyMoodName;
 }) {
   // Nothing here yet: centred on the page with no box, so it reads as the state of the screen and not as one more card.
+  // Stanley holds the space, with the screen's own icon pinned to him so the state still says what it's about.
   return <View className="items-center gap-4 px-8 py-10">
-    <View style={styles.emptyMark}><Icon size={34} color={stan.accent} strokeWidth={1.75} aria-hidden /></View>
+    <View>
+      <StanleyMood mood={mood} size={92} />
+      {Icon && <View style={styles.emptyBadge}><Icon size={18} color={stan.accent} strokeWidth={2} aria-hidden /></View>}
+    </View>
     <View className="items-center gap-1.5">
       <Text accessibilityRole="header" style={styles.emptyTitle}>{title}</Text>
       {description && <Text style={styles.emptyBody}>{description}</Text>}
@@ -129,13 +136,13 @@ export function Loading() {
 
 export function ReadError({ error, retry, publicMissing = false }: { error: unknown; retry?: () => void; publicMissing?: boolean }) {
   if (publicMissing && error instanceof RequestError && [403, 404].includes(error.status ?? 0)) return <NotFound />;
-  return <Empty title="This page couldn’t load" description={errorMessage(error)}>
+  return <Empty title="This page couldn’t load" description={errorMessage(error)} mood="idle">
     {retry && <Button onClick={retry}>Try again</Button>}
   </Empty>;
 }
 
 export function NotFound() {
-  return <Empty title="We couldn’t find that page" description="The page may have moved or access may have changed.">
+  return <Empty title="We couldn’t find that page" description="The page may have moved or access may have changed." mood="idle">
     <LinkButton to="/">Go to Stan CONNECT</LinkButton>
   </Empty>;
 }
@@ -199,7 +206,8 @@ export function EvidenceChips({ evidence, sources = [] }: {
 
 const styles = StyleSheet.create({
   panelTitle: { ...brandTypeface, fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: stan.ink },
-  emptyMark: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  emptyBadge: { position: 'absolute', right: -8, bottom: 6, width: 36, height: 36, borderRadius: 18, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: '#ffffff', borderWidth: 1, borderColor: stan.tintLine, boxShadow: lift },
   emptyTitle: { ...brandTypeface, fontSize: 20, lineHeight: 25, letterSpacing: -0.45, color: stan.ink, textAlign: 'center' },
   emptyBody: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
   avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },

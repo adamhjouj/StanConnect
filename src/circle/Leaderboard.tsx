@@ -8,7 +8,8 @@ import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy, type 
 import { Avatar } from '../ui/Kit';
 import { easeOut, riseIn } from '../ui/nativeMotion';
 import { palette, stan, type } from '../ui/theme';
-import { Burst, Cheer, CountUp, GrowBar, StanleyMood, useFirstSight } from './Alive';
+import { StanleyMood } from '../ui/StanleyMood';
+import { Burst, Cheer, CountUp, GrowBar, useFirstSight } from './Alive';
 
 type Entry = GroupLeaderboard['entries'][number];
 /** Places each member moved since this phone last showed the board: up is positive, `new` wasn't on it then. */
