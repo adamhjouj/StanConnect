@@ -211,7 +211,7 @@ function CircleSessionProvider({ configured, nativeSignedIn, children }: {
   const anon = read.error instanceof RequestError && read.error.code === 'unauthenticated';
   const signedIn = !anon && (nativeSignedIn ?? Boolean(read.data));
   return <SessionContext value={{ read, configured, inCircle, signedIn, anon }}>
-    <DemoContext value={!!read.data?.circle?.isDemo}>{children}</DemoContext>
+    <DemoContext value={demoEnabled}>{children}</DemoContext>
   </SessionContext>;
 }
 
