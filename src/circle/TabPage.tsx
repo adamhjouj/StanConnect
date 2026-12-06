@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
-import { useContext, type ReactElement, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-native';
+import { useContext, useState, type ReactElement, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type RefreshControlProps } from 'react-native';
 import { DemoBadge, DemoContext } from '../ui/BrandLockup';
 import { barTitles, stan } from '../ui/theme';
 
@@ -27,7 +27,41 @@ export function TabPage({ title, refreshControl, toolbar, children }: {
   </>;
 }
 
+const notPulled = Symbol('not pulled');
+
+/** Pull to refresh that keeps spinning until the list has new data, as iOS lists do. `settled` is the last result of the read. */
+export function usePullRefresh(settled: unknown, refresh: () => void) {
+  const [pulled, setPulled] = useState<unknown>(notPulled);
+  // The read returns a new object each time, so the spinner stops when `settled` is no longer the one that was pulled.
+  return <RefreshControl tintColor={stan.muted} refreshing={pulled === settled}
+    onRefresh={() => { setPulled(settled); refresh(); }} />;
+}
+
+/**
+ * Two to four choices in a soft track, the chosen one lifted onto white: the segmented control iOS draws.
+ * `radio` reads them as a setting to pick rather than views to switch between.
+ */
+export function Segments<Value extends string>({ value, options, onChange, radio = false, disabled = false }: {
+  value: Value; options: { value: Value; label: string }[]; onChange: (value: Value) => void; radio?: boolean; disabled?: boolean;
+}) {
+  return <View style={styles.segments} accessibilityRole={radio ? 'radiogroup' : 'tablist'}>
+    {options.map(option => {
+      const on = option.value === value;
+      return <Pressable key={option.value} accessibilityRole={radio ? 'radio' : 'tab'} disabled={disabled}
+        accessibilityState={radio ? { checked: on, disabled } : { selected: on, disabled }} onPress={() => onChange(option.value)}
+        style={[styles.segment, on && styles.segmentOn]}>
+        <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{option.label}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
 const styles = StyleSheet.create({
+  segments: { flexDirection: 'row', padding: 2, borderRadius: 10, borderCurve: 'continuous', backgroundColor: stan.soft },
+  segment: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
+  segmentOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(17, 13, 36, 0.12)' },
+  segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
+  segmentTextOn: { fontWeight: '600', color: stan.ink },
   page: { flex: 1, backgroundColor: stan.surface },
   demo: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 2 },
 });

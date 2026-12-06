@@ -52,7 +52,9 @@ export function Button({ children, tone = 'primary', type, value, onClick, disab
 }) {
   const submit = useSubmit();
   const iconColor = useThemeColor(labelColor[tone]);
-  return <HeroButton variant={tone} isDisabled={disabled} animation={buttonFeedback} className="h-auto py-2" style={{ minHeight: 48 }}
+  // Secondary sits on the indigo wash, so it never reads as one of the grey fields beside it.
+  return <HeroButton variant={tone} isDisabled={disabled} animation={buttonFeedback}
+    className={tone === 'secondary' ? 'h-auto bg-accent-soft py-2' : 'h-auto py-2'} style={{ minHeight: 48 }}
     accessibilityLabel={label} role={role} aria-checked={checked} onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}>
     <LucideProvider color={iconColor}>
       {textChildren(children, (text, key) => <HeroButton.Label key={key} className="shrink text-center" style={figures}>{text}</HeroButton.Label>)}

@@ -7,7 +7,7 @@ import { router, Stack } from 'expo-router';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Image, Keyboard, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
+import { Image, Keyboard, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
@@ -20,7 +20,7 @@ import { findPerson, type WebPerson } from '../creator-map/people';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
-import { TabPage } from './TabPage';
+import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
@@ -71,11 +71,7 @@ const styles = StyleSheet.create({
   homeChip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 17, backgroundColor: stan.soft },
   homeChipText: { fontSize: 15, fontWeight: '600', color: stan.ink },
   sheetFoot: { gap: 8, paddingTop: 12 },
-  segments: { flexDirection: 'row', padding: 2, marginBottom: 20, borderRadius: 10, borderCurve: 'continuous', backgroundColor: stan.soft },
-  segment: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
-  segmentOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(17, 13, 36, 0.12)' },
-  segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
-  segmentTextOn: { fontWeight: '600', color: stan.ink },
+  sheetSegments: { marginBottom: 20 },
   board: { gap: 12 },
   rank: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: 16,
     borderCurve: 'continuous' },
@@ -285,16 +281,6 @@ function useInspo(active: boolean) {
 }
 
 type Inspo = ReturnType<typeof useInspo>;
-
-const notPulled = Symbol('not pulled');
-
-/** Pull to refresh that keeps spinning until the list has new data, as iOS lists do. `settled` is the last result of the read. */
-function usePullRefresh(settled: unknown, refresh: () => void) {
-  const [pulled, setPulled] = useState<unknown>(notPulled);
-  // The read returns a new object each time, so the spinner stops when `settled` is no longer the one that was pulled.
-  return <RefreshControl tintColor={stan.muted} refreshing={pulled === settled}
-    onRefresh={() => { setPulled(settled); refresh(); }} />;
-}
 
 /** Keeps the newest message above the keyboard when it opens. */
 function useLatestInView(list: RefObject<ComponentRef<typeof ScrollView> | null>) {
@@ -1044,8 +1030,10 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
             </Pressable>
           </View>
         </View>
-        {canFollow && <Segments value={board ? 'board' : 'videos'} onChange={value => { inspo.setPlaying(undefined); setBoard(value === 'board'); }}
-          options={[{ value: 'videos', label: 'Videos' }, { value: 'board', label: 'Leaderboard' }]} />}
+        {canFollow && <View style={styles.sheetSegments}>
+          <Segments value={board ? 'board' : 'videos'} onChange={value => { inspo.setPlaying(undefined); setBoard(value === 'board'); }}
+            options={[{ value: 'videos', label: 'Videos' }, { value: 'board', label: 'Leaderboard' }]} />
+        </View>}
         {board ? <GroupBoard handle={group.handle} /> : <View>
           {populating(group) && <View className="gap-1 pb-4">
             <StanleyThinking label="Populating Inspo Group" />
@@ -1065,21 +1053,6 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
       </ScrollView>
     </SafeAreaView>
   </Modal>;
-}
-
-/** Two or three choices in a soft track, the chosen one lifted onto white: the segmented control iOS draws. */
-function Segments<Value extends string>({ value, options, onChange }: {
-  value: Value; options: { value: Value; label: string }[]; onChange: (value: Value) => void;
-}) {
-  return <View style={styles.segments} accessibilityRole="tablist">
-    {options.map(option => {
-      const on = option.value === value;
-      return <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(option.value)}
-        style={[styles.segment, on && styles.segmentOn]}>
-        <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{option.label}</Text>
-      </Pressable>;
-    })}
-  </View>;
 }
 
 /** An Inspo Group's weekly leaderboard: post in the group or check in beside another member to earn XP. */
