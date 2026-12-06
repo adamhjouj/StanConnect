@@ -1,4 +1,4 @@
-import { ReduceMotion, withTiming } from 'react-native-reanimated';
+import { ReduceMotion, withDelay, withTiming } from 'react-native-reanimated';
 import { easeOut, pop, reduceMotion } from './motion';
 
 export * from './motion';
@@ -27,6 +27,20 @@ export function landIn() {
   return {
     initialValues: { opacity: 0, transform: [{ scale: 0.94 }, { translateY: 14 }] },
     animations: { opacity: withTiming(1, settleFade), transform: [{ scale: withTiming(1, landTiming) }, { translateY: withTiming(0, landTiming) }] },
+  };
+}
+
+/** `landIn` after `delay` ms, for a list whose first cards land one after another. */
+export function landInAfter(delay: number) {
+  return () => {
+    'worklet';
+    return {
+      initialValues: { opacity: 0, transform: [{ scale: 0.94 }, { translateY: 14 }] },
+      animations: {
+        opacity: withDelay(delay, withTiming(1, settleFade)),
+        transform: [{ scale: withDelay(delay, withTiming(1, landTiming)) }, { translateY: withDelay(delay, withTiming(0, landTiming)) }],
+      },
+    };
   };
 }
 

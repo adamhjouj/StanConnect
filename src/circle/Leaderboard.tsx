@@ -6,11 +6,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { groupXp, type GroupLeaderboard } from '../../web/lib/contracts/feed';
 import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy } from '../ui/glyphs';
-import { BubbleBadge, Coin, PersonAvatar, Press } from '../ui/StanKit';
+import { BubbleBadge, Coin, CountUp, PersonAvatar, Press, useFirstSight } from '../ui/StanKit';
 import { StanArt } from '../ui/StanArt';
 import { easeOut } from '../ui/nativeMotion';
 import { font, palette, shadow, stan, type, gloss, glossLocations } from '../ui/theme';
-import { Burst, Cheer, CountUp, GrowBar, useFirstSight } from './Alive';
+import { Burst, Cheer, GrowBar } from './Alive';
 import { memberProfile, useProfile } from './Profile';
 
 type Entry = GroupLeaderboard['entries'][number];

@@ -35,7 +35,7 @@ import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, P
 import { BubbleBadge, Chip, emphasise, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
 import { StanArt } from '../ui/StanArt';
 import { ArrowRight, ArrowUp, ArrowUpRight, Bell, ChevronLeft, Clapperboard, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
-import { buttonFeedback, riseIn } from '../ui/nativeMotion';
+import { buttonFeedback, landInAfter, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TORONTO });
@@ -228,6 +228,9 @@ function populatingStatus(group: CreatorGroup) {
   const done = videos.filter(post => post.preview?.status !== 'pending').length;
   return `Stanley is analyzing video ${Math.min(done + 1, videos.length)} of ${videos.length}`;
 }
+
+// How many cards at the top of a list land one after another; the rest are below the fold and just appear.
+const LANDING = 4;
 
 function unavailableVideos(group: CreatorGroup) {
   if (group.mediaStatus === 'unconfigured') return 'Instagram posts aren’t connected yet.';
@@ -522,14 +525,18 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
         description="When creators in your Inspo Groups post a video, it shows up here." />
         : <View style={styles.sectionTitle}><SectionHeader eyebrow="New this week" title="Latest from your groups" /></View>)}
+      {/* The first cards land one after another, as Stan's cards do; the tab stays mounted, so this is once a session
+          and again only for a new post. Reduce Motion keeps the fade. */}
       {stream.map((item, index) => 'activity' in item
-        ? <ActivityCard key={`${item.activity.group.handle}:${item.activity.post.id}`} first={index === 0}
-          activity={item.activity} inspo={inspo} onOpenGroup={() => inspo.open(item.activity.group.handle)} />
-        : <View key={`post:${item.post.id}`} style={[styles.post, index > 0 && styles.postDivided]}>
+        ? <Animated.View key={`${item.activity.group.handle}:${item.activity.post.id}`} entering={index < LANDING ? landInAfter(index * 70) : undefined}>
+          <ActivityCard first={index === 0} activity={item.activity} inspo={inspo} onOpenGroup={() => inspo.open(item.activity.group.handle)} />
+        </Animated.View>
+        : <Animated.View key={`post:${item.post.id}`} entering={index < LANDING ? landInAfter(index * 70) : undefined}
+          style={[styles.post, index > 0 && styles.postDivided]}>
           <PostCard name={item.post.name} handle={item.post.handle} text={item.post.text} xp={item.post.xp} when={ago(item.post.createdAt)}
             onOpen={() => inspo.open(item.post.handle, true)}
             onPerson={event => openProfile(memberProfile(item.post, me.userId), event?.nativeEvent)} />
-        </View>)}
+        </Animated.View>)}
       {stream.length > 0 && <CaughtUp onFind={canFollow ? () => navigate('/feed/search') : undefined} />}
     </TabPage>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
@@ -968,9 +975,12 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
         title={canFollow ? 'Join your first Inspo Group' : 'No Inspo Groups yet'}
         description={canFollow ? 'Add a creator’s Instagram handle to see their new videos on Home.' : undefined} /> :
         <View role="list" style={styles.grid}>
-          {read.data.followed.map((group, index) => <GroupTile key={group.handle} group={group} width={tile} tilt={index % 2 ? 1.5 : -1.5}
-            home={read.data?.homeGroup === group.handle} onOpen={() => inspo.open(group.handle)}
-            onMore={() => groupActions(group.handle, read.data?.homeGroup === group.handle)} />)}
+          {read.data.followed.map((group, index) => <Animated.View key={group.handle}
+            entering={index < LANDING ? landInAfter(index * 70) : undefined}>
+            <GroupTile group={group} width={tile} tilt={index % 2 ? 1.5 : -1.5}
+              home={read.data?.homeGroup === group.handle} onOpen={() => inspo.open(group.handle)}
+              onMore={() => groupActions(group.handle, read.data?.homeGroup === group.handle)} />
+          </Animated.View>)}
         </View>)}
       {/* What's happening in each group this week, then more groups to join: real things to do under the tiles. */}
       {boards.length > 0 && <View style={styles.groupsSection}>

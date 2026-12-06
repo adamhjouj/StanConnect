@@ -1,47 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Glyph } from '../ui/glyphs';
 import Animated, {
   FadeOut, interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { easeOut, settleIn } from '../ui/nativeMotion';
+import { useFirstSight } from '../ui/StanKit';
 import { font, lift, palette } from '../ui/theme';
-
-// What has already counted or grown this session. A number counts up the first time it is seen, not on every visit.
-const seen = new Set<string>();
-
-/** Marks `id` seen and says whether this is the first time, once per mount. Reduce Motion counts everything as seen. */
-export function useFirstSight(id: string) {
-  const reduce = useReducedMotion();
-  const [first] = useState(() => !reduce && !seen.has(id));
-  useEffect(() => { seen.add(id); }, [id]);
-  return first;
-}
-
-/**
- * A number that counts up to its value the first time it's seen in a session, then just shows it.
- * Later changes jump straight to the new value.
- */
-export function CountUp({ id, value, style, format = String, duration = 900 }: {
-  id: string; value: number; style?: StyleProp<TextStyle>; format?: (value: number) => string; duration?: number;
-}) {
-  const first = useFirstSight(id);
-  const [progress, setProgress] = useState(first ? 0 : 1);
-  useEffect(() => {
-    if (!first) return;
-    let start: number | undefined;
-    let frame = requestAnimationFrame(function tick(now) {
-      start ??= now;
-      const next = Math.min(1, (now - start) / duration);
-      setProgress(next);
-      if (next < 1) frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [duration, first]);
-  const eased = 1 - (1 - progress) ** 3;
-  // Read out the real value, never the one passing by.
-  return <Text style={style} accessibilityLabel={format(value)}>{format(Math.round(value * eased))}</Text>;
-}
 
 /** A bar that grows to `fraction` the first time it's seen, from the left, on the UI thread. */
 export function GrowBar({ id, fraction, color, track = palette.silverLight, height = 8, delay = 0, style }: {

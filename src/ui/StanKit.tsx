@@ -346,28 +346,44 @@ export function Stat({ value, label, onBrand = false }: { value: ReactNode; labe
   </View>;
 }
 
+// What has already counted or grown this session: the frequency rule. A figure on a screen people come back to counts
+// the first time it is seen, not on every visit.
+const seen = new Set<string>();
+
+/**
+ * Whether this is the first time `id` is seen this session, marking it seen. No `id` means every mount is a first sight,
+ * for a moment that is itself rare (a profile card opening). Reduce Motion counts everything as seen.
+ */
+export function useFirstSight(id?: string) {
+  const still = useReducedMotion();
+  const [first] = useState(() => !still && (id === undefined || !seen.has(id)));
+  useEffect(() => { if (id !== undefined) seen.add(id); }, [id]);
+  return first;
+}
+
 /**
  * A number that counts up to itself when it arrives, as Stan's revenue figures roll in: 0.7s on a strong ease-out,
- * after `delay`. Reduce Motion shows it at once; VoiceOver always reads the final value.
+ * after `delay`. With an `id` it counts only the first time that figure is seen this session; later it, and any change
+ * to it, just shows. Reduce Motion shows it at once; VoiceOver always reads the final value.
  */
-export function CountUp({ value, delay = 0, format = String, style }: {
-  value: number; delay?: number; format?: (value: number) => string; style?: StyleProp<TextStyle>;
+export function CountUp({ id, value, delay = 0, duration = 700, format = String, style }: {
+  id?: string; value: number; delay?: number; duration?: number; format?: (value: number) => string; style?: StyleProp<TextStyle>;
 }) {
-  const still = useReducedMotion();
-  const [shown, setShown] = useState(0);
+  const first = useFirstSight(id);
+  const [progress, setProgress] = useState(first ? 0 : 1);
   useEffect(() => {
-    if (still) return;
+    if (!first) return;
     let frame = 0;
     const start = Date.now() + delay;
     const tick = () => {
-      const t = Math.min(1, Math.max(0, (Date.now() - start) / 700));
-      setShown(Math.round(value * (1 - (1 - t) ** 3)));
+      const t = Math.min(1, Math.max(0, (Date.now() - start) / duration));
+      setProgress(t);
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [value, delay, still]);
-  return <Text accessibilityLabel={format(value)} style={style}>{format(still ? value : shown)}</Text>;
+  }, [delay, duration, first]);
+  return <Text accessibilityLabel={format(value)} style={style}>{format(Math.round(value * (1 - (1 - progress) ** 3)))}</Text>;
 }
 
 const styles = StyleSheet.create({

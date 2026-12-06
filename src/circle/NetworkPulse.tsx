@@ -3,8 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MapAvatar } from '../creator-map/Globe';
 import { clusterPeople, placeName, type LngLat, type WebPerson } from '../creator-map/people';
 import { Activity, Globe, MapPin, UsersRound, type Glyph } from '../ui/glyphs';
+import { CountUp } from '../ui/StanKit';
 import { font, palette, stan } from '../ui/theme';
-import { CountUp } from './Alive';
 
 // Within this many degrees a place counts as the one the globe is showing.
 const SAME_PLACE = 0.5;
