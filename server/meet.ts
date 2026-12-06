@@ -777,7 +777,7 @@ export function createMeet(config: MeetConfig) {
           // Opens Meet, which shows the match before it shows the chat.
           void push([other], `${ctx.name} wants to meet you too`, 'You both said yes. Open your chat to choose a location.').catch(() => {});
         } else {
-          void push([other], `${ctx.name} wants to meet you`, 'Connectly is cutting their Montage Pitch for you.').catch(() => {});
+          void push([other], `${ctx.name} wants to meet you`, 'Open Meet to watch the Montage Pitch they sent you.').catch(() => {});
           void pitch(ctx, other, pair.data as Pair).catch(() => {});
         }
       }
