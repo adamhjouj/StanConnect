@@ -168,12 +168,25 @@ describe('Instagram returns', () => {
     expect(state.status).toMatchObject({ phase: 'error', retry: false, target: invitation });
     expect(state.stored).toBeNull();
     await flow.begin(invitation);
-    await flow.resume(false, true);
+    await flow.closed(verifier);
     expect(state.status).toMatchObject({ phase: 'error', returned: false, retry: false, target: invitation });
     expect(state.stored).toBeNull();
     await flow.receive({ ticket });
     expect(state.status).toMatchObject({ phase: 'error', returned: true, retry: false });
     expect(calls).toHaveLength(2);
+  });
+
+  test('a web return that lands in another tab, after a third tab opened the app, still signs in', async () => {
+    const { state, calls, create } = fixture('web');
+    expect(await create().begin(invitation)).toMatchObject({ verifier });
+    // Opening the app elsewhere while someone logs in to Instagram must not cancel the attempt.
+    await create().resume(false);
+    expect(state.status.phase).toBe('starting');
+    expect(state.stored).toContain(verifier);
+    await create().receive({ ticket });
+    expect(calls.at(-1)).toEqual(['link', { ticket, verifier }, 'device-session']);
+    expect(state.status).toMatchObject({ phase: 'complete', target: invitation });
+    expect(state.stored).toBeNull();
   });
 
   test('a Data Use Checkup block offers email sign-in and clears the pending attempt', async () => {

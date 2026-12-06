@@ -10,6 +10,13 @@ const pendingKey = 'stan-connect.instagram';
 const inviteKey = 'stan-connect.invite';
 const native = Platform.OS !== 'web';
 
+// The attempt lives in localStorage on web, not sessionStorage. sessionStorage belongs to one tab, and Safari can
+// bring Instagram's redirect back in another tab or reload a tab it discarded while someone logged in to Instagram,
+// so the return would read as expired.
+function webStorage() {
+  try { return window.localStorage; } catch { return window.sessionStorage; }
+}
+
 function instagramApi<T>(action: 'start' | 'resolve' | 'link', body: unknown, token?: string): Promise<T> {
   if (!apiUrl || !authConfigured) {
     return Promise.reject(new ApiError(503, 'setup_required', 'Instagram sign-in is not configured.'));
@@ -44,13 +51,13 @@ async function post<T>(base: string, action: string, body: unknown, token?: stri
 export function instagramFlow(configured: boolean, update: (status: InstagramStatus) => void) {
   return createInstagramFlow({
     platform: native ? 'native' : 'web',
-    read: async () => native ? secureSessionStorage.getItem(pendingKey) : window.sessionStorage.getItem(pendingKey),
+    read: async () => native ? secureSessionStorage.getItem(pendingKey) : webStorage().getItem(pendingKey),
     write: async value => {
       if (native) {
         if (value) await secureSessionStorage.setItem(pendingKey, value);
         else await secureSessionStorage.removeItem(pendingKey);
-      } else if (value) window.sessionStorage.setItem(pendingKey, value);
-      else window.sessionStorage.removeItem(pendingKey);
+      } else if (value) webStorage().setItem(pendingKey, value);
+      else webStorage().removeItem(pendingKey);
     },
     verifier: async () => {
       if (!configured) throw new ApiError(503, 'setup_required', 'Instagram sign-in is not configured.');

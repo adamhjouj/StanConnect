@@ -54,6 +54,8 @@ export default function App({ children, navigation: router }: { children: ReactN
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
   const [flow] = useState(() => instagramFlow(backend && !demoEnabled, setInstagram));
   const openingInstagram = useRef(false);
+  // The web attempt this page left for, so coming Back from Instagram cancels that one and not another tab's.
+  const leftForInstagram = useRef<string | null>(null);
   const startDemo = useCallback(() => {
     if (openingInstagram.current) return;
     setInstagram({ phase: 'idle' });
@@ -76,6 +78,7 @@ export default function App({ children, navigation: router }: { children: ReactN
       if (!attempt) return;
       try {
         if (!native) {
+          leftForInstagram.current = attempt.verifier;
           window.location.assign(attempt.authorizeUrl);
           return;
         }
@@ -103,13 +106,18 @@ export default function App({ children, navigation: router }: { children: ReactN
     if (!native) {
       const open = () => {
         const callback = instagramCallback(window.location.href, window.location.origin);
+        const left = leftForInstagram.current;
+        leftForInstagram.current = null;
         if (callback) {
           void flow.receive(callback, () => {
             if (window.location.pathname === instagramReturnPath && (window.location.hash || window.location.search)) {
               window.history.replaceState(window.history.state, '', instagramReturnPath);
             }
           });
-        } else void flow.resume(false, true);
+        } else if (left) void flow.closed(left);
+        // Any other page leaves an unfinished attempt alone: it may be another tab's, still at Instagram while someone
+        // logs in, and it expires by itself. One that already has its ticket finishes here.
+        else void flow.resume(false);
       };
       const restorePage = (event: PageTransitionEvent) => { if (event.persisted) open(); };
       open();
