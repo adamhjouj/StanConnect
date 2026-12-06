@@ -31,8 +31,9 @@ const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
 const pushes = Platform.OS !== 'web';
 const useLastResponse = pushes ? Notifications.useLastNotificationResponse : () => undefined;
 
+// While the app is open, a push shows as the app's own banner (src/notifications), so the system's stays away.
 if (pushes) Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
 /** Registers this device for Meet pushes, opens Meet from a tapped push, and returns the tab badge. */

@@ -6,6 +6,7 @@ import type { ContactEdges, LinkContact } from '../../web/lib/contracts/contacts
 import { useRuntime } from '../circle/runtime';
 import { onPageVisibilityChange, pageVisible } from '../ui/environment';
 import { linkContacts } from './linkAddressBook';
+import { notify } from '../notifications/store';
 
 let recheck: (() => void) | undefined;
 
@@ -47,10 +48,10 @@ export function useContactResearch(userId: string | undefined) {
         const missed = contacts.filter(contact => contact.status === 'failed' && !contact.pushed && !told.includes(contact.id));
         if (missed.length && !stopped) {
           await AsyncStorage.setItem(toldKey, JSON.stringify([...told, ...missed.map(contact => contact.id)].slice(-200)));
-          await Notifications.scheduleNotificationAsync({ trigger: null, content: {
-            title: 'Stanley couldn’t find a contact',
+          notify({
+            title: 'Stanley couldn’t find a contact', path: '/web',
             body: `Stanley searched for ${missed[0].name}${missed.length > 1 ? ` and ${missed.length - 1} more of your contacts` : ''} and found no public profile he could confirm.`,
-          } });
+          });
         }
       } catch {
         // Offline or signed out. The next time the app opens checks again.

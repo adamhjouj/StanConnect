@@ -5,6 +5,7 @@ import { contactMemoryKey, researchLimit, type ContactEdge, type ContactEdges, t
 import { placeSchema, type CreatorMatch, type Place } from '../web/lib/contracts/creator-map';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
+import { notify } from './pushes';
 import type { StanleyConnection } from './stanley/ask';
 import { NO_REPLY, pursue, type Checked, type HarnessEvent, type settle } from './stanley/harness';
 import { createNarrator, type Narrator } from './stanley/narrator';
@@ -340,17 +341,9 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
     }
   }
 
-  /** Tells this person's phone, when it registered for pushes. */
-  // ponytail: the same Expo call as Meet's push, which keeps the token. Share one helper when a third caller needs it.
+  /** Tells this person in the app, and on their phone when it registered for pushes. Opens the creator map. */
   async function push(user: string, title: string, body: string) {
-    const { data } = await admin.from('meet_settings').select('push_token').eq('user_id', user).not('push_token', 'is', null).maybeSingle();
-    if (!data) return false;
-    const response = await request('https://exp.host/--/api/v2/push/send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify([{ to: data.push_token, title, body, sound: 'default', data: { path: '/web' } }]), signal: AbortSignal.timeout(8_000),
-    });
-    await response.body?.cancel();
-    return response.ok;
+    return notify(admin, [user], title, body, '/web');
   }
 
   /** Has Stanley research this person's waiting contacts one at a time, in the background, through the harness. */

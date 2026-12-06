@@ -12,6 +12,7 @@ import { font, radius, shadow, stan } from '../ui/theme';
 import { onboardingProgress } from './onboardingProgress';
 import { RequestError, requestUuid, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
+import { notify } from '../notifications/store';
 
 export type StanleyNote = { id: string; from: 'me' | 'stanley'; text: string; at: number };
 type Ask = { id: string; at: number; input: StanleyInput; handle?: string };
@@ -118,9 +119,7 @@ export function useStanleyAgent(me: Me | undefined) {
         say(reply.status === 'ready' ? reply.answer : 'I couldn’t answer that just now. Try again in a minute.');
       } else if (input.kind === 'nearby' && reply.status === 'ready') {
         say(reply.answer);
-        await Notifications.scheduleNotificationAsync({ trigger: null, content: {
-          title: `Stanley · creators in ${input.city}`, body: reply.answer.slice(0, 160), data: { path: '/feed/stanley' },
-        } }).catch(() => {});
+        notify({ title: `Stanley · creators in ${input.city}`, body: reply.answer.slice(0, 160), path: '/feed/stanley' });
       } else if (input.kind === 'profile' && reply.status === 'ready' && reply.draft) {
         const account = await request<Me>('/me');
         if (!active() || account.userId !== userId || !account.instagramHandle || (handle && account.instagramHandle !== handle)) return;

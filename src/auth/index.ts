@@ -47,6 +47,12 @@ function auth() {
   return client.auth;
 }
 
+/** Supabase with the signed-in member's session, for the reads that don't go through the API, such as notifications. */
+export function memberDatabase() {
+  auth();
+  return client!;
+}
+
 function authFailure(error: AuthError, message: string) {
   if (error.code === 'anonymous_provider_disabled') return new ApiError(503, 'setup_required', message);
   if (error.status === 429) return new ApiError(429, 'rate_limited', 'Wait a minute before asking for another email.');

@@ -10,6 +10,7 @@ import { gatewayFailure } from '../web/lib/contracts/gateway';
 import { groupXp } from '../web/lib/contracts/feed';
 import type { Meet, MeetChat, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetSelfie, MeetTie, MontageStyle } from '../web/lib/contracts/meet';
 import { latestPosts, type DiscoveryConfig } from './feed';
+import { notify } from './pushes';
 import { selfiePage } from './selfiePage';
 
 export const meetCallbackPath = '/api/meet/calendar/callback';
@@ -317,15 +318,9 @@ export function createMeet(config: MeetConfig) {
       .match({ circle_id: circle, a: row.a, b: row.b, updated_at: row.updated_at });
   }
 
+  /** Shows in the app and goes out as a push, through the notification queue. */
   async function push(users: string[], title: string, body: string, path = '/meet') {
-    const { data } = await admin.from('meet_settings').select('push_token').in('user_id', users).not('push_token', 'is', null);
-    const messages = (data ?? []).map(row => ({ to: row.push_token, title, body, sound: 'default', data: { path } }));
-    if (!messages.length) return;
-    const response = await fetchImpl('https://exp.host/--/api/v2/push/send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(messages), signal: AbortSignal.timeout(8_000),
-    });
-    await response.body?.cancel();
+    await notify(admin, users, title, body, path);
   }
 
   async function aiIdeas(pair: Pair, captions: string[], theme: Theme): Promise<MeetIdea[] | null> {

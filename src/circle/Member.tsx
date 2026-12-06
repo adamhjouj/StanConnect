@@ -1,6 +1,6 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { brand, font, stan, type } from '../ui/theme';
-import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/glyphs';
+import { ArrowRight, Award, Bell, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,8 @@ import { RoundButton } from './MemberTabs';
 import { memberProfile, platformOf, useProfile } from './Profile';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { ProfileMenu } from './ProfileMenu';
+import { NotificationBadge, NotificationsSheet } from '../notifications/Banner';
+import { useNotifications } from '../notifications/store';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
 import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
@@ -56,6 +58,8 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
   const cardLook = useHoloLook(me.userId, active);
   const [look] = cardLook;
   const [editing, setEditing] = useState(false);
+  const [notifications, setNotifications] = useState(false);
+  const { unread } = useNotifications();
   const reset = useAction();
   if (!active && editing) setEditing(false);
   return <View style={cardPage.page}>
@@ -89,12 +93,16 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
         </View>
         <ConnectTitle light />
         <View style={[cardPage.side, cardPage.end]}>
+          <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell} onPress={() => setNotifications(true)}>
+            <NotificationBadge count={unread} />
+          </RoundButton>
           <RoundButton label="Edit profile" icon={Pencil} onPress={() => setEditing(true)} />
         </View>
       </View>
       <Feedback error={reset.error} />
       <View style={cardPage.card}><View style={cardPage.halo}><HoloCard me={me} look={look} active={active && !editing} full /></View></View>
       <ProfileEditSheet me={me} open={active && editing} onClose={() => setEditing(false)} cardLook={cardLook} />
+      <NotificationsSheet open={active && notifications} onClose={() => setNotifications(false)} />
     </SafeAreaView>
   </View>;
 }
@@ -139,7 +147,7 @@ const cardPage = StyleSheet.create({
   grow: { flex: 1 },
   // Feed's top bar: the same height and edges, with the title centred between two equal sides.
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  side: { flex: 1, flexDirection: 'row' },
+  side: { flex: 1, flexDirection: 'row', gap: 8 },
   end: { justifyContent: 'flex-end' },
   card: { flex: 1, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
   // The card glows off the stage in its own indigo.
