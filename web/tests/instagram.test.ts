@@ -194,6 +194,31 @@ test('a refused sign-in logs the reason Meta gave and never the code', async () 
   }
 });
 
+test('a Meta Data Use Checkup block returns an app outage without issuing a ticket', async () => {
+  const operations: string[] = [];
+  const admin = { async rpc(name: string) {
+    operations.push(name);
+    return { data: name === 'sc_instagram_claim' ? 'native' : null };
+  } } as unknown as SupabaseClient;
+  const instagram = createInstagram(config, admin, {
+    async fetchMeta(_url, init) {
+      if (init.method === 'POST') return Response.json({ access_token: 'provider-token' });
+      return Response.json({ error: { message: 'API access disrupted. Go to the App Dashboard and complete Data Use Checkup.',
+        type: 'OAuthException', code: 200, error_subcode: 5258001 } }, { status: 403 });
+    },
+  });
+  const url = new URL(`${callback}?state=instagram.${'a'.repeat(64)}&code=signed-code`);
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const result = await instagram.callback(new Request(url), url, new Headers());
+    expect(result.headers.get('Location')).toBe('stanconnect://instagram/return#error=data_use_checkup');
+    expect(operations).toEqual(['sc_instagram_claim']);
+    expect(logged.mock.calls.flat().join(' ')).toContain('Data Use Checkup (5258001)');
+  } finally {
+    logged.mockRestore();
+  }
+});
+
 test('a magic link returned for a reassigned email is withheld from the client', async () => {
   const completion: Record<string, unknown>[] = [];
   const email = 'owner@example.test';

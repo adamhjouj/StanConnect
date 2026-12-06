@@ -103,10 +103,17 @@ function providerAccount(idValue: unknown, username: unknown) {
 }
 
 class InstagramAccountSelection extends Error {}
+class InstagramDataUseCheckupRequired extends Error {}
 
-// Meta's error body names the reason, such as "Insufficient developer role". It holds no code, secret or token.
 async function refusal(summary: string, response: Response) {
-  return new Error(`${summary} ${(await response.text().catch(() => '')).slice(0, 300)}`);
+  const body: unknown = await response.json().catch(() => null);
+  const error = record(body) && record(body.error) ? body.error : body;
+  if (record(error) && error.error_subcode === 5258001) {
+    return new InstagramDataUseCheckupRequired(`${summary} Meta requires Data Use Checkup (5258001).`);
+  }
+  const message = record(error) ? error.message ?? error.error_message : null;
+  const detail = typeof message === 'string' ? ` ${message.slice(0, 300)}` : '';
+  return new Error(`${summary} HTTP ${response.status}.${detail}`);
 }
 
 export async function verifyConnectedAccount(config: Config, code: string, fetchMeta: MetaFetch = fetch) {
@@ -182,7 +189,7 @@ export function createInstagram(config: Config, admin: SupabaseClient,
     return data as T;
   }
 
-  function handoff(target: Platform, result: { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' }, headers: Headers) {
+  function handoff(target: Platform, result: { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' | 'data_use_checkup' }, headers: Headers) {
     const returnUrl = target === 'native' ? nativeReturn : config.webReturn;
     headers.set('Location', `${returnUrl}#${new URLSearchParams(result)}`);
     return new Response(null, { status: 303, headers });
@@ -213,10 +220,10 @@ export function createInstagram(config: Config, admin: SupabaseClient,
         throw gatewayFailure({ code: 'not_found' });
       }
       let target: Platform = 'web';
-      // Only the server log says why. The member gets one message whatever went wrong, and the code and state are never logged.
+      // Return only recognized failure codes to the app.
       const failed = (reason: unknown) => {
         console.error('Instagram callback failed:', reason instanceof Error ? reason.message : reason);
-        return handoff(target, { error: 'failed' }, headers);
+        return handoff(target, { error: reason instanceof InstagramDataUseCheckupRequired ? 'data_use_checkup' : 'failed' }, headers);
       };
       try {
         const states = url.searchParams.getAll('state');

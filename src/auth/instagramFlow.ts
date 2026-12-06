@@ -6,7 +6,8 @@ const lifetime = 11 * 60_000;
 const secretPattern = /^[0-9a-f]{64}$/;
 const handlePattern = /^[A-Za-z0-9_.]{1,30}$/;
 
-type InstagramCallback = { ticket: string } | { error: 'cancelled' | 'failed' | 'account_selection' } | { empty: true };
+type InstagramCallbackError = 'cancelled' | 'failed' | 'account_selection' | 'data_use_checkup';
+type InstagramCallback = { ticket: string } | { error: InstagramCallbackError } | { empty: true };
 type Credential = { ticket: string; verifier: string };
 /** login signs in from Welcome. connect links a professional account through Meta's business login, in onboarding. */
 export type InstagramPurpose = 'login' | 'connect';
@@ -46,8 +47,13 @@ type Dependencies = {
 const cancelled = 'Instagram connection was canceled. You can try again.';
 const interrupted = 'Instagram connection was interrupted. You can try again.';
 const failed = 'Instagram could not be connected. Try again.';
-const selectAccount = 'Choose exactly one Instagram Creator or Business account in Meta, then try again.';
 const expired = 'This Instagram connection has expired. Start again to continue.';
+const callbackMessages: Record<InstagramCallbackError, string> = {
+  cancelled,
+  failed,
+  account_selection: 'Choose exactly one Instagram Creator or Business account in Meta, then try again.',
+  data_use_checkup: 'Instagram is temporarily unavailable while Stan CONNECT renews access with Meta.',
+};
 
 function safeTarget(value: unknown): string | null {
   return typeof value === 'string' && /^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+$/i.test(value)
@@ -81,7 +87,7 @@ export function instagramCallback(value: string, webOrigin?: string): InstagramC
     const oneFragmentField = !url.search && Array.from(params).length === 1;
     if (oneFragmentField && tickets.length === 1 && secretPattern.test(tickets[0])) return { ticket: tickets[0] };
     const error = errors[0];
-    return { error: oneFragmentField && (error === 'cancelled' || error === 'account_selection') ? error : 'failed' };
+    return { error: oneFragmentField && (error === 'cancelled' || error === 'account_selection' || error === 'data_use_checkup') ? error : 'failed' };
   } catch {
     return null;
   }
@@ -218,9 +224,11 @@ export function createInstagramFlow(deps: Dependencies) {
           if (current?.ticket) return;
           lastDenial = callback.error;
           await deps.write(null);
+          const purpose = current?.purpose ?? 'login';
+          const message = callback.error === 'data_use_checkup' && purpose === 'login'
+            ? 'Instagram sign-in is temporarily unavailable. Sign in with email.' : callbackMessages[callback.error];
           deps.update({ phase: 'error', target: current?.target ?? null, returned: true,
-            message: callback.error === 'account_selection' ? selectAccount : callback.error === 'cancelled' ? cancelled : failed,
-            retry: false, purpose: current?.purpose ?? 'login' });
+            message, retry: false, purpose });
           return;
         }
         const fingerprint = await deps.sha256(callback.ticket);
