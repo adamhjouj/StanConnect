@@ -1,8 +1,9 @@
 import { expect, spyOn, test } from 'bun:test';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { savedLink, socialProfiles } from '../web/lib/contracts/contact-socials';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
+import { memoryEdges } from './stanley/acceptance';
 import { checkResearch, confirmResearch, createConnections, likelyPlace, researchPrompt, searchProfiles, tooShort } from './connections';
 
 test('search results keep one profile a platform whose username holds part of the name', () => {
@@ -103,44 +104,6 @@ test('a contact card’s social handles and loosely typed links become profile l
   expect(socialProfiles(['javascript:alert(1)', 'ftp://instagram.com/ada', 'https://instagram.com.evil.example/ada', 'instagram.com/reel/abc'])).toEqual([]);
 });
 
-/** The few table calls contact research makes, over rows in memory. */
-function edgeTable() {
-  type Row = Record<string, unknown>;
-  const rows: Row[] = [];
-  const from = () => {
-    let patch: Row | undefined;
-    let head = false;
-    let one = false;
-    let max = Infinity;
-    const filter: Row = {};
-    const orders: string[] = [];
-    const run = () => {
-      const hit = rows.filter(row => Object.entries(filter).every(([column, value]) => row[column] === value));
-      if (patch) { for (const row of hit) Object.assign(row, patch); return { data: hit, error: null }; }
-      if (head) return { count: hit.length, error: null };
-      const sorted = hit.toSorted((a, b) => orders.reduce((order, column) => order || String(a[column]).localeCompare(String(b[column])), 0)).slice(0, max);
-      return { data: one ? sorted[0] ?? null : sorted, error: null };
-    };
-    const query = {
-      select: (_columns: string, options?: { head?: boolean }) => { head = !!options?.head; return query; },
-      update: (change: Row) => { patch = change; return query; },
-      upsert: async (added: Row[]) => {
-        for (const row of added) rows.push({ attempts: 0, note: null, steps: [], handle: null, place: null, avatar: null, finished_at: null,
-          pushed: false, hint: null, created_at: `2026-12-05T00:00:0${rows.length}Z`, ...row });
-        return { error: null };
-      },
-      match: (where: Row) => { Object.assign(filter, where); return query; },
-      eq: () => query, not: () => query,
-      order: (column: string) => { orders.push(column); return query; },
-      limit: (count: number) => { max = count; return query; },
-      maybeSingle: async () => { one = true; return run(); },
-      then: (done: (result: ReturnType<typeof run>) => unknown) => Promise.resolve(run()).then(done),
-    };
-    return query;
-  };
-  return { rows, admin: { from } as unknown as SupabaseClient };
-}
-
 test('linked contacts go to Stanley one at a time and each ends as found or not found', async () => {
   const reply = (value: unknown) => '```json\n' + JSON.stringify(value) + '\n```';
   const toronto = { name: 'Toronto, Canada', lat: 43.65, lng: -79.38 };
@@ -152,7 +115,7 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
     'Di Card': [reply({ found: false, profiles: [], place: null }), reply({ found: false, profiles: [], place: null })],
   };
   const asked: string[] = [];
-  const table = edgeTable();
+  const table = memoryEdges();
   const connections = createConnections({ admin: table.admin, lookup: async handle => handle === 'ada.found' ? 'https://cdn.test/ada.jpg' : null,
     // No platform answers here, so every link Stanley gives is kept.
     fetch: (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch, breather: 0,
@@ -209,8 +172,15 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   const profiles = links(['https://www.instagram.com/caseyneistat/', 'https://www.youtube.com/@caseyneistat', 'https://www.youtube.com/@casey', 'https://x.com/Casey',
     'https://x.com/deactivated', 'https://www.tiktok.com/@nobody', 'https://bsky.app/profile/gone.bsky.social', 'https://www.linkedin.com/in/casey']);
   const kept = await confirmResearch({ value: { profiles, place: null }, problems: [] }, [], platform);
-  // Instagram and LinkedIn give no answer either way, so their links stay.
-  expect(kept.value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/caseyneistat', 'https://youtube.com/@casey', 'https://x.com/casey', 'https://linkedin.com/in/casey']);
+  // LinkedIn can never be asked, so his link there goes. Instagram is not asking here, so that one stays.
+  expect(kept.value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/caseyneistat', 'https://youtube.com/@casey', 'https://x.com/casey']);
+  // Threads can only say yes: a link stays when its page names the account, and goes when it shows the login page.
+  const threads = links(['https://www.instagram.com/ada/', 'https://www.threads.net/@ada', 'https://www.threads.com/@ada_gone']);
+  const threadsPage = (async (input: string | URL) => new Response(String(input).endsWith('/@ada')
+    ? '<meta property="og:title" content="Ada (&#064;ada) &#x2022; Threads, Say more">' : '<meta property="og:title" content="Threads &#x2022; Log in">')) as unknown as typeof fetch;
+  expect((await confirmResearch({ value: { profiles: threads, place: null }, problems: [] }, [], threadsPage)).value?.profiles.map(profile => profile.url))
+    .toEqual(['https://instagram.com/ada', 'https://threads.com/@ada']);
+  expect((await confirmResearch({ value: { profiles: threads, place: null }, problems: [] }, threads.slice(2), threadsPage)).value?.profiles).toHaveLength(3);
   // The card's own link is kept even when the platform says no. With nothing left, the answer fails and says why.
   const tiktok = links(['https://www.tiktok.com/@nobody']);
   expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, tiktok, platform)).value?.profiles).toEqual(tiktok);
@@ -233,6 +203,7 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   expect(researchPrompt({ name: 'Ada', profiles: [], hint: null }, {}, 'The Instagram account in the last reply does not exist now.').split('\n').at(-1)).toContain('If it was renamed');
   // When the checks leave only a LinkedIn page, there is nothing left that anyone confirmed.
   const thin = links(['https://www.tiktok.com/@nobody', 'https://www.linkedin.com/in/ada']);
+  expect((await confirmResearch({ value: { profiles: thin, place: null }, problems: [] }, thin.slice(1), platform)).value?.profiles).toEqual(thin.slice(1));
   expect(await confirmResearch({ value: { profiles: thin, place: null }, problems: [] }, [], platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
   // A platform that does not answer says nothing either way.
   const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;

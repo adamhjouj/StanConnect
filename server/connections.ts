@@ -73,7 +73,7 @@ export function researchPrompt(contact: { name: string; profiles: SocialProfile[
     '4. Their city is where they are based now, from a bio, website or recent posts. knownByCity only helps tell people apart. It is not their city.',
     'Reply with one JSON object and nothing else besides the request reference:',
     '{"found":true, "profiles":["https://www.instagram.com/handle/"], "place":{"name":"Toronto, Canada", "lat":43.65, "lng":-79.38}, "evidence":"one sentence on what ties these profiles to this person"}',
-    'profiles holds up to 5 direct profile links, one per platform, Instagram first, then TikTok, YouTube, X, LinkedIn, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
+    'profiles holds up to 5 direct profile links, one per platform, Instagram first, then TikTok, YouTube, X, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
     'place is null when nothing public says where they are based. outdated holds the savedLinks you replaced, and is left out when there are none.',
     'If no profile passes step 3, or the name is too common to tell people apart, reply {"found":false, "profiles":[], "place":null, "evidence":"what you searched"}. Never guess or invent a handle.',
     ...again(feedback),
@@ -92,7 +92,9 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
   } catch {
     return { problems: [NOT_JSON] };
   }
-  const answered = socialProfiles(parsed.profiles);
+  // LinkedIn turns every server away, so a page there can never be checked, and one he gave was a stranger of the same name.
+  // His LinkedIn links are not kept. One saved on the card is the member's own.
+  const answered = socialProfiles(parsed.profiles).filter(profile => profile.platform !== 'LinkedIn');
   // People rename accounts, and the old handle on a card can end up empty or someone else's. A saved link gives way
   // only when Stanley calls it outdated and names another account on that platform.
   const outdated = new Set(socialProfiles(parsed.outdated ?? []).map(profile => profile.url));
@@ -102,8 +104,7 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
   const found = answered.filter(profile => !taken.has(profile.platform) && taken.add(profile.platform));
   // Links saved on the contact card count too, so a contact with one never fails. They come first.
   const profiles = [...kept, ...found].slice(0, 6);
-  // LinkedIn is the one platform no server can ask. On its own it has been a stranger of the same name, so it is not a find.
-  if (!kept.length && found.every(profile => profile.platform === 'LinkedIn')) return { problems: [NO_PROFILE] };
+  if (!profiles.length) return { problems: [NO_PROFILE] };
   const place = parsed.place ?? fallback;
   return { value: { profiles, place }, problems: place ? [] : [NO_CITY] };
 }
@@ -141,6 +142,14 @@ export async function profileExists(profile: SocialProfile, request: typeof fetc
       const embed = await ask('https://publish.x.com/oembed?url=' + encodeURIComponent('https://twitter.com/' + profile.account));
       return embed.ok ? true : embed.status === 404 ? false : null;
     }
+    if (profile.platform === 'Threads') {
+      // Threads shows its login page for a missing account and for a visitor it distrusts alike, so it can only say yes.
+      const page = await request(profile.url.replace('https://threads.com', 'https://www.threads.com'),
+        { headers: { Accept: 'text/html', 'Accept-Language': 'en', 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15' },
+          signal: AbortSignal.timeout(6_000) });
+      const title = (await page.text()).match(/<meta property="og:title" content="([^"]*)"/)?.[1].replace(/&#0*64;/g, '@').toLowerCase() ?? '';
+      return title.includes(`(${profile.account.toLowerCase()})`) ? true : null;
+    }
     if (profile.platform === 'Bluesky') {
       const actor = await ask('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' + encodeURIComponent(profile.account));
       return actor.ok ? true : actor.status === 400 ? false : null;
@@ -159,8 +168,14 @@ export async function confirmResearch(checked: Checked<Researched>, saved: Socia
   lookup?: InstagramAvatarLookup): Promise<Checked<Researched>> {
   if (!checked.value) return checked;
   const mine = (profile: SocialProfile) => saved.some(card => card.url === profile.url);
-  const gone = new Set((await Promise.all(checked.value.profiles.map(async profile =>
-    !mine(profile) && await profileExists(profile, request, lookup) === false ? [profile] : []))).flat());
+  // Most platforms say when an account is missing, and a link stays unless one does. Threads and LinkedIn never say so,
+  // so a link there stays only when the platform confirms it.
+  const unsure = (profile: SocialProfile) => profile.platform === 'Threads' || profile.platform === 'LinkedIn';
+  const gone = new Set((await Promise.all(checked.value.profiles.map(async profile => {
+    if (mine(profile)) return [];
+    const exists = await profileExists(profile, request, lookup);
+    return exists === false || (unsure(profile) && exists !== true) ? [profile] : [];
+  }))).flat());
   const real = checked.value.profiles.filter(profile => !gone.has(profile));
   // On X he picks handles by likeness to the name: an audit found one that exists but is not the person's.
   // His X link stays only when the same handle is theirs on another platform.
@@ -170,8 +185,7 @@ export async function confirmResearch(checked: Checked<Researched>, saved: Socia
   const profiles = real.filter(profile => profile.platform !== 'X' || mine(profile) || handles.has(plain(profile)));
   // The Instagram account is the one the app shows, so a dead one goes back to him: it may have been renamed.
   const deadInstagram = [...gone].some(profile => profile.platform === 'Instagram');
-  // What is left has to be more than a LinkedIn page, the one link nobody can check.
-  if (!profiles.some(profile => mine(profile) || profile.platform !== 'LinkedIn')) return { problems: [deadInstagram ? NO_OPEN : NO_SUCH] };
+  if (!profiles.length) return { problems: [deadInstagram ? NO_OPEN : NO_SUCH] };
   return { value: { ...checked.value, profiles }, problems: deadInstagram ? [NO_OPEN] : checked.problems };
 }
 

@@ -51,13 +51,15 @@ Each of these exists because a live run got it wrong.
 
 - A contact saved under one name, or with the surname cut to an initial, is not researched without a saved link (`tooShort`). Given "Segen" and a city, Stanley answered with the creator of that name he had been asked about earlier, six times out of six, and every member's requests share his one chat.
 - An everyday name and a matching city are not enough. An invented "Tom Holland" in Hull came back as a real man of that name. The prompt now says so, which costs the creators with everyday names above.
-- `checkResearch` keeps one account a platform, and a LinkedIn page alone is not a find: it is the one link no server can check.
-- `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not. About 1 in 10 of his YouTube and X links did not.
+- `checkResearch` keeps one account a platform, and none of his LinkedIn links: LinkedIn turns every server away, so a page there can never be checked.
+- `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not. About 1 in 10 of his YouTube and X links did not. A Threads link stays only when Threads confirms the account, since it never says one is missing.
 - An Instagram account that does not open goes back to Stanley, who gives the renamed handle or leaves it out. This counts only while Instagram is serving the server at all.
 - His X link is kept only when the same handle is theirs on another platform. This drops some real ones.
 - A handle saved on the card stays unless Stanley reports it outdated and names the account they use now. A renamed creator's old handle had been kept, pointing at an empty account.
 
-LinkedIn and Threads links are saved unchecked. Every LinkedIn link that could be checked by hand was right, 10 of 10, and most could not be.
+So every link saved from Stanley has been checked against its platform, with one exception: when Instagram is turning the server away, his Instagram handle is saved unchecked. A link saved on the contact card is the member's own and is kept as it is.
+
+`bun run stanley:accept cards.json` runs an address book through this whole loop against the live Stanley, with the table kept in memory, and marks each contact right, missed or wrong. [acceptance.ts](acceptance.ts) describes the cards file.
 
 ## HTTP interface
 

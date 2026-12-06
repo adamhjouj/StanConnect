@@ -84,6 +84,7 @@
     "stanley:serve": "bun --env-file=.env.stanley.local server/stanley/api.ts",
     "stanley:ask": "bun --env-file=.env.stanley.local server/stanley/ask.ts",
     "stanley:bench": "bun --env-file=.env.stanley.local server/stanley/bench.ts",
+    "stanley:accept": "bun --env-file=.env.stanley.local server/stanley/acceptance.ts",
     "server:prototype": "bun server/index.ts",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
