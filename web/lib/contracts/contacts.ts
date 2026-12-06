@@ -40,8 +40,11 @@ export type ContactEdge = {
   /** Stanley matched them on the name alone, which a namesake could also fit. The member should check it is them. */
   byName?: boolean;
 };
-/** `researching` is the contact Stanley is on now. */
-export type ContactEdges = { total: number; done: number; contacts: ContactEdge[]; researching: string | null };
+/**
+ * `researching` is the contact Stanley is on now. `remembered` holds the IDs of every contact he has researched for
+ * this member before, linked or not: linking one of those again brings back what he found.
+ */
+export type ContactEdges = { total: number; done: number; contacts: ContactEdge[]; researching: string | null; remembered?: string[] };
 
 /** Splits contacts into requests that fit the API's body limit. */
 export function contactBatches(contacts: LinkContact[], maxBytes = 12_000): LinkContact[][] {

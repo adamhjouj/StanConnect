@@ -112,6 +112,8 @@ export const meSchema = z.object({
   circle: circleSchema.nullable(),
   curator: z.boolean(),
   onboarding: onboardingSchema.optional(),
+  /** This API lets the member start their account over, to run through onboarding again. */
+  demoReset: z.boolean().optional(),
   destination: z.enum(["/onboarding", "/placement", "/apply", "/application", "/circle"]),
   evidence: z.array(evidenceSchema),
   summary: ownerSummarySchema.nullable(),

@@ -253,9 +253,12 @@ type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; braveKey?:
   /** For tests: how Stanley is asked, and the pause before each contact. */
   ask?: typeof settle; breather?: number };
 type Found = Pick<ContactEdge, 'handle' | 'profiles' | 'place' | 'avatar'>;
+/** What Stanley found for a contact, kept after the Contact Edge is gone. */
+type Remembered = Found & { steps: Step[]; note: string | null; attempts: number };
 
 export function createConnections({ admin, lookup, braveKey, fetch: request = fetch, narrate = createNarrator(), ask, breather = BREATHER }: Config) {
   const edges = () => admin.from('connection_edges');
+  const memory = () => admin.from('contact_memory');
   // ponytail: in-memory, one API process. Pending rows stay in the table, so the next read after a restart resumes them.
   const working = new Set<string>();
   const researching = new Set<string>();
@@ -400,9 +403,14 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const handle = result.value.profiles.find(profile => profile.platform === 'Instagram')?.account.toLowerCase() ?? null;
           const photo = handle ? await lookup(handle).catch(() => null) : null;
           // ponytail: Instagram's photo links expire after a few weeks. Look them up on read if contacts outlive that.
-          const { error } = await edges().update({ ...result.value, handle, avatar: photo && photo.length <= 512 ? photo : null,
-            status: 'ready', note: saved.length || data.hint ? null : BY_NAME, ...finished }).match(row);
+          const found: Remembered = { ...result.value, handle, avatar: photo && photo.length <= 512 ? photo : null,
+            note: saved.length || data.hint ? null : BY_NAME, steps, attempts: new Set(steps.map(step => step.attempt)).size || 1 };
+          const { steps: _, attempts: __, ...edge } = found;
+          const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
           if (error) return;
+          // Kept past the edge, so linking this contact again does not send Stanley after them twice.
+          await memory().upsert({ user_id: user, key: data.key, name, result: found, researched_at: finished.finished_at },
+            { onConflict: 'user_id,key' });
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
             ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
@@ -429,7 +437,8 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || (a.key < b.key ? -1 : 1)) : [];
     if (via && next) void research(user, via).catch(() => {});
     const done = contacts.filter(contact => contact.status === 'ready' || contact.status === 'failed').length;
-    return { total: contacts.length, done, contacts, researching: next?.key ?? null };
+    const kept = await memory().select('key').eq('user_id', user).limit(MAX_CONTACTS);
+    return { total: contacts.length, done, contacts, researching: next?.key ?? null, remembered: (kept.data ?? []).map(row => row.key) };
   }
 
   return {
@@ -461,12 +470,27 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         if (error) throw gatewayFailure(error);
         return count ?? 0;
       };
-      const room = Math.min(MAX_CONTACTS - await count({}), status === 'researching' ? researchLimit - await count({ status }) : MAX_CONTACTS);
-      const rows = contacts.slice(0, Math.max(room, 0)).map(contact => ({
+      // Stanley already researched some of these for this member. They are linked at once with what he found, and
+      // leave his queue to the ones he has not seen.
+      const kept = stanley ? await memory().select('key,name,result').eq('user_id', user).not('result', 'is', null)
+        .in('key', contacts.map(contact => contact.id)) : { data: [] };
+      const known = new Map((kept.data ?? []).map(row => [row.key as string, row as { name: string; result: Remembered }]));
+      const recalled = (contact: LinkContact) => known.get(contact.id)?.name === contact.name ? known.get(contact.id)!.result : undefined;
+      const total = Math.max(MAX_CONTACTS - await count({}), 0);
+      const now = new Date().toISOString();
+      const found = contacts.flatMap(contact => {
+        const { attempts: _, ...edge } = recalled(contact) ?? { attempts: null };
+        return 'profiles' in edge ? [{ user_id: user, kind: 'contact', key: contact.id, name: contact.name, hint: contact.city ?? null,
+          ...edge, status: 'ready', finished_at: now }] : [];
+      }).slice(0, total);
+      const room = Math.min(total - found.length, status === 'researching' ? researchLimit - await count({ status }) : MAX_CONTACTS);
+      const asked = contacts.filter(contact => !recalled(contact)).slice(0, Math.max(room, 0)).map(contact => ({
         user_id: user, kind: 'contact', key: contact.id, name: contact.name, hint: contact.city ?? null,
         profiles: socialProfiles(contact.urls ?? []), status,
       }));
-      if (rows.length) {
+      // Two writes: PostgREST wants every row of one write to hold the same columns.
+      for (const rows of [found, asked]) {
+        if (!rows.length) continue;
         const { error } = await edges().upsert(rows, { onConflict: 'user_id,kind,key', ignoreDuplicates: true });
         if (error) throw gatewayFailure(error);
       }

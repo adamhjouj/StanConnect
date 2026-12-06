@@ -30,8 +30,8 @@ export type GroupLeaderboard = {
   me: string;
   resetsAt: string;
   entries: { userId: string; name: string; xp: number; posts: number; meetups: number }[];
-  /** `xp` is 0 once the author is past the day's XP-earning posts. */
-  posts: { id: string; userId: string; name: string; text: string; xp: number; createdAt: string }[];
+  /** `xp` is 0 once the author is past the day's XP-earning posts. `photo` is a meetup photo's path on the API. */
+  posts: { id: string; userId: string; name: string; text: string; xp: number; createdAt: string; photo?: string | null }[];
 };
 
 /** `met` names the members this check-in just earned meetup XP with; `nearby` counts everyone checked in beside you. */

@@ -7,8 +7,10 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { ApiError } from '../src/api/errors';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
-import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetTie, MontageStyle } from '../web/lib/contracts/meet';
+import { groupXp } from '../web/lib/contracts/feed';
+import type { Meet, MeetChat, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MeetSelfie, MeetTie, MontageStyle } from '../web/lib/contracts/meet';
 import { latestPosts, type DiscoveryConfig } from './feed';
+import { selfiePage } from './selfiePage';
 
 export const meetCallbackPath = '/api/meet/calendar/callback';
 const ZONE = 'America/Toronto';
@@ -29,12 +31,18 @@ export type MeetConfig = {
 };
 export type MeetActor = { actor: string; circle: string; name: string; handle: string | null };
 type Busy = { start: string; end: string };
-type Card = { name: string; bio: string; niches: string[]; formats: string[]; strengths: string[]; needs: string[]; aiConsent: boolean };
+type Card = { name: string; bio: string; niches: string[]; formats: string[]; strengths: string[]; needs: string[]; aiConsent: boolean;
+  handle?: string | null };
 type Pair = { from: Card; to: Card };
-type Stored = { name?: string; handle?: string | null; ideas?: MeetIdea[] | null; montageId?: string | null; montageOrigin?: string } & Partial<Omit<MeetPitch, 'ideas'>>;
+/** `style` and `cutAt` say which look the montage was cut in, and when Studio was asked. */
+type Stored = { name?: string; handle?: string | null; ideas?: MeetIdea[] | null; montageId?: string | null; montageOrigin?: string;
+  style?: MontageStyle; cutAt?: string } & Partial<Omit<MeetPitch, 'ideas'>>;
+type Newcomer = { userId: string; name: string; handle: string | null; group: string; joinedAt: string };
+/** Someone a Montage Pitch can be cut for or about before they have signed in: an operator names them by handle. */
+export type PrecutPerson = { handle: string; name: string; userId?: string | null; card?: Partial<Card>; groups?: string[] };
 type Row = { circle_id: string; from_user: string; to_user: string; created_at: string; passed_at: string | null; pitch: Stored };
 type Settings = { user_id: string; calendar_token: string | null; origin: string | null; montage_style?: MontageStyle;
-  montage_url?: string | null; montage_key?: string | null };
+  montage_url?: string | null; montage_key?: string | null; dismissed?: string[] };
 type Service = { url: string; key: string };
 
 const internal = new BlockList();
@@ -78,6 +86,22 @@ const planColumns = 'a,b,status,start_at,place,places,times,a_votes,b_votes,upda
 
 const localHour = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numeric', hourCycle: 'h23' });
 const localWhen = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const localDay = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE });
+const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+const pairOf = (x: string, y: string) => x < y ? [x, y] as const : [y, x] as const;
+/** The largest meetup photo the API takes. The page that takes it shrinks the photo well under this. */
+export const MAX_PHOTO = 600_000;
+
+/** Whether these bytes are a JPEG or a PNG. */
+export function photoType(bytes: Uint8Array) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  return [0x89, 0x50, 0x4e, 0x47].every((byte, index) => bytes[index] === byte) ? 'image/png' : null;
+}
+
+/** When a plan settles on its own: the first offered time still ahead. Both calendars have every offered time free. */
+export function firstOpen(times: string[], now = Date.now()) {
+  return times.filter(at => Date.parse(at) > now).sort((x, y) => Date.parse(x) - Date.parse(y))[0] ?? null;
+}
 
 /** Up to `count` hour-long slots on the half hour, starting 10:00–18:30 Toronto time, that overlap no busy block, spread over the week. */
 // ponytail: one fixed Toronto window for everyone; use each creator's timezone and hours if they ask for it.
@@ -128,6 +152,11 @@ function clean(value: string, max: number) {
 /** What the two people share: inspo creators both follow, and niches and formats both tagged. The montage is cut around it. */
 export type Theme = { inspo: string[]; niches: string[] };
 const noTheme: Theme = { inspo: [], niches: [] };
+const common = (lists: string[][]) => lists.reduce((shared, list) => shared.filter(item => list.includes(item)));
+/** What people share, from each one's Inspo Groups (home group first) and each one's card. */
+export function themeOf(groups: string[][], cards: Pick<Card, 'niches' | 'formats'>[]): Theme {
+  return { inspo: common(groups).slice(0, 2), niches: [...new Set(common(cards.map(card => [...card.niches, ...card.formats])))].slice(0, 3) };
+}
 
 /** `to` is null for the debug montage, which has no one on the other end. */
 /** The design system Studio draws each look in. The brief must stay under the Worker's 2,000 characters; the test checks every look at the input caps. */
@@ -227,6 +256,32 @@ export function createMeet(config: MeetConfig) {
   const openai = config.openAiKey && model ? new OpenAI({ apiKey: config.openAiKey, timeout: 60_000, maxRetries: 0 }) : null;
   const wants = () => admin.from('meet_wants');
   const plans = () => admin.from('meet_plans');
+  const montages = () => admin.from('meet_montages');
+  const chats = () => admin.from('meet_messages');
+  // ponytail: in-memory like `connections`; a restart forgets a photo page that was open, and the member opens another.
+  const selfies = new Map<string, { ctx: MeetActor; other: string; expires: number }>();
+  /** Pitches being cut for a suggestion right now, so two reads do not start the same one twice. */
+  const cutting = new Set<string>();
+
+  /** Stanley's line in a pair's chat. */
+  async function say(circle: string, x: string, y: string, text: string) {
+    const [a, b] = pairOf(x, y);
+    await chats().insert({ circle_id: circle, a, b, author: null, text });
+  }
+
+  /** The Montage Pitch kept for this pair in this look, and when it was last written. Pitches are kept by handle. */
+  async function savedPitch(from: string | null | undefined, to: string | null | undefined, style: MontageStyle) {
+    if (!from || !to) return null;
+    const { data } = await montages().select('pitch,updated_at')
+      .match({ from_handle: from.toLowerCase(), to_handle: to.toLowerCase(), style }).maybeSingle();
+    return data ? { pitch: data.pitch as Stored, at: data.updated_at as string } : null;
+  }
+
+  async function keepPitch(from: string | null | undefined, to: string | null | undefined, pitch: Stored) {
+    if (!from || !to) return;
+    await montages().upsert({ from_handle: from.toLowerCase(), to_handle: to.toLowerCase(), style: pitch.style ?? 'clean', pitch,
+      updated_at: new Date().toISOString() }, { onConflict: 'from_handle,to_handle,style' });
+  }
   // ponytail: in-memory, one API process. Move to a table if the API runs on several instances.
   const connections = new Map<string, { actor: string; challenge: string; expires: number; token?: string }>();
   // ponytail: in-memory like `connections`; a restart forgets debug montages.
@@ -260,9 +315,9 @@ export function createMeet(config: MeetConfig) {
       .match({ circle_id: circle, a: row.a, b: row.b, updated_at: row.updated_at });
   }
 
-  async function push(users: string[], title: string, body: string) {
+  async function push(users: string[], title: string, body: string, path = '/meet') {
     const { data } = await admin.from('meet_settings').select('push_token').in('user_id', users).not('push_token', 'is', null);
-    const messages = (data ?? []).map(row => ({ to: row.push_token, title, body, sound: 'default', data: { path: '/meet' } }));
+    const messages = (data ?? []).map(row => ({ to: row.push_token, title, body, sound: 'default', data: { path } }));
     if (!messages.length) return;
     const response = await fetchImpl('https://exp.host/--/api/v2/push/send', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -330,13 +385,21 @@ export function createMeet(config: MeetConfig) {
 
   /** The inspo creators every one of `people` follows (home group first) and the niches and formats on every card. */
   async function sharedTheme(circle: string, people: string[], cards: Pick<Card, 'niches' | 'formats'>[]): Promise<Theme> {
-    const groups = await Promise.all(people.map(async actor => {
-      const { data } = await admin.rpc('sc_creator_feed', { p_actor: actor, p_circle: circle });
-      const feed = data as { homeGroup?: string | null; followed?: string[] } | null;
-      return [...new Set([feed?.homeGroup, ...feed?.followed ?? []].filter((handle): handle is string => Boolean(handle)))];
-    }));
-    const common = (lists: string[][]) => lists.reduce((shared, list) => shared.filter(item => list.includes(item)));
-    return { inspo: common(groups).slice(0, 2), niches: [...new Set(common(cards.map(card => [...card.niches, ...card.formats])))].slice(0, 3) };
+    return themeOf(await Promise.all(people.map(actor => groupsOf(circle, actor))), cards);
+  }
+
+  /** This member's Inspo Groups, home group first. */
+  async function groupsOf(circle: string, actor: string) {
+    const { data } = await admin.rpc('sc_creator_feed', { p_actor: actor, p_circle: circle });
+    const feed = data as { homeGroup?: string | null; followed?: string[] } | null;
+    return [...new Set([feed?.homeGroup, ...feed?.followed ?? []].filter((handle): handle is string => Boolean(handle)))];
+  }
+
+  /** Where a pair's meetup photo is posted: the first Inspo Group both are in, and whether the other person is in it. */
+  async function meetupGroup(ctx: MeetActor, other: string) {
+    const [mine, theirs] = await Promise.all([groupsOf(ctx.circle, ctx.actor), groupsOf(ctx.circle, other).catch((): string[] => [])]);
+    const shared = mine.find(handle => theirs.includes(handle));
+    return { handle: shared ?? mine[0] ?? null, both: Boolean(shared) };
   }
 
   /** The look this creator picked for their own pitch, and the Worker that cuts it: their own if they connected one, else the shared one. */
@@ -346,16 +409,75 @@ export function createMeet(config: MeetConfig) {
     return { style: row?.montage_style ?? 'clean', service: row?.montage_url && row.montage_key ? { url: row.montage_url, key: row.montage_key } : montage };
   }
 
-  /** Writes the sender's collab ideas, then asks Studio to cut their recent reels, around what both people share, into a pitch for the recipient. */
+  /**
+   * The sender's Montage Pitch for one person: their collab ideas, and their recent reels cut by Studio around what the
+   * two share. A pitch is cut once for a pair in a look and kept, so asking again answers at once with the same one.
+   * One whose video failed is cut again after half an hour.
+   */
   // ponytail: runs in-process; an API restart mid-pitch leaves it pending. Move to a job table if that happens.
-  async function pitch(ctx: MeetActor, to: string, pair: Pair) {
-    const [{ links, captions }, theme, { style, service }] = await Promise.all([
-      recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor, to], [pair.from, pair.to]).catch(() => noTheme), montagePrefs(ctx.actor)]);
-    const ideas = await aiIdeas(pair, captions, theme).catch(() => null) ?? templateIdeas(pair);
+  async function cut(from: MeetActor, pair: Pair, theme: () => Promise<Theme>, prefs?: { style: MontageStyle; service?: Service }): Promise<Stored> {
+    const { style, service } = prefs ?? await montagePrefs(from.actor);
+    const kept = await savedPitch(from.handle, pair.to.handle, style);
+    if (kept && (kept.pitch.video !== 'unavailable' || Date.now() - Date.parse(kept.at) < 30 * 60_000)) {
+      return { ...kept.pitch, name: from.name, handle: from.handle };
+    }
+    const [{ links, captions }, shared] = await Promise.all([recentWork(from.handle), theme().catch(() => noTheme)]);
+    const ideas = await aiIdeas(pair, captions, shared).catch(() => null) ?? templateIdeas(pair);
     const montageId = service && links.length && pair.from.aiConsent
-      ? await startMontage(service, links, ctx.name, pitchPrompt(ctx.name, pair.to.name, ideas[0]?.title, theme, style)).catch(() => null) : null;
-    const stored: Stored = { name: ctx.name, handle: ctx.handle, ideas, montageId, montageOrigin: service?.url, video: montageId ? 'pending' : 'unavailable', videoUrl: null };
+      ? await startMontage(service, links, from.name, pitchPrompt(from.name, pair.to.name, ideas[0]?.title, shared, style)).catch(() => null) : null;
+    const stored: Stored = { name: from.name, handle: from.handle, ideas, montageId, montageOrigin: service?.url, style,
+      cutAt: new Date().toISOString(), video: montageId ? 'pending' : 'unavailable', videoUrl: null };
+    await keepPitch(from.handle, pair.to.handle, stored);
+    return stored;
+  }
+
+  /** Writes the sender's pitch on their want, for the recipient to watch. */
+  async function pitch(ctx: MeetActor, to: string, pair: Pair) {
+    const stored = await cut(ctx, pair, () => sharedTheme(ctx.circle, [ctx.actor, to], [pair.from, pair.to]));
     await wants().update({ pitch: stored }).match({ circle_id: ctx.circle, from_user: ctx.actor, to_user: to });
+  }
+
+  /** A pitch whose video Studio has finished or given up on since it was last looked at, or null when nothing changed. */
+  async function finished(stored: Stored, sender: string | null, since: string): Promise<Stored | null> {
+    if (stored.video !== 'pending' || !stored.montageId) return null;
+    // The Worker that started this pitch: the sender's own, if they still have it connected, or the shared one.
+    const own = sender ? (await montagePrefs(sender)).service : undefined;
+    const service = [own, montage].find(item => item?.url === (stored.montageOrigin ?? montage?.url));
+    const gone = { video: 'unavailable' as const, videoUrl: null };
+    // A creator's own Worker can hang or never finish; neither may hold up the recipient's Meet tab or leave a pitch pending forever.
+    const status = !service || Date.now() - Date.parse(since) > HOUR ? gone
+      : await Promise.race([montageStatus(service, stored.montageId).catch(() => null), new Promise<null>(done => setTimeout(done, 3_000, null))]);
+    return status ? { ...stored, ...status } : null;
+  }
+
+  const shown = (stored: Stored): MeetPitch => ({ video: stored.video ?? 'pending', videoUrl: stored.videoUrl ?? null, ideas: stored.ideas ?? null });
+
+  /**
+   * The montage of a member who just joined one of this person's Inspo Groups, cut for this person. Nobody has asked to
+   * meet yet, so it is started here, the first time Meet is read after they join, and kept for when one of them does.
+   */
+  async function introduce(ctx: MeetActor, newcomer: Newcomer): Promise<MeetPitch | null> {
+    const found = await admin.rpc('sc_meet_pair', { p_circle: ctx.circle, p_from: newcomer.userId, p_to: ctx.actor });
+    const pair = found.data as Pair | null;
+    if (!pair) return null;
+    // Pitches are kept by handle. Without both, there is nowhere to keep one that nobody asked for.
+    if (!newcomer.handle || !ctx.handle) return { video: 'unavailable', videoUrl: null, ideas: templateIdeas(pair) };
+    const from: MeetActor = { actor: newcomer.userId, circle: ctx.circle, name: pair.from.name, handle: newcomer.handle };
+    const prefs = await montagePrefs(newcomer.userId);
+    const kept = await savedPitch(newcomer.handle, ctx.handle, prefs.style);
+    if (!kept) {
+      const key = `${newcomer.userId}:${ctx.actor}:${prefs.style}`;
+      if (!cutting.has(key)) {
+        cutting.add(key);
+        void cut(from, { ...pair, to: { ...pair.to, handle: ctx.handle } },
+          () => sharedTheme(ctx.circle, [newcomer.userId, ctx.actor], [pair.from, pair.to]), prefs)
+          .catch(() => {}).finally(() => cutting.delete(key));
+      }
+      return { video: 'pending', videoUrl: null, ideas: null };
+    }
+    const next = await finished(kept.pitch, newcomer.userId, kept.pitch.cutAt ?? kept.at);
+    if (next) await keepPitch(newcomer.handle, ctx.handle, next);
+    return shown(next ?? kept.pitch);
   }
 
   async function calendarToken(body: Record<string, string>) {
@@ -419,7 +541,8 @@ export function createMeet(config: MeetConfig) {
       const { data } = await admin.from('meet_settings').select('user_id,calendar_token,origin').in('user_id', [a, b]);
       const both = [a, b].map(id => (data as Settings[] | null)?.find(row => row.user_id === id));
       const from = Date.now() + 2 * HOUR;
-      const busy = (await Promise.all(both.map(row => busyFor(row?.calendar_token ?? '', from)))).flat();
+      // Without Google set up on this API nobody can connect a calendar, so every hour in the window counts as free.
+      const busy = google ? (await Promise.all(both.map(row => busyFor(row?.calendar_token ?? '', from)))).flat() : [];
       const times = freeSlots(busy, from).map(start => new Date(start).toISOString());
       if (times.length) {
         const places = await findPlaces(both.map(row => row?.origin ?? ''), []).catch(() => []);
@@ -430,8 +553,11 @@ export function createMeet(config: MeetConfig) {
     }
     await plans().update({ ...update, updated_at: new Date().toISOString() }).match(key);
     if (update.status !== 'choosing') return;
+    const soonest = localWhen.format(Date.parse(update.times![0]));
+    await say(circle, a, b, `${google ? `I checked both your calendars. You’re both free ${soonest}.` : `You could meet ${soonest}.`}`
+      + (update.places?.length ? ' Now choose a location: swipe the spots, and heart the one you love.' : ' Suggest a spot to meet at.')).catch(() => {});
     await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `Plan your meetup with ${names[other] ?? 'your match'}`,
-      'Heart the spots that are a vibe and rank the times that suit you.')));
+      'Swipe the spots and heart the one you love.', `/meet/chat/${other}`)));
   }
 
   /** Locks the spot the moment both heart it, the plan once both ranked their times, or deals fresh spots when nothing matched. */
@@ -455,18 +581,18 @@ export function createMeet(config: MeetConfig) {
       })().catch(() => {});
       return;
     }
-    if (place && !row.place && !time) {
-      const locked = await plans().update({ place, updated_at: now() }).match({ ...key, status: 'choosing' }).is('place', null).select('a');
-      if (locked.data?.length) await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me],
-        `It’s set. You’re meeting ${names[other] ?? 'your match'} at ${place.name}`, 'You both picked it. Now rank the times that suit you.')));
-    }
-    if (!time || (!place && row.places.length)) return;
-    const settled = await plans().update({ status: 'planned', start_at: time, place, updated_at: now() })
+    // Once the spot is agreed, the time is the one both ranked best, or else the first hour both calendars have free.
+    const when = time ?? (place ? firstOpen(row.times) : null);
+    if (!when || (!place && row.places.length)) return;
+    const settled = await plans().update({ status: 'planned', start_at: when, place, updated_at: now() })
       .match({ ...key, status: 'choosing' }).select('a');
     if (!settled.data?.length) return;
     const where = place ? ` at ${place.name}` : '';
-    await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `You’re meeting ${names[other] ?? 'your match'}`,
-      `${localWhen.format(Date.parse(time))}${where}. You both picked it.`)));
+    const at = localWhen.format(Date.parse(when));
+    await say(circle, a, b, `It’s confirmed: ${place ? [place.name, place.address].filter(Boolean).join(', ') : 'your meetup'}, ${at}.`
+      + `${google ? ' Both your calendars are free then.' : ''} Take a photo together when you meet and I’ll post it to your Inspo Group.`).catch(() => {});
+    await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `It’s set. You’re meeting ${names[other] ?? 'your match'}${where}`,
+      `${at}. You both picked it.`, `/meet/chat/${other}`)));
   }
 
   /** This pair's plan while they're still choosing, and which side of it is this person's. */
@@ -505,32 +631,36 @@ export function createMeet(config: MeetConfig) {
     const incoming = rows.filter(row => row.to_user === ctx.actor);
     const mutual = incoming.filter(row => sent.some(own => own.to_user === row.from_user));
     const partners = mutual.map(row => row.from_user);
-    const [settings, planRows, ties] = await Promise.all([
-      admin.from('meet_settings').select('user_id,calendar_token,origin,montage_style,montage_url').in('user_id', [ctx.actor, ...partners]),
+    const [settings, planRows, ties, joined] = await Promise.all([
+      admin.from('meet_settings').select('user_id,calendar_token,origin,montage_style,montage_url,dismissed').in('user_id', [ctx.actor, ...partners]),
       plans().select(planColumns).eq('circle_id', ctx.circle).or(`a.eq.${ctx.actor},b.eq.${ctx.actor}`),
       admin.rpc('sc_connection_ties', { p_actor: ctx.actor, p_circle: ctx.circle }),
+      admin.rpc('sc_meet_newcomers', { p_actor: ctx.actor, p_circle: ctx.circle }),
     ]);
     if (settings.error || planRows.error) throw gatewayFailure(settings.error ?? planRows.error);
     const find = (id: string) => (settings.data as Settings[]).find(row => row.user_id === id);
-    const ready = (id: string) => Boolean(find(id)?.calendar_token && find(id)?.origin);
+    // A calendar is all planning needs. Where someone is coming from only steers the search for spots.
+    const ready = (id: string) => !google || Boolean(find(id)?.calendar_token);
     const own = find(ctx.actor);
+
+    // Suggestions only reorder nothing and gate nothing, so Meet still works when they can't be read.
+    // ponytail: the three newest, each read costing a few queries; page them if a group ever fills that fast.
+    const fresh = ((joined.data as Newcomer[] | null) ?? []).filter(person => !own?.dismissed?.includes(person.userId)
+      && !rows.some(row => row.from_user === person.userId || row.to_user === person.userId)).slice(0, 3);
+    const suggested = (await Promise.all(fresh.map(async person => {
+      const made = await introduce(ctx, person).catch(() => null);
+      return made ? [{ userId: person.userId, name: person.name, handle: person.handle, group: person.group, pitch: made }] : [];
+    }))).flat();
 
     const received = await Promise.all(incoming.filter(row => !partners.includes(row.from_user) && !row.passed_at).map(async row => {
       let stored = row.pitch;
-      if (stored.video === 'pending' && stored.montageId) {
-        // The Worker that started this pitch: the sender's own, if they still have it connected, or the shared one.
-        const service = [(await montagePrefs(row.from_user)).service, montage].find(item => item?.url === (stored.montageOrigin ?? montage?.url));
-        const gone = { video: 'unavailable' as const, videoUrl: null };
-        // A creator's own Worker can hang or never finish; neither may hold up the recipient's Meet tab or leave a pitch pending forever.
-        const status = !service || Date.now() - Date.parse(row.created_at) > HOUR ? gone
-          : await Promise.race([montageStatus(service, stored.montageId).catch(() => null), new Promise<null>(done => setTimeout(done, 3_000, null))]);
-        if (status) {
-          stored = { ...stored, ...status };
-          await wants().update({ pitch: stored }).match({ circle_id: row.circle_id, from_user: row.from_user, to_user: row.to_user });
-        }
+      const next = await finished(stored, row.from_user, stored.cutAt ?? row.created_at);
+      if (next) {
+        stored = next;
+        await wants().update({ pitch: stored }).match({ circle_id: row.circle_id, from_user: row.from_user, to_user: row.to_user });
+        await keepPitch(stored.handle, ctx.handle, stored);
       }
-      return { userId: row.from_user, name: stored.name ?? 'A creator', handle: stored.handle ?? null, createdAt: row.created_at,
-        pitch: { video: stored.video ?? 'pending', videoUrl: stored.videoUrl ?? null, ideas: stored.ideas ?? null } };
+      return { userId: row.from_user, name: stored.name ?? 'A creator', handle: stored.handle ?? null, createdAt: row.created_at, pitch: shown(stored) };
     }));
 
     const names = Object.fromEntries([[ctx.actor, ctx.name], ...mutual.map(row => [row.from_user, row.pitch.name ?? 'A creator'])]);
@@ -552,19 +682,41 @@ export function createMeet(config: MeetConfig) {
           deck: [], times: [], ranking: null, partner: { swiped: false, ranked: false } } : null,
       };
     });
-    const todo = matches.filter(match => !ready(ctx.actor)
-      || (match.plan?.status === 'choosing' && (match.plan.deck.length > 0 || !match.plan.ranking)));
+    const todo = matches.filter(match => !ready(ctx.actor) || (match.plan?.status === 'choosing' && match.plan.deck.length > 0));
 
     return {
       calendar: Boolean(own?.calendar_token), calendarAvailable: Boolean(google), origin: own?.origin ?? null,
       montageStyle: own?.montage_style ?? 'clean',
       montageHost: own?.montage_url ? new URL(own.montage_url).host : null,
-      badge: received.length + todo.length,
+      badge: received.length + suggested.length + todo.length,
       sent: sent.filter(row => !partners.includes(row.to_user)).map(row => row.to_user),
       // Ties only reorder the list, so Meet still works when they can't be read.
       ties: (ties.data as MeetTie[] | null) ?? [],
-      received, matches,
+      suggested, received, matches,
     };
+  }
+
+  /** Both want to meet: this pair's key, and what the actor calls the other person. Not found otherwise. */
+  async function mutual(ctx: MeetActor, other: string) {
+    const { data, error } = await admin.rpc('sc_meet_rows', { p_actor: ctx.actor, p_circle: ctx.circle });
+    if (error) throw gatewayFailure(error);
+    const rows = (data ?? []) as Row[];
+    const theirs = rows.find(row => row.from_user === other && row.to_user === ctx.actor);
+    if (!theirs || !rows.some(row => row.from_user === ctx.actor && row.to_user === other)) throw gatewayFailure({ code: 'not_found' });
+    const [a, b] = pairOf(ctx.actor, other);
+    return { key: { circle_id: ctx.circle, a, b }, name: theirs.pitch.name ?? 'your match' };
+  }
+
+  async function chat(ctx: MeetActor, other: string): Promise<MeetChat> {
+    const { key } = await mutual(ctx, other);
+    // ponytail: the latest 200 messages, oldest first; page backwards if a pair ever writes more.
+    const [found, group] = await Promise.all([
+      chats().select('id,author,text,photo,created_at').match(key).order('created_at', { ascending: false }).limit(200),
+      meetupGroup(ctx, other).catch(() => ({ handle: null })),
+    ]);
+    if (found.error) throw gatewayFailure(found.error);
+    return { group: group.handle, messages: found.data.reverse().map(row => ({ id: row.id, authorId: row.author, text: row.text,
+      photo: row.photo ? `/photos/${row.photo}` : null, createdAt: row.created_at })) };
   }
 
   /** Forget failed plans so the next read tries again with the new calendar or starting point. */
@@ -602,6 +754,11 @@ export function createMeet(config: MeetConfig) {
         await wants().delete().match(key);
         await wants().update({ passed_at: new Date().toISOString() }).match({ circle_id: ctx.circle, from_user: other, to_user: ctx.actor });
         await plans().delete().match({ circle_id: ctx.circle, a, b });
+        await chats().delete().match({ circle_id: ctx.circle, a, b });
+        // "Not now" on a suggestion: nobody asked, so there is no want to mark. Remember it here instead.
+        const { data: own } = await admin.from('meet_settings').select('dismissed').eq('user_id', ctx.actor).maybeSingle();
+        await admin.from('meet_settings').upsert({ user_id: ctx.actor,
+          dismissed: [...new Set([...(own?.dismissed as string[] | undefined) ?? [], other])].slice(-200) }, { onConflict: 'user_id' });
         return read(ctx);
       }
       const pair = await admin.rpc('sc_meet_pair', { p_circle: ctx.circle, p_from: ctx.actor, p_to: other });
@@ -613,7 +770,9 @@ export function createMeet(config: MeetConfig) {
       if (inserted.data.length) {
         const theirs = await wants().select('from_user').match({ circle_id: ctx.circle, from_user: other, to_user: ctx.actor }).maybeSingle();
         if (theirs.data) {
-          void push([other], `${ctx.name} wants to meet you too`, 'Connect your calendar and Connectly will find a time and a place.').catch(() => {});
+          await say(ctx.circle, ctx.actor, other, 'You both want to meet! This chat is just the two of you.'
+            + ` I’m ${google ? 'checking both your calendars for' : 'finding'} a time you’re both free, and spots to meet at.`).catch(() => {});
+          void push([other], `${ctx.name} wants to meet you too`, 'You both said yes. Open your chat to choose a location.', `/meet/chat/${ctx.actor}`).catch(() => {});
         } else {
           void push([other], `${ctx.name} wants to meet you`, 'Connectly is cutting their Montage Pitch for you.').catch(() => {});
           void pitch(ctx, other, pair.data as Pair).catch(() => {});
@@ -699,6 +858,101 @@ export function createMeet(config: MeetConfig) {
       if (saved.error) throw gatewayFailure(saved.error);
       if (body.origin) await retryPlans(ctx.actor);
       return read(ctx);
+    },
+
+    chat,
+
+    /** `id` is the request's idempotency key, so a retried message lands once. */
+    async send(ctx: MeetActor, other: string, text: string, id: string) {
+      const { key } = await mutual(ctx, other);
+      const saved = await chats().upsert({ id, ...key, author: ctx.actor, text }, { onConflict: 'id', ignoreDuplicates: true }).select('id');
+      if (saved.error) throw gatewayFailure(saved.error);
+      if (saved.data.length) void push([other], ctx.name, clean(text, 140), `/meet/chat/${ctx.actor}`).catch(() => {});
+      return chat(ctx, other);
+    },
+
+    /** Opens a page for the meetup photo. The page is in the browser, where a phone can use its camera with no app permission. */
+    async selfie(ctx: MeetActor, other: string): Promise<MeetSelfie> {
+      const { key } = await mutual(ctx, other);
+      const { data } = await plans().select('status').match(key).maybeSingle();
+      if (data?.status !== 'planned') throw gatewayFailure({ code: 'state_conflict' });
+      const now = Date.now();
+      for (const [ticket, pending] of selfies) if (pending.expires < now) selfies.delete(ticket);
+      const ticket = crypto.randomUUID();
+      selfies.set(ticket, { ctx, other, expires: now + 15 * 60_000 });
+      return { path: `/api/meet/selfie/${ticket}` };
+    },
+
+    /**
+     * The photo page, and the photo it sends back. The ticket in the address is the only credential, good for one photo.
+     * The photo becomes a post in the Inspo Group both are in, with XP for the post and for the meetup.
+     */
+    // ponytail: trusts the pair that they met; nothing checks the time or the place. Use the check-in's location match if XP is ever worth faking.
+    async selfieRoute(request: Request, ticket: string): Promise<Response> {
+      const pending = selfies.get(ticket);
+      const live = pending && pending.expires > Date.now();
+      if (request.method === 'GET') return selfiePage(live ? first(pending.ctx.name) : null);
+      const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+      if (!live) return json({ error: 'expired' }, 410);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (!bytes.byteLength || bytes.byteLength > MAX_PHOTO || !photoType(bytes)) return json({ error: 'invalid_photo' }, 422);
+      const { ctx, other } = pending;
+      try {
+        const { key, name } = await mutual(ctx, other);
+        const [{ data: plan }, group] = await Promise.all([plans().select('status,place').match(key).maybeSingle(), meetupGroup(ctx, other)]);
+        if (plan?.status !== 'planned' || !group.handle) return json({ error: 'not_planned' }, 409);
+        selfies.delete(ticket);
+        const photo = await admin.from('group_photos').insert({ data: `\\x${Buffer.from(bytes).toString('hex')}` }).select('id').single();
+        if (photo.error) throw photo.error;
+        const where = (plan.place as MeetPlace | null)?.name;
+        const board = { circle_id: ctx.circle, handle: group.handle };
+        const day = localDay.format(Date.now());
+        const posted = await admin.from('group_xp').insert({ ...board, user_id: ctx.actor, name: ctx.name, kind: 'post', xp: groupXp.post,
+          text: `Met up with ${first(name)}${where ? ` at ${where}` : ''}.`, photo: photo.data.id, met: other });
+        if (posted.error) throw posted.error;
+        // Each pair earns meetup XP once a day in a group, so a second photo adds a post and nothing more.
+        const met = [[ctx.actor, ctx.name, other], ...(group.both ? [[other, name, ctx.actor]] : [])]
+          .map(([user_id, who, partner]) => ({ ...board, user_id, name: who, partner, day, kind: 'meetup', xp: groupXp.meetup }));
+        const earned = await admin.from('group_xp').upsert(met, { onConflict: 'circle_id,handle,user_id,partner,day', ignoreDuplicates: true }).select('user_id');
+        if (earned.error) throw earned.error;
+        const bonus = earned.data.length ? groupXp.meetup : 0;
+        await chats().insert({ ...key, author: ctx.actor, text: 'We met up!', photo: photo.data.id });
+        await say(ctx.circle, ctx.actor, other, `That’s a meetup! I posted your photo to @${group.handle}’s Inspo Group.`
+          + ` +${groupXp.post + bonus} XP for ${first(ctx.name)}${bonus && group.both ? `, +${bonus} XP for ${first(name)}` : ''}. Check the leaderboard.`).catch(() => {});
+        void push([other], `${ctx.name} posted your meetup`, `Your photo is in @${group.handle}’s Inspo Group${bonus ? `. +${bonus} XP` : ''}.`,
+          `/meet/chat/${ctx.actor}`).catch(() => {});
+        return json({ group: group.handle });
+      } catch (failure) {
+        const error = gatewayFailure(failure);
+        return json({ error: error.code }, error.status);
+      }
+    },
+
+    /** A meetup photo's bytes, by its unguessable ID. */
+    async photo(id: string): Promise<Response> {
+      const { data } = await admin.from('group_photos').select('data').eq('id', id).maybeSingle();
+      // PostgREST writes bytea as hex.
+      const bytes = typeof data?.data === 'string' ? Buffer.from(data.data.replace(/^\\x/, ''), 'hex') : null;
+      const type = bytes && photoType(bytes);
+      if (!bytes || !type) return new Response(null, { status: 404 });
+      return new Response(bytes, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } });
+    },
+
+    /**
+     * For an operator: cuts the pitch `from` would send `to` ahead of time, by Instagram handle, so it is ready the
+     * moment one of them asks to meet. Either may not have signed in yet. Answers with the pitch as it stands, so
+     * calling it again reports whether Studio has finished.
+     */
+    async precut(from: PrecutPerson, to: PrecutPerson, style: MontageStyle, circle: string): Promise<MeetPitch> {
+      const card = (person: PrecutPerson): Card => ({ name: person.name, bio: '', niches: [], formats: [], strengths: [], needs: [],
+        ...person.card, aiConsent: true, handle: person.handle });
+      const pair = { from: card(from), to: card(to) };
+      const theme = async () => themeOf([from.groups ?? [], to.groups ?? []], [pair.from, pair.to]);
+      const sender: MeetActor = { actor: from.userId ?? '', circle, name: from.name, handle: from.handle };
+      const stored = await cut(sender, pair, theme, { style, service: montage });
+      const next = await finished(stored, from.userId ?? null, stored.cutAt ?? new Date().toISOString());
+      if (next) await keepPitch(from.handle, to.handle, next);
+      return shown(next ?? stored);
     },
 
     calendarUrl(ctx: MeetActor, challenge: string) {

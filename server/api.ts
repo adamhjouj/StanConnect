@@ -23,6 +23,7 @@ import type { StanleyInput } from '../web/lib/contracts/stanley';
 import type { MessagePartner } from '../web/lib/contracts/round';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
 import { createMeet, meetCallbackPath } from './meet';
+import { resetDemo } from './demoReset';
 import { startPushQueue } from './pushes';
 
 type Json = Record<string, unknown>;
@@ -46,7 +47,13 @@ type Config = {
   studio?: { token: string; baseUrl: string };
   montage?: { url: string; key: string };
   google?: { clientId: string; clientSecret: string; redirectUri: string };
+  /** Lets a member take their own account back to before onboarding, to run through it again. Off unless asked for. */
+  demoReset: boolean;
 };
+
+/** `/photos/<id>`: a meetup photo. `/api/meet/selfie/<ticket>`: the page it is taken on, and where that page sends it. */
+const photoPath = /^\/photos\/([0-9a-f-]{36})$/;
+const selfiePath = /^\/api\/meet\/selfie\/([0-9a-f-]{36})$/;
 
 function origin(value: string | undefined, name: string) {
   if (!value) throw new Error(`${name} is required.`);
@@ -94,6 +101,7 @@ export function apiConfig(env: Environment): Config {
     montage: env.MONTAGE_API_KEY
       ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
     google: googleConfig(env),
+    demoReset: env.STANCONNECT_DEMO_RESET === '1',
   };
 }
 
@@ -236,8 +244,17 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
     const requestedOrigin = request.headers.get('Origin');
     try {
       // A creator's photo is public and an image request names no origin, so it is answered before the origin check.
-      const avatar = request.method === 'GET' ? avatarPath.exec(new URL(request.url).pathname) : null;
+      const { pathname } = new URL(request.url);
+      const avatar = request.method === 'GET' ? avatarPath.exec(pathname) : null;
       if (avatar) return await avatarImages(avatar[1]!);
+      // A meetup photo is shown by its unguessable address. The page it is taken on opens in the phone's browser, which
+      // sends no session, so its one-time ticket stands in for one.
+      const photo = request.method === 'GET' ? photoPath.exec(pathname) : null;
+      const selfie = request.method === 'GET' || request.method === 'POST' ? selfiePath.exec(pathname) : null;
+      if (photo || selfie) {
+        if (!meet) throw gatewayFailure({ code: 'setup_required' });
+        return photo ? await meet.photo(photo[1]!) : await meet.selfieRoute(request, selfie![1]!);
+      }
       if (requestedOrigin !== null) {
         if (!config.allowedOrigins.has(requestedOrigin)) throw gatewayFailure({ code: 'forbidden' });
         headers.set('Access-Control-Allow-Origin', requestedOrigin);
@@ -362,6 +379,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
             handle: account.instagramHandle ?? null };
           const data = path[1] === 'montage' ? path[2] ? await meet.debugMontageStatus(ctx, path[2])
             : await meet.debugMontage(ctx, { niches: account.profile?.nicheTags ?? [], formats: account.profile?.formatTags ?? [] })
+            : path[2] === 'messages' ? request.method === 'GET' ? await meet.chat(ctx, path[1])
+              : await meet.send(ctx, path[1], body.text as string, requestKey!)
+            : path[2] === 'selfie' ? await meet.selfie(ctx, path[1])
             : request.method === 'GET' ? await meet.read(ctx)
             : path[1] === 'settings' ? await meet.settings(ctx, body as Parameters<typeof meet.settings>[1])
             : path[1] === 'calendar' ? meet.calendarUrl(ctx, body.challenge as string)
@@ -405,6 +425,10 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         }
         const data = await creatorPlacement(admin, actor, body.inspirations as string[] | undefined);
         return Response.json({ data }, { headers });
+      }
+      if (path.length === 2 && path[0] === 'me' && path[1] === 'reset') {
+        if (!admin || !config.demoReset) throw gatewayFailure({ code: 'forbidden' });
+        return Response.json({ data: await resetDemo(admin, actor) }, { headers });
       }
       if (path[0] === 'matches' && path[2] === 'partner') {
         const { data: partner, error } = await db.rpc('sc_message_partner', { p_match: path[1] });
@@ -452,8 +476,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const object = asObject(data);
-      if (object && onboarding && request.method === 'GET' && path.length === 1 && path[0] === 'me') {
-        data = { ...object, onboarding };
+      if (object && request.method === 'GET' && path.length === 1 && path[0] === 'me') {
+        data = { ...object, ...(onboarding && { onboarding }), ...(config.demoReset && { demoReset: true }) };
       }
       if (isBrief) data = pairProjection(data);
       else if (object && request.method === 'GET' && ((path[0] === 'matches' && path.length === 2)
@@ -471,10 +495,12 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
 }
 
 if (import.meta.main) {
-  if (Bun.env.APP_ENV === 'local' && existsSync('.env.stanley.local')) loadEnvFile('.env.stanley.local');
+  // Local keys for Stanley and for the montage Worker live in files of their own.
+  for (const file of ['.env.stanley.local', '.env.montage.local']) if (Bun.env.APP_ENV === 'local' && existsSync(file)) loadEnvFile(file);
   const config = apiConfig(Bun.env);
   const handle = createApi(config);
-  Bun.serve({ hostname: config.hostname, port: config.port, maxRequestBodySize: 16_384, fetch(request, server) {
+  // JSON bodies stop at 16 KB in `boundedJson`. The server's own limit is higher only to let a meetup photo through.
+  Bun.serve({ hostname: config.hostname, port: config.port, maxRequestBodySize: 1_000_000, fetch(request, server) {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/me/contact-socials') server.timeout(request, 35);
     if (askConnectPaths.includes(pathname)) server.timeout(request, 60);

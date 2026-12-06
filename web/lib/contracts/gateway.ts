@@ -8,7 +8,7 @@ import { askCreatorsInput, askPlaceInput, creatorMapInput, inspoSuggestionsInput
 import { contactSearchInput } from './contact-socials';
 import { contactsLinkInput, contactsUnlinkInput } from './contacts';
 import { stanleyInput } from './stanley';
-import { meetCalendarInput, meetPlaceInput, meetSettingsInput, meetSuggestInput, meetTimesInput, meetWantInput } from './meet';
+import { meetCalendarInput, meetMessageInput, meetPlaceInput, meetSettingsInput, meetSuggestInput, meetTimesInput, meetWantInput } from './meet';
 
 type Route = { method: string; path: string; input?: z.ZodType | null; readOnly?: boolean };
 const noFields = z.strictObject({});
@@ -62,6 +62,10 @@ const routes: Route[] = [
   { method: 'PUT', path: 'meet/:id/place', input: meetPlaceInput },
   { method: 'POST', path: 'meet/:id/suggest', input: meetSuggestInput },
   { method: 'PUT', path: 'meet/:id/times', input: meetTimesInput },
+  { method: 'GET', path: 'meet/:id/messages' },
+  { method: 'POST', path: 'meet/:id/messages', input: meetMessageInput },
+  { method: 'POST', path: 'meet/:id/selfie' },
+  { method: 'POST', path: 'me/reset' },
   { method: 'GET', path: 'rounds/:id' },
   { method: 'GET', path: 'matches' },
   { method: 'GET', path: 'matches/:id' },

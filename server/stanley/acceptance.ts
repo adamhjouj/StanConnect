@@ -41,7 +41,7 @@ export function memoryEdges() {
         return { error: null };
       },
       match: (where: Row) => { Object.assign(filter, where); return query; },
-      eq: () => query, not: () => query,
+      eq: () => query, not: () => query, in: () => query,
       order: (column: string) => { orders.push(column); return query; },
       limit: (count: number) => { max = count; return query; },
       maybeSingle: async () => { one = true; return run(); },

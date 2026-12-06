@@ -16,6 +16,7 @@ export const meetCalendarInput = z.strictObject({ challenge: z.string().regex(/^
 /** `heart` locks the spot the moment both people heart it; `like` only counts once you've both swiped the whole deck. */
 export const meetPlaceInput = z.strictObject({ name: z.string().min(1).max(80), vote: z.enum(['heart', 'like', 'pass']) });
 export const meetSuggestInput = z.strictObject({ name: z.string().trim().min(2).max(80) });
+export const meetMessageInput = z.strictObject({ text: z.string().trim().min(1).max(1000) });
 export const meetTimesInput = z.strictObject({
   ranking: z.array(z.number().int().min(0).max(9)).min(1).max(10).refine(list => new Set(list).size === list.length),
 });
@@ -81,10 +82,7 @@ export type Meet = {
   sent: string[];
   /** Members you're tied to through contacts or shared inspiration. */
   ties: MeetTie[];
-  /**
-   * Members who just joined an Inspo Group you're in, each with a montage of their work. Nobody has asked to meet yet.
-   * ponytail: only demo mode (src/demoFlow.ts) fills this in. The API needs a join hook that cuts the montage and sends the push.
-   */
+  /** Members who joined an Inspo Group you're in this week, each with a montage of their work. Nobody has asked to meet yet. */
   suggested?: { userId: string; name: string; handle: string | null; group: string; pitch: MeetPitch }[];
   received: { userId: string; name: string; handle: string | null; createdAt: string; pitch: MeetPitch }[];
   matches: {
@@ -95,3 +93,10 @@ export type Meet = {
     plan: MeetPlan | null;
   }[];
 };
+
+/** One message in a pair's private chat. `authorId` is null for Stanley; `photo` is a path on the API. */
+export type MeetMessage = { id: string; authorId: string | null; text: string; photo: string | null; createdAt: string };
+/** `group` is the Inspo Group a meetup photo posts to: the one both are in, or your home group. */
+export type MeetChat = { messages: MeetMessage[]; group: string | null };
+/** Where to take the meetup photo: a page on the API, opened in the browser. */
+export type MeetSelfie = { path: string };
