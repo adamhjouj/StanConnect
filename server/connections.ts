@@ -58,7 +58,7 @@ export function researchPrompt(contact: { name: string; profiles: SocialProfile[
     '4. Their city is where they are based now, from a bio, website or recent posts. knownByCity only helps tell people apart. It is not their city.',
     'Reply with one JSON object and nothing else besides the request reference:',
     '{"found":true, "profiles":["https://www.instagram.com/handle/"], "place":{"name":"Toronto, Canada", "lat":43.65, "lng":-79.38}, "evidence":"one sentence on what ties these profiles to this person"}',
-    'profiles holds up to 5 direct profile links, Instagram first, then TikTok, YouTube, X, LinkedIn, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
+    'profiles holds up to 5 direct profile links, one per platform, Instagram first, then TikTok, YouTube, X, LinkedIn, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
     'place is null when nothing public says where they are based.',
     'If no profile passes step 3, or the name is too common to tell people apart, reply {"found":false, "profiles":[], "place":null, "evidence":"what you searched"}. Never guess or invent a handle.',
     ...again(feedback),
@@ -76,8 +76,11 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
   } catch {
     return { problems: [NOT_JSON] };
   }
-  // Links saved on the contact card count too, so a contact with one never fails.
-  const profiles = socialProfiles([...saved.map(profile => profile.url), ...parsed.profiles]).slice(0, 6);
+  // One account a platform from Stanley. A live run showed his second Instagram link for a contact was a stranger's.
+  const taken = new Set<string>(saved.map(profile => profile.platform));
+  const found = socialProfiles(parsed.profiles).filter(profile => !taken.has(profile.platform) && taken.add(profile.platform));
+  // Links saved on the contact card count too, so a contact with one never fails. They come first and all stay.
+  const profiles = [...saved, ...found].slice(0, 6);
   if (!profiles.length) return { problems: [NO_PROFILE] };
   const place = parsed.place ?? fallback;
   return { value: { profiles, place }, problems: place ? [] : [NO_CITY] };

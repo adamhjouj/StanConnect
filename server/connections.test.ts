@@ -42,6 +42,11 @@ test('Stanley’s research passes only with a real profile link and a city', () 
   expect(checkResearch(answer({ found: true, profiles: ['https://www.instagram.com/Ada.L/', 'https://evil.example/x'], place: toronto }), [], null))
     .toEqual({ value: { profiles: [{ platform: 'Instagram', account: 'Ada.L', url: 'https://instagram.com/ada.l' }], place: toronto }, problems: [] });
   expect(checkResearch('I could not find them, sorry.', [], null).value).toBeUndefined();
+  // One account a platform is kept from Stanley, his first. A platform the card already has a link for is the card's.
+  const two = answer({ found: true, profiles: ['https://www.instagram.com/ada/', 'https://www.instagram.com/someone_else/', 'https://x.com/ada', 'https://www.youtube.com/@ada'], place: toronto });
+  expect(checkResearch(two, [], null).value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/ada', 'https://x.com/ada', 'https://youtube.com/@ada']);
+  const card = socialProfiles(['https://x.com/ada_card', 'https://x.com/ada_second']);
+  expect(checkResearch(two, card, null).value?.profiles.map(profile => profile.url)).toEqual(['https://x.com/ada_card', 'https://x.com/ada_second', 'https://instagram.com/ada', 'https://youtube.com/@ada']);
   expect(checkResearch(answer({ found: false, profiles: [], place: null }), [], toronto)).toEqual({ problems: ['The last reply confirmed no public profile.'] });
   // A link without a city is kept, and the city is asked for again. The contact card's own city fills the gap.
   const noCity = answer({ found: true, profiles: ['https://www.tiktok.com/@ada'], place: { name: 'Nowhere', lat: 999, lng: 0 } });
