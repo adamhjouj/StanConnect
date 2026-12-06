@@ -152,21 +152,14 @@
 
     <dialog id="reset-dialog" aria-labelledby="reset-title">
       <form id="reset-form" method="dialog" novalidate>
-        <header class="dialog-header">
-          <h2 id="reset-title">Reset the demo</h2>
-          <button type="button" id="reset-close" class="button button-light">Close</button>
-        </header>
-        <p>Leon goes back to <strong>Connect your contacts</strong>, so you can run the whole flow again.</p>
-        <p><strong>Cleared:</strong> Leon’s Inspo Groups and Network, his match and chat with Parth, their meetup plan, the photo, XP and notifications.</p>
-        <p><strong>Kept:</strong> both accounts, Parth’s @nicktarmo group, what Stanley found for each contact and both Montage Pitches. Stanley researches one contact live again.</p>
-        <div id="reset-key-row">
-          <label for="reset-key">Reset key</label>
-          <input id="reset-key" type="password" autocomplete="off" spellcheck="false">
-          <p class="privacy-note">Saved in this browser only. The viewer link never includes it.</p>
-        </div>
+        <h2 id="reset-title" class="reset-title">Enter the passcode to reset the demo</h2>
+        <p>Leon goes back to <strong>Connect your contacts</strong>. His groups, his match and chat with Parth, the meetup, photo and XP are cleared. Stanley’s research, both Montage Pitches and Parth’s @nicktarmo group are kept.</p>
+        <label for="reset-passcode">Passcode</label>
+        <input id="reset-passcode" type="password" autocomplete="off" spellcheck="false" required>
         <p id="reset-status" class="reset-status" role="status"></p>
         <div class="dialog-actions">
-          <button type="submit" id="reset-submit" class="button button-primary">Reset Leon</button>
+          <button type="submit" id="reset-submit" class="button button-primary">Confirm</button>
+          <button type="button" id="reset-cancel" class="button button-light">Cancel</button>
         </div>
       </form>
     </dialog>

@@ -522,6 +522,7 @@ dialog input[aria-invalid='true'] { border-color: #ffaab2; }
 .privacy-note { color: var(--muted); font-size: .8rem; }
 .dialog-actions { margin-top: 14px; }
 #beeper-notice:empty { display: none; }
+.reset-title { margin: 0; font-size: 1.3rem; letter-spacing: -.03em; }
 .reset-status:empty { display: none; }
 .reset-status[data-state='error'] { color: #ffb3bd; }
 .verification-code { display: block; font-size: 1.5rem; overflow-wrap: anywhere; }

@@ -18,7 +18,7 @@ The relay watches `stanley-api` through the `jaws-active` Wrangler profile. Set 
 
 ## Run the demo again
 
-Click **Reset demo** and then **Reset Leon** to go through onboarding again. The first time, enter the reset key. This browser remembers it, and the viewer link never includes it. It is the Worker secret `DEMO_RESET_KEY`. Afterwards, close Stan Connect on Leon’s phone and open it again. It reopens on **Connect your contacts**.
+To go through onboarding again, click **Reset demo**, enter the passcode and press Enter. The passcode is the Worker secret `DEMO_RESET_KEY`. The viewer asks for it every time and never stores it. Afterwards, close Stan Connect on Leon’s phone and open it again. It reopens on **Connect your contacts**.
 
 The reset is the same as `bun server/demo.ts reset --handle leonsilicon` and the app’s **Start over** (`sc_demo_reset`, plus onboarding back to contacts). It clears what Leon did:
 

@@ -6,7 +6,7 @@
   "build": { "command": "bun install --frozen-lockfile && bun run build", "cwd": "web/demo-viewer" },
   "assets": { "directory": "./public", "run_worker_first": ["/api/activity", "/api/reset"] },
   // Reset demo (reset.js) takes this member back to contacts on this Supabase project. It also needs the secrets
-  // SUPABASE_SECRET_KEY (that project's service key) and DEMO_RESET_KEY (what the viewer asks for), set with
+  // SUPABASE_SECRET_KEY (that project's service key) and DEMO_RESET_KEY (the passcode Reset demo asks for), set with
   // `npx wrangler secret put <name> --config web/demo-viewer/wrangler.jsonc`.
   "vars": { "SUPABASE_URL": "https://ntllzercbdbjnidawifd.supabase.co", "DEMO_RESET_HANDLE": "leonsilicon" },
   "durable_objects": { "bindings": [{ "name": "ACTIVITY", "class_name": "DemoActivity" }] },
