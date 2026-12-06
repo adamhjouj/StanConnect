@@ -5,7 +5,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import type { Me, Membership } from '../../web/lib/contracts/member';
 import { Button, Empty, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
 import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, unwrap, inputList, stringValue } from './runtime';
-import { Block, Copy, Disclosure, ExternalLink } from '../ui/Content';
+import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
 import { confirmAction } from '../ui/environment';
 import { setStanleyChannel } from '../auth';

@@ -16,7 +16,7 @@ export function ActionMenu({ label, icon: Icon, actions }: ActionMenuProps) {
 
   if (!actions.length) return null;
   return <Popover isOpen={open} onOpenChange={setOpen}>
-    <Popover.Trigger accessibilityRole="button" accessibilityLabel={label} style={styles.trigger}>
+    <Popover.Trigger accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} style={styles.trigger}>
       <Icon size={21} color={stan.ink} aria-hidden />
     </Popover.Trigger>
     <Popover.Portal>

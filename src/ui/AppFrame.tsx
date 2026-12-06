@@ -6,6 +6,7 @@ import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/70
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { PortalHost } from 'heroui-native/portal';
 import { HeroUINativeProviderRaw } from 'heroui-native/provider-raw';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -25,6 +26,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
     <SafeAreaProvider>
       <HeroUINativeProviderRaw>
         <View className="flex-1 bg-background"><StatusBar style="dark" />{(fontsLoaded || fontError) && children}</View>
+        <PortalHost />
       </HeroUINativeProviderRaw>
       <Toaster position="top-center" richColors closeButton />
     </SafeAreaProvider>
