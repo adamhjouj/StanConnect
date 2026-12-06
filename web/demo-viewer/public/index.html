@@ -202,22 +202,15 @@
     <dialog id="reset-dialog" aria-labelledby="reset-title">
       <form id="reset-form" method="dialog" novalidate>
         <header class="dialog-header">
-          <h2 id="reset-title">Reset the <em>demo</em></h2>
-          <button type="button" id="reset-close" class="icon-button" aria-label="Close"><span class="glyph glyph-x"></span></button>
+          <h2 id="reset-title">Enter the passcode to reset the <em>demo</em></h2>
         </header>
-        <p>Leon goes back to <strong>Connect your contacts</strong>, so you can run the whole flow again.</p>
-        <div class="reset-summary">
-          <p class="reset-cleared"><strong>Cleared</strong> Leon’s Inspo Groups and Network, his match and chat with Parth, their meetup plan, the photo, XP and notifications.</p>
-          <p class="reset-kept"><strong>Kept</strong> Both accounts, Parth’s @nicktarmo group, what Stanley found for each contact and both Montage Pitches. Stanley researches one contact live again.</p>
-        </div>
-        <div id="reset-key-row">
-          <label for="reset-key">Reset key</label>
-          <input id="reset-key" type="password" autocomplete="off" spellcheck="false">
-          <p class="privacy-note">Saved in this browser only. The viewer link never includes it.</p>
-        </div>
+        <p>Leon goes back to <strong>Connect your contacts</strong>. His groups, his match and chat with Parth, the meetup, photo and XP are cleared. Stanley’s research, both Montage Pitches and Parth’s @nicktarmo group are kept.</p>
+        <label for="reset-passcode">Passcode</label>
+        <input id="reset-passcode" type="password" autocomplete="off" spellcheck="false" required>
         <p id="reset-status" class="reset-status" role="status"></p>
         <div class="dialog-actions">
-          <button type="submit" id="reset-submit" class="button button-danger">Reset Leon</button>
+          <button type="submit" id="reset-submit" class="button button-danger">Confirm</button>
+          <button type="button" id="reset-cancel" class="button button-soft">Cancel</button>
         </div>
       </form>
     </dialog>

@@ -900,12 +900,7 @@ dialog .form-error { color: var(--danger); font-weight: 600; }
 dialog .privacy-note { color: var(--faint); font-size: 14px; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
 
-/* Reset demo: what goes and what stays, then Stan's red on the one action that clears data. */
-.reset-summary { display: grid; gap: 10px; margin: 16px 0 4px; }
-.reset-summary p { margin: 0; padding: 12px 14px; border-radius: var(--radius-tile); color: var(--ink); font-size: 15px; }
-.reset-summary strong { display: block; margin-bottom: 2px; }
-.reset-cleared { background: var(--danger-tint); }
-.reset-kept { background: var(--mint-light); }
+/* Reset demo: Stan's red on the one action that clears data. */
 .button-danger { background: var(--danger); color: var(--white); box-shadow: var(--shadow-brand); }
 .reset-status { padding: 11px 14px; border-radius: var(--radius-field); background: var(--brand-50); }
 dialog .reset-status { color: var(--brand-700); font-weight: 600; }

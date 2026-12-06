@@ -378,32 +378,13 @@ reducedMotion.addEventListener('change', () => setMood(activityMood));
 window.addEventListener('hashchange', readSharedLink);
 readSharedLink();
 
-// Reset demo: takes Leon back to contacts through the Worker (reset.js). The key stays in this browser, out of the
-// viewer link, so people watching through a copied link can't reset.
+// Reset demo: takes Leon back to contacts through the Worker (reset.js). It asks for the passcode every time and keeps
+// nothing, so a copied viewer link can't reset.
 const resetDialog = document.querySelector('#reset-dialog');
 const resetForm = document.querySelector('#reset-form');
-const resetKeyRow = document.querySelector('#reset-key-row');
-const resetKeyInput = document.querySelector('#reset-key');
+const resetPasscode = document.querySelector('#reset-passcode');
 const resetStatus = document.querySelector('#reset-status');
 const resetSubmit = document.querySelector('#reset-submit');
-const resetKeyName = 'stanconnect-demo-reset-key';
-
-function savedResetKey() {
-  try {
-    return localStorage.getItem(resetKeyName) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function saveResetKey(key) {
-  try {
-    if (key) localStorage.setItem(resetKeyName, key);
-    else localStorage.removeItem(resetKeyName);
-  } catch {
-    // Without storage, the key is asked for on each reset.
-  }
-}
 
 function showResetStatus(text, state = '') {
   resetStatus.textContent = text;
@@ -411,42 +392,41 @@ function showResetStatus(text, state = '') {
 }
 
 document.querySelector('#reset-open').addEventListener('click', () => {
-  resetKeyInput.value = '';
-  resetKeyInput.removeAttribute('aria-invalid');
-  resetKeyRow.hidden = Boolean(savedResetKey());
+  resetPasscode.value = '';
+  resetPasscode.removeAttribute('aria-invalid');
   showResetStatus('');
   resetDialog.showModal();
+  resetPasscode.focus();
 });
-document.querySelector('#reset-close').addEventListener('click', () => resetDialog.close());
+document.querySelector('#reset-cancel').addEventListener('click', () => resetDialog.close());
 
 resetForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  resetKeyInput.removeAttribute('aria-invalid');
-  const key = savedResetKey() || resetKeyInput.value.trim();
-  if (!key) {
-    showResetStatus('Enter the reset key.', 'error');
-    resetKeyInput.setAttribute('aria-invalid', 'true');
-    resetKeyInput.focus();
+  const passcode = resetPasscode.value.trim();
+  if (!passcode) {
+    showResetStatus('Enter the passcode.', 'error');
+    resetPasscode.setAttribute('aria-invalid', 'true');
+    resetPasscode.focus();
     return;
   }
   resetSubmit.disabled = true;
+  resetPasscode.removeAttribute('aria-invalid');
   showResetStatus('Resetting…');
   try {
     const response = await fetch('/api/reset', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${key}` },
+      headers: { Authorization: `Bearer ${passcode}` },
       signal: AbortSignal.timeout(45_000),
     });
     if (response.status === 401) {
-      saveResetKey('');
-      resetKeyRow.hidden = false;
-      resetKeyInput.setAttribute('aria-invalid', 'true');
-      showResetStatus('That reset key isn’t right.', 'error');
+      resetPasscode.value = '';
+      resetPasscode.setAttribute('aria-invalid', 'true');
+      resetPasscode.focus();
+      showResetStatus('That passcode isn’t right.', 'error');
       return;
     }
     if (!response.ok) throw new Error('Reset failed');
-    saveResetKey(key);
-    resetKeyRow.hidden = true;
+    resetPasscode.value = '';
     const { live, remembered } = await response.json();
     const research = live ? ` Stanley remembers ${remembered} contacts and researches ${live} live.` : '';
     // Some locales end the time with a period ("1:05 p.m."), so it sits in parentheses rather than ending a sentence.
