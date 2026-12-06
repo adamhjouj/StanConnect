@@ -1,245 +1,550 @@
+/*
+  The demo viewer is a Stan product. Its colours, type, radii, shadows and motion are the app's tokens
+  (src/ui/theme.ts, src/native/global.css), which come from Stan's own CSS as recorded in docs/ui-revamp/STAN_SYSTEM.md.
+  Each token below names its Stan source. Nothing here uses a colour outside that file; translucent colours are those
+  colours with transparency.
+*/
+
+/* Plus Jakarta Sans, Stan's face, copied at build time from the package the app loads it from. */
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400; font-display: swap; src: url('/fonts/PlusJakartaSans_400Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 500; font-display: swap; src: url('/fonts/PlusJakartaSans_500Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 600; font-display: swap; src: url('/fonts/PlusJakartaSans_600SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 700; font-display: swap; src: url('/fonts/PlusJakartaSans_700Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 800; font-display: swap; src: url('/fonts/PlusJakartaSans_800ExtraBold.ttf') format('truetype'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 800; font-style: italic; font-display: swap; src: url('/fonts/PlusJakartaSans_800ExtraBold_Italic.ttf') format('truetype'); }
+
 :root {
-  color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #100f1d;
-  color: #f6f4ff;
+  color-scheme: light;
+
+  /* Stan's brand purple and its scale (admin --color-stan-50…950; theme.ts `brand`). 500 is the Stan colour. */
+  --brand-50: #f5f7ff;
+  --brand-100: #e9ecff;
+  --brand-200: #ced4ff;
+  --brand-300: #a1a9ff;
+  --brand-400: #7675ff;
+  --brand-500: #6355ff;
+  --brand-600: #5536f5;
+  --brand-700: #492ad8;
+  --brand-900: #332689;
+  --brand-950: #241d47;
+
+  /* theme.ts `stan` */
+  --ink: #131f60; /* navy, --stan-text-dark-color */
+  --muted: #48638c; /* --stan-blue-5 */
+  --faint: #6875a1; /* admin --color-global-grey-60-stan */
+  --page: #f2f4f8; /* --stan-gray-soft-color */
+  --soft: #eef1f5; /* --stan-gray-primary-color */
+  --line: #dae0ea; /* --stan-gray-strike-color */
+  --field-line: #dddfe7; /* home --line */
+  --white: #ffffff;
+  --cta: #30ffb4; /* the one primary action, home --sx-mint, navy text on it */
+  --cream: #fff9e6; /* admin --color-global-yellow-10 */
+  --danger: #c51414; /* admin --color-red-700 */
+  --danger-tint: #fff2f2; /* --stan-negative-light-color */
+
+  /* theme.ts `palette` */
+  --iris-300: #c3bcff; /* getstanley.ai --iris-300 */
+  --mint: #22edc8; /* --stan-positive-primary-color */
+  --mint-soft: #74fbe3;
+  --mint-light: #e4fff9; /* --stan-positive-light-color */
+  --mint-dark: #00554b; /* --stan-positive-dark-color */
+  --gold: #ffbb00; /* --stan-yellow-1 */
+  --gold-soft: #ffd875;
+  --silver: #b5c2d5; /* --stan-gray-dark-color */
+  --primary-dark: #00106d; /* --stan-primary-dark-color, "Sign Up" on white */
+
+  /* Stan's gloss, the purple hero and button gradient (home --gloss; theme.ts `gloss`). */
+  --gloss-top: #8377ff;
+  --gloss-bottom: #4d3df2;
+
+  /* theme.ts `shadow`, exactly as Stan's CSS writes them (`card` is unused here: every card sits on the purple). */
+  --shadow-soft: 0 2px 7px rgba(99, 85, 255, .04), 0 14px 28px -10px rgba(77, 61, 242, .13);
+  --shadow-brand: 0 12px 28px rgba(99, 85, 255, .18);
+  --shadow-on-brand: 0 2px 7px rgba(99, 85, 255, .16), 0 18px 32px -10px rgba(36, 29, 71, .45);
+  /* The same violet, thrown further, for objects that stand on the stage (Stan's "soft long shadows"). */
+  --shadow-long: 0 40px 70px -28px rgba(36, 29, 71, .55);
+
+  /* theme.ts `radius`. */
+  --radius-field: 12px;
+  --radius-tile: 16px;
+  --radius-card: 20px;
+  --radius-large: 28px;
+
+  /* Motion (STAN_SYSTEM.md, Motion). */
+  --ease: cubic-bezier(.215, .61, .355, 1); /* --s-transition-easing, 0.3s */
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1); /* --sx-pop, 0.3–0.55s */
+  --ease-press: cubic-bezier(.2, .8, .2, 1); /* store press, scale .98 over 0.18s */
+  --ease-out: cubic-bezier(.23, 1, .32, 1); /* getstanley.ai --ease-out */
+
+  --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-family: var(--font);
   font-synthesis: none;
-  --border: #38364c;
-  --muted: #b6b2ca;
+  -webkit-font-smoothing: antialiased;
+  background: var(--brand-500);
+  color: var(--white);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select, output { font: inherit; color: inherit; }
 a { color: inherit; }
+img { display: block; }
+em { font-style: italic; font-weight: 800; }
 
-:focus-visible {
-  outline: 2px solid #af9dff;
-  outline-offset: 4px;
+:focus-visible { outline: 3px solid var(--brand-500); outline-offset: 3px; }
+.topbar :focus-visible, .feeds :focus-visible { outline-color: var(--white); }
+
+/* ——— The stage: Stan's purple as the surface, lit from the top like their hero ——— */
+
+.viewer {
+  --pad: clamp(20px, 2.9vw, 56px);
+  --gap: clamp(24px, 3vw, 64px);
+  --left: clamp(280px, 21vw, 410px);
+  --right: clamp(330px, 22.5vw, 440px);
+  --topbar: clamp(64px, 7.6vh, 88px);
+  --caption: clamp(48px, 6vh, 66px);
+  --bottom: clamp(20px, 3.4vh, 44px);
+  --pair-gap: clamp(36px, 3.2vw, 64px);
+  /* Both phones share one scale in millimetres, from Apple's body dimensions, as large as the stage allows. */
+  --stage-height: calc(100svh - var(--topbar) - var(--caption) - var(--bottom) - 28px);
+  --center: calc(100vw - var(--left) - var(--right) - 2 * var(--gap) - 2 * var(--pad));
+  --mm: max(2.2px, min(calc(var(--stage-height) / 149.6), calc((var(--center) - var(--pair-gap)) / 142)));
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: var(--topbar) 1fr;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 42% -8%, var(--gloss-top) 0%, rgba(131, 119, 255, 0) 70%),
+    linear-gradient(180deg, var(--brand-500) 45%, var(--gloss-bottom) 100%);
 }
 
-.site-header {
-  border-bottom: 1px solid #29273b;
-  background: #171628;
+/* The hero's slanted edge, low on the left and high on the right, as a soft floor the phones stand on. */
+.viewer::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 30%;
+  background: linear-gradient(180deg, rgba(36, 29, 71, 0) 0%, rgba(36, 29, 71, .22) 100%);
+  clip-path: polygon(0 100%, 0 78%, 100% 0, 100% 100%);
 }
 
-.site-header-inner {
-  width: min(100% - 40px, 1340px);
-  min-height: 68px;
-  margin: 0 auto;
+/* ——— Top bar: Stan's mobile top bar, solid purple and a white logo, with no line under it ——— */
+
+.topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
+  padding: 0 var(--pad);
+  animation: fade-in .5s var(--ease) both;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  color: #f6f4ff;
-  font-size: 1.06rem;
-  font-weight: 720;
-  letter-spacing: -.025em;
+  gap: 12px;
+  font-size: clamp(19px, 1.3vw, 24px);
+  font-weight: 800;
+  letter-spacing: -.021em;
   text-decoration: none;
 }
 
-.brand img { flex: none; border-radius: 10px; }
+.brand img { width: clamp(34px, 2.2vw, 42px); height: auto; border-radius: 26%; box-shadow: var(--shadow-on-brand); }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+/* ——— Buttons: Stan's pill, with their press and hover ——— */
 
 .button {
-  min-height: 38px;
-  padding: 8px 13px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: .83rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
-
-.button-light {
-  background: #292740;
-  border-color: #44405f;
-  color: #f2eeff;
-}
-
-.button-light:hover { background: #393454; }
-
-.button-primary {
-  background: #b6a8ff;
-  color: #181132;
-}
-
-.button-primary:hover { background: #c6bbff; }
-
-.button-dark {
-  background: #19182b;
-  border-color: var(--border);
-  color: #e8e3fa;
-}
-
-.button-dark:hover { background: #292640; }
-
-main {
-  width: min(100% - 40px, 1340px);
-  margin: 0 auto;
-}
-
-.viewer {
-  display: grid;
-  justify-items: center;
-  gap: clamp(18px, 3vh, 30px);
-  padding: clamp(18px, 3vh, 32px) 0 26px;
-}
-
-.viewer-header {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.viewer-header h1 {
-  margin: 0;
-  font-size: clamp(1.8rem, 4vw, 3rem);
-  font-weight: 720;
-  letter-spacing: -.055em;
-  line-height: 1.05;
-}
-
-.viewer-actions, .dialog-actions, .app-links { display: flex; flex-wrap: wrap; gap: 8px; }
-
-.feeds {
-  --pair-width: clamp(288px, calc((100svh - 310px) * 135.7 / 149.6), 740px);
-  --feed-gap: clamp(14px, 4vw, 58px);
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(288px, 1fr);
-  align-items: start;
-  gap: clamp(22px, 3.5vw, 54px);
-  padding: clamp(12px, 3vw, 24px);
-  border: 1px solid #322f47;
-  border-radius: 20px;
-  background:
-    radial-gradient(ellipse at 25% 0%, #2b234b 0%, transparent 53%),
-    radial-gradient(ellipse at 83% 0%, #1a2847 0%, transparent 47%),
-    #141325;
-}
-
-.feed-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 64.2fr) minmax(0, 71.5fr);
-  gap: var(--feed-gap);
-  width: min(100%, calc(var(--pair-width) + var(--feed-gap)));
-  margin-inline: auto;
-}
-
-.feed-leon { --feed-color: #c6b7ff; }
-.feed-parth { --feed-color: #a6cbff; }
-
-.feed-header {
-  margin: 0 2px 10px;
-}
-
-.feed-name {
-  min-height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.feed-header h2 {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--feed-color);
-  font-size: clamp(.88rem, 2.8vw, 1.15rem);
-  font-weight: 660;
-  letter-spacing: -.014em;
-}
-
-.avatar {
-  flex: none;
-  border: 1px solid #a9a0cc66;
-  border-radius: 50%;
-  background: #2b2640;
-  object-fit: cover;
-}
-
-.feed-name .avatar { width: clamp(21px, 3vw, 28px); height: auto; aspect-ratio: 1; }
-
-.device-model, .device-size { margin: 0; white-space: nowrap; }
-.device-model { color: #eeebf8; font-size: .82rem; font-weight: 600; }
-.device-size { color: var(--muted); font-size: .73rem; font-variant-numeric: tabular-nums; }
-
-.feed-status {
+  --icon: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: .5em;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: translate .3s var(--ease), scale .18s var(--ease-press), box-shadow .3s var(--ease), background-color .3s var(--ease), opacity .3s var(--ease);
+}
+
+.button:hover { translate: 0 -2px; }
+.button:active { scale: .97; translate: 0; }
+.button:disabled { opacity: .55; cursor: default; translate: 0; scale: 1; }
+
+/* The page's one loudest action: Stan's mint pill with navy text and an arrow. */
+.button-cta {
+  min-height: 52px;
+  padding: 0 26px 0 28px;
+  background: var(--cta);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: var(--shadow-brand);
+}
+
+.button-cta::after {
+  content: '';
+  width: 1.1em;
+  height: 1.1em;
+  background: currentColor;
+  mask: url('/icons/arrow-right.svg') center / contain no-repeat;
+  transition: translate .3s var(--ease-pop);
+}
+
+.button-cta:hover::after { translate: 4px 0; }
+.button-white { background: var(--white); color: var(--primary-dark); box-shadow: var(--shadow-on-brand); }
+.button-brand { background: var(--brand-500); color: var(--white); box-shadow: var(--shadow-brand); }
+.button-brand:hover { background: var(--brand-600); }
+.button-soft { background: var(--brand-100); color: var(--brand-700); }
+.button-soft:hover { background: var(--brand-200); }
+.button-ghost { background: transparent; color: var(--muted); }
+.button-ghost:hover { background: var(--soft); }
+.button-small { min-height: 36px; padding: 0 14px; font-size: 14px; }
+
+.button-on-brand {
+  background: rgba(255, 255, 255, .14);
+  color: var(--white);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .32);
+}
+
+.button-on-brand:hover { background: rgba(255, 255, 255, .22); }
+
+#share, #fullscreen { padding-left: 16px; }
+#share::before, #fullscreen::before {
+  content: '';
+  width: 1.15em;
+  height: 1.15em;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+#share { --icon: url('/icons/link.svg'); }
+#fullscreen { --icon: url('/icons/corners-out.svg'); }
+.viewer:fullscreen #fullscreen { --icon: url('/icons/corners-in.svg'); }
+
+.glyph { display: inline-block; width: 1.25em; height: 1.25em; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+.glyph-x { --icon: url('/icons/x.svg'); }
+.glyph-chat { --icon: url('/icons/chat-circle-dots.svg'); }
+
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand-100);
+  color: var(--brand-700);
+  cursor: pointer;
+  font-size: 17px;
+  transition: scale .18s var(--ease-press), background-color .3s var(--ease);
+}
+
+.icon-button:hover { background: var(--brand-200); }
+.icon-button:active { scale: .94; }
+
+/* ——— Layout: the story on the left, the two phones, Stanley's chat on the right ——— */
+
+.stage {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  align-items: center;
+  gap: var(--gap);
+  padding: 0 var(--pad) var(--bottom);
+}
+
+.intro { display: flex; flex-direction: column; gap: clamp(12px, 1.8vh, 22px); }
+.intro-copy { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(12px, 1.8vh, 22px); }
+.intro-copy > *, .stanley { animation: land-in .6s var(--ease-pop) both; }
+.intro-copy > :nth-child(2) { animation-delay: .06s; }
+.intro-copy > :nth-child(3) { animation-delay: .12s; }
+.stanley { animation-delay: .2s; }
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 8px 15px 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  font-size: clamp(12px, .78vw, 15px);
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: '';
+  width: .62em;
+  height: .62em;
+  border-radius: 50%;
+  background: var(--cta);
+  box-shadow: 0 0 0 0 rgba(48, 255, 180, .6);
+  animation: beacon 2.4s var(--ease-out) infinite;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(38px, 3.5vw, 70px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.021em;
+  text-wrap: balance;
+}
+
+/* One italic word, with Stan's hand-drawn yellow swoosh under it. */
+h1 em {
+  padding-bottom: .1em;
+  background: url('/icons/underline.svg') left 100% / 100% .26em no-repeat;
+}
+
+.lead {
+  max-width: 24ch;
+  margin: 0;
+  color: var(--brand-100);
+  font-size: clamp(17px, 1.2vw, 23px);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* ——— Stanley: in a white bubble over his speech card, with a mood for what he is doing ——— */
+
+.stanley {
+  --disc: clamp(124px, 9vw, 176px);
+  position: relative;
+  width: 100%;
+  margin-top: clamp(4px, 1.2vh, 18px);
+}
+
+.stanley-figure {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--disc);
+  aspect-ratio: 1;
+  margin: 0 0 calc(var(--disc) * -.34) clamp(14px, 1.4vw, 26px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, var(--white) 0%, var(--brand-50) 46%, var(--brand-100) 100%);
+  box-shadow: 0 0 0 calc(var(--disc) * .04) rgba(255, 255, 255, .3), var(--shadow-on-brand);
+  rotate: -4deg;
+  animation: float 7s ease-in-out infinite;
+}
+
+.stanley-figure img { width: 150%; max-width: none; height: auto; margin-top: -6%; }
+.stanley-figure.hop { animation: hop .7s var(--ease-pop); }
+
+.stanley-card {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: calc(var(--disc) * .34 + 18px) clamp(20px, 1.6vw, 30px) clamp(20px, 1.6vw, 28px);
+  border-radius: var(--radius-large);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-on-brand), var(--shadow-long);
+  rotate: -1.2deg;
+}
+
+.stanley-card h2 {
+  margin: 0;
+  padding-right: calc(var(--disc) * .5);
+  font-size: clamp(22px, 1.6vw, 32px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.021em;
+}
+
+.stanley-card h2.said { animation: said .5s var(--ease-pop); }
+
+.stanley-invite {
   margin: 0;
   color: var(--muted);
-  font-size: .75rem;
-  white-space: nowrap;
+  font-size: clamp(16px, 1.05vw, 20px);
+  font-weight: 500;
+  line-height: 1.45;
 }
 
-.feed-status::before {
-  content: '';
-  width: 6px;
-  height: 6px;
+.request-activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-tile);
+  background: var(--page);
+  transition: background-color .3s var(--ease);
+}
+
+.request-activity code {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+.request-activity p {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(14px, .9vw, 17px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.request-activity[data-recent] { background: var(--mint-light); }
+.request-activity[data-recent] code { background: var(--mint); color: var(--mint-dark); }
+.request-activity[data-recent] p { color: var(--mint-dark); font-weight: 700; }
+
+/* Before anything is set up Stanley invites you to; after, he reports his calls. */
+.stanley:not([data-configured]) .request-activity,
+.stanley[data-configured] .stanley-invite,
+.stanley[data-configured] #setup-invite { display: none; }
+
+/* ——— Stan's bubble badge: a purple circle, a lighter ring, a glossy object and an uppercase label along the bottom ——— */
+
+.bubble {
+  --size: 120px;
+  --fill: var(--brand-400);
+  --ring: var(--brand-300);
+  --label: var(--white);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
-  background: currentColor;
+  background:
+    radial-gradient(circle at 30% 22%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 34%),
+    var(--fill);
+  box-shadow: 0 0 0 calc(var(--size) / 22) var(--ring), var(--shadow-on-brand);
+  transition: background-color .4s var(--ease), box-shadow .4s var(--ease);
 }
 
-.feed-status[data-state='waiting'] { color: #f3ca89; }
-.feed-status[data-state='live'] { color: #86e5b6; }
+.bubble-label { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.bubble-label text { fill: var(--label); font-family: var(--font); font-size: 12.5px; font-weight: 800; letter-spacing: 1px; transition: fill .4s var(--ease); }
+
+.count-bubble {
+  --size: clamp(104px, 7.2vw, 138px);
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--disc) * .66 - var(--size) * .5);
+  right: clamp(-10px, -.6vw, -4px);
+  rotate: 7deg;
+  animation: pop-in .55s var(--ease-pop) both, float 7s ease-in-out .6s infinite;
+}
+
+.count-figure {
+  margin-top: -16%;
+  font-size: calc(var(--size) * .34);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.count-bubble.bumped { animation: bump .55s var(--ease-pop), float 7s ease-in-out .6s infinite; }
+
+/* ——— The phones: glossy objects in Stan's colours, tilted towards each other ——— */
+
+.feeds { min-width: 0; display: grid; place-items: center; }
+
+.feed-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pair-gap);
+}
+
+.feed {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  animation: rise-in .8s var(--ease-out) .08s both;
+}
+
+.feed-parth { animation-delay: .18s; }
 
 .phone {
+  --rail-inline: 1.6%;
+  --rail-block: .8%;
+  --shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .7),
+    inset 0 -3px 5px rgba(36, 29, 71, .16),
+    0 2px 4px rgba(36, 29, 71, .2),
+    0 24px 40px -14px rgba(36, 29, 71, .5),
+    0 70px 90px -36px rgba(36, 29, 71, .6);
   position: relative;
   isolation: isolate;
-  border: 1px solid var(--edge);
   border-radius: 14.5% / 7%;
-  background: linear-gradient(145deg, var(--rail-highlight), var(--rail) 38%, #08090e 74%, var(--rail));
-  box-shadow: inset 0 0 0 2px var(--rail), 0 16px 28px #05040f80;
+  background: var(--metal);
+  box-shadow: var(--shadow);
 }
 
+/* The glass and the black border around the display. */
+.phone::before {
+  content: '';
+  position: absolute;
+  inset: var(--rail-block) var(--rail-inline);
+  border-radius: 13.6% / 6.6%;
+  background: var(--brand-950);
+  box-shadow: inset 0 0 0 1px rgba(36, 29, 71, .9), inset 0 1px 1px rgba(255, 255, 255, .18);
+}
+
+.feed-leon .phone { rotate: -2.5deg; }
+.feed-parth .phone { rotate: 2deg; }
+
 .phone-mini {
+  width: calc(var(--mm) * 64.2);
   aspect-ratio: 64.2 / 131.5;
-  --edge: #666f83;
-  --rail: #242e40;
-  --rail-highlight: #495975;
+  /* Starlight, in Stan's silvers. */
+  --metal: linear-gradient(140deg, var(--brand-50) 0%, var(--line) 20%, var(--silver) 46%, var(--soft) 60%, var(--silver) 100%);
   --screen-inline: 5.1%;
   --screen-block: 2.5%;
 }
 
 .phone-seventeen {
+  width: calc(var(--mm) * 71.5);
   aspect-ratio: 71.5 / 149.6;
-  --edge: #717078;
-  --rail: #323238;
-  --rail-highlight: #51515a;
+  /* Lavender, in Stan's purples. */
+  --metal: linear-gradient(140deg, var(--brand-100) 0%, var(--iris-300) 24%, var(--brand-300) 48%, var(--brand-200) 62%, var(--brand-300) 100%);
+  --rail-inline: 1.5%;
+  --rail-block: .72%;
   --screen-inline: 3.4%;
   --screen-block: 1.6%;
 }
 
+.feed[data-state='live'] .phone { animation: went-live 1.6s var(--ease-out); }
+
 .phone-screen {
   position: absolute;
+  z-index: 1;
   inset: var(--screen-block) var(--screen-inline);
   overflow: hidden;
   border-radius: 11% / 5.1%;
-  background: #07070d;
-  box-shadow: 0 0 0 1px #050509;
+  background: var(--brand-950);
 }
 
-.phone-buttons {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
+.phone-buttons { position: absolute; inset: 0; z-index: -1; }
 
 .phone-button {
   position: absolute;
@@ -247,26 +552,23 @@ main {
   width: 1.8%;
   height: 5.7%;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--edge), var(--rail));
+  background: linear-gradient(90deg, var(--brand-50), var(--silver));
 }
 
+.phone-seventeen .phone-button { background: linear-gradient(90deg, var(--brand-100), var(--brand-300)); }
 .phone-action { top: 18%; height: 3%; }
 .phone-volume-up { top: 24%; }
 .phone-volume-down { top: 32%; }
-.phone-side, .phone-camera {
-  right: -.9%;
-  left: auto;
-  background: linear-gradient(270deg, var(--edge), var(--rail));
-}
+.phone-side, .phone-camera { right: -.9%; left: auto; scale: -1 1; }
 .phone-side { top: 27%; height: 9%; }
 .phone-camera { top: 63%; height: 7%; }
 
 .phone-cutout {
   position: absolute;
   left: 50%;
-  z-index: 1;
-  transform: translateX(-50%);
-  background: #030306;
+  z-index: 3;
+  translate: -50% 0;
+  background: var(--brand-950);
   pointer-events: none;
 }
 
@@ -285,7 +587,7 @@ main {
   width: 22%;
   height: 9%;
   border-radius: 999px;
-  background: #202330;
+  background: var(--brand-900);
 }
 
 .phone-seventeen .phone-cutout {
@@ -302,74 +604,184 @@ main {
   right: 12%;
   height: 34%;
   aspect-ratio: 1;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 36%, #263756, #111525 45%, #05060b 75%);
+  background: radial-gradient(circle at 42% 36%, var(--brand-900), var(--brand-950) 45%, var(--ink) 75%);
 }
 
 .phone-mini .phone-cutout::after { right: auto; left: 12%; }
 
+/* A sheen across the glass, so the phone reads as an object under light. */
+.phone-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  background: linear-gradient(118deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .04) 32%, rgba(255, 255, 255, 0) 32.3%);
+  pointer-events: none;
+}
+
 .placeholder, .video, .video iframe { position: absolute; inset: 0; }
 
 .placeholder {
+  z-index: 2;
   display: grid;
   place-content: center;
   justify-items: center;
-  padding: 10px;
-  color: var(--muted);
+  gap: 16px;
+  padding: 14%;
   text-align: center;
-  font-size: clamp(.75rem, 2.5vw, .88rem);
-  background: radial-gradient(ellipse at center, #19172c 0%, #0e0d19 70%);
+  font-size: clamp(15px, 1vw, 20px);
+  font-weight: 700;
+  line-height: 1.3;
+  background: radial-gradient(130% 70% at 50% 0%, var(--brand-500) 0%, var(--brand-900) 58%, var(--brand-950) 100%);
+  transition: opacity .6s var(--ease), visibility 0s;
 }
 
-.video { pointer-events: none; }
+/* Fades away as the feed comes in, rather than vanishing. */
+.placeholder[hidden] { display: grid !important; opacity: 0; visibility: hidden; transition: opacity .6s var(--ease), visibility 0s .6s; }
+.placeholder-mark { width: 30%; height: auto; border-radius: 24%; box-shadow: var(--shadow-on-brand); animation: float 7s ease-in-out infinite; }
+.placeholder-dots { display: none; gap: 7px; }
+.placeholder-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--brand-200); animation: dot 1.2s ease-in-out infinite; }
+.placeholder-dots i:nth-child(2) { animation-delay: .15s; }
+.placeholder-dots i:nth-child(3) { animation-delay: .3s; }
+.feed[data-state='waiting'] .placeholder-dots { display: flex; }
+
+.video { z-index: 1; pointer-events: none; }
 .video iframe { width: 100%; height: 100%; border: 0; }
 
-.services {
-  display: grid;
-  gap: 12px;
+/* Each person in a bubble badge over their phone's corner: purple with no feed, yellow while waiting, mint when live. */
+.person-bubble {
+  --size: max(84px, calc(var(--mm) * 25));
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--mm) * -5);
+  animation: pop-in .6s var(--ease-pop) .5s both, float 7s ease-in-out 1.1s infinite;
 }
 
-.services-title {
+.feed-leon .person-bubble { left: calc(var(--mm) * -14); rotate: -8deg; }
+.feed-parth .person-bubble { right: calc(var(--mm) * -14); rotate: 8deg; }
+
+.person-bubble img {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  width: 54%;
+  height: 54%;
+  translate: -50% 0;
+  border: calc(var(--size) * .03) solid var(--white);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: var(--shadow-on-brand);
+}
+
+.feed[data-state='waiting'] .person-bubble { --fill: var(--gold); --ring: var(--gold-soft); --label: var(--ink); }
+.feed[data-state='live'] .person-bubble { --fill: var(--mint); --ring: var(--mint-soft); --label: var(--mint-dark); }
+
+/* Live: two rings breathe out from the bubble (Stan's kf-pulse, over 2.4s), in mint. */
+.feed[data-state='live'] .person-bubble::before,
+.feed[data-state='live'] .person-bubble::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--size) / -22);
+  border: 3px solid var(--cta);
+  border-radius: 50%;
+  opacity: 0;
+  animation: pulse 2.4s var(--ease-out) infinite;
+}
+
+.feed[data-state='live'] .person-bubble::after { animation-delay: 1.2s; }
+
+/* Above the phone, so its long shadow falls behind the caption rather than across it. */
+.feed-caption {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  min-height: var(--caption);
+  padding-top: calc(var(--caption) * .3);
+}
+
+.feed-caption h2 { margin: 0; font-size: clamp(20px, 1.45vw, 30px); font-weight: 800; line-height: 1; letter-spacing: -.021em; }
+.device-model { margin: 0; color: var(--brand-100); font-size: clamp(13px, .85vw, 16px); font-weight: 600; white-space: nowrap; }
+
+.feed-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  color: #eee9fc;
-  font-size: 1.02rem;
-  letter-spacing: -.025em;
+  padding: 7px 13px 7px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  font-size: clamp(12px, .75vw, 14px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color .4s var(--ease), color .4s var(--ease);
+}
+
+.feed-status::before { content: ''; width: .62em; height: .62em; border-radius: 50%; background: currentColor; }
+.feed-status[data-state='waiting'] { background: var(--gold); color: var(--ink); }
+.feed-status[data-state='live'] { background: var(--cta); color: var(--ink); animation: said .5s var(--ease-pop); }
+.feed-status[data-state='live']::before { animation: blink 1.6s ease-in-out infinite; }
+
+/* ——— Stanley's chat, a white card on the stage ——— */
+
+.services {
+  display: flex;
+  height: clamp(440px, calc(var(--mm) * 146), 900px);
+  animation: land-in .65s var(--ease-pop) .26s both;
 }
 
 .service {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  border: 1px solid #3a354d;
-  border-radius: 15px;
-  background: #161425;
+  border-radius: var(--radius-large);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-on-brand), var(--shadow-long);
 }
 
 .service-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 9px;
-  padding: 9px 13px;
+  gap: 12px;
+  padding: 18px 20px 16px;
 }
 
-.service-header h3 { margin: 0 0 2px; font-size: .96rem; font-weight: 680; }
-.service-header p:not(.feed-status) { margin: 0; color: var(--muted); font-size: .76rem; }
-.service-header .avatar { background: #31284d; }
+.avatar { flex: none; border-radius: 50%; background: var(--brand-100); object-fit: contain; }
+.service-header .avatar { width: 48px; height: 48px; padding: 4px; }
+.service-header h3 { margin: 0 0 3px; font-size: clamp(18px, 1.2vw, 22px); font-weight: 800; letter-spacing: -.015em; }
+.service-header p { margin: 0; overflow: hidden; color: var(--muted); font-size: clamp(13px, .82vw, 15px); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 
-.chat-readonly {
-  padding: 4px 7px;
-  border: 1px solid #514663;
-  border-radius: 6px;
+.service-header .chat-readonly {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .beeper-panel {
   position: relative;
-  height: clamp(205px, calc(100svh - 425px), 600px);
-  margin-inline: 9px;
-  border: 1px solid #342d48;
-  border-radius: 9px;
-  background: #0a0914;
+  flex: 1;
+  min-height: 0;
+  margin-inline: 12px;
+  border-radius: var(--radius-card);
+  background: var(--brand-50);
 }
 
 .chat-empty {
@@ -378,164 +790,281 @@ main {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 20px;
+  gap: 14px;
+  padding: 24px;
   color: var(--muted);
   text-align: center;
-  font-size: .86rem;
+  font-size: clamp(15px, 1vw, 18px);
+  font-weight: 600;
+  line-height: 1.45;
 }
 
-.chat-empty p { margin: 0; }
-.beeper-chat { height: 100%; overflow-y: auto; scrollbar-color: #514663 #141325; }
+.chat-empty p { max-width: 24ch; margin: 0; }
+.chat-bubble { --size: 84px; color: var(--white); font-size: 34px; rotate: -6deg; animation: float 7s ease-in-out infinite; }
+
+.beeper-chat { height: 100%; overflow-y: auto; scrollbar-color: var(--brand-200) transparent; }
+
 .beeper-messages {
   display: flex;
   min-height: 100%;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 14px;
   margin: 0;
-  padding: 14px 11px;
+  padding: 18px 14px;
   list-style: none;
 }
 
-.beeper-row { display: flex; align-items: end; gap: 7px; }
-.beeper-row.mine { justify-content: end; }
+.beeper-row { display: flex; align-items: flex-end; gap: 8px; transform-origin: 0 100%; }
+.beeper-row.mine { justify-content: flex-end; transform-origin: 100% 100%; }
+.beeper-row.arrived { animation: land-in .5s var(--ease-pop) both; }
+.beeper-row .avatar { width: 30px; height: 30px; padding: 2px; }
+
 .beeper-message {
   min-width: 0;
-  max-width: 87%;
-  padding: 8px 10px;
-  border: 1px solid #3d344e;
-  border-radius: 13px 13px 13px 4px;
-  background: #241e36;
-  color: #f0eafa;
+  max-width: 86%;
+  padding: 11px 14px 9px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft), 0 1px 2px rgba(26, 20, 102, .06);
   overflow-wrap: anywhere;
 }
-.beeper-row.mine .beeper-message { background: #293858; border-color: #3b4c72; border-radius: 13px 13px 4px 13px; }
-.beeper-sender { font-size: .72rem; font-weight: 650; color: #d1beff; }
-.beeper-row.mine .beeper-sender { color: #c3d8ff; }
-.beeper-message p { margin: 3px 0 0; font-size: .88rem; line-height: 1.45; white-space: pre-wrap; }
-.beeper-message time { display: block; margin-top: 4px; color: var(--muted); text-align: right; font-size: .68rem; }
+
+.beeper-row.mine .beeper-message { border-radius: 20px 20px 6px 20px; background: var(--brand-500); color: var(--white); box-shadow: var(--shadow-brand); }
+.beeper-sender { font-size: 13px; font-weight: 800; color: var(--brand-700); }
+.beeper-row.mine .beeper-sender { color: var(--brand-100); }
+.beeper-message p { margin: 3px 0 0; font-size: clamp(15px, 1.05vw, 21px); font-weight: 500; line-height: 1.45; white-space: pre-wrap; }
+.beeper-message time { display: block; margin-top: 5px; color: var(--faint); text-align: right; font-size: 12px; font-weight: 600; }
+.beeper-row.mine .beeper-message time { color: var(--brand-100); }
 
 .chat-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 11px 0;
+  gap: 10px;
+  padding: 12px 18px 16px;
   color: var(--muted);
-  font-size: .78rem;
-}
-.chat-controls .button { min-height: 32px; padding-block: 5px; }
-
-.request-activity {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 9px 11px;
-  color: #d4c8ff;
-  font-size: .73rem;
-  transition: background-color .25s;
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.request-activity code { color: inherit; }
-.request-activity p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-.request-activity[data-recent] { background-color: #203d34; }
-.request-activity[data-recent] p { color: #a7f7ce; font-weight: 650; }
+.chat-controls output { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ——— A note that lands at the bottom ——— */
 
 .notice {
-  margin: 0 0 16px;
-  color: #d7caff;
-  text-align: right;
-  font-size: .88rem;
+  position: fixed;
+  left: 50%;
+  bottom: clamp(16px, 3vh, 32px);
+  z-index: 20;
+  max-width: min(92vw, 640px);
+  margin: 0;
+  padding: 13px 22px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  box-shadow: var(--shadow-on-brand), var(--shadow-long);
+  animation: toast-in .5s var(--ease-pop) both;
 }
 
-.notice:empty { margin: 0; }
+.notice:empty { display: none; }
 
-.viewer:fullscreen {
-  overflow: auto;
-  align-content: start;
-  gap: 12px;
-  padding: 8px clamp(12px, 3vw, 30px);
-  background: #100f1d;
-}
+/* ——— Full screen for the projector: no chrome; the exit control shows only while the pointer moves ——— */
 
-.viewer:fullscreen .viewer-header { justify-content: flex-end; }
-.viewer:fullscreen h1, .viewer:fullscreen #share { display: none; }
-.viewer:fullscreen .feeds {
-  --pair-width: clamp(288px, calc((100svh - 152px) * 135.7 / 149.6), 1020px);
-  padding: 3px 8px;
-  border: 0;
-  background: transparent;
-}
+.viewer:fullscreen { --topbar: clamp(56px, 6.4vh, 76px); }
+.viewer:fullscreen .topbar-actions > :not(#fullscreen) { display: none; }
+.viewer:fullscreen #fullscreen { transition: opacity .3s var(--ease), translate .3s var(--ease); }
+.viewer:fullscreen[data-idle] #fullscreen { opacity: 0; pointer-events: none; }
+.viewer:fullscreen[data-idle] { cursor: none; }
 
-.viewer:fullscreen .beeper-panel { height: clamp(205px, calc(100svh - 223px), 900px); }
+/* ——— Dialogs: Stan's sheet ——— */
 
 dialog {
-  width: min(100% - 28px, 500px);
-  max-height: calc(100% - 28px);
-  padding: clamp(17px, 4vw, 27px);
-  border: 1px solid #4a4364;
-  border-radius: 16px;
-  background: #1d1a30;
-  color: #f6f4ff;
-  box-shadow: 0 20px 70px #03021099;
+  width: min(100% - 32px, 540px);
+  max-height: calc(100% - 32px);
+  padding: clamp(22px, 3vw, 34px);
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font);
+  box-shadow: var(--shadow-on-brand), var(--shadow-long);
 }
 
-dialog::backdrop { background: #060510b8; }
+dialog[open] { animation: sheet-in .5s var(--ease-pop) both; }
+dialog::backdrop { background: rgba(36, 29, 71, .55); backdrop-filter: blur(6px); animation: fade-in .3s var(--ease) both; }
 
-.dialog-header {
+.dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.dialog-header h2 { margin: 0; font-size: clamp(26px, 2.2vw, 32px); font-weight: 800; line-height: 1.1; letter-spacing: -.021em; }
+dialog p { margin: 12px 0; color: var(--muted); font-size: 16px; font-weight: 500; line-height: 1.5; }
+dialog strong { color: var(--ink); font-weight: 700; }
+
+.app-links { margin: 0 0 8px; }
+.app-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-700);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.app-links a::after { content: ''; width: 1em; height: 1em; background: currentColor; mask: url('/icons/arrow-right.svg') center / contain no-repeat; transition: translate .3s var(--ease-pop); }
+.app-links a:hover::after { translate: 3px 0; }
+
+dialog label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
-.dialog-header h2 { margin: 0; font-size: 1.45rem; letter-spacing: -.04em; }
-dialog p { margin: 12px 0; color: #d6cfe8; line-height: 1.5; font-size: .93rem; }
-.app-links { gap: 14px; margin-bottom: 21px; }
-.app-links a { color: #c6b7ff; text-underline-offset: 3px; }
-
-dialog label { display: block; margin: 12px 0 6px; font-size: .89rem; font-weight: 650; }
-.input-model { margin-left: 6px; color: var(--muted); font-size: .8rem; font-weight: 450; }
-.service-setup { min-width: 0; margin: 18px 0 0; padding: 0 12px 13px; border: 1px solid #4a4364; border-radius: 9px; }
-.service-setup legend { padding-inline: 5px; font-size: .89rem; font-weight: 650; }
-.service-setup a { color: #c6b7ff; text-underline-offset: 3px; }
+.input-model {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-size: 12px;
+  font-weight: 700;
+}
 
 dialog input, dialog select {
-  font: inherit;
   width: 100%;
-  min-height: 42px;
-  padding: 8px 11px;
-  border: 1px solid #57506d;
-  border-radius: 7px;
-  color: inherit;
-  background: #141124;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  background-color: var(--white);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  transition: border-color .3s var(--ease), box-shadow .3s var(--ease);
 }
 
-dialog input::placeholder { color: #a9a2ba; }
-dialog input[aria-invalid='true'] { border-color: #ffaab2; }
-.form-error { color: #ffb3bd; }
-.privacy-note { color: var(--muted); font-size: .8rem; }
-.dialog-actions { margin-top: 14px; }
+dialog select {
+  appearance: none;
+  padding-right: 40px;
+  background: var(--white) url('/icons/caret-down.svg') right 14px center / 16px no-repeat;
+}
+
+dialog input::placeholder { color: var(--faint); }
+dialog input:focus, dialog select:focus { outline: none; border-color: var(--brand-500); box-shadow: 0 0 0 4px var(--brand-100); }
+dialog input[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 4px var(--danger-tint); }
+
+/* Stanley's optional settings on one of Stan's cream cards. */
+.service-setup {
+  min-width: 0;
+  margin: 22px 0 0;
+  padding: 0 18px 18px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--cream);
+}
+
+.service-setup legend { float: left; display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 16px 0 0; font-size: 15px; font-weight: 800; }
+.service-setup legend + label { clear: both; margin-top: 0; padding-top: 6px; color: var(--muted); }
+
+.form-error { padding: 11px 14px; border-radius: var(--radius-field); background: var(--danger-tint); }
+dialog .form-error { color: var(--danger); font-weight: 600; }
+dialog .privacy-note { color: var(--faint); font-size: 14px; }
+.dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+.dialog-notice { padding: 11px 14px; border-radius: var(--radius-field); background: var(--brand-50); }
+dialog .dialog-notice { color: var(--brand-700); font-weight: 600; }
 #beeper-notice:empty { display: none; }
-.verification-code { display: block; font-size: 1.5rem; overflow-wrap: anywhere; }
-#beeper-unlock { margin-top: 14px; }
-#beeper-unlock summary { cursor: pointer; color: #d6cfe8; font-size: .89rem; }
+
+.verification-code {
+  display: block;
+  margin: 10px 0 4px;
+  padding: 18px;
+  border-radius: var(--radius-card);
+  background: var(--cream);
+  text-align: center;
+  font-size: 40px;
+  line-height: 1.3;
+  letter-spacing: .12em;
+  overflow-wrap: anywhere;
+  animation: land-in .5s var(--ease-pop) both;
+}
+
+/* While the emoji are up, the one thing to do is say whether they match. */
+.verification-code:not([hidden]) + .dialog-actions button[type='submit'] { display: none; }
+
+#beeper-unlock { margin-top: 18px; }
+#beeper-unlock summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-700);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  list-style: none;
+}
+
+#beeper-unlock summary::-webkit-details-marker { display: none; }
+#beeper-unlock summary::after { content: ''; width: .9em; height: .9em; background: currentColor; mask: url('/icons/caret-down.svg') center / contain no-repeat; transition: rotate .4s var(--ease-pop); }
+#beeper-unlock[open] summary::after { rotate: 180deg; }
+
+/* ——— Motion (STAN_SYSTEM.md): land on the overshoot, float, pulse ——— */
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes land-in { from { opacity: 0; translate: 0 14px; scale: .94; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 48px; } }
+@keyframes pop-in { from { opacity: 0; scale: .4; } }
+@keyframes sheet-in { from { opacity: 0; translate: 0 24px; scale: .96; } }
+@keyframes toast-in { from { opacity: 0; translate: -50% 18px; scale: .94; } }
+@keyframes float { 50% { translate: 0 -7px; } }
+@keyframes hop { 30% { translate: 0 -16px; scale: 1.04; } 60% { translate: 0 0; scale: .98; } }
+@keyframes bump { 0% { scale: 1; } 35% { scale: 1.16; } 100% { scale: 1; } }
+@keyframes said { from { opacity: .3; scale: .96; } }
+@keyframes pulse { 0% { opacity: .9; scale: 1; } 100% { opacity: 0; scale: 1.45; } }
+@keyframes beacon { 0% { box-shadow: 0 0 0 0 rgba(48, 255, 180, .6); } 100% { box-shadow: 0 0 0 10px rgba(48, 255, 180, 0); } }
+@keyframes blink { 50% { opacity: .35; } }
+@keyframes dot { 0%, 60%, 100% { translate: 0 0; opacity: .5; } 30% { translate: 0 -6px; opacity: 1; } }
+@keyframes went-live {
+  0% { box-shadow: var(--shadow), 0 0 0 0 rgba(48, 255, 180, .75); }
+  100% { box-shadow: var(--shadow), 0 0 0 calc(var(--mm) * 9) rgba(48, 255, 180, 0); }
+}
+
+/* ——— Smaller screens ——— */
+
+/* A narrower laptop: the story runs across the top, phones and chat below. */
+@media (max-width: 1180px) {
+  .viewer {
+    --stage-height: calc(100svh - var(--topbar) - var(--caption) - var(--bottom) - 40px);
+    --center: calc(100vw - var(--right) - var(--gap) - 2 * var(--pad));
+    overflow: visible;
+  }
+
+  .stage { grid-template-columns: minmax(0, 1fr) var(--right); row-gap: clamp(28px, 5vh, 48px); padding-top: 12px; }
+  .intro { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: center; gap: var(--gap); }
+  .stanley { margin-top: 0; }
+  .feed-leon .person-bubble { left: calc(var(--mm) * -5); }
+  .feed-parth .person-bubble { right: calc(var(--mm) * -5); }
+}
 
 @media (max-width: 760px) {
-  .feeds { grid-template-columns: minmax(0, 1fr); }
-  .services { width: min(100%, 540px); margin-inline: auto; }
-  .beeper-panel { height: clamp(205px, 52svh, 480px); }
+  .viewer { --pad: 16px; --pair-gap: 28px; --mm: calc((100vw - 2 * var(--pad) - var(--pair-gap) - 24px) / 142); }
+  .topbar { flex-wrap: wrap; padding-block: 12px; }
+  .viewer { grid-template-rows: auto 1fr; }
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .intro { display: flex; }
+  .lead { max-width: none; }
+  .stanley { max-width: 420px; }
+  .feeds { padding-top: 24px; }
+  .services { height: 70svh; }
+  .feed-caption { flex-direction: column; gap: 6px; }
 }
 
-@media (max-width: 500px) {
-  .site-header-inner, main { width: calc(100% - 24px); }
-  .site-header-inner { min-height: 57px; }
-  .feeds { padding: 9px; border-radius: 13px; }
-  .feed-header { margin-inline: 0; }
-  .device-model { font-size: .75rem; }
-  .device-size { font-size: .65rem; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }

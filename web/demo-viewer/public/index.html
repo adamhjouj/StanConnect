@@ -3,45 +3,63 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#141326">
+    <meta name="theme-color" content="#6355ff">
     <meta name="description" content="Watch Leon and Parth demo Stan Connect side by side.">
     <title>Stan Connect · Matching demo</title>
     <link rel="icon" href="/stan-connect.png" type="image/png">
+    <link rel="preload" href="/fonts/PlusJakartaSans_800ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="preload" href="/fonts/PlusJakartaSans_500Medium.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="stylesheet" href="/viewer.css">
     <script src="/viewer.js" type="module"></script>
   </head>
   <body>
-    <header class="site-header">
-      <div class="site-header-inner">
+    <main class="viewer" aria-labelledby="title">
+      <header class="topbar">
         <a class="brand" href="./" aria-label="Stan Connect viewer home">
-          <img src="/stan-connect.png" width="34" height="34" alt="">
+          <img src="/stan-connect.png" width="40" height="40" alt="">
           Stan Connect
         </a>
-        <button type="button" id="setup" class="button button-light">Set up feeds</button>
-      </div>
-    </header>
+        <div class="topbar-actions">
+          <button type="button" id="share" class="button button-on-brand" hidden>Copy viewer link</button>
+          <button type="button" id="fullscreen" class="button button-on-brand" hidden>Full screen</button>
+          <button type="button" id="setup" class="button button-white">Set up feeds</button>
+        </div>
+      </header>
 
-    <main>
-      <section class="viewer" aria-labelledby="title">
-        <header class="viewer-header">
-          <h1 id="title">Matching demo</h1>
-          <div class="viewer-actions">
-            <button type="button" id="share" class="button button-dark" hidden>Copy viewer link</button>
-            <button type="button" id="fullscreen" class="button button-dark" hidden>Full screen</button>
+      <div class="stage">
+        <section class="intro">
+          <div class="intro-copy">
+            <p class="eyebrow">Live demo</p>
+            <h1 id="title">Watch creators <em>connect</em></h1>
+            <p class="lead">Leon and Parth are on Stan Connect right now. Stanley does the research as they go.</p>
           </div>
-        </header>
+
+          <section class="stanley" id="stanley" data-mood="waving" aria-labelledby="stanley-title">
+            <div class="stanley-figure" aria-hidden="true">
+              <img id="stanley-art" src="/stanley/waving.gif" width="320" height="224" alt="">
+            </div>
+            <div class="stanley-card">
+              <h2 id="stanley-title">Hi, I’m Stanley 👋</h2>
+              <p class="stanley-invite">Set up the two phone feeds and I’ll show my research here as it happens.</p>
+              <button type="button" id="setup-invite" class="button button-cta">Set up feeds</button>
+              <div class="request-activity">
+                <code>POST /v1/requests</code>
+                <p id="stanley-activity" role="status">Activity relay off</p>
+              </div>
+            </div>
+            <div class="bubble count-bubble" id="call-count" aria-hidden="true" hidden>
+              <span class="count-figure">0</span>
+              <svg class="bubble-label" viewBox="0 0 120 120">
+                <path id="count-arc" d="M 15 60 A 45 45 0 0 0 105 60" fill="none"/>
+                <text><textPath href="#count-arc" startOffset="50%" text-anchor="middle">API CALLS</textPath></text>
+              </svg>
+            </div>
+          </section>
+        </section>
 
         <div class="feeds">
           <div class="feed-pair">
-            <section class="feed feed-leon" data-feed="leon" aria-labelledby="leon-name">
-              <header class="feed-header">
-                <div class="feed-name">
-                  <h2 id="leon-name"><img class="avatar" src="/leon.jpg" width="28" height="28" alt="">Leon</h2>
-                  <p class="feed-status" data-state="empty" role="status">No feed</p>
-                </div>
-                <p class="device-model">iPhone 13 mini · 5.4″</p>
-                <p class="device-size">131.5 × 64.2 × 7.65 mm</p>
-              </header>
+            <section class="feed feed-leon" data-feed="leon" data-state="empty" aria-labelledby="leon-name">
               <div class="phone phone-mini">
                 <div class="phone-buttons" aria-hidden="true">
                   <span class="phone-button phone-action"></span>
@@ -50,22 +68,31 @@
                   <span class="phone-button phone-side"></span>
                 </div>
                 <div class="phone-screen">
-                  <div class="placeholder"><span data-placeholder>Waiting for setup</span></div>
+                  <div class="placeholder">
+                    <img class="placeholder-mark" src="/stan-connect.png" width="72" height="72" alt="">
+                    <span data-placeholder>Waiting for setup</span>
+                    <span class="placeholder-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  </div>
                   <div class="video"></div>
                   <span class="phone-cutout" aria-hidden="true"></span>
+                  <span class="phone-glass" aria-hidden="true"></span>
                 </div>
               </div>
+              <div class="bubble person-bubble" aria-hidden="true">
+                <img src="/leon.jpg" width="150" height="150" alt="">
+                <svg class="bubble-label" viewBox="0 0 120 120">
+                  <path id="leon-arc" d="M 15 60 A 45 45 0 0 0 105 60" fill="none"/>
+                  <text><textPath href="#leon-arc" startOffset="50%" text-anchor="middle">LEON</textPath></text>
+                </svg>
+              </div>
+              <footer class="feed-caption">
+                <p class="feed-status" data-state="empty" role="status">No feed</p>
+                <h2 id="leon-name">Leon</h2>
+                <p class="device-model">iPhone 13 mini · 5.4″</p>
+              </footer>
             </section>
 
-            <section class="feed feed-parth" data-feed="parth" aria-labelledby="parth-name">
-              <header class="feed-header">
-                <div class="feed-name">
-                  <h2 id="parth-name"><img class="avatar" src="/parth.jpg" width="28" height="28" alt="">Parth</h2>
-                  <p class="feed-status" data-state="empty" role="status">No feed</p>
-                </div>
-                <p class="device-model">iPhone 17 · 6.3″</p>
-                <p class="device-size">149.6 × 71.5 × 7.95 mm</p>
-              </header>
+            <section class="feed feed-parth" data-feed="parth" data-state="empty" aria-labelledby="parth-name">
               <div class="phone phone-seventeen">
                 <div class="phone-buttons" aria-hidden="true">
                   <span class="phone-button phone-action"></span>
@@ -75,46 +102,61 @@
                   <span class="phone-button phone-camera"></span>
                 </div>
                 <div class="phone-screen">
-                  <div class="placeholder"><span data-placeholder>Waiting for setup</span></div>
+                  <div class="placeholder">
+                    <img class="placeholder-mark" src="/stan-connect.png" width="72" height="72" alt="">
+                    <span data-placeholder>Waiting for setup</span>
+                    <span class="placeholder-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  </div>
                   <div class="video"></div>
                   <span class="phone-cutout" aria-hidden="true"></span>
+                  <span class="phone-glass" aria-hidden="true"></span>
                 </div>
               </div>
+              <div class="bubble person-bubble" aria-hidden="true">
+                <img src="/parth.jpg" width="150" height="150" alt="">
+                <svg class="bubble-label" viewBox="0 0 120 120">
+                  <path id="parth-arc" d="M 15 60 A 45 45 0 0 0 105 60" fill="none"/>
+                  <text><textPath href="#parth-arc" startOffset="50%" text-anchor="middle">PARTH</textPath></text>
+                </svg>
+              </div>
+              <footer class="feed-caption">
+                <p class="feed-status" data-state="empty" role="status">No feed</p>
+                <h2 id="parth-name">Parth</h2>
+                <p class="device-model">iPhone 17 · 6.3″</p>
+              </footer>
             </section>
           </div>
-          <aside class="services" aria-labelledby="services-title">
-            <h2 id="services-title" class="services-title">Stanley activity</h2>
-            <section class="service" aria-labelledby="stanley-name">
-              <header class="service-header">
-                <img class="avatar" src="/stanley.png" width="36" height="36" alt="">
-                <div>
-                  <h3 id="stanley-name">Stanley AI</h3>
-                  <p>Creator research via API</p>
-                </div>
-                <p class="chat-readonly">Read-only</p>
-              </header>
-              <div class="beeper-panel">
-                <div class="chat-empty" id="beeper-empty">
-                  <p id="beeper-status" role="status">Sign in to see the Stanley chat here.</p>
-                  <button type="button" id="beeper-connect" class="button button-light">Connect Beeper</button>
-                  <button type="button" id="beeper-verify-live" class="button button-primary" hidden>Verify viewer</button>
-                </div>
-                <div id="beeper-chat" class="beeper-chat" aria-label="Stanley chat" tabindex="0" hidden>
-                  <ol id="beeper-messages" class="beeper-messages"></ol>
-                </div>
-              </div>
-              <div id="beeper-controls" class="chat-controls" hidden>
-                <output id="beeper-thread"></output>
-                <button type="button" id="beeper-settings" class="button button-dark">Chat settings</button>
-              </div>
-              <div class="request-activity">
-                <code>POST /v1/requests</code>
-                <p id="stanley-activity" role="status">Activity relay off</p>
-              </div>
-            </section>
-          </aside>
         </div>
-      </section>
+
+        <aside class="services" aria-labelledby="stanley-name">
+          <section class="service">
+            <header class="service-header">
+              <img class="avatar" src="/stanley.png" width="48" height="48" alt="">
+              <div>
+                <h3 id="stanley-name">Stanley AI</h3>
+                <p>Live from Beeper</p>
+              </div>
+              <p class="chat-readonly">Read-only</p>
+            </header>
+            <div class="beeper-panel">
+              <div class="chat-empty" id="beeper-empty">
+                <span class="bubble chat-bubble" aria-hidden="true"><span class="glyph glyph-chat"></span></span>
+                <p id="beeper-status" role="status">Sign in to see the Stanley chat here.</p>
+                <button type="button" id="beeper-connect" class="button button-brand">Connect Beeper</button>
+                <button type="button" id="beeper-verify-live" class="button button-brand" hidden>Verify viewer</button>
+              </div>
+              <div id="beeper-chat" class="beeper-chat" aria-label="Stanley chat" tabindex="0" hidden>
+                <ol id="beeper-messages" class="beeper-messages"></ol>
+              </div>
+            </div>
+            <div id="beeper-controls" class="chat-controls" hidden>
+              <output id="beeper-thread"></output>
+              <button type="button" id="beeper-settings" class="button button-soft button-small">Chat settings</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
       <p class="notice" id="notice" role="status"></p>
       <noscript><p class="notice">Enable JavaScript to view the live screens.</p></noscript>
     </main>
@@ -122,15 +164,15 @@
     <dialog id="feed-setup" aria-labelledby="setup-title">
       <form id="feed-form" method="dialog" novalidate>
         <header class="dialog-header">
-          <h2 id="setup-title">Set up feeds</h2>
-          <button type="button" id="close-setup" class="button button-light">Close</button>
+          <h2 id="setup-title">Set up the <em>feeds</em></h2>
+          <button type="button" id="close-setup" class="icon-button" aria-label="Close"><span class="glyph glyph-x"></span></button>
         </header>
         <p>Start a VDO.Ninja screen share on each iPhone, then open Stan Connect. Paste each phone’s <strong>Viewer Link</strong> into its matching field below.</p>
         <p class="app-links">
           <a href="https://apps.apple.com/us/app/vdo-ninja/id1607609685" target="_blank" rel="noreferrer">iPhone app</a>
         </p>
         <label for="leon-link">Leon’s viewer link <span class="input-model">iPhone 13 mini</span></label>
-        <input id="leon-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
+        <input id="leon-link" type="url" autofocus inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
         <label for="parth-link">Parth’s viewer link <span class="input-model">iPhone 17</span></label>
         <input id="parth-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
         <fieldset class="service-setup">
@@ -141,37 +183,37 @@
         <p id="form-error" class="form-error" role="alert" hidden></p>
         <p class="privacy-note">Anyone with the copied viewer link can watch the feeds while they’re live.</p>
         <div class="dialog-actions">
-          <button type="submit" class="button button-primary">Load feeds</button>
-          <button type="button" id="clear-feeds" class="button button-light" hidden>Clear feeds</button>
+          <button type="submit" class="button button-cta">Load feeds</button>
+          <button type="button" id="clear-feeds" class="button button-soft" hidden>Clear feeds</button>
         </div>
       </form>
     </dialog>
 
     <dialog id="beeper-dialog" aria-labelledby="beeper-title">
       <header class="dialog-header">
-        <h2 id="beeper-title">Stanley chat</h2>
-        <button type="button" id="beeper-close" class="button button-light">Close</button>
+        <h2 id="beeper-title">Stanley <em>chat</em></h2>
+        <button type="button" id="beeper-close" class="icon-button" aria-label="Close"><span class="glyph glyph-x"></span></button>
       </header>
       <form id="beeper-sign-in" method="dialog">
         <p>Sign in to Beeper with your Matrix password. Your chat is visible in this browser tab.</p>
         <label for="beeper-user">Beeper email or Matrix username</label>
-        <input id="beeper-user" autocomplete="username" required>
+        <input id="beeper-user" autocomplete="username" required autofocus>
         <label for="beeper-password">Matrix password</label>
         <input id="beeper-password" type="password" autocomplete="current-password" required>
-        <div class="dialog-actions"><button type="submit" class="button button-primary">Sign in</button></div>
+        <div class="dialog-actions"><button type="submit" class="button button-cta">Sign in</button></div>
       </form>
       <form id="beeper-choose" method="dialog" hidden>
         <label for="beeper-room">Stanley conversation</label>
         <select id="beeper-room" required></select>
-        <div class="dialog-actions"><button type="submit" class="button button-primary">Show chat</button></div>
+        <div class="dialog-actions"><button type="submit" class="button button-cta">Show chat</button></div>
       </form>
       <form id="beeper-verify" method="dialog" hidden>
         <p id="beeper-verify-prompt" role="status">Verify this viewer with a signed-in Beeper app to receive new messages.</p>
         <output id="beeper-verify-code" class="verification-code" hidden></output>
         <div class="dialog-actions">
-          <button type="submit" class="button button-primary">Verify with Beeper</button>
-          <button type="button" id="beeper-verify-match" class="button button-primary" hidden>They match</button>
-          <button type="button" id="beeper-verify-cancel" class="button button-dark" hidden>Cancel verification</button>
+          <button type="submit" class="button button-cta">Verify with Beeper</button>
+          <button type="button" id="beeper-verify-match" class="button button-cta" hidden>They match</button>
+          <button type="button" id="beeper-verify-cancel" class="button button-soft" hidden>Cancel verification</button>
         </div>
       </form>
       <details id="beeper-unlock" hidden>
@@ -179,13 +221,13 @@
         <form method="dialog">
           <label for="beeper-recovery">Beeper recovery key</label>
           <input id="beeper-recovery" type="password" autocomplete="off" required>
-          <div class="dialog-actions"><button type="submit" class="button button-dark">Verify viewer</button></div>
+          <div class="dialog-actions"><button type="submit" class="button button-brand">Verify viewer</button></div>
         </form>
       </details>
-      <p id="beeper-notice" class="form-error" role="status"></p>
+      <p id="beeper-notice" class="dialog-notice" role="status"></p>
       <div id="beeper-account-actions" class="dialog-actions" hidden>
-        <button type="button" id="beeper-reload" class="button button-dark">Refresh chats</button>
-        <button type="button" id="beeper-disconnect" class="button button-light">Disconnect Beeper</button>
+        <button type="button" id="beeper-reload" class="button button-soft">Refresh chats</button>
+        <button type="button" id="beeper-disconnect" class="button button-ghost">Disconnect Beeper</button>
       </div>
     </dialog>
   </body>

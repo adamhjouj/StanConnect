@@ -10,11 +10,35 @@ const clearFeeds = document.querySelector('#clear-feeds');
 const notice = document.querySelector('#notice');
 const activityInput = document.querySelector('#activity-key');
 const activityRow = document.querySelector('#stanley-activity');
+const setupInvite = document.querySelector('#setup-invite');
+const stanley = document.querySelector('#stanley');
+const stanleyArt = document.querySelector('#stanley-art');
+const stanleyTitle = document.querySelector('#stanley-title');
+const callCount = document.querySelector('#call-count');
+const callFigure = callCount.querySelector('.count-figure');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const activityKeyPattern = /^[a-f0-9]{64}$/;
 const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 let activityKey = '';
 let activityTimer;
 let activityVersion = 0;
+let activityPrimed = false;
+let configured = false;
+let activityMood = 'off';
+let shownCount = 0;
+let countFrame;
+let noticeTimer;
+let idleTimer;
+
+// Stanley's moods, from his own animations (src/ui/StanleyMood.tsx), for what the API activity says he is doing.
+const moods = {
+  invite: { art: 'waving', title: 'Hi, I’m Stanley 👋' },
+  off: { art: 'sleeping', title: 'Resting for now' },
+  waiting: { art: 'idle', title: 'Ready for the first call' },
+  working: { art: 'scrolling-phone', title: 'Working on it' },
+  done: { art: 'idle', title: 'All caught up' },
+  lost: { art: 'idle', title: 'I can’t reach the relay' },
+};
 
 const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => {
   const key = section.dataset.feed;
@@ -22,6 +46,7 @@ const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => 
   return {
     key,
     name,
+    section,
     status: section.querySelector('.feed-status'),
     placeholder: section.querySelector('[data-placeholder]'),
     video: section.querySelector('.video'),
@@ -56,6 +81,7 @@ function setStatus(feed, state) {
     live: ['Live', ''],
   };
   feed.status.dataset.state = state;
+  feed.section.dataset.state = state;
   [feed.status.textContent, feed.placeholder.textContent] = labels[state];
   feed.placeholder.parentElement.hidden = state === 'live';
 }
@@ -86,22 +112,87 @@ function showFeeds(values) {
 }
 
 function refreshControls() {
-  const configured = Boolean(activityKey || feeds.some((feed) => feed.link));
+  configured = Boolean(activityKey || feeds.some((feed) => feed.link));
   share.hidden = !configured;
   clearFeeds.hidden = !configured;
   setup.textContent = configured ? 'Edit feeds' : 'Set up feeds';
+  stanley.toggleAttribute('data-configured', configured);
+  setMood(activityMood);
+}
+
+/** Replays a one-off animation, such as a bump when a call comes in. */
+function replay(element, className, animation) {
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+  element.addEventListener('animationend', function done(event) {
+    if (event.animationName !== animation) return;
+    element.classList.remove(className);
+    element.removeEventListener('animationend', done);
+  });
+}
+
+function setMood(name) {
+  const mood = moods[configured ? name : 'invite'];
+  stanley.dataset.mood = configured ? name : 'invite';
+  const art = reducedMotion.matches ? '/stanley/still.png' : `/stanley/${mood.art}.gif`;
+  if (stanleyArt.getAttribute('src') !== art) stanleyArt.src = art;
+  if (stanleyTitle.textContent !== mood.title) {
+    stanleyTitle.textContent = mood.title;
+    replay(stanleyTitle, 'said', 'said');
+  }
+}
+
+/** The number of calls counts up to its value, and a new call makes Stanley hop. */
+function showCount(value) {
+  callCount.hidden = value === null;
+  cancelAnimationFrame(countFrame);
+  if (value === null) {
+    shownCount = 0;
+    callFigure.textContent = '0';
+    return;
+  }
+  const from = shownCount;
+  shownCount = value;
+  if (activityPrimed && value > from) {
+    replay(callCount, 'bumped', 'bump');
+    replay(stanleyArt.parentElement, 'hop', 'hop');
+  }
+  if (reducedMotion.matches || value <= from) {
+    callFigure.textContent = String(value);
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const progress = Math.min(1, (now - start) / 900);
+    callFigure.textContent = String(Math.round(from + (value - from) * (1 - (1 - progress) ** 3)));
+    if (progress < 1) countFrame = requestAnimationFrame(step);
+  };
+  countFrame = requestAnimationFrame(step);
 }
 
 function showActivity(message, call) {
-  activityRow.parentElement.toggleAttribute('data-recent', Boolean(call && Date.now() - call.at < 12_000));
+  const recent = Boolean(call && Date.now() - call.at < 12_000);
+  activityRow.parentElement.toggleAttribute('data-recent', recent);
   const text = call ? `${call.count} ${call.count === 1 ? 'API call' : 'API calls'} · HTTP ${call.status} · ${clock.format(call.at)}` : message;
   if (activityRow.textContent !== text) activityRow.textContent = text;
+  activityMood = !activityKey ? 'off' : call ? (recent ? 'working' : 'done')
+    : message === 'Activity unavailable' ? 'lost' : 'waiting';
+  setMood(activityMood);
+  showCount(activityKey ? call?.count ?? 0 : null);
+}
+
+function announce(text, fleeting = false) {
+  clearTimeout(noticeTimer);
+  notice.textContent = text;
+  if (fleeting) noticeTimer = setTimeout(() => { if (notice.textContent === text) notice.textContent = ''; }, 4000);
 }
 
 function watchActivity(key) {
   if (key === activityKey) return;
   activityKey = key;
   const version = ++activityVersion;
+  activityPrimed = false;
   clearTimeout(activityTimer);
   showActivity(key ? 'Waiting for API calls' : 'Activity relay off');
   if (!key) return;
@@ -114,7 +205,10 @@ function watchActivity(key) {
       });
       if (!response.ok) throw new Error('Activity unavailable');
       const { stanley } = await response.json();
-      if (activityVersion === version) showActivity('Waiting for API calls', stanley);
+      if (activityVersion === version) {
+        showActivity('Waiting for API calls', stanley);
+        activityPrimed = true;
+      }
     } catch {
       if (activityVersion === version) showActivity('Activity unavailable');
     } finally {
@@ -141,7 +235,7 @@ function readSharedLink() {
   watchActivity(activityKeyPattern.test(key) ? key : '');
   showFeeds(links);
   refreshControls();
-  notice.textContent = invalid ? 'A feed link or activity key is invalid. Open feed setup to update it.' : '';
+  announce(invalid ? 'A feed link or activity key is invalid. Open feed setup to update it.' : '');
 }
 
 function saveFeeds(links, key) {
@@ -156,7 +250,7 @@ function saveFeeds(links, key) {
   watchActivity(key);
   showFeeds(links);
   refreshControls();
-  notice.textContent = '';
+  announce('');
   dialog.close();
 }
 
@@ -227,9 +321,9 @@ clearFeeds.addEventListener('click', () => saveFeeds(feeds.map(() => null), ''))
 share.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(location.href);
-    notice.textContent = 'Viewer link copied.';
+    announce('Viewer link copied.', true);
   } catch {
-    notice.textContent = 'Copy the viewer link from your browser’s address bar.';
+    announce('Copy the viewer link from your browser’s address bar.');
   }
 });
 
@@ -239,12 +333,25 @@ fullscreen.addEventListener('click', async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await viewer.requestFullscreen();
   } catch {
-    notice.textContent = 'Full screen is unavailable in this browser.';
+    announce('Full screen is unavailable in this browser.');
   }
 });
 document.addEventListener('fullscreenchange', () => {
   fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  wake();
 });
+
+// On the projector the exit control and pointer hide once the pointer rests.
+function wake() {
+  viewer.removeAttribute('data-idle');
+  clearTimeout(idleTimer);
+  if (document.fullscreenElement) idleTimer = setTimeout(() => viewer.setAttribute('data-idle', ''), 2500);
+}
+viewer.addEventListener('pointermove', wake);
+document.addEventListener('keydown', wake);
+
+setupInvite.addEventListener('click', () => setup.click());
+reducedMotion.addEventListener('change', () => setMood(activityMood));
 
 window.addEventListener('hashchange', readSharedLink);
 readSharedLink();

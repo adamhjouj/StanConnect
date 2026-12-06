@@ -149,6 +149,8 @@ function renderMessages() {
     : 'New messages will appear here.';
 
   const follow = messages.children.length === 0 || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 30;
+  // Every render rebuilds the list, so only a message not shown before lands with an animation.
+  const shown = new Set(Array.from(messages.children, row => row.dataset.event));
   const rows = recent.map(event => {
     const mine = event.getSender() === session.user_id;
     const item = document.createElement('li');
@@ -158,6 +160,8 @@ function renderMessages() {
     const timestamp = document.createElement('time');
     const content = event.getContent();
     item.className = mine ? 'beeper-row mine' : 'beeper-row';
+    item.dataset.event = event.getId() ?? String(event.getTs());
+    if (!shown.has(item.dataset.event)) item.classList.add('arrived');
     bubble.className = 'beeper-message';
     label.className = 'beeper-sender';
     label.textContent = mine ? 'You' : 'Stanley';
@@ -170,7 +174,7 @@ function renderMessages() {
       const avatar = document.createElement('img');
       avatar.className = 'avatar';
       avatar.src = '/stanley.png';
-      avatar.width = avatar.height = 24;
+      avatar.width = avatar.height = 30;
       avatar.alt = '';
       item.append(avatar);
     }

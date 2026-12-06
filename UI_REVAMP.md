@@ -530,6 +530,148 @@ feed padded to 15 rows by a local change that was not committed.
 - after: `network-scroll` (the same 3-row feed: as far as it scrolls, at rest, and a pull past the top);
 - after: `network-scroll-long` (15 rows: mid-shrink with the notice fading, fully shrunk, rows passing under it).
 
+## The stream viewer (stream.typefloat.com)
+
+Brief: `docs/ui-revamp/BRIEF-5-stream.md`, plus Adam's note to build it from the pass 4 system rather than near it. The
+viewer is the page on the projector: two phones on VDO.Ninja feeds, Stanley's Beeper chat, and his API activity. It is
+now a Stan page in the same family as the app. Screenshots are in `docs/ui-revamp/stream/`.
+
+### System
+
+- **Tokens.** `web/demo-viewer/public/viewer.css` opens with the app's tokens as CSS variables, at the values in
+  `src/ui/theme.ts` and `src/native/global.css`, each naming its Stan source:
+  - the brand scale 50–950;
+  - navy, muted and faint text;
+  - the page, soft and line greys;
+  - the mint call to action, cream, and danger;
+  - mint, gold, silver, iris and primary-dark from `palette`;
+  - the gloss stops, the four shadows, the radii and Stan's four curves.
+
+  No colour outside STAN_SYSTEM.md is used. Translucent colours are those tokens with transparency.
+- **Type.** Plus Jakarta Sans in 400, 500, 600, 700, 800 and the 800 italic. The build copies the files, with their
+  OFL licence, from `@expo-google-fonts/plus-jakarta-sans` 0.4.2, the package the app loads through expo-font, into
+  `public/fonts/`. The files are served from the page's own origin, as its content security policy requires.
+- **Icons.** Phosphor bold, the app's set: link, full screen, close, chat, arrow and caret. Their paths are copied from
+  `phosphor-react-native` 3.0.6 into `public/icons/`, with its MIT licence, and drawn as masks in the text colour. Stan's
+  yellow swoosh is the kit's `Scribble` underline path.
+- **Stanley's moods** come from his own animations in `assets/stanley/`:
+  - waving: inviting you to set up;
+  - sleeping: the relay is off;
+  - idle: waiting, or caught up;
+  - scrolling his phone: a call arrived in the last 12 seconds.
+
+  They are resized to 320 px, which brings them from 9.8 MB to 2 MB. Reduce Motion shows his still render.
+
+### The page
+
+- **Stage.** Stan's purple is the surface, lit from the top with Stan's gloss stops. A faint version of the hero's
+  slanted edge runs low on the left and high on the right.
+- **Top bar.** Stan's mobile top bar: white logo on purple, no line under it. Set up feeds or Edit feeds is Stan's white
+  "Sign Up" pill. Copy viewer link and Full screen are white-on-purple pills with Phosphor glyphs.
+- **Story column.**
+  - A Live demo chip with a mint beacon.
+  - "Watch creators *connect*", in 800 with tight tracking: one italic word on the yellow swoosh.
+  - A lead in Stan's light purple.
+  - Stanley in a white bubble over a white speech card, turned 1°. The card's title follows his mood ("Hi, I'm Stanley
+    👋", "Working on it", "All caught up", "Resting for now", "I can't reach the relay"). Below it are the
+    `POST /v1/requests` chip and the status line, which turn mint while he works.
+  - A bubble badge on the card's corner counts his API calls up (900 ms, ease-out) and bumps on the pop curve when one
+    arrives, while Stanley hops.
+- **Phones.** Glossy objects in Stan's colours, both at one scale in millimetres from Apple's body dimensions, as large as
+  the stage allows:
+  - the iPhone 13 mini is in Stan's silvers, the iPhone 17 in Stan's lavenders;
+  - each has its own dark glass border, a sheen across the glass, and Stan's violet shadow thrown long;
+  - they are turned −2.5° and +2°.
+
+  Before a feed is live, the screen is the Stan Connect mark on a purple gloss, with three bouncing dots while waiting.
+  It fades away as the feed arrives.
+- **People.** Each person is a bubble badge on their phone's outer corner: their photo, a white rim, and their name in
+  white capitals curving along the bottom, as Stan's CALENDAR and COURSES badges are drawn. The bubble's colour is the
+  feed's state, in the kit's bubble tones:
+  - purple: no feed;
+  - yellow: waiting;
+  - mint: live, with two mint rings breathing out over 2.4 s.
+
+  Under each phone, the status is a chip in the same colour, then the name in 800 and the model.
+- **Chat.** Stanley's chat is a white card, radius 28:
+  - Stanley's bubbles are white on Stan's faintest purple, yours are Stan purple;
+  - the text is 21 px on a 1920 screen;
+  - only a message not shown before lands, on the overshoot. Every render rebuilds the list, so `beeper.js` remembers
+    which events it has shown.
+
+  Before sign-in the card shows the chat glyph in a bubble badge and a purple Connect Beeper pill.
+- **Empty state.** Before anything is set up, Stanley waves from his card: "Set up the two phone feeds and I'll show my
+  research here as it happens", with the page's one mint pill, Set up feeds →.
+- **Motion.**
+  - The page arrives once: the top bar fades in, the copy and cards land on Stan's overshoot, the phones rise on the
+    strong ease-out, and the bubbles pop.
+  - Bubbles and Stanley float 7 px over 7 s.
+  - When a feed goes live, a mint ring rolls off the phone.
+  - Reduce Motion stops all of it and shows numbers at their values.
+- **Full screen for the projector.** Only the stage and the logo remain. Exit full screen shows while the pointer
+  moves, and the pointer and button hide 2.5 s after it stops.
+- **Dialogs.** Stan's sheet: white, radius 28, a 32 px heading with one italic word ("Set up the *feeds*", "Stanley
+  *chat*"), and the round close button.
+  - Fields are 48 px with Stan's outline and a purple focus ring, and the first field takes focus.
+  - Stanley's optional activity key sits on a cream card.
+  - The mint pill is the action. While the emoji are up, They match is the only one.
+  - Errors use Stan's red on its tint.
+
+### Behaviour kept
+
+The following are unchanged:
+- VDO.Ninja feed assignment and its link checks.
+- The iframes' `cleanoutput`, `transparent` and `noaudio`, so audio stays muted.
+- The viewer link's hash format.
+- Clear feeds.
+- Beeper sign-in, room choice, emoji verification and the recovery key.
+- The relay's activity polling.
+- Every element ID the scripts use.
+
+Copy viewer link's note now clears after 4 seconds. The Studio stage badge in the brief had already been removed from
+the viewer on `main` (9dfc297, "Fix Beeper chat discovery in the stream viewer"). `activity.js` still records Studio
+calls, but nothing shows them, so it was not brought back.
+
+### Checked
+
+Run with `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`, with the real `_headers` content security policy.
+- **Activity.** Calls were recorded through the local activity store with a relay key, and read with the viewer's key.
+- **Browsers.** Screenshots were taken in headless Camoufox (Firefox):
+  - 1920×1080, 1440×900, 1280×800, 1024 and 390 wide;
+  - Full screen, which the headless browser draws at 1366×768, before and after the pointer rests;
+  - Reduce Motion, emulated.
+
+  1920×1080 was checked again in headless Chromium.
+- **Flows.** These were walked in the browser:
+  - set up through the form, then clear;
+  - a bad link (the error and the red field);
+  - a new API call (working, count-up, bump);
+  - Copy viewer link (the note lands and clears);
+  - Connect Beeper (the sign-in sheet).
+- **Simulated.** VDO.Ninja's "live" message only comes from its own origin, and the chat needs a Beeper sign-in. So the
+  live screenshots set those states by script. Their phone screens are pass 4 screenshots, and the chat is sample text.
+
+**Fixed while checking:**
+- Each phone's long shadow fell across its caption, greying the name; the caption now sits above it.
+- Leon's bubble ran off the left edge at 1024 px.
+- The story column spread apart at 1024 px and aligned right on a phone.
+
+**The pass 4 test.** Put beside `reference/stan-home-hero.webp` and the finished app's Feed (`stream/three-way.jpg`), the
+viewer reads as the same company. The three share:
+- the purple surface, the heavy white headline with one italic word, and the mint pill with an arrow;
+- bubble badges with curved white capitals around a tilted phone;
+- white cards with Stan's violet shadows.
+
+The differences:
+- Stan's bubbles hold glossy 3D objects, where the viewer's hold faces and a number.
+- Once the feeds are live, mint is in the live badges rather than a pill, because the page has no action left to push.
+
+**Not verified:**
+- A real VDO.Ninja stream.
+- A signed-in Beeper chat.
+- The projector itself.
+- Chrome on the presentation laptop, beyond headless Chromium at 1920×1080.
+
 ## Left alone on purpose
 
 - The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.
