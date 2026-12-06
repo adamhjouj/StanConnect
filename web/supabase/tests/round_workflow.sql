@@ -326,11 +326,33 @@ begin
   perform pg_temp.expect_error(format('select pg_temp.action(%L,1,''respond'',''{"expectedVersion":1,"expectedStatus":"offered","response":"accept"}'',%L)',
     offer.id,offer.response_deadline),'state_conflict');
 
+  insert into sc_instagram_private.identities(instagram_id,user_id,handle,verified_at)
+  values('12000000000001',b,'creator.two',t);
   perform pg_temp.action(offer.id,1,'respond','{"expectedVersion":1,"expectedStatus":"offered","response":"accept"}',t + interval '1 minute');
+  perform pg_temp.check_that(public.sc_message_partner(offer.id) is null,
+    'Message profile is available when both creators accept');
   result := pg_temp.action(offer.id,2,'respond','{"expectedVersion":2,"expectedStatus":"offered","response":"accept"}',t + interval '2 minutes');
   perform pg_temp.check_that(result->>'status' = 'planning' and result->>'currentVersion' = '1'
     and (select start_at = s and venue_id = pg_temp.venue(1) from public.proposals where match_id = offer.id and version = 1),
     'Second acceptance creates the earliest shared slot and lowest-ID active cafe');
+  perform pg_temp.check_that(public.sc_message_partner(offer.id) =
+    '{"name":"Test creator 1","handle":null}'::jsonb,
+    'Message header keeps the name when Instagram is unlinked');
+  perform pg_temp.actor(1);
+  perform pg_temp.check_that(public.sc_message_partner(offer.id) =
+    '{"name":"Test creator 2","handle":"creator.two"}'::jsonb,
+    'Message header uses the matched creator’s linked Instagram handle');
+  perform pg_temp.actor(3);
+  perform pg_temp.check_that(public.sc_message_partner(offer.id) is null,
+    'Nonparticipants cannot read a message partner profile');
+  begin
+    perform pg_temp.actor(1);
+    insert into public.member_blocks(circle_id,blocker_id,blocked_id) values(circle,b,a);
+    perform pg_temp.check_that(public.sc_message_partner(offer.id) is null,
+      'A block hides the message partner profile in either direction');
+    raise sqlstate 'RT001';
+  exception when sqlstate 'RT001' then null;
+  end;
   perform pg_temp.action(offer.id,1,'approve','{"expectedVersion":1}',t + interval '3 minutes');
 
   begin

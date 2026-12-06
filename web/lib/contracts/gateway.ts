@@ -65,6 +65,7 @@ const routes: Route[] = [
   { method: 'GET', path: 'rounds/:id' },
   { method: 'GET', path: 'matches' },
   { method: 'GET', path: 'matches/:id' },
+  { method: 'GET', path: 'matches/:id/partner' },
   { method: 'POST', path: 'matches/:id/brief', input: generationRequest },
   { method: 'POST', path: 'matches/:id/intro', input: introRequest },
   { method: 'GET', path: 'matches/:id/intro/:jobId' },

@@ -247,6 +247,7 @@ export interface RoundMessage {
   createdAt: string;
 }
 export interface MessagePage { messages: RoundMessage[]; nextCursor: string | null; canMessage: boolean }
+export interface MessagePartner { name: string | null; handle: string | null; avatar: string | null }
 
 export interface PreviewPair {
   a: string;

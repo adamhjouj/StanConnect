@@ -15,7 +15,7 @@ import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type Gr
   type NetworkActivityFeed } from '../../web/lib/contracts/feed';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
-import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
+import type { MessagePage, MessagePartner, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type WebPerson } from '../creator-map/people';
 import { ConnectTitle } from '../ui/BrandLockup';
@@ -580,9 +580,12 @@ function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
 }
 
 function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
-  const inbox = useRead<Inbox>('/inbox');
+  const { navigate } = useRuntime();
+  const profile = useRead<MessagePartner>(`/matches/${matchId}/partner`);
+  const inbox = useRead<Inbox>(profile.error ? '/inbox' : null);
   const match = inbox.data?.matches.find(item => item.id === matchId);
-  const name = match ? partnerName(match) : 'Messages';
+  const name = profile.data?.name ?? match?.partnerName ?? 'A creator';
+  const title = profile.data || match ? name : 'Messages';
   // The server reports whether this thread accepts new messages.
   const { messages, error, loaded, canSend, retry, send, action } = useMatchMessages(matchId, true);
   const [draft, setDraft] = useState('');
@@ -594,9 +597,18 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
     const text = draft.trim();
     if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
   };
-  return <SafeAreaView style={styles.fill} edges={['bottom']}>
-    <Stack.Screen options={{ title: name, headerTransparent: false }} />
-    {/* KeyboardAvoidingView measures against the window, below the navigation header. */}
+  return <SafeAreaView style={styles.fill} edges={['top', 'bottom']}>
+    <Stack.Screen options={{ title, headerShown: false }} />
+    <View style={styles.topBar}>
+      <RoundButton label="Go back" icon={ChevronLeft}
+        onPress={() => { if (router.canGoBack()) router.back(); else navigate('/feed/messages', true); }} />
+      {(profile.data || match) && <CreatorAvatar group={{ handle: name, avatar: profile.data?.avatar }} />}
+      <View className="min-w-0 flex-1">
+        <Typography accessibilityRole="header" weight="bold" numberOfLines={1}>{title}</Typography>
+        {!!profile.data?.handle && <Typography type="body-sm" color="muted" numberOfLines={1}>@{profile.data.handle}</Typography>}
+      </View>
+    </View>
+    {/* KeyboardAvoidingView measures against the window, below the conversation header. */}
     <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
         <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
