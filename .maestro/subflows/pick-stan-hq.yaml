@@ -6,6 +6,7 @@ appId: com.apple.mobilesafari
     element: "Double-tap the one you love.*"
     centerElement: true
     speed: 15
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd
 - assertVisible: "Lazy Barista"
 # A swipe that lands while the card is still arriving does nothing, so each one repeats until its card has gone.
