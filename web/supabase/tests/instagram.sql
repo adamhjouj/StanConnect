@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(53);
+select plan(55);
 
 select ok(not has_schema_privilege('authenticated', 'sc_instagram_private', 'USAGE'), 'Identity and flow data are private');
 select ok(not has_function_privilege('anon', 'public.sc_instagram_claim(text)', 'EXECUTE'), 'Anonymous clients cannot claim OAuth state');
@@ -208,6 +208,16 @@ update auth.users set banned_until = now() + interval '1 day' where id = 'c60000
 delete from sc_instagram_private.identities where user_id = 'c6000000-0000-4000-8000-000000000008';
 select throws_ok($q$select public.sc_instagram_link(banned, repeat('c',64), 'c6000000-0000-4000-8000-000000000008')
   from instagram_release_tickets$q$, 'P0001', 'instagram_link_conflict', 'A banned account keeps its Instagram after signing out');
+
+-- A signed-out device account that asked for a recovery email keeps its Instagram while the code can still be
+-- confirmed, and lets it go once the code has expired.
+update auth.users set email_change = 'recovery@example.test', email_change_sent_at = now() - interval '5 minutes'
+  where id = 'c6000000-0000-4000-8000-000000000007';
+select ok(not sc_instagram_private.released('c6000000-0000-4000-8000-000000000007'),
+  'A recovery email still waiting for its code keeps the account');
+update auth.users set email_change_sent_at = now() - interval '11 minutes' where id = 'c6000000-0000-4000-8000-000000000007';
+select ok(sc_instagram_private.released('c6000000-0000-4000-8000-000000000007'),
+  'A recovery email whose code expired no longer keeps a signed-out account');
 
 select * from finish();
 rollback;

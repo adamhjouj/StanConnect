@@ -55,6 +55,7 @@ enable_signup = true
 enable_confirmations = true
 max_frequency = "1m"
 otp_length = 6
+# sc_instagram_private.released (migration 20261206000680) assumes this when a recovery email was never confirmed.
 otp_expiry = 600
 
 [auth.email.template.magic_link]
