@@ -1,4 +1,4 @@
-import { stan, type } from '../ui/theme';
+import { palette, stan, type } from '../ui/theme';
 import { requireOptionalNativeModule } from 'expo';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -31,8 +31,10 @@ function instagramEmbedUrl(permalink: string) {
  * A video as its cover: the creator's picture, blown up and softened, under the post's first line set in the brand face.
  * Instagram gives no frame of its own to show, so the cover is made of what we have.
  */
-export function InstagramVideo({ post, poster, title, playing, onPlay, onStop, children }: {
+export function InstagramVideo({ post, poster, hue = stan.accent, title, playing, onPlay, onStop, children }: {
   post: CreatorPost; poster?: string | null; title?: string; playing: boolean; onPlay: () => void; onStop: () => void;
+  /** The creator's colour (`creatorHue`), which tints the cover so each creator's videos look like theirs. */
+  hue?: string;
   /** Sits between the video and its links. */
   children?: ReactNode;
 }) {
@@ -62,12 +64,12 @@ export function InstagramVideo({ post, poster, title, playing, onPlay, onStop, c
     </Suspense> : (videoUrl || embed) && <Pressable accessibilityRole="button" accessibilityLabel={title ? `Play video: ${title}` : 'Play video'}
       onPress={videoUrl ? onPlay : () => void openInstagramPlayer()} style={videoFrame.frame}>
       {({ pressed }) => <>
-        <LinearGradient colors={[stan.accent, '#2b2a7a', stan.ink]} locations={[0, 0.55, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }}
+        <LinearGradient colors={[hue, palette.navy, stan.ink]} locations={[0, 0.6, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }}
           style={StyleSheet.absoluteFill} />
         {poster && !posterFailed && <Image source={{ uri: poster }} blurRadius={22} resizeMode="cover" onError={() => setPosterFailed(true)}
           style={[StyleSheet.absoluteFill, styles.poster]} aria-hidden />}
-        {/* Tints any picture to Stan's indigo, so every cover belongs to the same app. */}
-        {poster && !posterFailed && <View style={[StyleSheet.absoluteFill, styles.duotone]} />}
+        {/* Tints the picture to one of Stan's colours, the creator's own, so covers belong to the app and still differ. */}
+        {poster && !posterFailed && <View style={[StyleSheet.absoluteFill, styles.duotone, { backgroundColor: hue }]} />}
         {/* Light at the top, dark at the foot, so the title reads on any picture. */}
         <LinearGradient colors={['rgba(17,13,36,0.05)', 'rgba(17,13,36,0.25)', 'rgba(17,13,36,0.82)']} locations={[0, 0.45, 1]}
           style={StyleSheet.absoluteFill} />
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   // Blown up past the edges so the blur has no soft border.
   poster: { transform: [{ scale: 1.25 }] },
-  duotone: { backgroundColor: stan.accent, mixBlendMode: 'color' },
+  duotone: { mixBlendMode: 'color' },
   playIcon: { marginLeft: 3 },
   caption: { position: 'absolute', left: 20, right: 20, bottom: 20 },
   title: { ...type.section, fontSize: 22, lineHeight: 27, color: '#fff' },

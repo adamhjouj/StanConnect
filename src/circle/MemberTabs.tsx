@@ -1,4 +1,4 @@
-import { stan, type } from '../ui/theme';
+import { creatorHue, stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,7 +21,8 @@ import { NetworkPulse } from './NetworkPulse';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
-import { ClimbToast, rankOf, Standings } from './Leaderboard';
+import { CaughtUp, PostCard } from './FeedCards';
+import { ClimbToast, rankOf, StandingCard, Standings } from './Leaderboard';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -255,6 +256,8 @@ function useInspo(active: boolean) {
   const read = useRead<CreatorFeed>(active ? '/feed' : null);
   const action = useAction();
   const [selected, setSelected] = useState<string>();
+  // Whether the open group shows its leaderboard rather than its videos.
+  const [board, setBoard] = useState(false);
   const [playing, setPlaying] = useState<string>();
   const refreshing = read.data?.followed.some(populating);
 
@@ -272,8 +275,8 @@ function useInspo(active: boolean) {
 
   const follow = (handle: string, following: boolean) =>
     action.mutate<CreatorFeed>('/feed/follow', 'PUT', { handle, following });
-  const open = (handle: string) => { setPlaying(undefined); setSelected(handle); };
-  return { read, action, follow, selected, setSelected, open, playing, setPlaying };
+  const open = (handle: string, onBoard = false) => { setPlaying(undefined); setBoard(onBoard); setSelected(handle); };
+  return { read, action, follow, selected, setSelected, open, board, setBoard, playing, setPlaying };
 }
 
 type Inspo = ReturnType<typeof useInspo>;
@@ -358,31 +361,36 @@ function useNotices(me: Me, active: boolean, inspo: Inspo) {
 }
 
 type GroupPost = GroupLeaderboard['posts'][number] & { handle: string };
+type GroupBoardRead = { handle: string; board: GroupLeaderboard };
 
-/** What other members posted in your Inspo Groups. */
-function useGroupPosts(feed: CreatorFeed | undefined, enabled: boolean) {
+/** This week's board in each of your Inspo Groups: who's ahead, and what members posted. */
+function useGroupBoards(feed: CreatorFeed | undefined, enabled: boolean) {
   const { request } = useRuntime();
-  const [posts, setPosts] = useState<GroupPost[]>([]);
+  const [boards, setBoards] = useState<GroupBoardRead[]>([]);
   // ponytail: one request per group, for the first six groups; add a /feed/network endpoint if people join more.
   const handles = enabled ? (feed?.followed ?? []).slice(0, 6).map(group => group.handle).join(',') : '';
   useEffect(() => {
     if (!handles) return;
     let live = true;
     void Promise.all(handles.split(',').map(handle =>
-      request<GroupLeaderboard>(`/feed/leaderboard?handle=${encodeURIComponent(handle)}`).then(
-        board => board.posts.filter(post => post.userId !== board.me).map(post => ({ ...post, handle })), () => [])))
-      .then(found => { if (live) setPosts(found.flat()); });
+      request<GroupLeaderboard>(`/feed/leaderboard?handle=${encodeURIComponent(handle)}`).then(board => [{ handle, board }], () => [])))
+      .then(found => { if (live) setBoards(found.flat()); });
     return () => { live = false; };
   }, [handles, request]);
-  return posts;
+  return boards;
 }
 
-/** Under the globe: what people across your network are doing, newest first. Items whose person is on the globe fly to them. */
+/** What other members posted in your Inspo Groups. */
+function groupPosts(boards: GroupBoardRead[]): GroupPost[] {
+  return boards.flatMap(({ handle, board }) => board.posts.filter(post => post.userId !== board.me).map(post => ({ ...post, handle })));
+}
+
 /** Whether a time falls in the last seven days. */
 function withinWeek(at: string) {
   return Date.now() - Date.parse(at) < 7 * 24 * 60 * 60 * 1000;
 }
 
+/** Under the globe: what people across your network are doing, newest first. Items whose person is on the globe fly to them. */
 export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }: {
   me: Me; active: boolean; people: WebPerson[]; onFocus: (person: WebPerson, videoUrl?: string) => void;
   onFly: (place: LngLat | null) => void; view: LngLat | null; scroll?: ScrollViewProps;
@@ -400,7 +408,7 @@ export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }
     const timer = setInterval(() => { if (pageVisible()) refresh(); }, data.status === 'pending' ? 4000 : 60_000);
     return () => clearInterval(timer);
   }, [active, data, refresh]);
-  const posts = useGroupPosts(inspo.read.data, active && canFollow);
+  const posts = groupPosts(useGroupBoards(inspo.read.data, active && canFollow));
   const networkVideos: Notice[] = (data?.videos ?? []).map(video => ({
     id: `video:${video.handle}:${video.id}`, at: video.publishedAt, name: video.handle, avatar: video.avatar, handle: video.handle,
     actor: `@${video.handle}`, action: 'posted a new video', body: video.caption ?? '', videoUrl: video.url,
@@ -456,6 +464,14 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const unread = seen === undefined ? 0 : notices.notices.filter(notice => Date.parse(notice.at) > seen).length;
   const activities = feedActivities(read.data);
   const canFollow = me.membership?.status === 'admitted';
+  const boards = useGroupBoards(read.data, active && canFollow);
+  // Videos and members' posts in one stream, newest first, so the Feed is more than a column of covers.
+  const stream: ({ at: string } & ({ activity: Activity } | { post: GroupPost }))[] = [
+    ...activities.map(activity => ({ at: activity.post.publishedAt, activity })),
+    ...groupPosts(boards).map(post => ({ at: post.createdAt, post })),
+  ].sort((first, second) => Date.parse(second.at) - Date.parse(first.at));
+  // Your place in your home group's week, or the first group where you have one.
+  const standing = boards.find(item => item.handle === read.data?.homeGroup) ?? boards.find(item => rankOf(item.board) <= item.board.entries.length);
   const filling = read.data?.followed.filter(populating) ?? [];
   const pull = usePullRefresh(read.data ?? read.error, () => { read.refresh(); notices.refresh(); });
 
@@ -475,10 +491,11 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
     </>}>
       {/* The groups you follow, as faces: the first thing a feed of people should show. */}
       {read.data && read.data.followed.length > 0 && <GroupRail groups={read.data.followed} canFollow={canFollow}
-        onOpen={inspo.open} onNew={() => navigate('/feed/new-group')} />}
+        onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} />}
       <View className="gap-3 px-5 pb-2 pt-3">
         {!!me.instagramHandle && <StanleyButton />}
         {canFollow && <CoffeeCard onFind={() => navigate('/rounds')} />}
+        {standing && <StandingCard handle={standing.handle} board={standing.board} onOpen={() => inspo.open(standing.handle, true)} />}
       </View>
       {!!read.error && <View className="px-5"><ReadError error={read.error} retry={read.refresh} /></View>}
       {!read.error && !read.data && <View className="px-5"><Loading /></View>}
@@ -500,8 +517,14 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
         description="When creators in your Inspo Groups post a video, it shows up here." />
         : <Text style={[type.section, styles.sectionTitle]} accessibilityRole="header">Latest from your groups</Text>)}
-      {activities.map((activity, index) => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`} first={index === 0}
-        activity={activity} inspo={inspo} onOpenGroup={() => inspo.open(activity.group.handle)} />)}
+      {stream.map((item, index) => 'activity' in item
+        ? <ActivityCard key={`${item.activity.group.handle}:${item.activity.post.id}`} first={index === 0}
+          activity={item.activity} inspo={inspo} onOpenGroup={() => inspo.open(item.activity.group.handle)} />
+        : <View key={`post:${item.post.id}`} style={[styles.post, index > 0 && styles.postDivided]}>
+          <PostCard name={item.post.name} handle={item.post.handle} text={item.post.text} xp={item.post.xp} when={ago(item.post.createdAt)}
+            onOpen={() => inspo.open(item.post.handle, true)} />
+        </View>)}
+      {stream.length > 0 && <CaughtUp onFind={canFollow ? () => navigate('/feed/search') : undefined} />}
     </TabPage>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
   </>;
@@ -971,7 +994,7 @@ function ActivityCard({ activity, inspo, onOpenGroup, first = false }: { activit
       </View>
       {thisWeek > 1 && <Text style={styles.postCount}>{thisWeek} this week</Text>}
     </Pressable>}
-    <InstagramVideo post={post} poster={group.avatar} title={activityTitle(activity)} playing={inspo.playing === key}
+    <InstagramVideo post={post} poster={group.avatar} hue={creatorHue(group.handle)} title={activityTitle(activity)} playing={inspo.playing === key}
       onPlay={() => inspo.setPlaying(key)} onStop={() => inspo.setPlaying(undefined)}>
       <StanleyDescription preview={post.preview} />
     </InstagramVideo>
@@ -1000,8 +1023,7 @@ function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
 function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean }) {
   const { navigate } = useRuntime();
   const reduceMotion = useReducedMotion();
-  const { read, action, follow, selected, setSelected } = inspo;
-  const [board, setBoard] = useState(false);
+  const { read, action, follow, selected, setSelected, board, setBoard } = inspo;
   const [climb, setClimb] = useState<{ from: number; to: number; at: number }>();
   const endClimb = useCallback(() => setClimb(undefined), []);
   const group = read.data?.followed.find(item => item.handle === selected);

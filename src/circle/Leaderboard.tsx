@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { groupXp, type GroupLeaderboard } from '../../web/lib/contracts/feed';
-import { ArrowDown, ArrowUp, Coffee, Crown, PenLine, Trophy, type LucideIcon } from '../ui/icons';
+import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy, type LucideIcon } from '../ui/icons';
 import { Avatar } from '../ui/Kit';
 import { easeOut, riseIn, settleIn } from '../ui/nativeMotion';
 import { lift, palette, stan, type } from '../ui/theme';
@@ -23,14 +23,14 @@ const medals = [
 ] as const;
 
 const day = 24 * 60 * 60 * 1000;
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-function ordinal(place: number) {
+export function ordinal(place: number) {
   const tens = place % 100;
   const suffix = tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][place % 10] ?? 'th';
   return `${place}${suffix}`;
 }
-function resetsIn(resetsAt: string) {
+export function resetsIn(resetsAt: string) {
   const days = Math.ceil((Date.parse(resetsAt) - Date.now()) / day);
   return days <= 0 ? 'Resets today' : days === 1 ? 'Resets tomorrow' : `Resets in ${days} days`;
 }
@@ -64,6 +64,36 @@ export function ClimbToast({ from, to, onDone }: { from: number; to: number; onD
     <Text style={styles.toastText}><Text style={styles.toastStrong}>You’re {ordinal(to)} now.</Text> Up from {ordinal(from)}.</Text>
     <Burst trigger={from - to} />
   </Animated.View>;
+}
+
+/**
+ * Your place in one group's week, for the Feed: the top three's faces, where you stand and the gap to the next place.
+ * Opens the group on its leaderboard.
+ */
+export function StandingCard({ handle, board, onOpen }: { handle: string; board: GroupLeaderboard; onOpen: () => void }) {
+  const rank = rankOf(board);
+  const entry = board.entries[rank - 1];
+  const above = board.entries[rank - 2];
+  const below = board.entries[rank];
+  const headline = !board.entries.length ? 'The board is empty this week'
+    : !entry ? 'You’re not on the board yet' : rank === 1 ? 'You’re first this week' : `You’re ${ordinal(rank)} this week`;
+  const gap = !entry ? `A post earns ${groupXp.post} XP` : above ? `${above.xp - entry.xp} XP behind ${firstName(above.name)}`
+    : below ? `${entry.xp - below.xp} XP ahead of ${firstName(below.name)}` : 'Nobody else has XP yet';
+  const detail = `${gap} in @${handle}`;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${headline}. ${detail}.`} accessibilityHint="Opens the leaderboard"
+    onPress={onOpen} style={({ pressed }) => [styles.standing, pressed && styles.standingPressed]}>
+    <View style={styles.standingFaces}>
+      {board.entries.length ? board.entries.slice(0, 3).map((person, place) => <View key={person.userId}
+        style={[styles.standingFace, { borderColor: medals[place]!.ring, zIndex: 3 - place }, place > 0 && styles.standingStacked]}>
+        <Avatar name={person.name} size={30} />
+      </View>) : <View style={styles.standingTrophy}><Trophy size={20} color={palette.flame} strokeWidth={2.25} aria-hidden /></View>}
+    </View>
+    <View style={styles.standingText}>
+      <Text style={styles.standingTitle} numberOfLines={1}>{headline}</Text>
+      <Text style={styles.standingDetail} numberOfLines={2}>{detail}</Text>
+    </View>
+    <ChevronRight size={18} color={stan.faint} aria-hidden />
+  </Pressable>;
 }
 
 function parseSeen(raw: string | null): Seen | null {
@@ -378,6 +408,17 @@ const styles = StyleSheet.create({
   earnHow: { fontSize: 13, lineHeight: 17, color: stan.muted },
   move: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 18, paddingHorizontal: 5, borderRadius: 9 },
   moveText: { fontSize: 11, lineHeight: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  standing: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingLeft: 12, paddingRight: 12, paddingVertical: 12,
+    borderRadius: 20, borderCurve: 'continuous', backgroundColor: palette.goldLight },
+  standingPressed: { backgroundColor: palette.goldSoft },
+  standingFaces: { flexDirection: 'row', minWidth: 40 },
+  standingFace: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#ffffff' },
+  standingStacked: { marginLeft: -12 },
+  standingTrophy: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
+  standingText: { flex: 1, minWidth: 0, gap: 2 },
+  standingTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
+  standingDetail: { fontSize: 14, lineHeight: 19, color: stan.muted, fontVariant: ['tabular-nums'] },
   toast: { position: 'absolute', top: 56, left: 16, right: 16, zIndex: 20, flexDirection: 'row', alignItems: 'center', gap: 10,
     padding: 12, borderRadius: 18, borderCurve: 'continuous', backgroundColor: palette.mintLight,
     borderWidth: StyleSheet.hairlineWidth, borderColor: palette.mintSoft, boxShadow: lift },

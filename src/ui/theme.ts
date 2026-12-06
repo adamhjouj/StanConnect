@@ -95,10 +95,20 @@ const personTones = [
   { fill: palette.skyLight, ink: palette.primaryDark },
 ] as const;
 
-export function personTone(name: string) {
+function hashed(text: string) {
   let hash = 0;
-  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return personTones[hash % personTones.length];
+  for (const char of text.trim().toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash;
+}
+
+export function personTone(name: string) {
+  return personTones[hashed(name) % personTones.length]!;
+}
+
+/** A creator's colour for their video covers, from their handle: one creator's videos look alike, the next one's don't. */
+const creatorHues = [palette.iris500, palette.sky, palette.orchid, palette.mintDark, palette.flame] as const;
+export function creatorHue(handle: string) {
+  return creatorHues[hashed(handle.replace(/^@/, '')) % creatorHues.length]!;
 }
 
 /** stan.store's card shadow: violet-tinted, so a white card lifts off the paper without a grey smudge. */
