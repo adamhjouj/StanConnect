@@ -99,9 +99,11 @@ system face plays Inter's part.
 Emoji are punctuation: one per heading at most (🚀 👀 💰 👋).
 
 **For Stan CONNECT:** Plus Jakarta Sans is already bundled (`@expo-google-fonts/plus-jakarta-sans`, every weight) and
-loads at runtime through `expo-font`, so no native change is needed. We load 500, 600, 700 and 800 and use them for
-titles, names, buttons, chips, badges and figures. Paragraph text stays in the system face, as Stan's admin keeps it in
-Inter.
+loads at runtime through `expo-font`, so no native change is needed. We load 400, 500, 600, 700, 800 and the 800 italic.
+Titles, names, buttons, chips, badges and figures use 500 to 800. Paragraph text is set in the 400 too, as getstanley.ai
+sets its whole page in Plus Jakarta Sans: with the system face for paragraphs, every screen mixed two faces, and Stan's
+consumer pages never do. A headline may set one word in the 800 italic (`emphasise` in the kit), as the hero's lead
+does.
 
 ## Shape
 

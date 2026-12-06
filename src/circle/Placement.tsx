@@ -1,7 +1,6 @@
-import { font, stan } from '../ui/theme';
-import { PressableFeedback } from 'heroui-native/pressable-feedback';
+import { font, shadow, stan } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { CreatorMatch, InspoSuggestions } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
@@ -10,7 +9,7 @@ import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
 import { Check, Plus, Search, X } from '../ui/glyphs';
 import { Button, Link, Loading, ReadError } from '../ui/Kit';
-import { buttonFeedback } from '../ui/nativeMotion';
+import { emphasise, PersonAvatar, StanButton } from '../ui/StanKit';
 import { useErrorToast } from '../ui/toast';
 import { StanleyFace, StanleyThinking } from './Stanley';
 import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './runtime';
@@ -211,7 +210,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
         checkEnd();
       }}>
       {/* In onboarding the progress bar says where you are, so the heading needs no label above it. */}
-      <Heading eyebrow={onPicksChange ? undefined : 'Inspo Groups'} title="Who inspires your videos?"
+      <Heading eyebrow={onPicksChange ? undefined : 'Inspo Groups'} title="Who *inspires* your videos?"
         description={`Pick up to ${maxPicks} creators you learn from. ${placement ? 'Each one becomes an Inspo Group with their latest videos.' : 'Your picks are saved as you go.'}`} />
       {notice && <Text style={styles.muted}>{notice}</Text>}
       {failedNotice && <Text role="alert" style={[styles.notice, styles.error]}>{failedNotice}</Text>}
@@ -262,7 +261,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
               <Text style={styles.reason} numberOfLines={2}>{item.reason}</Text>
             </View>
             <View style={[styles.toggle, selected && styles.toggleOn]}>
-              {selected ? <Check size={16} color="#ffffff" aria-hidden /> : <Plus size={16} color={colors.accent} aria-hidden />}
+              {selected ? <Check size={16} color={stan.ctaInk} aria-hidden /> : <Plus size={16} color={colors.accent} aria-hidden />}
             </View>
           </Pressable>;
         })}
@@ -273,9 +272,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
         : end === 'unavailable' ? <Text style={styles.muted}>Suggestions are unavailable right now. Type a handle above.</Text>
           : end && suggestions.length < maxSuggestions ? <View style={styles.endRow}>
             <Text style={[styles.muted, styles.grow]}>{end === 'failed' ? 'Stanley couldn’t find suggestions this time.' : 'Stanley has no new suggestions.'}</Text>
-            <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={askStanley} style={styles.secondary}>
-              <Text style={styles.secondaryText}>Ask again</Text>
-            </PressableFeedback>
+            <StanButton label="Ask again" tone="soft" size="sm" onPress={askStanley} />
           </View> : null}
 
       {placement && !onSkip && <View style={styles.links}>
@@ -287,11 +284,10 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
     <View style={styles.bar}>
       {inlineError ? <Text role="alert" style={styles.error}>{inlineError}</Text> : null}
       <Text style={[styles.muted, styles.count, styles.figures]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
-      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}
-        isDisabled={!picks.length || busy} onPress={() => onContinue(picks.map(pick => pick.handle))}
-        style={[styles.primary, (!picks.length || busy) && styles.disabled]}>
-        <Text style={styles.primaryText}>{busy ? 'Creating…' : 'Continue'}</Text>
-      </PressableFeedback>
+      <View style={styles.primary}>
+        <StanButton label={busy ? 'Creating…' : 'Continue'} size="lg" wide disabled={!picks.length || busy}
+          onPress={() => onContinue(picks.map(pick => pick.handle))} />
+      </View>
       {placement && <Text style={styles.fine}>Members of your group can see the creator Stanley places you with.</Text>}
       {onSkip && <Pressable disabled={busy} accessibilityRole="button" onPress={() => onSkip(picks.map(pick => pick.handle))}
         style={({ pressed }) => [styles.skip, (pressed || busy) && styles.dim]}>
@@ -312,18 +308,14 @@ function handlesIn(text: string) {
 function Heading({ eyebrow, title, description }: { eyebrow?: string; title: string; description: string }) {
   return <View style={styles.heading}>
     {eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
-    <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+    <Text accessibilityRole="header" style={styles.title}>{emphasise(title)}</Text>
     <Text style={styles.description}>{description}</Text>
   </View>;
 }
 
+/** A creator's face, through the kit's one avatar. */
 function Photo({ handle, uri, size }: { handle: string; uri?: string | null; size: number }) {
-  const [failed, setFailed] = useState(false);
-  const round = { width: size, height: size, borderRadius: size / 2 };
-  return <View aria-hidden style={[styles.photo, round]}>
-    <Text allowFontScaling={false} style={[styles.initial, { fontSize: size * 0.4 }]}>{handle.charAt(0).toUpperCase()}</Text>
-    {uri && !failed ? <Image source={{ uri }} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, round]} /> : null}
-  </View>;
+  return <PersonAvatar name={handle} uri={uri} size={size} />;
 }
 
 function Chip({ pick, onRemove }: { pick: Pick; onRemove?: () => void }) {
@@ -348,9 +340,9 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
   error: { color: stan.danger, fontSize: 14, lineHeight: 20 },
   notice: { padding: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.dangerTint },
-  // The search field iOS draws: filled, no outline.
-  search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous',
-    backgroundColor: '#e9e9ee' },
+  // Stan's field: white, a soft outline, their input radius.
+  search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
+    backgroundColor: stan.surface, borderWidth: 1.5, borderColor: stan.fieldLine },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: colors.ink, fontFamily: font.regular, fontSize: 17 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4,
@@ -358,7 +350,7 @@ const styles = StyleSheet.create({
   chipText: { flexShrink: 1, color: colors.accent, fontSize: 14, fontFamily: font.semibold },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   section: { ...brandTypeface, color: colors.ink, fontSize: 19, letterSpacing: -0.4 },
-  card: { overflow: 'hidden', borderRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff' },
+  card: { borderRadius: 24, borderCurve: 'continuous', backgroundColor: stan.surface, boxShadow: shadow.card },
   row: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   pressed: { backgroundColor: colors.soft },
@@ -368,21 +360,16 @@ const styles = StyleSheet.create({
   skipText: { color: colors.ink, fontSize: 16, fontFamily: font.medium },
   count: { textAlign: 'center' },
   figures: { fontVariant: ['tabular-nums'] },
-  photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: stan.tint },
-  initial: { ...brandTypeface, color: colors.accent },
   name: { color: colors.ink, fontSize: 16, fontFamily: font.semibold },
   handle: { color: colors.muted, fontFamily: font.regular, fontSize: 13 },
   reason: { color: colors.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 2 },
   toggle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
-  toggleOn: { backgroundColor: colors.accent },
+  // Picked is Stan's mint, their colour for done.
+  toggleOn: { backgroundColor: stan.cta },
   endRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  secondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.soft },
-  secondaryText: { color: colors.accent, fontSize: 15, fontFamily: font.semibold },
   links: { gap: 4, marginTop: 8 },
   bar: { gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, backgroundColor: colors.page },
   barRow: { width: '100%', maxWidth: 632, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
-  primary: { width: '100%', maxWidth: 632, alignSelf: 'center', minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
-    borderRadius: 999, backgroundColor: colors.accent },
-  primaryText: { color: '#ffffff', fontSize: 16, fontFamily: font.bold },
+  primary: { width: '100%', maxWidth: 632, alignSelf: 'center' },
   fine: { width: '100%', maxWidth: 632, alignSelf: 'center', color: colors.muted, fontFamily: font.regular, fontSize: 12, lineHeight: 16 },
 });

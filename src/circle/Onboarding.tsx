@@ -14,7 +14,9 @@ import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
 import { Button, Feedback, Loading, Panel, ReadError } from '../ui/Kit';
-import { BadgeCheck, BookUser, Mail, type Glyph } from '../ui/glyphs';
+import { Mail, type Glyph } from '../ui/glyphs';
+import { StanArt, type ArtName } from '../ui/StanArt';
+import { BubbleBadge, emphasise, type BubbleTone } from '../ui/StanKit';
 import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
 import { ConnectInstagram } from './ConnectInstagram';
 import { ProfilePage } from './Member';
@@ -170,7 +172,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
           find someone. Their names, saved links and cities are sent to Stan CONNECT and to Stanley, and what he finds goes to OpenAI to
           write your progress updates.
         </Text>
-      </Step> : <Step mark={<Mark icon={BookUser} />} title="Connect your contacts"
+      </Step> : <Step mark={<Mark art="group" />} title="Connect your *contacts*"
         description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet."
         footer={<>
           {(canPickContacts || demoEnabled) && <Button disabled={action.busy} onClick={() => void action.run(async () => {
@@ -181,12 +183,12 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
           <Button tone="ghost" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
         </>} />)}
       {step === 'profile' && (me.settings?.profileComplete
-        ? <Step mark={<Mark icon={BadgeCheck} />} title="Your profile is ready"
+        ? <Step mark={<Mark art="spark" tone="gold" />} title="Your profile is *ready*"
           footer={<Button disabled={action.busy} onClick={() => next(afterProfile)}>Continue</Button>} />
         : <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <ProfilePage me={me} onboarding onComplete={saved => next(saved.hasVerifiedEmail ? 'inspirations' : 'email')} />
         </ScrollView>)}
-      {step === 'email' && <Step mark={<Mark icon={Mail} />} title="Add a recovery email"
+      {step === 'email' && <Step mark={<Mark icon={Mail} tone="sky" />} title="Add a *recovery* email"
         description="Verify your email to recover your account and let Stanley place you in a creator group."
         footer={<Button tone={me.hasVerifiedEmail ? 'primary' : 'ghost'} disabled={action.busy}
           onClick={() => next('inspirations')}>{me.hasVerifiedEmail ? 'Continue' : 'Skip for now'}</Button>}>
@@ -221,8 +223,11 @@ function Progress({ step }: { step: OnboardingProgress['step'] }) {
   </View>;
 }
 
-function Mark({ icon: Icon }: { icon: Glyph }) {
-  return <View style={styles.mark}><Icon size={34} color={stan.accent} aria-hidden /></View>;
+/** A step's mark: Stan CONNECT's own glossy art, or a glyph, in Stan's bubble badge, turned a little. */
+function Mark({ art, icon, tone = 'brand' }: { art?: ArtName; icon?: Glyph; tone?: BubbleTone }) {
+  return <View style={styles.mark}>
+    <BubbleBadge size={88} tone={tone} tilt={-6} icon={art ? undefined : icon}>{art && <StanArt name={art} size={54} />}</BubbleBadge>
+  </View>;
 }
 
 /** One step: its mark and title at the top, what it asks in the middle, and its buttons held at the bottom within reach. */
@@ -233,7 +238,7 @@ function Step({ mark, title, description, footer, children }: {
     <ScrollView style={styles.grow} contentContainerStyle={styles.stepBody} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       {mark}
       <View style={styles.stepHead}>
-        <Text style={styles.title} accessibilityRole="header">{title}</Text>
+        <Text style={styles.title} accessibilityRole="header">{emphasise(title)}</Text>
         {description && <Text style={styles.lead}>{description}</Text>}
       </View>
       {children}
@@ -248,13 +253,13 @@ const styles = StyleSheet.create({
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
   side: { width: 48, flexDirection: 'row' },
   progress: { flex: 1, flexDirection: 'row', gap: 5 },
-  tick: { flex: 1, height: 4, borderRadius: 2, backgroundColor: stan.fieldLine },
+  tick: { flex: 1, height: 6, borderRadius: 3, backgroundColor: stan.fieldLine },
   tickOn: { backgroundColor: stan.accent },
   stepBody: { gap: 20, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24 },
   stepHead: { gap: 10 },
   title: { ...type.title, fontSize: 32, lineHeight: 37, letterSpacing: -1 },
   lead: { fontFamily: font.regular, fontSize: 17, lineHeight: 24, color: stan.muted },
   fine: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: stan.faint },
-  mark: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  mark: { alignSelf: 'flex-start' },
   footer: { gap: 6, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
 });

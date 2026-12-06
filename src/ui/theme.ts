@@ -176,6 +176,8 @@ export const font = {
   semibold: 'PlusJakartaSans_600SemiBold',
   bold: 'PlusJakartaSans_700Bold',
   heavy: 'PlusJakartaSans_800ExtraBold',
+  /** The one emphasised word in a headline, as Stan's hero sets "the *easiest* way". */
+  heavyItalic: 'PlusJakartaSans_800ExtraBold_Italic',
 } as const;
 
 const heavy = { fontFamily: font.heavy, fontWeight: 'normal' } as const;

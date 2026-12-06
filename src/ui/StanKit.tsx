@@ -129,6 +129,15 @@ export function RoundButton({ icon: Icon, label, onPress, tone = 'soft', size = 
   </View>;
 }
 
+/**
+ * A headline with one emphasised word, as Stan's hero writes "the *easiest* way": wrap the word in asterisks and it is set
+ * in the 800 italic. Use it once a screen at most.
+ */
+export function emphasise(text: string): ReactNode {
+  return text.split(/(\*[^*]+\*)/).map((part, index) => part.startsWith('*') && part.endsWith('*') && part.length > 2
+    ? <Text key={index} style={styles.emphasis}>{part.slice(1, -1)}</Text> : part);
+}
+
 // ——— Cards ———
 
 export type CardTone = 'white' | 'cream' | 'tint' | 'brand' | 'navy' | 'mint' | 'gold';
@@ -370,6 +379,7 @@ const styles = StyleSheet.create({
   buttonText: { fontFamily: font.bold, flexShrink: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
   buttonTextHeavy: { fontFamily: font.heavy, letterSpacing: -0.2 },
   round: { alignItems: 'center', justifyContent: 'center' },
+  emphasis: { fontFamily: font.heavyItalic, fontWeight: 'normal' },
   roundVeil: { backgroundColor: 'rgba(255, 255, 255, 0.18)' },
   roundSoft: { backgroundColor: stan.soft },
   roundWhite: { backgroundColor: stan.surface, boxShadow: shadow.onBrand },

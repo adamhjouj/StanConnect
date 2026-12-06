@@ -15,7 +15,7 @@ export function StanArt({ name, size = 40 }: { name: ArtName; size?: number }) {
       <LinearGradient id="cream" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#ffffff" /><Stop offset="1" stopColor={stan.cream} /></LinearGradient>
       <LinearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={palette.goldSoft} /><Stop offset="1" stopColor={palette.gold} /></LinearGradient>
       <LinearGradient id="mint" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={palette.mintSoft} /><Stop offset="1" stopColor={palette.mint} /></LinearGradient>
-      <LinearGradient id="purple" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#8377ff" /><Stop offset="1" stopColor="#4d3df2" /></LinearGradient>
+      <LinearGradient id="purple" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={brand[400]} /><Stop offset="1" stopColor={brand[600]} /></LinearGradient>
       <LinearGradient id="coral" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={palette.flameSoft} /><Stop offset="1" stopColor={palette.coral} /></LinearGradient>
       <LinearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#ffffff" /><Stop offset="1" stopColor={palette.silver} /></LinearGradient>
       <LinearGradient id="flame" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={palette.flameSoft} /><Stop offset="1" stopColor={palette.flame} /></LinearGradient>
@@ -98,14 +98,15 @@ const art: Record<ArtName, React.ReactNode> = {
     <Rect x="14" y="44" width="36" height="6" rx="3" fill={palette.gold} />
     <Circle cx="10" cy="21" r="4" fill="#ffffff" /><Circle cx="32" cy="14" r="4" fill="#ffffff" /><Circle cx="54" cy="21" r="4" fill="#ffffff" />
   </G>,
-  // Three faces, in Stan Community's initials tints.
+  // Three people side by side, in Stan Community's tints: heads ringed in white, the middle one forward and in gold.
   group: <G>
-    <Circle cx="18" cy="30" r="10" fill={palette.mintLight} stroke="#ffffff" strokeWidth="3" />
-    <Circle cx="46" cy="30" r="10" fill={palette.skyLight} stroke="#ffffff" strokeWidth="3" />
-    <Circle cx="32" cy="24" r="12" fill="url(#white)" stroke="#ffffff" strokeWidth="3" />
-    <Path d="M8 52 a10 10 0 0 1 20 0z" fill={palette.mint} />
-    <Path d="M36 52 a10 10 0 0 1 20 0z" fill={palette.sky} />
-    <Path d="M18 54 a14 14 0 0 1 28 0z" fill="url(#purple)" />
+    <Path d="M3 54 a13 13 0 0 1 26 0z" fill="url(#mint)" />
+    <Path d="M35 54 a13 13 0 0 1 26 0z" fill={palette.sky} />
+    <Circle cx="16" cy="29" r="8" fill={palette.mintLight} stroke="#ffffff" strokeWidth="2.5" />
+    <Circle cx="48" cy="29" r="8" fill={palette.skyLight} stroke="#ffffff" strokeWidth="2.5" />
+    <Path d="M15 58 a17 17 0 0 1 34 0z" fill="url(#gold)" stroke="#ffffff" strokeWidth="2.5" />
+    <Circle cx="32" cy="25" r="10.5" fill="url(#white)" stroke="#ffffff" strokeWidth="3" />
+    <Circle cx="28.5" cy="21.5" r="3" fill="rgba(255,255,255,0.95)" />
   </G>,
   // A white video card with a purple play button.
   play: <G transform="rotate(8 32 32)">
