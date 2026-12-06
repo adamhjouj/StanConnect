@@ -8,12 +8,21 @@ const form = document.querySelector('#feed-form');
 const formError = document.querySelector('#form-error');
 const clearFeeds = document.querySelector('#clear-feeds');
 const notice = document.querySelector('#notice');
+const activityInput = document.querySelector('#activity-key');
+const activityRows = Array.from(document.querySelectorAll('[data-activity]'));
+const activityKeyPattern = /^[a-f0-9]{64}$/;
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
+let activityKey = '';
+let activityTimer;
+let activityVersion = 0;
 
 const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => {
   const key = section.dataset.feed;
+  const name = section.querySelector('h2, h3').textContent.trim();
   return {
     key,
-    name: section.querySelector('h2').textContent,
+    name,
+    frameTitle: section.dataset.frameTitle ?? `${name}’s phone screen`,
     status: section.querySelector('.feed-status'),
     placeholder: section.querySelector('[data-placeholder]'),
     video: section.querySelector('.video'),
@@ -29,8 +38,8 @@ function viewerLink(value) {
   const supplied = new URL(value.trim());
   const stream = supplied.searchParams.get('view');
   if (supplied.origin !== vdoOrigin || supplied.pathname !== '/' || supplied.username || supplied.password ||
-      !stream || !/^[a-z0-9_-]{1,64}$/i.test(stream) || supplied.searchParams.has('push')) {
-    throw new Error('Enter the Viewer Link from the VDO.Ninja app.');
+      !stream || !/^[a-z0-9_-]{1,64}(?::s)?$/i.test(stream) || supplied.searchParams.has('push')) {
+    throw new Error('Enter a VDO.Ninja Viewer Link.');
   }
 
   const link = new URL(vdoOrigin);
@@ -67,7 +76,7 @@ function showFeeds(values) {
     for (const option of ['cleanoutput', 'transparent', 'noaudio']) source.searchParams.set(option, '1');
 
     const frame = document.createElement('iframe');
-    frame.title = `${feed.name}’s phone screen`;
+    frame.title = feed.frameTitle;
     frame.allow = 'autoplay';
     frame.tabIndex = -1;
     frame.referrerPolicy = 'no-referrer';
@@ -75,11 +84,49 @@ function showFeeds(values) {
     feed.frame = frame;
     feed.video.append(frame);
   });
+}
 
-  const count = feeds.filter((feed) => feed.link).length;
-  share.hidden = count === 0;
-  clearFeeds.hidden = count === 0;
-  setup.textContent = count ? 'Edit feeds' : 'Set up feeds';
+function refreshControls() {
+  const configured = Boolean(activityKey || feeds.some((feed) => feed.link));
+  share.hidden = !configured;
+  clearFeeds.hidden = !configured;
+  setup.textContent = configured ? 'Edit feeds' : 'Set up feeds';
+}
+
+function showActivity(message, calls = {}) {
+  for (const row of activityRows) {
+    const call = calls[row.dataset.activity];
+    row.parentElement.toggleAttribute('data-recent', Boolean(call && Date.now() - call.at < 12_000));
+    const text = call ? `${call.count} ${call.count === 1 ? 'API call' : 'API calls'} · HTTP ${call.status} · ${clock.format(call.at)}` : message;
+    if (row.textContent !== text) row.textContent = text;
+  }
+}
+
+function watchActivity(key) {
+  if (key === activityKey) return;
+  activityKey = key;
+  const version = ++activityVersion;
+  clearTimeout(activityTimer);
+  showActivity(key ? 'Waiting for API calls' : 'Activity relay off');
+  if (!key) return;
+
+  async function poll() {
+    try {
+      const response = await fetch('/api/activity', {
+        headers: { Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!response.ok) throw new Error('Activity unavailable');
+      const calls = await response.json();
+      if (activityVersion === version) showActivity('Waiting for API calls', calls);
+    } catch {
+      if (activityVersion === version) showActivity('Activity unavailable');
+    } finally {
+      if (activityVersion === version) activityTimer = setTimeout(poll, 2500);
+    }
+  }
+
+  void poll();
 }
 
 function readSharedLink() {
@@ -93,19 +140,26 @@ function readSharedLink() {
       return null;
     }
   });
+  const key = params.get('activity') || '';
+  if (key && !activityKeyPattern.test(key)) invalid = true;
+  watchActivity(activityKeyPattern.test(key) ? key : '');
   showFeeds(links);
-  notice.textContent = invalid ? 'A viewer link is invalid. Open feed setup to update it.' : '';
+  refreshControls();
+  notice.textContent = invalid ? 'A feed link or activity key is invalid. Open feed setup to update it.' : '';
 }
 
-function saveFeeds(links) {
+function saveFeeds(links, key) {
   const params = new URLSearchParams();
   feeds.forEach((feed, index) => {
     if (links[index]) params.set(feed.key, links[index].href);
   });
+  if (key) params.set('activity', key);
   const address = new URL(location.href);
   address.hash = params.toString();
   history.replaceState(null, '', address);
+  watchActivity(key);
   showFeeds(links);
+  refreshControls();
   notice.textContent = '';
   dialog.close();
 }
@@ -123,6 +177,8 @@ setup.addEventListener('click', () => {
     feed.input.value = feed.link?.href ?? '';
     feed.input.removeAttribute('aria-invalid');
   }
+  activityInput.value = activityKey;
+  activityInput.removeAttribute('aria-invalid');
   formError.hidden = true;
   dialog.showModal();
 });
@@ -130,6 +186,7 @@ setup.addEventListener('click', () => {
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   formError.hidden = true;
+  activityInput.removeAttribute('aria-invalid');
   const links = [];
   for (const feed of feeds) {
     feed.input.removeAttribute('aria-invalid');
@@ -144,25 +201,32 @@ form.addEventListener('submit', (event) => {
     }
   }
 
-  if (!links.some(Boolean)) {
-    formError.textContent = 'Add at least one viewer link.';
+  const key = activityInput.value.trim().toLowerCase();
+  if (key && !activityKeyPattern.test(key)) {
+    formError.textContent = 'Use the API activity key printed by the relay.';
+    formError.hidden = false;
+    activityInput.setAttribute('aria-invalid', 'true');
+    activityInput.focus();
+    return;
+  }
+  if (!key && !links.some(Boolean)) {
+    formError.textContent = 'Add a viewer link or an activity key.';
     formError.hidden = false;
     feeds[0].input.focus();
     return;
   }
-  if (links[0] && links[0].href === links[1]?.href) {
-    formError.textContent = 'Use a different viewer link for each phone.';
+  const active = links.filter(Boolean);
+  if (new Set(active.map(link => link.href)).size !== active.length) {
+    formError.textContent = 'Use a different viewer link for each screen.';
     formError.hidden = false;
-    feeds[1].input.setAttribute('aria-invalid', 'true');
-    feeds[1].input.focus();
     return;
   }
 
-  saveFeeds(links);
+  saveFeeds(links, key);
 });
 
 document.querySelector('#close-setup').addEventListener('click', () => dialog.close());
-clearFeeds.addEventListener('click', () => saveFeeds(feeds.map(() => null)));
+clearFeeds.addEventListener('click', () => saveFeeds(feeds.map(() => null), ''));
 
 share.addEventListener('click', async () => {
   try {
