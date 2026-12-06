@@ -10,6 +10,8 @@ appId: com.apple.mobilesafari
 - tapOn: "Continue with Instagram"
 - tapOn: "Choose contacts"
 - assertVisible: "Maya Chen"
+- scrollUntilVisible:
+    element: "Add 6 contacts"
 - tapOn: "Add 6 contacts"
 - tapOn: "Marques Brownlee.*"
 - tapOn: "Arun Maini.*"
