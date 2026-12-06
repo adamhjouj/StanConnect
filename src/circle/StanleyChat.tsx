@@ -2,18 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { Typography } from 'heroui-native/text';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Me } from '../../web/lib/contracts/member';
 import { enrichProfile, type StanleyInput, type StanleyReply } from '../../web/lib/contracts/stanley';
 import { pageVisible } from '../ui/environment';
 import { Button, Panel } from '../ui/Kit';
 import { font, radius, shadow, stan } from '../ui/theme';
+import { onboardingProgress } from './onboardingProgress';
 import { RequestError, requestUuid, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
 
 export type StanleyNote = { id: string; from: 'me' | 'stanley'; text: string; at: number };
-type Ask = { id: string; at: number; input: StanleyInput };
+type Ask = { id: string; at: number; input: StanleyInput; handle?: string };
 type State = { notes: StanleyNote[]; asks: Ask[]; seen: number; city: string | null; enriched: boolean };
 
 const empty: State = { notes: [], asks: [], seen: 0, city: null, enriched: false };
@@ -63,16 +64,13 @@ export async function askStanley(userId: string, input: StanleyInput, mine?: str
   }));
 }
 
-const missing = (me: Me) => {
+function canDraft(me: Me) {
+  const { step } = onboardingProgress(me);
+  if (step === 'instagram' || step === 'stanley') return false;
   const profile = me.profile;
-  return !profile?.displayName || !profile.bio || !profile.stage || !profile.nicheTags.length || !profile.formatTags.length
+  return !profile?.displayName || !profile.bio || !profile.city || !profile.stage || !profile.links.length
+    || !profile.nicheTags.length || !profile.formatTags.length
     || !profile.strengthTags.length || !profile.needTags.length;
-};
-
-async function enrich(me: Me) {
-  await open(me.userId);
-  if (!me.instagramHandle || state.enriched || !missing(me) || state.asks.some(item => item.input.kind === 'profile')) return;
-  await askStanley(me.userId, { kind: 'profile' });
 }
 
 // ponytail: checks the city whenever the app opens; background tracking needs expo-task-manager and Always location.
@@ -93,13 +91,29 @@ export function useStanleyAgent(me: Me | undefined) {
   const { request, refresh } = useRuntime();
   const userId = me?.userId;
   const handle = me?.instagramHandle;
+  const draft = Boolean(me && canDraft(me));
+  const attempted = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!userId || Platform.OS === 'web') return;
+    if (!userId || !handle || !draft) return;
+    let active = true;
+    const account = `${userId}:${handle}`;
+    void open(userId).then(() => {
+      if (!active || owner !== userId || state.enriched || attempted.current === account) return;
+      attempted.current = account;
+      if (state.asks.some(item => item.input.kind === 'profile')) return;
+      update(current => ({ asks: [...current.asks, { id: requestUuid(), at: Date.now(), input: { kind: 'profile' }, handle }] }));
+    });
+    return () => { active = false; };
+  }, [draft, handle, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    const active = () => !stopped && owner === userId;
 
-    async function land(input: StanleyInput, reply: StanleyReply) {
+    async function land({ input, handle }: Ask, reply: StanleyReply) {
       if (input.kind === 'chat') {
         say(reply.status === 'ready' ? reply.answer : 'I couldn’t answer that just now. Try again in a minute.');
       } else if (input.kind === 'nearby' && reply.status === 'ready') {
@@ -108,9 +122,12 @@ export function useStanleyAgent(me: Me | undefined) {
           title: `Stanley · creators in ${input.city}`, body: reply.answer.slice(0, 160), data: { path: '/feed/stanley' },
         } }).catch(() => {});
       } else if (input.kind === 'profile' && reply.status === 'ready' && reply.draft) {
-        const changes = enrichProfile(await request<Me>('/me'), reply.draft, state.city);
+        const account = await request<Me>('/me');
+        if (!active() || account.userId !== userId || !account.instagramHandle || (handle && account.instagramHandle !== handle)) return;
+        const changes = enrichProfile(account, reply.draft);
         if (changes) {
           await request('/me/profile', 'PUT', changes.input, requestUuid());
+          if (!active()) return;
           refresh();
           say(`I filled in your ${list(changes.filled)} from your recent posts. Edit anything that’s off on your profile.`);
         }
@@ -128,14 +145,21 @@ export function useStanleyAgent(me: Me | undefined) {
         if (!(error instanceof RequestError && error.status && error.status < 500)) return;
         reply = { status: 'failed' };
       }
-      if (reply.status === 'pending') return;
+      if (!active() || reply.status === 'pending') return;
+      try {
+        await land(item, reply);
+      } catch (error) {
+        // Re-read before retrying a profile save so a concurrent edit is kept.
+        if (item.input.kind === 'profile' && !(error instanceof RequestError && error.status && error.status < 500
+          && error.code !== 'stale_version')) return;
+      }
+      if (!active()) return;
       update(current => ({ asks: current.asks.filter(entry => entry.id !== item.id) }));
-      await land(item.input, reply).catch(() => {});
     }
 
     async function tick() {
       await open(userId!);
-      if (pageVisible()) for (const item of state.asks) if (!stopped) await settle(item);
+      if (pageVisible()) for (const item of state.asks) if (active()) await settle(item);
       if (!stopped) timer = setTimeout(tick, 4000);
     }
     void tick();
@@ -152,7 +176,7 @@ export function useStanleyAgent(me: Me | undefined) {
   }, [handle, userId]);
 }
 
-/** Stanley's card on the member profile: fills the profile in and asks for location. */
+/** Stanley's profile progress and optional location alerts. */
 export function StanleyCard({ me }: { me: Me }) {
   const { navigate } = useRuntime();
   const { asks } = useStanley();
@@ -161,11 +185,10 @@ export function StanleyCard({ me }: { me: Me }) {
 
   useEffect(() => {
     if (!native) return;
-    void enrich(me).catch(() => {});
     Location.getForegroundPermissionsAsync().then(setPermission, () => {});
-  }, [me, native]);
+  }, [native]);
 
-  if (!native || !me.instagramHandle) return null;
+  if (!me.instagramHandle) return null;
   const filling = asks.some(item => item.input.kind === 'profile');
   const blocked = permission?.status === 'denied' && !permission.canAskAgain;
 
@@ -183,7 +206,7 @@ export function StanleyCard({ me }: { me: Me }) {
       <View className="min-w-0 flex-1" style={{ gap: 2 }}>
         <Typography weight="semibold">Stanley</Typography>
         <Typography type="body-sm" color="muted">
-          {filling ? 'I’m filling in your profile from your Instagram posts.' : 'I keep your profile fresh from your posts.'}
+          {filling ? 'I’m filling in your profile from your public Instagram posts.' : 'You can edit your profile at any time.'}
         </Typography>
       </View>
     </View>

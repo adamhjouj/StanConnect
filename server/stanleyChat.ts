@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ApiError } from '../src/api/errors';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
+import { profileCityLimit } from '../web/lib/contracts/member';
 import type { ProfileDraft, StanleyInput, StanleyReply } from '../web/lib/contracts/stanley';
 import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './stanley/ask';
 
@@ -11,6 +12,7 @@ const tags = z.array(z.unknown()).catch([]).transform(list => [...new Set(list.f
 const draftSchema = z.object({
   displayName: z.string().trim().min(1).max(80).nullable().catch(null),
   bio: z.string().trim().min(1).max(500).nullable().catch(null),
+  city: z.string().trim().min(1).max(profileCityLimit).nullable().catch(null),
   stage: z.enum(['emerging', 'building', 'established']).nullable().catch(null),
   nicheTags: tags, formatTags: tags, strengthTags: tags, needTags: tags,
 });
@@ -26,7 +28,7 @@ export function stanleyPrompt(handle: string, input: StanleyInput, home: string 
   const who = `@${handle} (https://www.instagram.com/${handle}/)`;
   if (input.kind === 'profile') return [
     `Draft a Stan Connect creator profile for ${who} from their recent public Instagram content.`,
-    'Return one JSON object: {"displayName":"their public name or null", "bio":"a first-person bio in their voice, up to 300 characters, or null", "stage":"emerging, building or established, or null", "nicheTags":["up to 5 subjects they cover"], "formatTags":["up to 5 formats, such as short video or carousel"], "strengthTags":["up to 5 skills they could share with another creator"], "needTags":["up to 5 things they might want to learn or make next"]}',
+    'Return one JSON object: {"displayName":"their public name or null", "bio":"a first-person bio in their voice, up to 300 characters, or null", "city":"the city where they say they are based, or null", "stage":"emerging, building or established, or null", "nicheTags":["up to 5 subjects they cover"], "formatTags":["up to 5 formats, such as short video or carousel"], "strengthTags":["up to 5 skills they could share with another creator"], "needTags":["up to 5 things they might want to learn or make next"]}',
     'Keep each tag under 40 characters. Base everything on content you can see and use null or an empty array when unsure. Use no prose outside the JSON and the required request reference.',
   ].join('\n');
   if (input.kind === 'nearby') return [

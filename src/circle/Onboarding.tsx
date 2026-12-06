@@ -20,8 +20,7 @@ import { StanArt, type ArtName } from '../ui/StanArt';
 import { BubbleBadge, emphasise, type BubbleTone } from '../ui/StanKit';
 import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
 import { ConnectInstagram } from './ConnectInstagram';
-import { ProfilePage } from './Member';
-import { afterInstagram, onboardingProgress } from './onboardingProgress';
+import { afterContacts, afterInstagram, onboardingProgress } from './onboardingProgress';
 import { InspoPicker, PlacementPage } from './Placement';
 import { demoEnabled } from '../demoFlow';
 import { useAction, useRuntime } from './runtime';
@@ -63,6 +62,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
     await saveOnboarding(me.userId, saved, channel);
     setProgress(saved);
     setDraftError('');
+    if (step === 'stanley') refresh();
   }
 
   function savePicks(handles: string[]) {
@@ -124,31 +124,30 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   if (step === 'complete') content = <Loading />;
   else if (step === 'inspirations' || step === 'placement') {
     if ((me.destination === '/placement' && !invite) || (step === 'placement' && member)) {
-      skip = () => finish(inspirations.current, member ? '/profile' : '/apply');
+      skip = () => finish(inspirations.current, member ? '/profile' : '/web');
       content = <PlacementPage me={me} onboarding={{ initial: progress.inspirations, busy: action.busy,
         onPicksChange: savePicks, onSubmit: handles => { inspirations.current = handles; return advance('placement'); },
         onJoined: () => finish(inspirations.current, '/profile'),
-        onSkip: handles => finish(handles, '/apply'),
+        onSkip: handles => finish(handles, '/web'),
       }} />;
     } else {
-      const destination = invite ?? (member ? '/web' : me.destination === '/onboarding' ? '/apply' : me.destination);
+      const destination = invite ?? '/web';
       skip = () => finish(inspirations.current, destination);
       content = <InspoPicker initial={progress.inspirations} busy={action.busy} error=""
         onPicksChange={savePicks} onContinue={handles => finish(handles, destination, admitted)}
         onSkip={handles => finish(handles, destination)} />;
     }
   } else {
-    const afterProfile = me.hasVerifiedEmail || member ? 'inspirations' : 'email';
     const next = (target: OnboardingProgress['step'], channel?: 'telegram' | 'whatsapp') =>
       void action.run(() => advance(target, channel));
-    const afterContacts = me.settings?.profileComplete || member ? afterProfile : 'profile';
+    const afterLinking = afterContacts(me);
     if (step === 'stanley') skip = () => next('contacts');
-    else if (step === 'contacts') skip = () => next(afterContacts);
+    else if (step === 'contacts') skip = () => next(afterLinking);
     else if (step === 'email') skip = () => next('inspirations');
-    else if (me.settings?.profileComplete) skip = () => next(afterProfile);
     // Keyed by step so each one opens at its top, as a pushed screen would.
     content = <View key={step} style={styles.grow}>
-      {step === 'stanley' && <Step mark={<StanleyCharacter />} title="Connect Stanley" description="Choose where Stanley can message you."
+      {step === 'stanley' && <Step mark={<StanleyCharacter />} title="Connect Stanley"
+        description="Choose where Stanley can message you. He’ll start a profile from your public Instagram posts that you can edit later."
         footer={<>
           <Button disabled={action.busy} onClick={() => next('contacts', 'whatsapp')}>Continue with WhatsApp</Button>
           <Button tone="secondary" disabled={action.busy} onClick={() => next('contacts', 'telegram')}>Continue with Telegram</Button>
@@ -159,9 +158,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
         footer={<>
           <Button disabled={action.busy || !picked.size} onClick={() => void action.run(async () => {
             await researchContacts(request, offered.filter(contact => picked.has(contact.id)));
-            await advance(afterContacts);
+            await advance(afterLinking);
           })}>{`Add ${picked.size} contact${picked.size === 1 ? '' : 's'}`}</Button>
-          <Button tone="ghost" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
+          <Button tone="ghost" disabled={action.busy} onClick={() => next(afterLinking)}>Skip for now</Button>
         </>}>
         <Panel>
           {offered.map(contact => <Toggle key={contact.id} checked={picked.has(contact.id)} disabled={action.busy}
@@ -182,16 +181,10 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
             setOffered(contacts);
             setPicked(new Set(contacts.map(contact => contact.id)));
           })}>Choose contacts</Button>}
-          <Button tone="ghost" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
+          <Button tone="ghost" disabled={action.busy} onClick={() => next(afterLinking)}>Skip for now</Button>
         </>} />)}
-      {step === 'profile' && (me.settings?.profileComplete
-        ? <Step mark={<Mark art="spark" tone="gold" />} title="Your profile is *ready*"
-          footer={<Button disabled={action.busy} onClick={() => next(afterProfile)}>Continue</Button>} />
-        : <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-          <ProfilePage me={me} onboarding onComplete={saved => next(saved.hasVerifiedEmail ? 'inspirations' : 'email')} />
-        </ScrollView>)}
       {step === 'email' && <Step mark={<Mark icon={Mail} tone="sky" />} title="Add a *recovery* email"
-        description="Verify your email to recover your account and join Inspo Groups."
+        description="Add a verified email so you can recover your account."
         footer={<Button tone={me.hasVerifiedEmail ? 'primary' : 'ghost'} disabled={action.busy}
           onClick={() => next('inspirations')}>{me.hasVerifiedEmail ? 'Continue' : 'Skip for now'}</Button>}>
         {!me.hasVerifiedEmail && <Panel><AccountEmailForm /></Panel>}
@@ -215,7 +208,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
 }
 
 // The steps in the order they come. Placement stands in the inspirations step's place.
-const order: OnboardingProgress['step'][] = ['instagram', 'stanley', 'contacts', 'profile', 'email', 'inspirations'];
+const order: OnboardingProgress['step'][] = ['instagram', 'stanley', 'contacts', 'email', 'inspirations'];
 
 /** How far along onboarding is, as a row of short bars that fill in indigo. */
 function Progress({ step }: { step: OnboardingProgress['step'] }) {

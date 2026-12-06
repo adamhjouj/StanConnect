@@ -256,6 +256,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
     return () => { active = false; };
   }, [request, signedInUser, token, valid, needsEmail, attempt]);
   const invalid = !valid || (error instanceof RequestError && ['invitation_invalid', 'forbidden', 'not_found'].includes(error.code));
+  const inviterName = inspection?.inviter.displayName.trim();
   if (invalid) return <Block className="auth-layout">
     <Empty title="This invitation is unavailable" description="Check that you’re signed in with the email that received the original link. You can also apply privately.">
       <Block className="actions">{me ? <SignOut onDone={() => signInFor(path)} /> : <Button onClick={() => signInFor(path)}>Sign in</Button>}
@@ -264,7 +265,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
   </Block>;
   return <Block className="auth-layout">
     <PageHeading eyebrow="Personal invitation" title="There’s room at the table."
-      description={inspection ? `${inspection.inviter.displayName} invited you to ${inspection.inspirationHandle
+      description={inspection ? `${inviterName ? `${inviterName} invited you` : 'You’re invited'} to ${inspection.inspirationHandle
         ? `the @${inspection.inspirationHandle} Inspo Group` : inspection.circle.name}.`
         : me ? undefined : 'Connect your Instagram to view your invitation to a private Toronto creator circle.'} />
     {!me && <Panel className="auth-panel">
@@ -289,14 +290,16 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
     {me && inspection && <Panel className="auth-panel">
       <Copy className="muted">Link expires {dateTime(inspection.expiresAt, inspection.circle.timezone)}.</Copy>
       <Block className="form">
-        <Toggle checked={knows} onValueChange={checked => setKnows(checked)}>I know {inspection.inviter.displayName} personally.</Toggle>
+        <Toggle checked={knows} onValueChange={checked => setKnows(checked)}>
+          {inviterName ? `I know ${inviterName} personally.` : 'I know the person who invited me.'}
+        </Toggle>
         <Toggle checked={attributionConsent} onValueChange={checked => setAttribution(checked)}>
           Allow this connection to be named in introductions when we both agree.
         </Toggle>
         <Button disabled={action.busy || !knows} onClick={() => {
           if (!inspection.profileComplete) {
             rememberInvite(path);
-            navigate('/onboarding');
+            navigate('/profile/edit');
             return;
           }
           void action.run(async () => {
@@ -306,7 +309,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
             navigate(accountPath('/circle'), true);
           });
         }}>{inspection.profileComplete ? inspection.inspirationHandle ? 'Join group' : 'Join circle' : 'Complete your profile'} <ArrowRight size={17} aria-hidden /></Button>
-        {!inspection.profileComplete && <Copy as="small">You’ll return here to confirm and join after finishing your profile.</Copy>}
+        {!inspection.profileComplete && <Copy as="small">Save your profile and choose to share your card before returning here to join.</Copy>}
         <Feedback {...action} />
       </Block>
     </Panel>}
@@ -344,7 +347,7 @@ export function ApplicationPage({ me, statusOnly }: { me: Me; statusOnly: boolea
       {status === 'admitted' && <LinkButton to="/circle">Open the circle <ArrowRight size={17} aria-hidden /></LinkButton>}
     </Panel>}
     {needsProfile && <Panel title="Start with your profile"><Copy>Tell us what you make and what you’d like to meet people for.</Copy>
-      <LinkButton to="/onboarding">Complete your profile <ArrowRight size={17} aria-hidden /></LinkButton></Panel>}
+      <LinkButton to="/profile/edit">Complete your profile <ArrowRight size={17} aria-hidden /></LinkButton></Panel>}
     {form && <ApplicationForm key={application?.version ?? 'new'} application={application} circleId={me.circle?.id ?? membership?.circleId}
       onDone={() => navigate('/application', true)} />}
     {membership && ['waitlisted', 'under_review', 'rejected'].includes(membership.status) && <WithdrawMembership membership={membership} />}

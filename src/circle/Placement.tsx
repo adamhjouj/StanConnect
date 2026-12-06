@@ -44,7 +44,6 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
     if (onboarding) return;
     if (joined) {
       refresh();
-      // New members land on their profile, where Stanley fills it in and asks for location.
       navigate('/profile', true);
     } else if (!eligible) {
       navigate(invite ?? accountPath(me.destination), true);
@@ -54,7 +53,7 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
   // The web app has no safe-area provider; its page header already sits above this screen.
   const Frame = Platform.OS === 'web' || onboarding ? View : SafeAreaView;
   if (onboarding && joined) return <Frame style={[styles.page, styles.content]}>
-    <Heading title="You’re in your Inspo Groups" description="Open your profile to finish onboarding." />
+    <Heading title="You’re in your Inspo Groups" description="You can edit your profile and choose what to share at any time." />
     <Button disabled={busy} onClick={onboarding.onJoined}>Open Profile</Button>
   </Frame>;
   if (!eligible || joined) return <Loading />;

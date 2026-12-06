@@ -164,20 +164,23 @@ test('the avatar lookup accepts canonical profile pages and rejects inconsistent
 
 test('Stanley profile drafts fill only empty profile fields', () => {
   const draft = parseProfileDraft('```json\n' + JSON.stringify({
-    displayName: 'Parth', bio: 'I make tech explainers.', stage: 'rocket', nicheTags: ['Tech', 'tech', 'x'.repeat(41), 7],
+    displayName: 'Parth', bio: 'I make tech explainers.', city: ' Montreal ', stage: 'rocket', nicheTags: ['Tech', 'tech', 'x'.repeat(41), 7],
     formatTags: ['Short video'], strengthTags: 'editing',
   }) + '\n```');
-  expect(draft).toEqual({ displayName: 'Parth', bio: 'I make tech explainers.', stage: null, nicheTags: ['tech'],
+  expect(draft).toEqual({ displayName: 'Parth', bio: 'I make tech explainers.', city: 'Montreal', stage: null, nicheTags: ['tech'],
     formatTags: ['short video'], strengthTags: [], needTags: [] });
   expect(parseProfileDraft('not json')).toBeNull();
-  const me = { userId: crypto.randomUUID(), profile: { version: 3, displayName: 'Parth J', bio: '', city: '', timezone: 'America/Toronto',
-    links: [], nicheTags: [], formatTags: ['reels'], stage: null, strengthTags: [], needTags: [], cardShare: true }, settings: null } as never;
-  const result = enrichProfile(me, draft!, 'Montreal');
+  const links = ['https://parth.example'];
+  const me = { userId: crypto.randomUUID(), instagramHandle: 'parth', profile: { version: 3, displayName: 'Parth J', bio: '', city: '', timezone: 'America/Toronto',
+    links, nicheTags: [], formatTags: ['reels'], stage: null, strengthTags: [], needTags: [], cardShare: true }, settings: null } as const;
+  const result = enrichProfile(me as never, draft!);
   expect(result?.filled).toEqual(['bio', 'city', 'niches']);
   expect(result?.input).toMatchObject({ expectedVersion: 3, displayName: 'Parth J', bio: 'I make tech explainers.', city: 'Montreal',
-    nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: false });
+    links, nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: false });
   expect(profileInputSchema.safeParse(result?.input).success).toBe(true);
-  expect(enrichProfile(me, { ...draft!, bio: null, nicheTags: [] }, null)).toBeNull();
+  expect(enrichProfile(me as never, { ...draft!, bio: null, city: null, nicheTags: [] })).toBeNull();
+  expect(enrichProfile({ ...me, profile: null } as never, draft!)?.input).toMatchObject({
+    links: ['https://www.instagram.com/parth/'], cardShare: false, aiConsent: false, pairEvidenceConsent: false });
 });
 
 test('a chosen Stanley channel is used only by the Instagram handles that own it', () => {

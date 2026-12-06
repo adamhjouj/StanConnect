@@ -10,7 +10,7 @@ import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
-import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
+import { profileCityLimit, profileInput, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
 import { HoloCard, HoloLookPicker, useHoloLook } from './HoloCard';
@@ -147,52 +147,47 @@ const cardPage = StyleSheet.create({
   halo: { flex: 1, borderRadius: 20, borderCurve: 'continuous', boxShadow: '0 10px 60px 0 rgba(79, 86, 246, 0.5)' },
 });
 
-export function ProfilePage({ me, onboarding = false, active = true, onComplete, cardLook }: {
-  me: Me; onboarding?: boolean; active?: boolean; onComplete?: (saved: Me) => void;
+export function ProfilePage({ me, active = true, cardLook }: {
+  me: Me; active?: boolean;
   cardLook?: ReturnType<typeof useHoloLook>;
 }) {
+  const { invitation } = useRuntime();
   const [savedNotice, setSavedNotice] = useState('');
-  const savedLook = useHoloLook(me.userId, !onboarding && !cardLook);
+  const savedLook = useHoloLook(me.userId, !cardLook);
   const [look, chooseLook] = cardLook ?? savedLook;
-  const accountActions = !onboarding;
-  const resume = accountActions && onboardingProgress(me).step !== 'complete';
-  const canJoin = accountActions && me.membership?.status !== 'admitted' && !me.curator;
+  const resume = onboardingProgress(me).step !== 'complete';
+  const canJoin = me.membership?.status !== 'admitted' && !me.curator;
+  const invite = invitation();
   return <Block className="narrow">
-    <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
-      title={onboarding ? 'Tell us what you make.' : 'Profile'}
-      description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
-    {!onboarding && <Panel title="Player card" description="Pick the foil and finish of the card on your Profile tab.">
+    <PageHeading title="Profile"
+      description="Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation." />
+    <Panel title="Player card" description="Pick the foil and finish of the card on your Profile tab.">
       <HoloCard me={me} look={look} active={active} />
       <HoloLookPicker look={look} onChange={chooseLook} />
-    </Panel>}
+    </Panel>
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
-    {!onboarding && <StanleyCard me={me} />}
-    {!onboarding && <ContactsPanel />}
-    {!onComplete && <Link to="/web">Open your web</Link>}
+    <StanleyCard me={me} />
+    <ContactsPanel />
+    <Link to="/web">Open your web</Link>
+    {invite && <Link to={invite}>Return to your invitation</Link>}
     {resume ? <Link to="/onboarding">Resume onboarding</Link>
-      : canJoin && <Link to={me.destination}>Join the circle</Link>}
-    {onboarding && <Panel className="info-panel" description={<><ShieldCheck size={17} aria-hidden /> Your sharing choices</>}>
-      <Copy>Circle members can see the card you share. Pair-only excerpts stay with your match. Curators can review material for moderation and audited troubleshooting.</Copy>
-      <Copy>Pilot retention is 30 days for raw messages and evidence snapshots and 90 days for minimal match and safety records.</Copy>
-    </Panel>}
+      : canJoin && <Link to={me.destination === '/onboarding' ? '/apply' : me.destination}>Join the circle</Link>}
     <Feedback success={savedNotice} />
-    <ProfileForm key={me.profile?.version ?? 0} me={me} onboarding={onboarding} onSaved={setSavedNotice} onComplete={onComplete} />
+    <ProfileForm key={me.userId} me={me} onSaved={setSavedNotice} />
     <Panel title="Supplied excerpts" description="Optional. Add up to three captions, transcript excerpts or notes you wrote. These are the sources that can support introductions.">
       {me.evidence.map(evidence => <EvidenceEditor key={`${evidence.id}:${evidence.revision}`} evidence={evidence} />)}
       {me.evidence.length < 3 && <EvidenceEditor key={me.evidence.map(evidence => evidence.id).join(':')} />}
     </Panel>
-    {!onboarding && <>
-      <CreatorSummary value={me.summary as Summary | null} />
-      <Panel title="Account and privacy">
-        <Disclosure className="disclosure" title="Your account ID"><Copy>Share this ID privately with a curator for a founding admission.</Copy>
-          <Copy as="code">{me.userId}</Copy></Disclosure>
-        {me.circle && <ReportForm circleId={me.circle.id} category="deletion" label="Request account deletion" />}
-        {me.hasVerifiedEmail === false ? <Disclosure className="disclosure" title="Add a recovery email">
-          <Copy>Add an email to sign in again after signing out or switching devices.</Copy>
-          <AccountEmailForm />
-        </Disclosure> : <SignOut />}
-      </Panel>
-    </>}
+    <CreatorSummary value={me.summary as Summary | null} />
+    <Panel title="Account and privacy">
+      <Disclosure className="disclosure" title="Your account ID"><Copy>Share this ID privately with a curator for a founding admission.</Copy>
+        <Copy as="code">{me.userId}</Copy></Disclosure>
+      {me.circle && <ReportForm circleId={me.circle.id} category="deletion" label="Request account deletion" />}
+      {me.hasVerifiedEmail === false ? <Disclosure className="disclosure" title="Add a recovery email">
+        <Copy>Add an email to sign in again after signing out or switching devices.</Copy>
+        <AccountEmailForm />
+      </Disclosure> : <SignOut />}
+    </Panel>
   </Block>;
 }
 
@@ -231,17 +226,14 @@ function ContactsPanel() {
   </Panel>;
 }
 
-function ProfileForm({ me, onboarding, onSaved, onComplete }: {
-  me: Me; onboarding: boolean; onSaved: (notice: string) => void; onComplete?: (saved: Me) => void;
-}) {
-  const { invitation, navigate, accountPath } = useRuntime();
+function ProfileForm({ me, onSaved }: { me: Me; onSaved: (notice: string) => void }) {
   const action = useAction();
   const [notice, setNotice] = useState('');
-  const { profile, settings } = me;
-  const currentZone = profile?.timezone ?? TORONTO;
+  const [original, setOriginal] = useState(() => profileInput(me));
+  const { timezone: currentZone } = original;
   const zones = [TORONTO, 'America/Halifax', 'America/Winnipeg', 'America/Edmonton', 'America/Vancouver', 'UTC'];
   if (!zones.includes(currentZone)) zones.push(currentZone);
-  async function submit(data: FormValues, next: string | null) {
+  async function submit(data: FormValues) {
     setNotice('');
     onSaved('');
     const stages = ['emerging', 'building', 'established'];
@@ -250,7 +242,7 @@ function ProfileForm({ me, onboarding, onSaved, onComplete }: {
     const field = (key: string) => stringValue(data, key);
     const followerCount = field('followerCount') ? Number(field('followerCount')) : null;
     const body: ProfileInput = {
-      expectedVersion: profile?.version ?? 0,
+      expectedVersion: original.expectedVersion,
       displayName: field('displayName'), bio: field('bio'), city: field('city'),
       timezone: field('timezone'), links: inputList(data.get('links'), '\n'),
       nicheTags: tags('nicheTags'), formatTags: tags('formatTags'),
@@ -258,13 +250,9 @@ function ProfileForm({ me, onboarding, onSaved, onComplete }: {
       strengthTags: tags('strengthTags'), needTags: tags('needTags'),
       cardShare: data.has('cardShare'), aiConsent: data.has('aiConsent'), pairEvidenceConsent: data.has('pairEvidenceConsent'),
       followerCount, followerReportedAt: followerCount === null ? null :
-        followerCount === settings?.followerCount && settings?.followerReportedAt ? settings.followerReportedAt : new Date().toISOString(),
+        followerCount === original.followerCount ? original.followerReportedAt : new Date().toISOString(),
       travelNote: field('travelNote') || null,
     };
-    if (!body.city && (!onboarding || next !== 'draft')) {
-      setNotice('Enter the city where you’re based.');
-      return;
-    }
     const tagLists = [body.nicheTags, body.formatTags, body.strengthTags, body.needTags];
     if (tagLists.some(items => items.length > 5 || items.some(item => item.length > 40))) {
       setNotice('Enter at most five tags per field, up to 40 characters each.');
@@ -274,61 +262,57 @@ function ProfileForm({ me, onboarding, onSaved, onComplete }: {
       setNotice('Enter up to three complete HTTP or HTTPS links.');
       return;
     }
-    if (onboarding && next === 'complete' && (!body.displayName || !body.bio || !body.stage ||
-      !(body.nicheTags.length || body.formatTags.length) || !body.strengthTags.length || !body.needTags.length || !body.cardShare)) {
-      setNotice('Add your name, bio, stage, at least one niche or format, a strength and a need. Choose to share your card with the circle.');
-      return;
-    }
-    const saved = await action.mutate<Me>('/me/profile', 'PUT', body);
-    if (saved) onSaved(onboarding && next === 'draft' ? 'Draft saved.' : 'Profile saved.');
-    if (saved && onboarding && next === 'complete') {
-      if (saved.settings?.profileComplete) {
-        if (onComplete) onComplete(saved);
-        else navigate(invitation() ?? accountPath(saved.destination));
-      }
-      else setNotice('Your draft is saved. Complete the profile fields and circle sharing to continue.');
+    // A Stanley draft can land while this form is open. Keep the member's edits and any new values they didn't edit.
+    const edits = Object.fromEntries(Object.entries(body).filter(([key, value]) =>
+      JSON.stringify(original[key as keyof ProfileInput]) !== JSON.stringify(value)));
+    const latest = profileInput(me);
+    const saved = await action.mutate<Me>('/me/profile', 'PUT', {
+      ...(latest.expectedVersion < original.expectedVersion ? original : latest), ...edits,
+    });
+    if (saved) {
+      setOriginal(profileInput(saved));
+      onSaved('Profile saved.');
     }
   }
-  return <Panel title="Profile essentials" description="Your bio and tags help people decide what to talk about.">
-    <Form className="form" onSubmit={submit}>
+  return <Panel title="Creator details" description="Your bio and tags help people decide what to talk about.">
+    <Form key={original.expectedVersion} className="form" onSubmit={submit}>
       <Block className="grid two">
-        <Field label="Display name"><Input name="displayName" autoComplete="name" placeholder="Your name" maxLength={80} defaultValue={profile?.displayName} /></Field>
-        <Field label="Creator stage"><Select name="stage" defaultValue={profile?.stage ?? ''}><Option value="">Choose your stage</Option>
+        <Field label="Display name"><Input name="displayName" autoComplete="name" placeholder="Your name" maxLength={80} defaultValue={original.displayName} /></Field>
+        <Field label="Creator stage"><Select name="stage" defaultValue={original.stage ?? ''}><Option value="">Choose your stage</Option>
           {['emerging', 'building', 'established'].map(stage => <Option key={stage} value={stage}>{titleCase(stage)}</Option>)}
         </Select></Field>
       </Block>
-      <Field label="Short bio"><Input name="bio" placeholder="What do you make, and what do you care about?" rows={4} maxLength={500} defaultValue={profile?.bio} /></Field>
+      <Field label="Short bio"><Input name="bio" placeholder="What do you make, and what do you care about?" rows={4} maxLength={500} defaultValue={original.bio} /></Field>
       <Field label="Social and portfolio links (optional)" hint="Add up to three links, one per line.">
-        <Input name="links" rows={3} maxLength={6200} defaultValue={profile?.links.join('\n')} placeholder="https://" />
+        <Input name="links" rows={3} maxLength={6200} defaultValue={original.links.join('\n')} placeholder="https://" />
       </Field>
       <Block className="grid two">
         <Field label="City" hint="Weekly matches are for Toronto-based creators.">
-          <Input name="city" maxLength={profileCityLimit} defaultValue={profile?.city} />
+          <Input name="city" maxLength={profileCityLimit} defaultValue={original.city} />
         </Field>
         <Field label="Timezone"><Select name="timezone" defaultValue={currentZone}>{zones.map(zone => <Option key={zone}>{zone}</Option>)}</Select></Field>
       </Block>
       <Block className="grid two">
-        <Field label="Niches" hint="Comma-separated, up to five"><Input name="nicheTags" placeholder="Design, food" defaultValue={profile?.nicheTags.join(', ')} /></Field>
-        <Field label="Formats" hint="Comma-separated, up to five"><Input name="formatTags" placeholder="Short video, newsletter" defaultValue={profile?.formatTags.join(', ')} /></Field>
-        <Field label="Strengths" hint="What could you share with someone?"><Input name="strengthTags" placeholder="Editing, lighting" defaultValue={profile?.strengthTags.join(', ')} /></Field>
-        <Field label="Needs and interests" hint="What would you like help with or make next?"><Input name="needTags" placeholder="Storytelling, interviewing" defaultValue={profile?.needTags.join(', ')} /></Field>
+        <Field label="Niches" hint="Comma-separated, up to five"><Input name="nicheTags" placeholder="Design, food" defaultValue={original.nicheTags.join(', ')} /></Field>
+        <Field label="Formats" hint="Comma-separated, up to five"><Input name="formatTags" placeholder="Short video, newsletter" defaultValue={original.formatTags.join(', ')} /></Field>
+        <Field label="Strengths" hint="What could you share with someone?"><Input name="strengthTags" placeholder="Editing, lighting" defaultValue={original.strengthTags.join(', ')} /></Field>
+        <Field label="Needs and interests" hint="What would you like help with or make next?"><Input name="needTags" placeholder="Storytelling, interviewing" defaultValue={original.needTags.join(', ')} /></Field>
       </Block>
       <Disclosure className="disclosure" title="Optional private details">
         <Block className="form">
           <Field label="Self-reported follower count"><Input name="followerCount" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1"
-            defaultValue={settings?.followerCount ?? ''} /></Field>
-          <Field label="Travel note"><Input name="travelNote" maxLength={500} rows={2} defaultValue={settings?.travelNote ?? ''} /></Field>
+            defaultValue={original.followerCount ?? ''} /></Field>
+          <Field label="Travel note"><Input name="travelNote" maxLength={500} rows={2} defaultValue={original.travelNote ?? ''} /></Field>
         </Block>
       </Disclosure>
       <FieldGroup className="consent-stack" title="Sharing choices">
-        <Toggle name="cardShare" defaultChecked={profile?.cardShare}>Share my profile card with admitted members of the circle.</Toggle>
-        <Toggle name="pairEvidenceConsent" defaultChecked={settings?.pairEvidenceConsent}>Allow selected work excerpts to be shared with my match.</Toggle>
-        <Toggle name="aiConsent" defaultChecked={settings?.aiConsent}>Allow AI to use my shared text for summaries and introduction reasons.</Toggle>
+        <Toggle name="cardShare" defaultChecked={original.cardShare}>Share my profile card with admitted members of the circle.</Toggle>
+        <Toggle name="pairEvidenceConsent" defaultChecked={original.pairEvidenceConsent}>Allow selected work excerpts to be shared with my match.</Toggle>
+        <Toggle name="aiConsent" defaultChecked={original.aiConsent}>Allow AI to use my shared text for summaries and introduction reasons.</Toggle>
         <Copy as="small">Withdrawing a sharing permission can end current participation. AI is optional.</Copy>
       </FieldGroup>
       <Block className="actions">
-        <Button type="submit" value="complete" disabled={action.busy}>{onboarding ? 'Complete profile' : 'Save profile'} <ArrowRight size={16} color="#fff" aria-hidden /></Button>
-        {onboarding && <Button type="submit" value="draft" tone="secondary" disabled={action.busy}>Save draft</Button>}
+        <Button type="submit" disabled={action.busy}>Save profile <ArrowRight size={16} color="#fff" aria-hidden /></Button>
       </Block>
       <Feedback busy={action.busy} success={action.success} error={notice || action.error} />
     </Form>
