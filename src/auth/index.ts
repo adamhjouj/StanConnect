@@ -4,8 +4,11 @@ import { AppState, Platform } from 'react-native';
 import { ApiError } from '../api/errors';
 import { supabaseUrl as url } from '../endpoints';
 import { secureSessionStorage } from './storage';
+import { readAuthReturn } from './callback';
 import { onboardingSchema, type OnboardingProgress } from '../../web/lib/contracts/onboarding';
 import { demoEnabled, demoOnboarding, saveDemoOnboarding } from '../demoFlow';
+
+export { isSignInLink } from './callback';
 
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const authConfigured = Boolean(url && key);
@@ -68,12 +71,23 @@ function normalizedEmail(email: string) {
   return normalized;
 }
 
+let linkSender: SupabaseClient | undefined;
+
 /**
- * Emails a Supabase magic link that comes back to redirectTo with a token hash, for finishAuthCallback. An address
- * with no account gets one, as Continue with Instagram makes one for a new Facebook login.
+ * Emails a Supabase magic link that comes back to redirectTo, for finishAuthCallback. An address with no account gets
+ * one, as Continue with Instagram makes one for a new Facebook login.
+ *
+ * The link is asked for without PKCE, by a client that keeps nothing. With PKCE, Supabase's own email (the one hosted
+ * Supabase sends) came back with a code that only the verifier saved on this phone could redeem, and on 2026-12-06 the
+ * TestFlight app opened such a link and never signed in. Now that email comes back with the session itself, and our
+ * template comes back with a token hash. Neither needs anything this phone kept.
  */
 export async function sendSignInLink(email: string, redirectTo: string): Promise<void> {
-  const { error } = await auth().signInWithOtp({ email: normalizedEmail(email), options: { emailRedirectTo: redirectTo } });
+  auth();
+  linkSender ??= createClient(url!, key!, { auth: {
+    flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'sb-sign-in-link',
+  } });
+  const { error } = await linkSender.auth.signInWithOtp({ email: normalizedEmail(email), options: { emailRedirectTo: redirectTo } });
   if (error) throw authFailure(error, 'The link could not be sent. Check the address and try again.');
 }
 
@@ -177,43 +191,45 @@ export async function signsInWithFacebook(): Promise<boolean> {
   return session?.user.identities?.some(identity => identity.provider === 'facebook') === true;
 }
 
-/** Whether a return to the auth callback came from an emailed sign-in link, rather than from Facebook. */
-export function isSignInLink(returnUrl: string) {
-  return /[?#&]token_hash=/.test(returnUrl);
-}
+const linkUsed = 'This sign-in link has expired or was already used. Ask for another one.';
 
 /**
- * Signs in with what came back to the auth callback: an emailed link's token hash, or the code Facebook's login left.
- * False means the person turned Facebook down.
+ * Signs in with what came back to the auth callback (see readAuthReturn): an emailed link's token hash or session, or
+ * the code Facebook's login left. False means the person turned Facebook down.
  */
 export async function finishAuthCallback(returnUrl: string): Promise<boolean> {
-  const url = new URL(returnUrl);
-  // Supabase puts the code, or what went wrong, in the query. Older servers send errors in the fragment.
-  const fields = new URLSearchParams(url.hash.slice(1));
-  url.searchParams.forEach((value, name) => fields.set(name, value));
-  const tokenHash = fields.get('token_hash');
-  if (tokenHash) {
-    // The email template puts it there. Unlike Facebook's code, it needs nothing this device kept, so it works on
+  const returned = readAuthReturn(returnUrl);
+  if (returned.kind === 'token') {
+    // Our email template puts it there. Unlike Facebook's code, it needs nothing this device kept, so it works on
     // whichever device opens the email. Type email takes the first link, which confirms a new account, and later ones.
-    const { data, error } = await auth().verifyOtp({ token_hash: tokenHash, type: 'email' });
+    const { data, error } = await auth().verifyOtp({ token_hash: returned.tokenHash, type: 'email' });
     if (error) {
       throw authFailure(error, error.status !== undefined && error.status < 500
-        ? 'This sign-in link has expired or was already used. Ask for another one.'
-        : 'Stan CONNECT could not be reached. Check your connection and open the link again.');
+        ? linkUsed : 'Stan CONNECT could not be reached. Check your connection and open the link again.');
     }
     if (!data.session) throw new ApiError(401, 'unauthenticated', 'The session could not be started.');
     return true;
   }
-  const code = fields.get('code');
-  if (!code) {
-    if (fields.get('error') === 'access_denied') return false;
+  if (returned.kind === 'session') {
+    // Supabase's own email template, after its `/verify` page already checked the link.
+    const { data, error } = await auth().setSession({ access_token: returned.accessToken, refresh_token: returned.refreshToken });
+    if (error) {
+      throw authFailure(error, error.status !== undefined && error.status < 500
+        ? linkUsed : 'Stan CONNECT could not be reached. Check your connection and open the link again.');
+    }
+    if (!data.session) throw new ApiError(401, 'unauthenticated', 'The session could not be started.');
+    return true;
+  }
+  if (returned.kind === 'link-failed') throw new ApiError(401, 'link_expired', linkUsed);
+  if (returned.kind === 'declined') return false;
+  if (returned.kind === 'failed') {
     // Supabase can't create an account without an address, and Facebook accounts made with a phone number have none.
-    if (/email/i.test(fields.get('error_description') ?? '')) {
+    if (/email/i.test(returned.reason)) {
       throw new ApiError(422, 'facebook_email_missing', 'Your Facebook account has no email address. Sign in with email instead.');
     }
     throw new ApiError(502, 'facebook_failed', 'Facebook sign-in could not be completed. Try again.');
   }
-  const { data, error } = await auth().exchangeCodeForSession(code);
+  const { data, error } = await auth().exchangeCodeForSession(returned.code);
   if (error) throw authFailure(error, 'Facebook sign-in could not be completed. Try again.');
   if (!data.session) throw new ApiError(401, 'unauthenticated', 'The session could not be started.');
   return true;

@@ -44,12 +44,14 @@ const callbackMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Sign-in could not be completed. Try again.';
 
 // On the web, Supabase sends Facebook sign-in back to the callback page with a code, or with what went wrong. An emailed
-// sign-in link opens it with a token hash.
+// sign-in link opens it with a token hash, or with the session in the fragment.
 function webCallback() {
   if (native || typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
   return url.pathname === authCallbackPath &&
-    (url.searchParams.has('code') || url.searchParams.has('error') || url.searchParams.has('token_hash'));
+    (url.searchParams.has('code') || url.searchParams.has('error') || url.searchParams.has('token_hash') ||
+      fragment.has('access_token') || fragment.has('error'));
 }
 
 async function openExternal(url: string) {
