@@ -1,4 +1,4 @@
-import { stan } from '../ui/theme';
+import { barTitles, stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Location from 'expo-location';
@@ -9,9 +9,9 @@ import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
-import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, Keyboard, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewProps } from 'react-native';
+import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
   type NetworkActivityFeed } from '../../web/lib/contracts/feed';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
@@ -19,7 +19,6 @@ import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type WebPerson } from '../creator-map/people';
-import { ConnectTitle } from '../ui/BrandLockup';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
@@ -28,7 +27,7 @@ import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowRight, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { ArrowRight, ArrowUp, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, RefreshCw, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -49,7 +48,7 @@ const styles = StyleSheet.create({
   boardDivider: { marginLeft: 112 },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 6, backgroundColor: stan.fieldLine },
   sheetHeader: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: stan.line },
-  page: { flex: 1, backgroundColor: '#fff' },
+  page: { flex: 1, backgroundColor: stan.surface },
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: stan.line },
   topSide: { flexDirection: 'row', gap: 8 },
@@ -61,16 +60,62 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center', backgroundColor: stan.danger, borderWidth: 2, borderColor: '#fff' },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  bubble: { maxWidth: '80%', borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 9 },
+  grow: { flex: 1 },
+  thread: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16 },
+  message: { gap: 6, marginBottom: 2 },
+  runEnd: { marginBottom: 10 },
+  stamp: { alignSelf: 'center', marginTop: 8, marginBottom: 4, fontSize: 12, fontWeight: '500', color: stan.faint },
+  bubble: { maxWidth: '80%', borderRadius: 20, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 9 },
+  bubbleText: { fontSize: 16, lineHeight: 22, color: stan.ink },
+  ownText: { color: '#fff' },
   // iOS rounds its cards with a continuous curve; a class can't ask for one.
   smooth: { borderCurve: 'continuous' },
   dimmed: { opacity: 0.5 },
-  ownBubble: { alignSelf: 'flex-end', backgroundColor: stan.accent, borderBottomRightRadius: 6 },
-  theirBubble: { alignSelf: 'flex-start', backgroundColor: stan.soft, borderBottomLeftRadius: 6 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
-  pill: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
+  ownBubble: { alignSelf: 'flex-end', backgroundColor: stan.accent },
+  theirBubble: { alignSelf: 'flex-start', backgroundColor: stan.soft },
+  stanleyBubble: { alignSelf: 'flex-start', backgroundColor: stan.tint },
+  ownTail: { borderBottomRightRadius: 6 },
+  theirTail: { borderBottomLeftRadius: 6 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 },
+  composerField: { flex: 1, minHeight: 40, maxHeight: 128, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderRadius: 20,
+    borderCurve: 'continuous', fontSize: 16, lineHeight: 20, color: stan.ink, backgroundColor: stan.soft },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
+  sendIdle: { backgroundColor: stan.tintLine },
+  closed: { paddingHorizontal: 20, paddingVertical: 12, textAlign: 'center', fontSize: 14, color: stan.muted },
+  hint: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },
+  signed: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  faceSpace: { width: 28 },
+  stanleyIntro: { alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 },
+  pill: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
+  pillText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  pressedDim: { opacity: 0.6 },
+  rail: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 8, gap: 4 },
+  railItem: { width: 76, alignItems: 'center', gap: 6 },
+  // Every face sits in the same ring box, so fresh and seen line up; only fresh ones colour it.
+  ring: { width: 68, height: 68, borderRadius: 34, padding: 3, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  ringFresh: { borderColor: stan.accent },
+  railNew: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  railLabel: { fontSize: 12, lineHeight: 15, fontWeight: '500', color: stan.ink, maxWidth: 72 },
+  coffee: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 10, paddingVertical: 12,
+    borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.tint },
+  coffeeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  coffeeTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
+  coffeeBody: { fontSize: 14, lineHeight: 19, color: stan.muted },
+  sectionTitle: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 14 },
+  fillingRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 4 },
+  post: { gap: 12, paddingHorizontal: 16, paddingBottom: 26 },
+  // Posts part with a hairline that stops short of the edges, as a list's does.
+  postDivided: { paddingTop: 22, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
+  postInSheet: { paddingHorizontal: 0 },
+  postHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  postWho: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: stan.ink },
+  postWhen: { fontWeight: '400', color: stan.faint },
+  postMeta: { fontSize: 13, lineHeight: 18, color: stan.muted },
+  postCount: { fontSize: 12, fontWeight: '600', color: stan.accent, fontVariant: ['tabular-nums'] },
+  take: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 4 },
+  takeText: { fontSize: 15, lineHeight: 21, color: stan.muted },
+  takeName: { fontWeight: '600', color: stan.ink },
+  more: { fontSize: 14, fontWeight: '600', color: stan.accent },
 });
 
 // Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
@@ -366,71 +411,96 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const filling = read.data?.followed.filter(populating) ?? [];
   const pull = usePullRefresh(read.data ?? read.error, () => { read.refresh(); notices.refresh(); });
 
-  return <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
-    <View style={styles.topBar}>
-      <View style={styles.topSide}>
-        <RoundButton label="New Inspo Group" icon={Plus} disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
-        <RoundButton label="Search Inspo Groups" icon={Search} onPress={() => navigate('/feed/search')} />
-      </View>
-      <ConnectTitle />
-      <View style={styles.topSide}>
-        <RoundButton label="Messages" icon={MessagesSquare} onPress={() => navigate('/feed/messages')} />
-        <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell}
-          onPress={() => navigate('/feed/notifications')}>
-          {unread > 0 && <View style={styles.badge} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={styles.badgeText} allowFontScaling={false}>{unread > 9 ? '9+' : unread}</Text>
-          </View>}
-        </RoundButton>
-      </View>
-    </View>
-    {/* Like Strava's feed: white full-width sections on a gray page, so the gaps read as thick dividers. */}
-    <ScrollView className="flex-1 bg-surface-secondary" contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
-      contentContainerClassName="mx-auto w-full max-w-2xl gap-2 pb-8"
-      refreshControl={pull}>
-      <View className="gap-[18px] bg-surface px-5 pb-6 pt-4">
-        {canFollow && <View className="gap-5">
-          <View className="flex-row items-center justify-between">
-            <Typography weight="semibold" accessibilityRole="header">Your week</Typography>
-            <Pressable accessibilityRole="link" hitSlop={12} onPress={() => navigate('/rounds')} className="active:opacity-60">
-              <Typography type="body-sm" weight="semibold" className="text-accent">View round</Typography>
-            </Pressable>
-          </View>
-          <View className="flex-row items-center gap-4">
-            <View className="items-center gap-1" aria-hidden>
-              <View style={styles.matchIcon}><Coffee size={22} color={stan.accent} /></View>
-              <Typography type="body-sm" weight="semibold" color="muted">Coffee</Typography>
-            </View>
-            <Typography color="muted" className="min-w-0 flex-1">Meet a creator for coffee this week.</Typography>
-            <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={() => navigate('/rounds')} style={styles.pill}>
-              <Typography type="body-sm" weight="semibold" className="text-accent-foreground">Find a match</Typography>
-            </PressableFeedback>
-          </View>
-        </View>}
+  return <>
+    <LargeTitle title="Feed" />
+    <Stack.Toolbar placement="left">
+      <Stack.Toolbar.Button icon="plus" accessibilityLabel="New Inspo Group" disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
+    </Stack.Toolbar>
+    <Stack.Toolbar placement="right">
+      <Stack.Toolbar.Button icon="magnifyingglass" accessibilityLabel="Search Inspo Groups" onPress={() => navigate('/feed/search')} />
+      <Stack.Toolbar.Button icon="bubble.left.and.bubble.right" accessibilityLabel="Messages" onPress={() => navigate('/feed/messages')} />
+      <Stack.Toolbar.Button icon="bell" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
+        onPress={() => navigate('/feed/notifications')}>
+        {unread > 0 && <Stack.Toolbar.Badge>{unread > 9 ? '9+' : String(unread)}</Stack.Toolbar.Badge>}
+      </Stack.Toolbar.Button>
+    </Stack.Toolbar>
+    <ScrollView style={styles.page} contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
+      contentContainerClassName="mx-auto w-full max-w-2xl pb-10" refreshControl={pull}>
+      {/* The groups you follow, as faces: the first thing a feed of people should show. */}
+      {read.data && read.data.followed.length > 0 && <GroupRail groups={read.data.followed} canFollow={canFollow}
+        onOpen={inspo.open} onNew={() => navigate('/feed/new-group')} />}
+      <View className="gap-3 px-5 pb-2 pt-3">
         {!!me.instagramHandle && <StanleyButton />}
-        {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
-        {!read.error && !read.data && <Loading />}
-        {filling.length > 0 && <View style={styles.smooth} className="gap-1 overflow-hidden rounded-2xl border border-border bg-surface px-4 pb-2 pt-2">
-          <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
-          {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
-            onPress={() => inspo.open(group.handle)} className="min-h-14 flex-row items-center gap-3 active:opacity-70">
-            <CreatorAvatar group={group} />
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
-              <Typography type="body-sm" color="muted" numberOfLines={1}>{populatingStatus(group)}…</Typography>
-            </View>
-          </Pressable>)}
-        </View>}
-        {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
-          description={canFollow ? 'Join a creator’s Inspo Group to see their new videos here.' : undefined}>
-          {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
-        </Empty> : activities.length === 0 && filling.length === 0 && <Empty icon={Clapperboard} title="No new videos yet"
-          description="When creators in your Inspo Groups post a video, it shows up here." />)}
+        {canFollow && <CoffeeCard onFind={() => navigate('/rounds')} />}
       </View>
-      {activities.map(activity => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`}
+      {!!read.error && <View className="px-5"><ReadError error={read.error} retry={read.refresh} /></View>}
+      {!read.error && !read.data && <View className="px-5"><Loading /></View>}
+      {filling.length > 0 && <View className="gap-1 px-5 pt-4">
+        <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
+        {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
+          onPress={() => inspo.open(group.handle)} unstable_pressDelay={130}
+          style={({ pressed }) => [styles.fillingRow, pressed && styles.rowPressed]}>
+          <CreatorAvatar group={group} size={40} />
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
+            <Typography type="body-sm" color="muted" numberOfLines={1}>{populatingStatus(group)}…</Typography>
+          </View>
+        </Pressable>)}
+      </View>}
+      {read.data && (read.data.followed.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
+        description={canFollow ? 'Join a creator’s Inspo Group to see their new videos here.' : undefined}>
+        {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
+      </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
+        description="When creators in your Inspo Groups post a video, it shows up here." />
+        : <Text style={[type.section, styles.sectionTitle]} accessibilityRole="header">Latest from your groups</Text>)}
+      {activities.map((activity, index) => <ActivityCard key={`${activity.group.handle}:${activity.post.id}`} first={index === 0}
         activity={activity} inspo={inspo} onOpenGroup={() => inspo.open(activity.group.handle)} />)}
     </ScrollView>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
-  </SafeAreaView>;
+  </>;
+}
+
+/** A tab's own title: the system's large title in the brand face, which shrinks into the bar on scroll. */
+export function LargeTitle({ title }: { title: string }) {
+  return <Stack.Screen options={{ headerShown: true, title, headerLargeTitle: true, headerTransparent: true,
+    headerShadowVisible: false, headerLargeTitleShadowVisible: false, ...barTitles, headerTintColor: stan.ink }} />;
+}
+
+/** Your Inspo Groups as a row of faces. A ring means the creator posted in the last two days. */
+function GroupRail({ groups, canFollow, onOpen, onNew }: {
+  groups: CreatorGroup[]; canFollow: boolean; onOpen: (handle: string) => void; onNew: () => void;
+}) {
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}
+    accessibilityLabel="Your Inspo Groups">
+    {groups.map(group => {
+      const fresh = postedRecently(groupVideos(group)[0]);
+      return <Pressable key={group.handle} accessibilityRole="button" onPress={() => onOpen(group.handle)}
+        accessibilityLabel={`@${group.handle}${fresh ? ', new video' : ''}`} accessibilityHint="Opens Inspo Group"
+        style={({ pressed }) => [styles.railItem, pressed && styles.pressedDim]}>
+        <View style={[styles.ring, fresh && styles.ringFresh]}><CreatorAvatar group={group} size={58} /></View>
+        <Text style={styles.railLabel} numberOfLines={1}>{group.handle}</Text>
+      </Pressable>;
+    })}
+    {canFollow && <Pressable accessibilityRole="button" accessibilityLabel="New Inspo Group" onPress={onNew}
+      style={({ pressed }) => [styles.railItem, pressed && styles.pressedDim]}>
+      <View style={styles.ring}><View style={styles.railNew}><Plus size={24} color={stan.accent} strokeWidth={2.25} aria-hidden /></View></View>
+      <Text style={[styles.railLabel, { color: stan.accent }]} numberOfLines={1}>New group</Text>
+    </Pressable>}
+  </ScrollView>;
+}
+
+/** The week's one ask: meet a creator for coffee. */
+function CoffeeCard({ onFind }: { onFind: () => void }) {
+  return <View style={styles.coffee}>
+    <View style={styles.coffeeIcon}><Coffee size={20} color={stan.accent} strokeWidth={2.1} aria-hidden /></View>
+    <View className="min-w-0 flex-1 gap-0.5">
+      <Text style={styles.coffeeTitle}>Coffee this week</Text>
+      <Text style={styles.coffeeBody}>Meet a creator from your circle.</Text>
+    </View>
+    <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={onFind} style={styles.pill}>
+      <Text style={styles.pillText}>Find a match</Text>
+    </PressableFeedback>
+  </View>;
 }
 
 /** Screens pushed inside the Home tab: /feed/notifications, /feed/messages[/:matchId], /feed/search, /feed/new-group. */
@@ -579,6 +649,50 @@ function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
   </Pushed>;
 }
 
+/**
+ * A conversation: the thread fills the screen and the composer rides the keyboard, resting on the tab bar when it's down.
+ * The keyboard's own height drives it, so nothing has to measure where the screen starts.
+ */
+function Thread({ label, list, composer, children }: {
+  label: string; list: RefObject<ComponentRef<typeof ScrollView> | null>; composer: ReactNode; children: ReactNode;
+}) {
+  const keyboard = useAnimatedKeyboard();
+  const { bottom } = useSafeAreaInsets();
+  const dock = useAnimatedStyle(() => ({ paddingBottom: Math.max(keyboard.height.value, bottom) }));
+  useLatestInView(list);
+  return <Animated.View style={[styles.grow, dock]}>
+    <ScrollView ref={list} style={styles.grow} contentContainerStyle={styles.thread} keyboardDismissMode="interactive"
+      contentInsetAdjustmentBehavior="automatic" accessibilityLabel={label}
+      onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
+      {children}
+    </ScrollView>
+    {composer}
+  </Animated.View>;
+}
+
+/** A capsule field and a send button that lights up once there is something to send. */
+function Composer({ value, onChange, placeholder, busy, onSend }: {
+  value: string; onChange: (text: string) => void; placeholder: string; busy: boolean; onSend: () => void;
+}) {
+  const ready = !busy && !!value.trim();
+  return <View style={styles.composer}>
+    <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={stan.faint} maxLength={1000}
+      multiline accessibilityLabel="Message" style={styles.composerField} />
+    <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
+      isDisabled={!ready} onPress={onSend} style={[styles.send, !ready && styles.sendIdle]}>
+      <ArrowUp size={20} color="#fff" strokeWidth={2.5} aria-hidden />
+    </PressableFeedback>
+  </View>;
+}
+
+/** One message. Runs from the same person sit close, and only the last of a run gets the tucked corner. */
+function Bubble({ own, text, tone = 'person', last, label }: { own: boolean; text: string; tone?: 'person' | 'stanley'; last: boolean; label: string }) {
+  return <View accessible accessibilityLabel={label} style={[styles.bubble, own ? styles.ownBubble : tone === 'stanley' ? styles.stanleyBubble : styles.theirBubble,
+    last && (own ? styles.ownTail : styles.theirTail)]}>
+    <Text style={[styles.bubbleText, own && styles.ownText]}>{text}</Text>
+  </View>;
+}
+
 function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
   const inbox = useRead<Inbox>('/inbox');
   const match = inbox.data?.matches.find(item => item.id === matchId);
@@ -586,62 +700,44 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
   // The server reports whether this thread accepts new messages.
   const { messages, error, loaded, canSend, retry, send, action } = useMatchMessages(matchId, true);
   const [draft, setDraft] = useState('');
-  const [offset, setOffset] = useState(0);
-  const box = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  useLatestInView(list);
   const submit = async () => {
     const text = draft.trim();
     if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
   };
-  return <SafeAreaView className="flex-1" edges={['bottom']}>
+  return <View style={[styles.grow, styles.page]}>
     <Stack.Screen options={{ title: name }} />
-    {/* KeyboardAvoidingView measures against the window, below the navigation header. */}
-    <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
-        <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
-          accessibilityLabel={`Messages with ${name}`} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
-          {!loaded && !error && <Loading />}
-          {error && <View className="gap-2"><Feedback error={error} /><Button tone="secondary" onClick={retry}>Retry messages</Button></View>}
-          {loaded && !messages.length && <Typography color="muted" className="py-6 text-center">Say hello to {name}.</Typography>}
-          {messages.map((message, index) => {
-            const own = message.authorId === me.userId;
-            const previous = messages[index - 1];
-            const stamp = !previous || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 30 * 60_000;
-            return <View key={message.id} className="gap-1.5">
-              {stamp && <Typography type="body-xs" color="muted" className="mt-2 text-center">{postedAt(message.createdAt)}</Typography>}
-              <View accessible style={[styles.bubble, own ? styles.ownBubble : styles.theirBubble]}
-                accessibilityLabel={`${own ? 'You' : name}: ${message.text}`}>
-                <Typography style={own ? { color: '#fff' } : undefined}>{message.text}</Typography>
-              </View>
-            </View>;
-          })}
-        </ScrollView>
-        {action.error ? <View className="px-4 pb-2"><Feedback error={action.error} /></View> : null}
-        {loaded && (canSend ? <View style={styles.composer}>
-          <View className="min-w-0 flex-1">
-            <HeroInput value={draft} onChangeText={setDraft} placeholder={`Message ${name}`} maxLength={1000} multiline
-              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent ios:focus:outline-transparent" />
-          </View>
-          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
-            isDisabled={action.busy || !draft.trim()} onPress={submit} style={[styles.send, (action.busy || !draft.trim()) && styles.dimmed]}>
-            <SendHorizontal size={19} color="#fff" aria-hidden />
-          </PressableFeedback>
-        </View> : <Typography type="body-sm" color="muted" className="px-5 py-3 text-center">
-          Messaging is closed for this introduction.
-        </Typography>)}
-      </KeyboardAvoidingView>
-    </View>
-  </SafeAreaView>;
+    <Thread label={`Messages with ${name}`} list={list} composer={<>
+      {action.error ? <View className="px-4 pb-2"><Feedback error={action.error} /></View> : null}
+      {loaded && (canSend ? <Composer value={draft} onChange={setDraft} placeholder={`Message ${name}`} busy={action.busy} onSend={() => void submit()} />
+        : <Text style={styles.closed}>Messaging is closed for this introduction.</Text>)}
+    </>}>
+      {!loaded && !error && <Loading />}
+      {error && <View className="gap-2"><Feedback error={error} /><Button tone="secondary" onClick={retry}>Retry messages</Button></View>}
+      {loaded && !messages.length && <View className="items-center gap-3 py-10">
+        <Avatar name={name} size={72} />
+        <Text style={type.section}>{name}</Text>
+        <Text style={styles.hint}>Say hello to {name}.</Text>
+      </View>}
+      {messages.map((message, index) => {
+        const own = message.authorId === me.userId;
+        const previous = messages[index - 1];
+        const next = messages[index + 1];
+        const stamp = !previous || Date.parse(message.createdAt) - Date.parse(previous.createdAt) > 30 * 60_000;
+        const last = !next || next.authorId !== message.authorId || Date.parse(next.createdAt) - Date.parse(message.createdAt) > 30 * 60_000;
+        return <View key={message.id} style={[styles.message, last && styles.runEnd]}>
+          {stamp && <Text style={styles.stamp}>{postedAt(message.createdAt)}</Text>}
+          <Bubble own={own} text={message.text} last={last} label={`${own ? 'You' : name}: ${message.text}`} />
+        </View>;
+      })}
+    </Thread>
+  </View>;
 }
 
 function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
   const { notes, asks } = useStanley();
   const [draft, setDraft] = useState('');
-  const [offset, setOffset] = useState(0);
-  const box = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  useLatestInView(list);
   const answering = asks.some(item => item.input.kind === 'chat');
   useEffect(() => { if (active) markStanleySeen(); }, [active, notes.length]);
   const submit = () => {
@@ -651,41 +747,32 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
     void askStanley(me.userId, { kind: 'chat', message, city: stanleyCity(),
       history: notes.slice(-6).map(item => ({ from: item.from, text: item.text.slice(0, 600) })) }, message);
   };
-  return <SafeAreaView className="flex-1" edges={['bottom']}>
+  return <View style={[styles.grow, styles.page]}>
     <Stack.Screen options={{ title: 'Stanley' }} />
-    <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
-        <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
-          accessibilityLabel="Messages with Stanley" onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
-          <View className="items-center gap-2 py-4">
-            <StanleyFace />
-            <Typography type="body-sm" color="muted" className="text-center">
-              Stanley reads your posts to find creators worth meeting. Ask about your content, your profile or who to meet.
-            </Typography>
-          </View>
-          {/* A new message rises in. The history that is there on arrival just appears. */}
-          <LayoutAnimationConfig skipEntering>
-            {notes.map(item => <Animated.View key={item.id} entering={riseIn} accessible
-              style={[styles.bubble, item.from === 'me' ? styles.ownBubble : styles.theirBubble]}
-              accessibilityLabel={`${item.from === 'me' ? 'You' : 'Stanley'}: ${item.text}`}>
-              <Typography style={item.from === 'me' ? { color: '#fff' } : undefined}>{item.text}</Typography>
-            </Animated.View>)}
-          </LayoutAnimationConfig>
-          {asks.length > 0 && <StanleyThinking label={answering ? 'Thinking' : 'Working on it'} />}
-        </ScrollView>
-        <View style={styles.composer}>
-          <View className="min-w-0 flex-1">
-            <HeroInput value={draft} onChangeText={setDraft} placeholder="Message Stanley" maxLength={1000} multiline
-              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent ios:focus:outline-transparent" />
-          </View>
-          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
-            isDisabled={answering || !draft.trim()} onPress={submit} style={[styles.send, (answering || !draft.trim()) && styles.dimmed]}>
-            <SendHorizontal size={19} color="#fff" aria-hidden />
-          </PressableFeedback>
-        </View>
-      </KeyboardAvoidingView>
-    </View>
-  </SafeAreaView>;
+    <Thread label="Messages with Stanley" list={list}
+      composer={<Composer value={draft} onChange={setDraft} placeholder="Message Stanley" busy={answering} onSend={submit} />}>
+      <View style={styles.stanleyIntro}>
+        <StanleyFace size={88} />
+        <Text style={type.title}>Stanley</Text>
+        <Text style={styles.hint}>
+          Stanley reads your posts to find creators worth meeting. Ask about your content, your profile or who to meet.
+        </Text>
+      </View>
+      {/* A new message rises in. The history that is there on arrival just appears. */}
+      <LayoutAnimationConfig skipEntering>
+        {notes.map((item, index) => {
+          const own = item.from === 'me';
+          const last = notes[index + 1]?.from !== item.from;
+          const bubble = <Bubble own={own} tone="stanley" text={item.text} last={last} label={`${own ? 'You' : 'Stanley'}: ${item.text}`} />;
+          return <Animated.View key={item.id} entering={riseIn} style={[styles.message, last && styles.runEnd]}>
+            {/* His face signs the last of his messages in a run, as a group chat marks who spoke. */}
+            {own ? bubble : <View style={styles.signed}>{last ? <StanleyFace size={28} /> : <View style={styles.faceSpace} />}{bubble}</View>}
+          </Animated.View>;
+        })}
+      </LayoutAnimationConfig>
+      {asks.length > 0 && <StanleyThinking label={answering ? 'Thinking' : 'Working on it'} />}
+    </Thread>
+  </View>;
 }
 
 function NotificationsScreen({ me, active }: { me: Me; active: boolean }) {
@@ -751,10 +838,12 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   </>;
 }
 
-function CreatorAvatar({ group }: { group: Pick<CreatorGroup, 'handle' | 'avatar'> }) {
-  return <View aria-hidden className="relative size-12 shrink-0 items-center justify-center">
-    <Avatar name={group.handle} />
-    {group.avatar && <Image source={{ uri: group.avatar }} className="absolute inset-0 size-12 rounded-full" />}
+function CreatorAvatar({ group, size = 48 }: { group: Pick<CreatorGroup, 'handle' | 'avatar'>; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  return <View aria-hidden style={round} className="shrink-0 items-center justify-center">
+    <Avatar name={group.handle} size={size} />
+    {group.avatar && !failed && <Image source={{ uri: group.avatar }} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, round]} />}
   </View>;
 }
 
@@ -768,61 +857,49 @@ function GroupRow({ group, home, separated, onOpen }: { group: CreatorGroup; hom
     label={`@${group.handle}. ${knownFor}`} hint="Opens Inspo Group" testID={`inspo-row-${group.handle}`} onPress={onOpen} />;
 }
 
+const postedRecently = (video?: CreatorPost) => !!video && Date.now() - Date.parse(video.publishedAt) < 2 * 86_400_000;
 const postedThisWeek = (videos: CreatorPost[]) =>
   videos.filter(video => Date.now() - Date.parse(video.publishedAt) < 7 * 86_400_000).length;
 
-function ActivityCard({ activity, inspo, onOpenGroup }: { activity: Activity; inspo: Inspo; onOpenGroup?: () => void }) {
+/** One video: who posted it and when, the video as its cover, and Stanley's read of it. */
+function ActivityCard({ activity, inspo, onOpenGroup, first = false }: { activity: Activity; inspo: Inspo; onOpenGroup?: () => void; first?: boolean }) {
   const { group, post } = activity;
   const key = `${group.handle}:${post.id}`;
-  const videos = groupVideos(group);
-  // Full-width in the Home feed; a bordered card inside a group's sheet.
-  return <View style={styles.smooth} className={onOpenGroup ? 'bg-surface pt-5' : 'overflow-hidden rounded-2xl border border-border bg-surface pt-4'}>
-    <View className="gap-4 px-5 pb-5">
-      <Pressable disabled={!onOpenGroup} onPress={onOpenGroup} accessibilityRole={onOpenGroup ? 'button' : undefined}
-        accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} className="flex-row items-start gap-3 active:opacity-70">
-        <CreatorAvatar group={group} />
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
-          <Typography type="body-sm" color="muted" numberOfLines={1}>{postedAt(post.publishedAt)} · Instagram</Typography>
-          {group.knownFor && <View className="flex-row items-center gap-1.5">
-            <Clapperboard size={14} color={stan.muted} aria-hidden />
-            <Typography type="body-sm" color="muted" numberOfLines={1} className="min-w-0 flex-1">{group.knownFor}</Typography>
-          </View>}
-        </View>
-        {onOpenGroup && <ChevronRight size={20} color={stan.faint} aria-hidden />}
-      </Pressable>
-      <Typography weight="semibold" numberOfLines={3} className="text-[23px] leading-7">{activityTitle(activity)}</Typography>
-      <View className="flex-row gap-9">
-        {[['Posted', ago(post.publishedAt)], ['This week', String(postedThisWeek(videos))], ['Videos', String(videos.length)]].map(([label, value]) =>
-          <View key={label} className="gap-0.5">
-            <Typography type="body-sm" color="muted">{label}</Typography>
-            <Typography weight="semibold" className="text-[20px] leading-6" style={styles.figures}>{value}</Typography>
-          </View>)}
+  const thisWeek = postedThisWeek(groupVideos(group));
+  return <View style={[styles.post, !first && styles.postDivided, !onOpenGroup && styles.postInSheet]}>
+    <Pressable disabled={!onOpenGroup} onPress={onOpenGroup} accessibilityRole={onOpenGroup ? 'button' : undefined}
+      accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} style={({ pressed }) => [styles.postHead, pressed && styles.pressedDim]}>
+      <CreatorAvatar group={group} size={40} />
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={1} style={styles.postWho}>@{group.handle}<Text style={styles.postWhen}>  {ago(post.publishedAt)}</Text></Text>
+        {!!group.knownFor && <Text numberOfLines={1} style={styles.postMeta}>{group.knownFor}</Text>}
       </View>
+      {thisWeek > 1 && <Text style={styles.postCount}>{thisWeek} this week</Text>}
+    </Pressable>
+    <InstagramVideo post={post} poster={group.avatar} title={activityTitle(activity)} playing={inspo.playing === key}
+      onPlay={() => inspo.setPlaying(key)} onStop={() => inspo.setPlaying(undefined)}>
       <StanleyDescription preview={post.preview} />
-    </View>
-    <InstagramVideo post={post} poster={group.avatar} playing={inspo.playing === key}
-      onPlay={() => inspo.setPlaying(key)} onStop={() => inspo.setPlaying(undefined)} />
+    </InstagramVideo>
   </View>;
 }
 
+/** Stanley's read of a video, signed with his face. */
 function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
   const [expanded, setExpanded] = useState(false);
   if (preview?.status !== 'pending' && preview?.status !== 'ready') return null;
-  // ponytail: length heuristic for "Read more"; measure rendered lines if short texts get clipped.
+  // ponytail: length heuristic for "more"; measure rendered lines if short texts get clipped.
   const long = preview.status === 'ready' && preview.text.length > 120;
-  return <View style={styles.smooth} className="flex-row items-center gap-3 rounded-xl bg-surface-secondary p-3.5">
-    <StanleyFace />
-    <View className="min-w-0 flex-1 items-start gap-1">
-      <Typography weight="semibold">Stanley’s take</Typography>
-      <Typography type="body-sm" color="muted" numberOfLines={long && !expanded ? 2 : undefined}>
-        {preview.status === 'ready' ? preview.text : 'Stanley is writing a description…'}
-      </Typography>
-      {long && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setExpanded(value => !value)} className="active:opacity-60">
-        <Typography type="body-sm" weight="semibold" className="text-accent">{expanded ? 'Show less' : 'Read more'}</Typography>
-      </Pressable>}
+  return <Pressable disabled={!long} accessibilityRole={long ? 'button' : undefined} accessibilityState={long ? { expanded } : undefined}
+    onPress={() => setExpanded(value => !value)} style={styles.take}>
+    <StanleyFace size={26} />
+    <View className="min-w-0 flex-1 gap-1">
+      <Text style={styles.takeText} numberOfLines={long && !expanded ? 3 : undefined}>
+        <Text style={styles.takeName}>Stanley </Text>
+        {preview.status === 'ready' ? preview.text : 'is watching it and writing a description…'}
+      </Text>
+      {long && <Text style={styles.more}>{expanded ? 'Show less' : 'Read more'}</Text>}
     </View>
-  </View>;
+  </Pressable>;
 }
 
 function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean }) {
@@ -838,7 +915,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']} accessibilityViewIsModal>
+    <SafeAreaView style={[styles.grow, { backgroundColor: stan.page }]} edges={['top', 'left', 'right', 'bottom']} accessibilityViewIsModal>
       <View style={styles.grabber} />
       <View style={styles.sheetHeader} className="flex-row items-center gap-3 px-5 py-3">
         <CreatorAvatar group={group} />

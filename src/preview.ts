@@ -134,6 +134,11 @@ const meet: Meet = {
     status: 'choosing', startAt: null, place: null, ranking: null, partner: { swiped: false, ranked: false },
     times: [days(2), days(3), days(5)],
     deck: [spot('Sam James Coffee Bar', '297 Harbord St', 'Quiet tables and good light.'), spot('Trinity Bellwoods Park', '790 Queen St W', 'Easy place for a photo walk.')],
+  } },
+  // A plan you've both settled, so the Meet tab plays its reveal once and then shows the meetup.
+  { userId: id(4), name: 'Alex Lin', handle: 'alexlin.sound', partnerReady: true, plan: {
+    status: 'planned', startAt: new Date(new Date(days(3)).setHours(10, 30, 0, 0)).toISOString(), ranking: [0], partner: { swiped: true, ranked: true },
+    place: spot('Pilot Coffee Roasters', '50 Wagstaff Dr', 'Big tables, room to lay out gear.'), deck: [], times: [],
   } }],
 };
 

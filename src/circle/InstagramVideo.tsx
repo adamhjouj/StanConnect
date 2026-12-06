@@ -1,22 +1,25 @@
-import { stan } from '../ui/theme';
+import { stan, type } from '../ui/theme';
 import { requireOptionalNativeModule } from 'expo';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
-import { lazy, Suspense, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CreatorPost } from '../../web/lib/contracts/feed';
 import { Copy } from '../ui/Content';
-import { Button, SourceLink } from '../ui/Kit';
-import { Play } from '../ui/icons';
+import { ArrowUpRight, Play, X } from '../ui/icons';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
 const inlineSupported = Platform.OS === 'web' || Boolean(requireOptionalNativeModule('ExpoVideo'));
 
 export const videoFrame = StyleSheet.create({
-  frame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: stan.night, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  frame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: stan.night, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    borderRadius: 22, borderCurve: 'continuous' },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(19, 19, 22, 0.45)' },
   // The tile is too wide to scale, so a press darkens it.
   shadePressed: { backgroundColor: 'rgba(19, 19, 22, 0.6)' },
-  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.22)' },
+  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.35)' },
 });
 
 function instagramEmbedUrl(permalink: string) {
@@ -24,13 +27,20 @@ function instagramEmbedUrl(permalink: string) {
   return path ? `https://www.instagram.com/${path[1].toLowerCase()}/${path[2]}/embed/` : null;
 }
 
-export function InstagramVideo({ post, poster, playing, onPlay, onStop }: {
-  post: CreatorPost; poster?: string | null; playing: boolean; onPlay: () => void; onStop: () => void;
+/**
+ * A video as its cover: the creator's picture, blown up and softened, under the post's first line set in the brand face.
+ * Instagram gives no frame of its own to show, so the cover is made of what we have.
+ */
+export function InstagramVideo({ post, poster, title, playing, onPlay, onStop, children }: {
+  post: CreatorPost; poster?: string | null; title?: string; playing: boolean; onPlay: () => void; onStop: () => void;
+  /** Sits between the video and its links. */
+  children?: ReactNode;
 }) {
   const embed = instagramEmbedUrl(post.url);
   const videoUrl = inlineSupported ? post.videoUrl : null;
   const openingBrowser = useRef(false);
   const [embedError, setEmbedError] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
 
   async function openInstagramPlayer() {
     if (!embed || openingBrowser.current) return;
@@ -46,21 +56,54 @@ export function InstagramVideo({ post, poster, playing, onPlay, onStop }: {
     }
   }
 
-  return <View>
+  return <View style={styles.stack}>
     {playing && videoUrl ? <Suspense fallback={<View style={videoFrame.frame}><ActivityIndicator color="#fff" /></View>}>
       <InlineVideo url={videoUrl} openInstagramPlayer={embed ? openInstagramPlayer : undefined} />
-    </Suspense> : (videoUrl || embed) && <Pressable accessibilityRole="button" accessibilityLabel="Play video"
+    </Suspense> : (videoUrl || embed) && <Pressable accessibilityRole="button" accessibilityLabel={title ? `Play video: ${title}` : 'Play video'}
       onPress={videoUrl ? onPlay : () => void openInstagramPlayer()} style={videoFrame.frame}>
       {({ pressed }) => <>
-        {poster && <Image source={{ uri: poster }} blurRadius={40} resizeMode="cover" style={StyleSheet.absoluteFill} aria-hidden />}
-        <View style={[videoFrame.shade, pressed && videoFrame.shadePressed]} />
-        <View style={videoFrame.play}><Play size={30} color="#fff" fill="#fff" aria-hidden /></View>
+        <LinearGradient colors={[stan.accent, '#2b2a7a', stan.ink]} locations={[0, 0.55, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }}
+          style={StyleSheet.absoluteFill} />
+        {poster && !posterFailed && <Image source={{ uri: poster }} blurRadius={22} resizeMode="cover" onError={() => setPosterFailed(true)}
+          style={[StyleSheet.absoluteFill, styles.poster]} aria-hidden />}
+        {/* Tints any picture to Stan's indigo, so every cover belongs to the same app. */}
+        {poster && !posterFailed && <View style={[StyleSheet.absoluteFill, styles.duotone]} />}
+        {/* Light at the top, dark at the foot, so the title reads on any picture. */}
+        <LinearGradient colors={['rgba(17,13,36,0.05)', 'rgba(17,13,36,0.25)', 'rgba(17,13,36,0.82)']} locations={[0, 0.45, 1]}
+          style={StyleSheet.absoluteFill} />
+        {pressed && <View style={[videoFrame.shade, videoFrame.shadePressed]} />}
+        <View style={videoFrame.play}>
+          <BlurView intensity={24} tint="light" style={StyleSheet.absoluteFill} />
+          <Play size={26} color="#fff" fill="#fff" aria-hidden style={styles.playIcon} />
+        </View>
+        {!!title && <View style={styles.caption} pointerEvents="none">
+          <Text style={styles.title} numberOfLines={3}>{title}</Text>
+        </View>}
       </>}
     </Pressable>}
-    <View className="flex-row flex-wrap items-center px-2">
-      {playing && videoUrl && <Button tone="ghost" onClick={onStop}>Close player</Button>}
-      <SourceLink url={post.url}>Watch on Instagram</SourceLink>
+    {children}
+    <View style={styles.links}>
+      {playing && videoUrl && <Pressable accessibilityRole="button" hitSlop={10} onPress={onStop} style={styles.link}>
+        <X size={14} color={stan.muted} aria-hidden /><Text style={styles.linkText}>Close player</Text>
+      </Pressable>}
+      <Pressable accessibilityRole="link" hitSlop={10} onPress={() => void Linking.openURL(post.url).catch(() => {})} style={styles.link}>
+        <Text style={[styles.linkText, styles.linkAccent]}>Watch on Instagram</Text><ArrowUpRight size={14} color={stan.accent} aria-hidden />
+      </Pressable>
     </View>
-    {embedError && <Copy role="alert" className="px-4 pb-3">The Instagram player couldn’t open. Use Watch on Instagram to try again.</Copy>}
+    {embedError && <Copy role="alert">The Instagram player couldn’t open. Use Watch on Instagram to try again.</Copy>}
   </View>;
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: 10 },
+  // Blown up past the edges so the blur has no soft border.
+  poster: { transform: [{ scale: 1.25 }] },
+  duotone: { backgroundColor: stan.accent, mixBlendMode: 'color' },
+  playIcon: { marginLeft: 3 },
+  caption: { position: 'absolute', left: 20, right: 20, bottom: 20 },
+  title: { ...type.section, fontSize: 22, lineHeight: 27, color: '#fff' },
+  links: { flexDirection: 'row', alignItems: 'center', gap: 18, minHeight: 24 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24 },
+  linkText: { fontSize: 14, fontWeight: '600', color: stan.muted },
+  linkAccent: { color: stan.accent },
+});

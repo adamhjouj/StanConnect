@@ -85,7 +85,8 @@ export function Tags({ values }: { values: readonly string[] }) {
   return <div className="tags">{values.filter(Boolean).map(tag => <Chip key={tag}>{tag.replaceAll('_', ' ')}</Chip>)}</div>;
 }
 
-export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
+/** `size` is for the phone; the web sizes avatars by class. */
+export function Avatar({ name, large = false }: { name: string; large?: boolean; size?: number }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
   return <span className={`avatar${large ? ' large' : ''}`} aria-hidden>{initials || '·'}</span>;
 }

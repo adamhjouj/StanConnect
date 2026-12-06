@@ -1,5 +1,4 @@
 import { stan } from './theme';
-import { Avatar as HeroAvatar } from 'heroui-native/avatar';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Chip as HeroChip } from 'heroui-native/chip';
@@ -8,7 +7,7 @@ import { Skeleton } from 'heroui-native/skeleton';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
 import { createContext, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
 import { brandTypeface } from './BrandLockup';
@@ -160,9 +159,13 @@ export function Tags({ values }: { values: readonly string[] }) {
   </View>;
 }
 
-export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
-  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
-  return <HeroAvatar size={large ? 'lg' : 'md'} aria-hidden><HeroAvatar.Fallback>{initials || '·'}</HeroAvatar.Fallback></HeroAvatar>;
+/** Someone with no photo: their initials in the brand face, on the indigo wash. */
+export function Avatar({ name, large = false, size = large ? 64 : 48 }: { name: string; large?: boolean; size?: number }) {
+  // A handle like northlight.films reads as one word; a name gives two initials.
+  const initials = name.trim().replace(/^@/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
+  return <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+    <Text allowFontScaling={false} style={[styles.initials, { fontSize: Math.round(size * 0.36), letterSpacing: size > 40 ? -0.5 : 0 }]}>{initials || '·'}</Text>
+  </View>;
 }
 
 export function SourceLink({ url, children }: { url: unknown; children?: ReactNode; className?: string }) {
@@ -188,3 +191,8 @@ export function EvidenceChips({ evidence, sources = [] }: {
     </Disclosure>;
   })}</View>;
 }
+
+const styles = StyleSheet.create({
+  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  initials: { ...brandTypeface, color: stan.accent },
+});

@@ -3,11 +3,13 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, Linking, Platform, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Me } from '../../web/lib/contracts/member';
 import { enrichProfile, type StanleyInput, type StanleyReply } from '../../web/lib/contracts/stanley';
 import { pageVisible } from '../ui/environment';
-import { Button, Link, Panel } from '../ui/Kit';
+import { Button, Panel } from '../ui/Kit';
+import { ChevronRight } from '../ui/icons';
+import { stan } from '../ui/theme';
 import { RequestError, requestUuid, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
 
@@ -198,22 +200,35 @@ export function StanleyCard({ me }: { me: Me }) {
 }
 
 /** Home's Stanley button, with the latest thing Stanley said. */
+/** Stanley's conversation, pinned like one in Messages: his face, his last word and a dot when it's new. */
 export function StanleyButton() {
+  const { navigate } = useRuntime();
   const { notes, asks, seen } = useStanley();
   const last = notes.findLast(item => item.from === 'stanley');
   const unread = notes.some(item => item.from === 'stanley' && item.at > seen);
-  return <Link to="/feed/stanley" className="panel">
-    <View className="flex-row items-center gap-3">
-      <StanleyFace />
-      <View className="min-w-0 flex-1 gap-0.5">
-        <View className="flex-row items-center gap-1.5">
-          <Typography weight="semibold">Stanley</Typography>
-          {unread && <View accessibilityLabel="New" className="size-2 rounded-full bg-accent" />}
-        </View>
-        <Typography type="body-sm" color="muted" numberOfLines={2}>
-          {asks.length ? 'Working on it…' : last?.text ?? 'Ask me about your content or who to meet.'}
-        </Typography>
+  const preview = asks.length ? 'Working on it…' : last?.text ?? 'Ask me about your content or who to meet.';
+  return <Pressable accessibilityRole="link" accessibilityLabel={`Stanley${unread ? ', new message' : ''}. ${preview}`}
+    onPress={() => navigate('/feed/stanley')} unstable_pressDelay={100}
+    style={({ pressed }) => [chat.row, pressed && chat.pressed]}>
+    <StanleyFace size={44} />
+    <View style={chat.text}>
+      <View style={chat.top}>
+        <Text style={chat.name}>Stanley</Text>
+        {unread && <View style={chat.dot} />}
       </View>
+      <Text style={chat.preview} numberOfLines={2}>{preview}</Text>
     </View>
-  </Link>;
+    <ChevronRight size={18} color={stan.faint} aria-hidden />
+  </Pressable>;
 }
+
+const chat = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10,
+    borderRadius: 16, borderCurve: 'continuous' },
+  pressed: { backgroundColor: stan.soft },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: stan.accent },
+  preview: { fontSize: 14, lineHeight: 19, color: stan.muted },
+});

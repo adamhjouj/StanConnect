@@ -24,3 +24,25 @@ export const stan = {
   /** Behind video and photos while they load. */
   night: '#131316',
 } as const;
+
+const display = { fontFamily: 'PlusJakartaSans_800ExtraBold', fontWeight: 'normal' } as const;
+
+/**
+ * The type scale. Display sizes are PlusJakartaSans 800, the brand face; everything smaller is the system face.
+ * Large titles and section titles lean in, as the brand's wordmark does.
+ */
+export const type = {
+  largeTitle: { ...display, fontSize: 34, lineHeight: 40, letterSpacing: -1.2, color: stan.ink },
+  title: { ...display, fontSize: 26, lineHeight: 31, letterSpacing: -0.8, color: stan.ink },
+  section: { ...display, fontSize: 20, lineHeight: 25, letterSpacing: -0.45, color: stan.ink },
+  /** A figure: a count, a time, a score. */
+  figure: { ...display, fontSize: 22, lineHeight: 26, letterSpacing: -0.5, color: stan.ink, fontVariant: ['tabular-nums'] },
+  /** Small caps over a group of rows. */
+  overline: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: stan.faint },
+} as const;
+
+/** The native bar's titles, in the brand face. */
+export const barTitles = {
+  headerLargeTitleStyle: { fontFamily: display.fontFamily, color: stan.ink },
+  headerTitleStyle: { fontFamily: display.fontFamily, fontSize: 17, color: stan.ink },
+} as const;
