@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
   // A leaderboard row has its rank before the avatar: 16 + 24 + 12 + 48 + 12.
   boardDivider: { marginLeft: 112 },
   sheetHeader: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
+  fill: { flex: 1 },
   page: { flex: 1, backgroundColor: '#fff' },
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
@@ -593,8 +594,8 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
     const text = draft.trim();
     if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
   };
-  return <SafeAreaView className="flex-1" edges={['bottom']}>
-    <Stack.Screen options={{ title: name }} />
+  return <SafeAreaView style={styles.fill} edges={['bottom']}>
+    <Stack.Screen options={{ title: name, headerTransparent: false }} />
     {/* KeyboardAvoidingView measures against the window, below the navigation header. */}
     <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
@@ -650,8 +651,8 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
     void askStanley(me.userId, { kind: 'chat', message, city: stanleyCity(),
       history: notes.slice(-6).map(item => ({ from: item.from, text: item.text.slice(0, 600) })) }, message);
   };
-  return <SafeAreaView className="flex-1" edges={['bottom']}>
-    <Stack.Screen options={{ title: 'Stanley' }} />
+  return <SafeAreaView style={styles.fill} edges={['bottom']}>
+    <Stack.Screen options={{ title: 'Stanley', headerTransparent: false }} />
     <View ref={box} className="flex-1" onLayout={() => box.current?.measureInWindow((_x, y) => setOffset(y))}>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={offset}>
         <ScrollView ref={list} className="flex-1" contentContainerClassName="gap-1.5 px-4 py-4" keyboardDismissMode="interactive"
