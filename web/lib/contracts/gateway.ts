@@ -142,6 +142,10 @@ export function gatewayFailure(value: unknown): ApiError {
   if (['22P02', '22007', '22008', '22003', '23514', '23502'].includes(String(details.code))) {
     return new ApiError(422, 'invalid_input', failures.invalid_input[1]);
   }
+  // The client only ever sees "temporarily unavailable", so say here what actually failed, such as a column a pending
+  // migration adds. Postgres keeps the values in `details`, which stays out of the log.
+  const cause = value instanceof Error ? value.message : [details.code, details.message].filter(Boolean).join(' ');
+  console.error('Stan Connect is unavailable:', cause.slice(0, 300) || String(value));
   return new ApiError(503, 'unavailable', failures.unavailable[1]);
 }
 

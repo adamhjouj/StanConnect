@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(46);
+select plan(53);
 
 select ok(not has_schema_privilege('authenticated', 'sc_instagram_private', 'USAGE'), 'Identity and flow data are private');
 select ok(not has_function_privilege('anon', 'public.sc_instagram_claim(text)', 'EXECUTE'), 'Anonymous clients cannot claim OAuth state');
@@ -127,6 +127,8 @@ select is(public.sc_instagram_link(repeat('f', 64), repeat('c', 64), 'c6000000-0
 insert into auth.users (id, is_anonymous) values
   ('c6000000-0000-4000-8000-000000000005', true),
   ('c6000000-0000-4000-8000-000000000006', true);
+-- Device 5 is still signed in, so its account can still be opened.
+insert into auth.sessions (id, user_id) values ('c6100000-0000-4000-8000-000000000005', 'c6000000-0000-4000-8000-000000000005');
 set local request.jwt.claim.sub = 'c6000000-0000-4000-8000-000000000005';
 set local role authenticated;
 select throws_ok($q$select public.sc_api('GET', array['me'], '{}', null)$q$,
@@ -160,6 +162,52 @@ update auth.users set banned_until = now() + interval '1 day' where id = 'c60000
 select ok(not sc_gateway.verified('c6000000-0000-4000-8000-000000000005'), 'Banning the device account disables access');
 update auth.users set banned_until = null, deleted_at = now() where id = 'c6000000-0000-4000-8000-000000000005';
 select ok(not sc_gateway.verified('c6000000-0000-4000-8000-000000000005'), 'Deleting the device account disables access');
+
+-- An Instagram-only account with no recovery email and no session left can never be opened again, so it lets its
+-- Instagram account go to whoever proves it next. One that is still signed in somewhere, or banned, keeps it.
+create function pg_temp.instagram_asset_receipt(p_seed text, p_instagram text, p_handle text) returns text language plpgsql as $$
+declare v_state text := encode(sha256(convert_to(p_seed, 'UTF8')), 'hex');
+  v_ticket text := encode(sha256(convert_to('ticket:' || p_seed, 'UTF8')), 'hex');
+begin
+  perform public.sc_instagram_start(v_state, 'native', repeat('c',64));
+  perform public.sc_instagram_claim(v_state);
+  perform public.sc_instagram_issue_asset(v_state, v_ticket, p_instagram, p_handle);
+  return v_ticket;
+end;
+$$;
+insert into auth.users (id, is_anonymous) values
+  ('c6000000-0000-4000-8000-000000000007', true),
+  ('c6000000-0000-4000-8000-000000000008', true),
+  ('c6000000-0000-4000-8000-000000000009', true);
+insert into auth.sessions (id, user_id) values
+  ('c6100000-0000-4000-8000-000000000007', 'c6000000-0000-4000-8000-000000000007'),
+  ('c6100000-0000-4000-8000-000000000008', 'c6000000-0000-4000-8000-000000000008');
+do $$ begin
+  perform public.sc_instagram_link(pg_temp.instagram_receipt('released-first', '17841402599999997', 'released.creator'),
+    repeat('c',64), 'c6000000-0000-4000-8000-000000000007');
+  perform public.sc_instagram_link(pg_temp.instagram_asset_receipt('banned-first', '17841402599999998', 'banned.creator'),
+    repeat('c',64), 'c6000000-0000-4000-8000-000000000009');
+end; $$;
+create temporary table instagram_release_tickets as select
+  pg_temp.instagram_receipt('released-person', '17841402599999997', 'released.creator') as person,
+  pg_temp.instagram_asset_receipt('released-asset', '17841402599999997', 'released.creator') as asset,
+  pg_temp.instagram_asset_receipt('banned-asset', '17841402599999998', 'banned.creator') as banned;
+select throws_ok($q$select public.sc_instagram_resolve(person, repeat('c',64)) from instagram_release_tickets$q$,
+  'P0001', 'instagram_link_conflict', 'Instagram login cannot open a device account that is still signed in');
+select throws_ok($q$select public.sc_instagram_link(asset, repeat('c',64), 'c6000000-0000-4000-8000-000000000008')
+  from instagram_release_tickets$q$, 'P0001', 'instagram_link_conflict', 'Another device cannot take a signed-in account’s Instagram');
+delete from auth.sessions where user_id = 'c6000000-0000-4000-8000-000000000007';
+select is((select public.sc_instagram_resolve(person, repeat('c',64)) from instagram_release_tickets),
+  '{"handle":"released.creator","tokenHash":null}'::jsonb, 'A signed-out device account’s Instagram resolves like a new one');
+select is((select public.sc_instagram_link(asset, repeat('c',64), 'c6000000-0000-4000-8000-000000000008') from instagram_release_tickets),
+  'released.creator', 'Proving the Instagram again links it to the new device');
+select is((select user_id from sc_instagram_private.identities where instagram_id = '17841402599999997'),
+  'c6000000-0000-4000-8000-000000000008'::uuid, 'The Instagram account moves to the new device');
+select ok(not sc_gateway.verified('c6000000-0000-4000-8000-000000000007'), 'The signed-out account no longer opens the app');
+update auth.users set banned_until = now() + interval '1 day' where id = 'c6000000-0000-4000-8000-000000000009';
+delete from sc_instagram_private.identities where user_id = 'c6000000-0000-4000-8000-000000000008';
+select throws_ok($q$select public.sc_instagram_link(banned, repeat('c',64), 'c6000000-0000-4000-8000-000000000008')
+  from instagram_release_tickets$q$, 'P0001', 'instagram_link_conflict', 'A banned account keeps its Instagram after signing out');
 
 select * from finish();
 rollback;
