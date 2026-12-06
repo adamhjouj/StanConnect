@@ -78,6 +78,132 @@ are in `docs/ui-revamp/before/` and `docs/ui-revamp/after/`, under the same file
 Motion added in this pass: new chat messages rise in; the reveal described above. Nothing staggers, and Reduce Motion
 skips both.
 
+## Third pass: adding life
+
+After using the second pass, Adam's verdict was that the app "still feels bland", with "too much blank white", and is "not fun
+nor engaging nor interactive". This pass keeps the layouts and adds colour, real data, motion and feedback. Only the
+leaderboard was rebuilt. Before and after screenshots are in `docs/ui-revamp/life/before/` and
+`docs/ui-revamp/life/after/`, and short Simulator recordings are in `docs/ui-revamp/life/motion/`.
+
+### Palette: where each colour comes from
+
+`palette` in `src/ui/theme.ts` adds Stan's secondary colours. Every value is taken from Stan's own products:
+
+| Tokens | Source | Used for |
+|---|---|---|
+| `iconFrom` #6d55ff, `iconTo` #3e69ff | The app icon's gradient, `assets/stan-connect-icon.svg` | Your place on the leaderboard |
+| `primary`, `primaryLight`, `primarySoft`, `primaryDark` | stan.store's `--stan-primary-*` tokens | The people tile, the post tile, ink on sky |
+| `mint`, `mintSoft`, `mintLight`, `mintDark` | stan.store's `--stan-positive-*` | Up a place, cheers, meetups, the countdown chip, Meet's wash |
+| `gold`, `goldSoft`, `goldLight` | stan.store's `--stan-yellow-*` | First place, the crown, standing cards, XP chips |
+| `flame`, `flameSoft`, `flameLight` | stan.store's `--stan-orange-*` | Third place, one creator hue |
+| `coral`, `coralLight` | stan.store's `--stan-negative-*` | Down a place |
+| `sky`, `skyLight`, `skyFaint` | stan.store's `--stan-cerulean`/blue tokens | The cities tile, "New" on the board, Groups' wash |
+| `orchid`, `orchidLight` | stan.store's `--stan-purple-*` | Avatar tone, creator hue |
+| `navy` | stan.store's `--stan-text-dark` | Figures, the deep end of covers |
+| `silver`, `silverLight` | stan.store's `--stan-gray-dark` and light gray | Second place, bar tracks |
+| `iris100`–`iris700`, `paper` | getstanley.ai's `--iris-*` and `--bg` | Feed's wash, avatar tone, bars; the page colour |
+| `stanley`, `dome`, `eyes` | Sampled from Stanley's render and gifs | Reserved for Stanley illustration |
+| `chart` | getstanley.ai's `--chart-*` order | Series that need telling apart |
+| `lift` | stan.store's card shadow, violet-tinted | Floating notes, badges |
+
+Two helpers spread the palette without inventing colours. `personTone(name)` gives everyone without a photo one of four
+tints (iris, mint, orchid, sky) with its own dark shade for the initials, the same on every screen. `creatorHue(handle)`
+gives each creator one of five strong colours for their video covers and group tiles. Gold, silver and flame stay free
+for the medals.
+
+### Globe: the choppiness
+
+- **Cause.** The globe drew from `setInterval(draw, 1000 / 30)` on the JS thread. On an iPhone 13 mini, frames arrived
+  39 to 43ms apart on average, with gaps up to 65ms: under 30fps and uneven. The avatar markers take their positions
+  from the same frames, so they jumped too.
+- **Not the cause.** The per-frame work is small. Drawing the scene takes about 1.7ms, and placing the markers
+  (projecting each cluster into a shared value the UI thread reads) takes about 0.35ms. Markers re-render only when the
+  clusters change, not per frame.
+- **Fix.** The globe now draws from `requestAnimationFrame`, one frame per display refresh. On the same phone, frames
+  arrive every 16.7ms, the worst 16.8ms. The tab's globe still pauses when the tab is hidden or the app is in the background.
+- **Simulator.** The Simulator's emulated GL takes about 115ms a frame for this scene, so smoothness can only be judged
+  on a phone.
+- **Clipping.** The globe's layer is now clipped, so avatars a zoom pushes off it no longer float over the status bar.
+
+### Screens
+
+| Screen (files in `life/`) | Files | What changed |
+|---|---|---|
+| Network (`network`, `network-fly`, `network-person`; motion `network-fly.mp4`) | `NetworkPulse.tsx`, `MemberTabs.tsx`, `Screen.tsx`, `people.ts` | Under the globe, three tinted tiles count the people on your globe, the cities they're in and what happened this week. They count up the first time they're seen in a session. A row of place chips follows, biggest first, each with the faces of who's there. Tapping one flies the globe to that city; Everywhere brings the whole globe back, and the chip for the place on screen is filled. A Latest overline heads the activity |
+| Leaderboard (`leaderboard`, `leaderboard-detail`, `leaderboard-climb`; motion `leaderboard-open.mp4`, `leaderboard-climb.mp4`) | `Leaderboard.tsx`, `MemberTabs.tsx` | Rebuilt. Your place is pinned on the icon gradient: rank, the gap to the person above, what would pass them ("Two posts today put you ahead"), a bar towards their XP and when the week resets. The top three stand on a podium: faces ringed in gold, silver and flame, a crown on first, blocks that rise and XP that counts up on first view. Everyone else gets a bar against the leader, and your row is tinted. Arrows show who moved since this phone last showed the board: mint up, coral down, sky for new. Tapping anyone opens their week, with posts against meetups as a split bar, the XP from each and the gaps either side. How XP is earned is two tiles instead of a paragraph. A post or check-in that lifts you up the board brings a cheer ("You're 2nd now. Up from 3rd.") |
+| Feed (`feed`, `feed-stream`, `feed-end`) | `MemberTabs.tsx`, `FeedCards.tsx`, `InstagramVideo.tsx` | Members' posts in your groups run between the videos: who, where, when, the text in a bubble of the author's colour, the XP it earned and Reply in the group. A gold card under Coffee gives your place in your home group's week and opens its leaderboard. Each creator's covers take their own Stan colour instead of all being indigo. The Feed ends with Stanley waving, "You're all caught up", and a way to find another group |
+| Groups (`groups`, `groups-join`, `groups-longpress`; motion `groups-join.mp4`) | `MemberTabs.tsx` | The empty paper under the tiles now holds This week, one standing card per group, and Other Inspo Groups, each a tap from joining. Joining brings a cheer. Tiles take their creator's colour. Long-pressing a tile opens an action sheet: Videos, Leaderboard, Creator profile, and Leave for groups other than your home group |
+| Meet (`meet`) | `Meet.tsx` | The Up next ticket says how soon in a mint chip: In 3 days, Tomorrow, Today, In 20 min, Happening now |
+| Empty and error states (`empty-state`) | `Kit.native.tsx`, `StanleyMood.tsx` | Stanley holds the space: asleep when there's nothing yet, idle when a page couldn't load or wasn't found. The screen's icon stays as a badge pinned to him |
+| Stanley at work | `Stanley.tsx` | While populating a group or placing contacts, Stanley scrolls his phone instead of a still face bobbing |
+| Everyone without a photo | `Kit.native.tsx`, `theme.ts` | Initials avatars take their person's tint instead of all being indigo on pale indigo |
+
+### Motion, exactly
+
+Frequent touches get feedback in under 200ms; big motion is kept for rare moments; nothing staggers on every visit.
+
+- **Count-ups** (Network tiles, podium XP): 0 to the value over 900ms, easing out, the first time each number is seen in
+  a session. Later visits and later changes show the number directly. Screen readers hear the final value.
+- **Bars** (leaderboard rows, your progress): grow from the left over 900ms on first view, 60ms apart down the list,
+  once a session. On the UI thread.
+- **Podium**: the blocks rise over 700ms on first view, first place first, then second at 120ms and third at 220ms.
+- **Detail** under a tapped row: fades up 8 points over 220ms.
+- **Place chips**: the globe flies to the city at its own pace (the existing focus animation).
+- **Cheers** (a new rank, a group joined): a mint note settles in over 220ms, stays 3.5s, fades out over 200ms, with one
+  burst of 22 bits in mint, gold, iris, sky and flame flying out and falling over 1.1s.
+- **Stanley**: his own gifs, waving at the Feed's end, asleep in empty states, idle in error states, scrolling his phone
+  while he works.
+- **Presses**: everything tappable answers on touch: buttons sink 3%, rows tint, links and chips dim. A press audit
+  found four controls with no pressed state (unselected segments, a video's two links, Read more) and gave them one.
+- **Reduce Motion**: numbers and bars appear at their values, blocks stand at full height, bursts don't fire, Stanley is
+  his still render, and notes fade without moving.
+
+### Real data where the space was empty
+
+- Network: counts of people, cities and this week's activity, and the places themselves, all from the people already on
+  the globe and the activity feed.
+- Feed and Groups: your standing in each group and members' posts, from the group leaderboards the app already reads.
+  The Feed reads each group's board once and shares it between the posts and the standing card.
+- Groups: the discover list that was only inside the join panel.
+- Meet: how soon the next meetup is.
+
+### Alignment fixes
+
+The large title sits 16 points from the screen's edge. These didn't line up with it:
+
+1. Feed: the Test mode badge, Stanley row, Coffee and standing cards, section title, and loading and error states were at 20.
+2. Feed: the group rail's first ring was at 18.
+3. Feed: each video's creator row and Stanley's take were inset 4 more than the cover under them.
+4. Groups: the lead line and the loading, error and feedback states were at 20.
+5. Meet: the lead line and each section were at 20, beside a ticket at 16.
+6. Leaderboard: rows started 12 in from the podium and tiles; their content now lines up, and your row's tint reaches past it.
+7. Feed posts: the bubble and reply link now start under the name (50), not 4 past it.
+8. Orphans: multi-line text that could end on one word (group descriptions, feed rows, Stanley's takes, post bubbles,
+   empty states, leads, leaderboard details) uses iOS's push-out line breaking. "Short documentaries about / makers"
+   now wraps as "Short documentaries / about makers".
+9. The large title had stopped folding into the bar on Feed, Groups and Meet when they got their washes. The wash sat in a
+   view before the list, and iOS only collapses a large title when the list is the page's first view. The wash now rides
+   inside the list.
+
+### Preview data
+
+`src/preview.ts` changed so this could be shown. The preview board's XP adds up (10 a post, 50 a meetup), its week ends at
+a fixed time so movement survives a relaunch, and your preview posts count, so two posts carry you past Jules. Movement
+arrows appear when the board differs from the one this Simulator last showed.
+
+### Not done, and why
+
+- **Haptics**: expo-haptics isn't in the installed dev build, and @expo/ui 58.1 has no sensory feedback. A celebration is
+  visual only.
+- **Shared-element transitions**: Reanimated 4 needs its shared-transition static feature flag, which is build
+  configuration. Opening a group from a tile is the system sheet's slide.
+- **Streaks**: there is no streak data. **Who's new nearby**: people on the web carry no date they joined. Neither was
+  faked.
+- **Globe while a person is focused**: the same frame loop runs then, but its timing was only measured while spinning, on
+  the 13 mini. Focus wasn't measured on its own.
+- **Bundle size**: the four Stanley gifs add about 9MB to the app. React Native decodes their frames on demand into a
+  bounded buffer, so they don't sit decoded in memory.
+
 ## Left alone on purpose
 
 - The globe scene's colours, shared with the Network tab's 3D scene.
