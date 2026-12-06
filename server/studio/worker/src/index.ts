@@ -4,6 +4,7 @@ import { storeExport } from './export';
 import { parseInstagramLink } from './instagram';
 import { MontageJob, validId } from './job';
 import { pastePage } from './page';
+import { playableKey } from './playable';
 import { montagePrompt, requestDigest } from './prompt';
 import { ReelFetcher } from './container';
 import { MontageWorkflow } from './workflow';
@@ -40,11 +41,6 @@ function byteRange(header: string | null, size: number): { offset: number; lengt
   const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
   if (start >= size || end < start) return 'unsatisfiable';
   return { offset: start, length: end - start + 1 };
-}
-
-/** Where the iOS-playable copy of an exported montage is kept: `jobs/<id>/montage.mp4` → `jobs/<id>/montage-ios.mp4`. */
-function playableKey(key: string) {
-  return key.replace(/\.mp4$/, '-ios.mp4');
 }
 
 async function readJson(request: Request) {

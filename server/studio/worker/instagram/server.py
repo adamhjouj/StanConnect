@@ -5,6 +5,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -50,6 +51,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:
+        if self.path.split("?", 1)[0] == "/playable":
+            self._playable()
+            return
         if self.path.split("?", 1)[0] != "/download":
             self._json(404, {"error": "not_found"})
             return
@@ -90,6 +94,47 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(chunk)
         finally:
             path.unlink(missing_ok=True)
+
+    def _playable(self) -> None:
+        """Sends back the posted MP4 as iOS plays it: the same video stream, AAC audio in place of Studio's Opus, and the
+        index at the front."""
+        length = int(self.headers.get("content-length") or "0")
+        if length <= 0 or length > MAX_BYTES:
+            self._json(400, {"error": "expected an mp4 of an accepted size"})
+            return
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "in.mp4")
+            target = Path(directory, "out.mp4")
+            with source.open("wb") as handle:
+                left = length
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1024 * 1024))
+                    if not chunk:
+                        break
+                    handle.write(chunk)
+                    left -= len(chunk)
+            if left:
+                self._json(400, {"error": "the upload ended early"})
+                return
+            done = subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-map", "0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                 "-movflags", "+faststart", str(target)],
+                capture_output=True, timeout=300,
+            )
+            if done.returncode != 0 or not target.exists():
+                self._json(422, {"error": public_error(RuntimeError(done.stderr.decode(errors="replace")[-300:]))})
+                return
+            size = target.stat().st_size
+            self.send_response(200)
+            self.send_header("content-type", "video/mp4")
+            self.send_header("content-length", str(size))
+            self.end_headers()
+            with target.open("rb") as handle:
+                while True:
+                    chunk = handle.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
 
     def _json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode()

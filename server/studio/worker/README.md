@@ -31,6 +31,7 @@ curl -sS "https://montage.typefloat.com/v1/montages/$request_id" \
 2. Clip bytes are streamed into the `studio-montages` R2 bucket and uploaded to a new Stanley Studio project with the same asset protocol the editor uses.
 3. The Worker sends the montage prompt over Studio's agent socket.
 4. Browser Run opens the signed-in editor, waits until the edit settles, chooses 1080p High, and uploads the MP4 the page encodes back to this Worker.
+5. The container's ffmpeg makes `jobs/{id}/montage-ios.mp4`: the same video stream with AAC audio in place of Studio's Opus, and the index first. iOS plays only that copy, so `GET …/video` serves it whenever it exists and answers range requests.
 
 The MP4 exists only after that in-browser export. Until then the status stays below `ready` and `videoUrl` is null.
 
