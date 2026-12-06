@@ -46,7 +46,7 @@ test('the demo script runs from sign-in to a confirmed meetup', async () => {
   demoSwitch('parth');
   expect(demoUserId()).toBeNull();
   demoSignIn();
-  expect(demoNote()?.title).toBe('Leon just joined @mkbhd’s Inspo Group');
+  expect(demoNote()).toMatchObject({ title: 'Leon just joined @mkbhd’s Inspo Group', path: `/meet/newcomer/${leon.userId}` });
   let meet = await ask<Meet>('/meet');
   expect(meet.suggested?.[0]).toMatchObject({ name: 'Leon', group: 'mkbhd' });
   meet = await ask<Meet>(`/meet/${leon.userId}`, 'PUT', { want: true });

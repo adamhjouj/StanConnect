@@ -17,6 +17,7 @@ import { Button, Empty, Link, NotFound, ReadError, Waiting } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
 import { MeetPage } from './Meet';
 import { MeetChatPage } from './MeetChat';
+import { MeetNewcomerPage } from './MeetNewcomer';
 import { MeetRevealPage } from './MeetReveal';
 import { CirclePage, ConnectionsPage, MemberPage, ProfileCardPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
@@ -329,6 +330,10 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     fullScreen = true;
     screen = <MeetRevealPage me={me} userId={third} onClose={back ?? (() => navigate('/meet', true))}
       onChat={() => router.dismissTo(`/meet/chat/${third}`)} />;
+  }
+  else if (first === 'meet' && second === 'newcomer' && third && pageId.test(third) && !fourth) {
+    fullScreen = true;
+    screen = <MeetNewcomerPage me={me} userId={third} active={active} onClose={back ?? (() => navigate('/meet', true))} />;
   }
   else if (first === 'meet' && second === 'chat' && third && pageId.test(third) && !fourth) {
     fullScreen = true;

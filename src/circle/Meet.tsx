@@ -55,7 +55,7 @@ export function useMeetTab(enabled: boolean) {
     const id = last?.notification.request.identifier;
     const path = last?.notification.request.content.data?.path;
     if (!enabled || !id || opened.current === id || typeof path !== 'string'
-      || !(path === '/meet' || path === '/feed/stanley' || /^\/meet\/chat\/[0-9a-f-]{36}$/.test(path))) return;
+      || !(path === '/meet' || path === '/feed/stanley' || /^\/meet\/(chat|newcomer)\/[0-9a-f-]{36}$/.test(path))) return;
     opened.current = id;
     navigate(path);
   }, [enabled, last, navigate]);
@@ -99,7 +99,7 @@ export function useConnectCalendar(action: ReturnType<typeof useAction>) {
 }
 
 /** A Montage Pitch before it plays: Stan's purple gloss with the person's face and name, and a white play button. */
-function PitchVideo({ url, name, handle }: { url: string; name: string; handle?: string | null }) {
+export function PitchVideo({ url, name, handle }: { url: string; name: string; handle?: string | null }) {
   const [playing, setPlaying] = useState(false);
   if (playing) return <Suspense fallback={<View style={videoFrame.frame}><ActivityIndicator color={stan.onBrand} /></View>}>
     <InlineVideo url={url} />
@@ -134,7 +134,7 @@ function Person({ who, note, children }: { who: Who; note?: string | null; child
 }
 
 /** How someone could fit in your videos: Connectly's ideas, each on a cream tile with Stan's yellow coin. */
-function Ideas({ name, pitch }: { name: string; pitch: MeetPitch }) {
+export function Ideas({ name, pitch }: { name: string; pitch: MeetPitch }) {
   if (!pitch.ideas) return <Text style={styles.muted}>Connectly is writing collab ideas…</Text>;
   return <View style={styles.ideas}>
     <Text style={type.eyebrow}>How {firstName(name)} could fit in your videos</Text>

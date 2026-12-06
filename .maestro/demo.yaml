@@ -38,12 +38,9 @@ appId: com.apple.mobilesafari
 - openLink: http://localhost:8090/demo/parth
 - longPressOn: "Sign in with email"
 - tapOn: "Notification. Leon just joined.*"
-- assertVisible: "Connectly thinks you.d click with Leon"
+- assertVisible: "Leon just joined"
 - runFlow: subflows/watch-montage.yaml
-- runFlow:
-    file: subflows/tap.yaml
-    env:
-      TARGET: "Want to Meet"
+- tapOn: "Want to meet"
 - assertVisible: "Requested"
 
 # 3. Leon hears Parth wants to meet, watches his anime montage and says yes. He connects his calendar.

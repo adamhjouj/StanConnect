@@ -4,12 +4,15 @@ import { authConfigured, memberDatabase } from '../auth';
 import { demoEnabled } from '../demoFlow';
 import { pageVisible } from '../ui/environment';
 
-/** One notification: from the server's queue (`serverId`), or from the app itself, such as Stanley finishing. */
+/**
+ * One notification: from the server's queue (`serverId`), or from the app itself, such as Stanley finishing. `about` is
+ * the member it is about, such as the newcomer in "Leon just joined @nicktarmo’s Inspo Group".
+ */
 export type AppNotification = {
-  id: string; title: string; body: string; path: string | null; at: string; read: boolean; serverId?: number;
+  id: string; title: string; body: string; path: string | null; at: string; read: boolean; serverId?: number; about?: string | null;
 };
 
-type Row = { id: number; title: string; body: string; path: string; created_at: string; read: boolean };
+type Row = { id: number; title: string; body: string; path: string; created_at: string; read: boolean; about?: string | null };
 type State = { items: AppNotification[]; banners: AppNotification[] };
 
 const EVERY = 4_000;
@@ -45,6 +48,14 @@ const newestFirst = (first: AppNotification, second: AppNotification) => Date.pa
 export function notify({ title, body, path = null }: { title: string; body: string; path?: string | null }) {
   const item: AppNotification = { id: `local:${Date.now()}:${localCount++}`, title, body, path, at: new Date().toISOString(), read: false };
   update({ items: [item, ...state.items].slice(0, 60), banners: [...state.banners, item].slice(-3) });
+}
+
+/**
+ * Where tapping a notification goes. Only the database's group-join trigger names who a notification is about, so one
+ * with `about` that opens Meet is "X just joined your Inspo Group": it opens X's montage, with Want to meet and Skip.
+ */
+export function notificationPath(item: AppNotification) {
+  return item.about && item.path === '/meet' && /^[0-9a-f-]{36}$/.test(item.about) ? `/meet/newcomer/${item.about}` : item.path;
 }
 
 export function dismissBanner(id: string) {
@@ -100,7 +111,7 @@ export function useNotificationFeed(userId: string | undefined) {
     function receive(rows: Row[]) {
       const items = rows.map((row): AppNotification => ({
         id: `server:${row.id}`, serverId: row.id, title: row.title, body: row.body, path: row.path, at: row.created_at,
-        read: row.read || readHere.has(`server:${row.id}`),
+        about: row.about ?? null, read: row.read || readHere.has(`server:${row.id}`),
       }));
       const fresh = newest === null ? [] : items
         .filter(item => item.serverId! > newest! && !item.read && Date.now() - Date.parse(item.at) < FRESH).reverse();

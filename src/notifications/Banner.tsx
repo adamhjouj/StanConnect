@@ -8,7 +8,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useRuntime } from '../circle/runtime';
 import { brand } from '../ui/theme';
-import { dismissBanner, markAllRead, markRead, notificationTime, useNotifications, type AppNotification } from './store';
+import { dismissBanner, markAllRead, markRead, notificationPath, notificationTime, useNotifications, type AppNotification } from './store';
 
 const appIcon = require('../../assets/icon.png');
 // Apple's own type and colours, so the banner reads as the system's and not as part of Stan Connect's screens.
@@ -55,7 +55,8 @@ function useOpen() {
   const { navigate } = useRuntime();
   return useCallback((item: AppNotification) => {
     markRead(item.id);
-    if (item.path && /^\/[a-z0-9/-]*$/.test(item.path)) navigate(item.path);
+    const path = notificationPath(item);
+    if (path && /^\/[a-z0-9/-]*$/.test(path)) navigate(path);
   }, [navigate]);
 }
 
