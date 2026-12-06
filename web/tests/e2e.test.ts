@@ -43,8 +43,8 @@ class FixtureBrowser {
       // code exchange, Graph lookup, ticket verification and Supabase account link.
       await page.route('https://www.instagram.com/oauth/authorize**', async route => {
         const url = route.request().url();
-        const state = /[?&]state=([0-9a-f]{64})(?:&|$)/.exec(url);
-        if (!state || !url.includes('client_id=100000000000000') || !url.includes('force_reauth=true')) {
+        const state = /[?&]state=(instagram\\.[0-9a-f]{64})(?:&|$)/.exec(url);
+        if (!state || !url.includes('client_id=100000000000000') || url.includes('force_reauth')) {
           await route.abort();
           return;
         }

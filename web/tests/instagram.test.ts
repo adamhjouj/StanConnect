@@ -155,7 +155,7 @@ test('callbacks consume state once and return a fixed destination on cancellatio
   const nativeState = nativeStart.searchParams.get('state')!;
   expect(nativeStart.origin + nativeStart.pathname).toBe('https://www.instagram.com/oauth/authorize');
   expect(Object.fromEntries(nativeStart.searchParams)).toEqual({ client_id: '1234', redirect_uri: callback,
-    response_type: 'code', scope: 'instagram_business_basic', state: nativeState, enable_fb_login: 'false', force_reauth: 'true' });
+    response_type: 'code', scope: 'instagram_business_basic', state: nativeState, enable_fb_login: 'false' });
   expect(states.has(hash(nativeState))).toBe(true);
   const cancel = new URL(`${callback}?state=${nativeState}&error=access_denied&error_description=private&redirect_uri=https://evil.test`);
   const first = await instagram.callback(new Request(cancel), cancel, new Headers());

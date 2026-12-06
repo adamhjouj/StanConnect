@@ -195,7 +195,7 @@ export function createInstagram(config: Config, admin: SupabaseClient,
       const params = { redirect_uri: config.redirectUri, response_type: 'code', state };
       const authorizeUrl = new URL(instagram ? 'https://www.instagram.com/oauth/authorize' : 'https://www.facebook.com/dialog/oauth');
       authorizeUrl.search = new URLSearchParams(instagram
-        ? { client_id: instagram.appId, ...params, scope, enable_fb_login: 'false', force_reauth: 'true' }
+        ? { client_id: instagram.appId, ...params, scope, enable_fb_login: 'false' }
         : { client_id: meta!.appId, ...params, config_id: meta!.configId, display: 'popup', prompt: 'login', override_default_response_type: 'true' }).toString();
       return { authorizeUrl: authorizeUrl.toString() };
     },
