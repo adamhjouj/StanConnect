@@ -32,7 +32,12 @@ export async function topContacts(request: Request) {
   const known = new Set(linked?.remembered);
   const byName = book.sort((a, b) => a.name.localeCompare(b.name));
   const kept = (contact: LinkContact) => known.has(contactMemoryKey(contact));
-  const remembered = byName.filter(kept);
+  // An address book often holds the same person twice. Remembered research is by name, so one card of each is offered.
+  const offered = new Set<string>();
+  const remembered = byName.filter(contact => {
+    const key = contactMemoryKey(contact);
+    return known.has(key) && !offered.has(key) && Boolean(offered.add(key));
+  });
   const contacts = [...remembered, ...byName.filter(contact => !kept(contact)).slice(0, Math.max(researchLimit - remembered.length, 0))];
   if (!contacts.length) throw new Error('Your address book has no named contacts.');
   return contacts;
