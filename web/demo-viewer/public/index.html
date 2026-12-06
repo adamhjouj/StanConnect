@@ -32,33 +32,56 @@
         </header>
 
         <div class="feeds">
-          <section class="feed feed-leon" data-feed="leon" aria-labelledby="leon-name">
-            <header class="feed-header">
-              <h2 id="leon-name">Leon</h2>
-              <p class="feed-status" data-state="empty" role="status">No feed</p>
-            </header>
-            <div class="phone">
-              <div class="placeholder">
-                <span class="phone-mark" aria-hidden="true"></span>
-                <span data-placeholder>Waiting for setup</span>
+          <div class="feed-pair">
+            <section class="feed feed-leon" data-feed="leon" aria-labelledby="leon-name">
+              <header class="feed-header">
+                <div class="feed-name">
+                  <h2 id="leon-name">Leon</h2>
+                  <p class="feed-status" data-state="empty" role="status">No feed</p>
+                </div>
+                <p class="device-model">iPhone 13 mini · 5.4″</p>
+                <p class="device-size">131.5 × 64.2 × 7.65 mm</p>
+              </header>
+              <div class="phone phone-mini">
+                <div class="phone-buttons" aria-hidden="true">
+                  <span class="phone-button phone-action"></span>
+                  <span class="phone-button phone-volume-up"></span>
+                  <span class="phone-button phone-volume-down"></span>
+                  <span class="phone-button phone-side"></span>
+                </div>
+                <div class="phone-screen">
+                  <div class="placeholder"><span data-placeholder>Waiting for setup</span></div>
+                  <div class="video"></div>
+                  <span class="phone-cutout" aria-hidden="true"></span>
+                </div>
               </div>
-              <div class="video"></div>
-            </div>
-          </section>
+            </section>
 
-          <section class="feed feed-parth" data-feed="parth" aria-labelledby="parth-name">
-            <header class="feed-header">
-              <h2 id="parth-name">Parth</h2>
-              <p class="feed-status" data-state="empty" role="status">No feed</p>
-            </header>
-            <div class="phone">
-              <div class="placeholder">
-                <span class="phone-mark" aria-hidden="true"></span>
-                <span data-placeholder>Waiting for setup</span>
+            <section class="feed feed-parth" data-feed="parth" aria-labelledby="parth-name">
+              <header class="feed-header">
+                <div class="feed-name">
+                  <h2 id="parth-name">Parth</h2>
+                  <p class="feed-status" data-state="empty" role="status">No feed</p>
+                </div>
+                <p class="device-model">iPhone 17 · 6.3″</p>
+                <p class="device-size">149.6 × 71.5 × 7.95 mm</p>
+              </header>
+              <div class="phone phone-seventeen">
+                <div class="phone-buttons" aria-hidden="true">
+                  <span class="phone-button phone-action"></span>
+                  <span class="phone-button phone-volume-up"></span>
+                  <span class="phone-button phone-volume-down"></span>
+                  <span class="phone-button phone-side"></span>
+                  <span class="phone-button phone-camera"></span>
+                </div>
+                <div class="phone-screen">
+                  <div class="placeholder"><span data-placeholder>Waiting for setup</span></div>
+                  <div class="video"></div>
+                  <span class="phone-cutout" aria-hidden="true"></span>
+                </div>
               </div>
-              <div class="video"></div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
       </section>
       <p class="notice" id="notice" role="status"></p>
@@ -71,14 +94,13 @@
           <h2 id="setup-title">Set up feeds</h2>
           <button type="button" id="close-setup" class="button button-light">Close</button>
         </header>
-        <p>On each phone, start a screen share in VDO.Ninja. Open Stan Connect on the phones and paste each VDO.Ninja <strong>Viewer Link</strong> here.</p>
+        <p>Start a VDO.Ninja screen share on each iPhone, then open Stan Connect. Paste each phone’s <strong>Viewer Link</strong> into its matching field below.</p>
         <p class="app-links">
           <a href="https://apps.apple.com/us/app/vdo-ninja/id1607609685" target="_blank" rel="noreferrer">iPhone app</a>
-          <a href="https://play.google.com/store/apps/details?id=flutter.vdo.ninja" target="_blank" rel="noreferrer">Android app</a>
         </p>
-        <label for="leon-link">Leon’s viewer link</label>
+        <label for="leon-link">Leon’s viewer link <span class="input-model">iPhone 13 mini</span></label>
         <input id="leon-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
-        <label for="parth-link">Parth’s viewer link</label>
+        <label for="parth-link">Parth’s viewer link <span class="input-model">iPhone 17</span></label>
         <input id="parth-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
         <p id="form-error" class="form-error" role="alert" hidden></p>
         <p class="privacy-note">Anyone with the copied viewer link can watch the feeds while they’re live.</p>
