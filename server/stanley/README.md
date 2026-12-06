@@ -34,11 +34,20 @@ Contact research in [connections.ts](../connections.ts) runs on it. A contact pa
 
 `bun run stanley:bench` sends the research prompts in [bench.ts](bench.ts) to the live Stanley for a set of contacts with known answers and prints how each prompt did. Add a challenger there before changing `researchPrompt`. Stanley takes one prompt at a time for everyone, so a full run holds up the app's prompts while it lasts.
 
-The cases are address-book entries: full names, nicknames, misspellings, cards with one saved handle, and names nobody should be found for, such as "Mom", "Sarah Chen" in Toronto and a friend who shares a celebrity's name. On 5 December 2026 four prompts were run against the live Stanley, and the one now in `researchPrompt` gave the right outcome on all 23 cases. Five address books of eight contacts then went through the whole loop, 29 of them small creators (2,000 to 100,000 followers) known only by name and sometimes a city, taken from public creator lists. Stanley named the right Instagram account for 27 and reported the other 2 as not found. He returned a stranger's account as someone's main profile in none of the runs. Check a new case's answer against the creator's own pages before trusting it: five handles taken from memory or from an old list were wrong or out of date, and Stanley was right.
+The cases are address-book entries: full names, nicknames, misspellings, cards with one saved handle, and names nobody should be found for, such as "Mom", "Sarah Chen" in Toronto and a friend who shares a celebrity's name. On 5 December 2026 four prompts were run against the live Stanley, and the one now in `researchPrompt` gave the right outcome on all 23 cases.
 
-His extra links are less sure than his Instagram handles: of the links the platforms could be asked about, 1 of 21 on YouTube and 2 of 10 on X did not exist, and one contact's second Instagram link was a stranger's. So `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not, and `checkResearch` keeps one account a platform. Instagram, LinkedIn and Threads give a server no answer, so those links are kept as Stanley gave them.
+Six address books of eight contacts then went through the whole loop. Of the 37 small creators (2,000 to 100,000 followers) known only by name and sometimes a city, taken from public creator lists, Stanley found 35 and reported 2 as not found. The same 2 were missed in three runs, and he turned their accounts down even when handed them: he accepts an account only when a public page ties the name to the handle. A handle saved on the contact card is what finds those people. He returned a stranger as someone's main profile in no run.
 
-The harness reports each prompt and each checked answer to an onlooker. For contact research that is [narrator.ts](narrator.ts): an OpenAI model reads the event and writes one to three short steps for the member's progress feed, such as what Stanley is searching for or which profile he found. The steps are saved on the contact. Without `OPENAI_API_KEY`, or when the model fails, the feed falls back to plain steps that quote nothing from Stanley.
+An independent audit of 33 of the results, done without the answer key, confirmed 30 main Instagram accounts as the right person from the person's own site or a third-party page. Two more came from the card itself, and one no longer existed: it came from a 2023 page. Cities were supported for 27 of the 30 it could check. One was out of date and two had no public support, so treat the city as approximate. Check a new case's answer against the creator's own pages before trusting it: five handles taken from memory or from an old list were wrong or out of date, and Stanley was right.
+
+His extra links are less sure than his Instagram handles. Of the links the platforms could be asked about, 1 of 21 on YouTube and 2 of 10 on X did not exist, one X account existed and was not the contact's, and one contact's second Instagram link was a stranger's. So the answer is checked before it is saved:
+
+- `checkResearch` keeps one account a platform.
+- `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not.
+- An Instagram account that does not open goes back to Stanley, who can give the renamed handle or leave it out. This only counts while Instagram is opening accounts for the server at all.
+- His X link is kept only when the same handle is theirs on another platform.
+
+LinkedIn and Threads give a server no answer, so those links are kept as he gave them. The audit could open 2 of 19 LinkedIn links, both right, and found 3 more linked from the person's own site.
 
 ## HTTP interface
 
