@@ -518,7 +518,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
           onPress={() => inspo.open(group.handle)} unstable_pressDelay={130}
           style={({ pressed }) => [styles.fillingRow, pressed && styles.rowPressed]}>
           <CreatorAvatar group={group} size={40} />
-          <View className="min-w-0 flex-1 gap-0.5">
+          <View className="min-w-0 flex-1" style={{ gap: 2 }}>
             <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
             <Typography type="body-sm" color="muted" numberOfLines={1}>{populatingStatus(group)}…</Typography>
           </View>

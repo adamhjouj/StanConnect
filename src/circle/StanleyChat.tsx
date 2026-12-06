@@ -180,7 +180,7 @@ export function StanleyCard({ me }: { me: Me }) {
   return <Panel>
     <View className="flex-row items-center gap-3">
       <StanleyFace />
-      <View className="min-w-0 flex-1 gap-0.5">
+      <View className="min-w-0 flex-1" style={{ gap: 2 }}>
         <Typography weight="semibold">Stanley</Typography>
         <Typography type="body-sm" color="muted">
           {filling ? 'I’m filling in your profile from your Instagram posts.' : 'I keep your profile fresh from your posts.'}

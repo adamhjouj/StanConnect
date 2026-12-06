@@ -57,7 +57,7 @@ function useFieldValue(name: string | undefined, value: string | null, error?: s
 
 export function Field({ label, hint, children }: FieldProps) {
   return <FieldContext value={{ label, hint }}>
-    <View className="gap-1.5"><Typography weight="medium">{label}</Typography>
+    <View style={{ gap: 6 }}><Typography weight="medium">{label}</Typography>
       {hint && <Typography type="body-sm" color="muted">{hint}</Typography>}{children}</View>
   </FieldContext>;
 }

@@ -151,7 +151,7 @@ function Shimmer() {
 function InstagramMark() {
   return <View aria-hidden className="size-5 items-center justify-center rounded-[5px] border-2 border-white">
     <View className="size-2 rounded-full border-2 border-white" />
-    <View className="absolute right-0.5 top-0.5 size-0.5 rounded-full bg-white" />
+    <View className="absolute rounded-full bg-white" style={{ right: 2, top: 2, width: 2, height: 2 }} />
   </View>;
 }
 

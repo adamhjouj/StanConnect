@@ -33,7 +33,7 @@ export function Link({ to, children, replace = false, current, className }: {
     {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-3xl">
       {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
       <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={glyph.inline} color={stan.faint} aria-hidden />
-    </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
+    </Card> : <View style={styles.wrapRow}>
       {/* An icon with no colour of its own would draw black, so it takes the link's. */}
       <GlyphProvider color={stan.accent}>
         {textChildren(children, (text, key) => <Typography key={key} className="text-accent" weight="medium">{text}</Typography>)}
@@ -125,7 +125,7 @@ export function Empty({ title, description, icon: Icon, art, tone = 'brand', moo
       <StanleyMood mood={mood} size={92} />
       {Icon && <View style={styles.emptyBadge}><BubbleBadge icon={Icon} size={44} tilt={8} /></View>}
     </View>}
-    <View className="items-center gap-1.5">
+    <View style={styles.emptyText}>
       <Text accessibilityRole="header" lineBreakStrategyIOS="push-out" style={styles.emptyTitle}>{title}</Text>
       {description && <Text lineBreakStrategyIOS="push-out" style={styles.emptyBody}>{description}</Text>}
     </View>
@@ -139,7 +139,7 @@ export function Loading() {
     {[0.72, 0.56, 0.64].map(width => <View key={width} className="flex-row items-center gap-3">
       <Skeleton variant="pulse" className="size-12 rounded-full" />
       <View className="flex-1 gap-2">
-        <Skeleton variant="pulse" className="h-3.5 rounded-md" style={{ width: `${width * 100}%` }} />
+        <Skeleton variant="pulse" className="rounded-md" style={{ height: 14, width: `${width * 100}%` }} />
         <Skeleton variant="pulse" className="h-3 rounded-md" style={{ width: `${width * 62}%` }} />
       </View>
     </View>)}
@@ -165,7 +165,7 @@ export function Feedback({ busy, error, success }: { busy?: boolean; error?: str
   useEffect(() => { if (success) AccessibilityInfo.announceForAccessibility(success); }, [success]);
   return <>
     {busy && <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Working…</Copy></View>}
-    {success && <Animated.View entering={settleIn} style={[smooth, { backgroundColor: stan.successTint }]} className="rounded-xl px-3 py-2.5">
+    {success && <Animated.View entering={settleIn} style={[smooth, { backgroundColor: stan.successTint, paddingVertical: 10 }]} className="rounded-xl px-3">
       <Copy role="status" className="success">{success}</Copy>
     </Animated.View>}
   </>;
@@ -176,7 +176,7 @@ export function Chip({ children }: { children: ReactNode }) {
 }
 
 export function Tags({ values }: { values: readonly string[] }) {
-  return <View className="flex-row flex-wrap gap-1.5">
+  return <View style={styles.wrap}>
     {values.filter(Boolean).map(tag => <Chip key={tag}>{tag.replaceAll('_', ' ')}</Chip>)}
   </View>;
 }
@@ -216,7 +216,11 @@ const styles = StyleSheet.create({
     borderRadius: 999, borderCurve: 'continuous' },
   buttonGhost: { paddingHorizontal: 8 },
   buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  // Spacing in styles, not half-step classes (`gap-1.5`, `h-3.5`): those did not apply in the native build.
   panelSection: { gap: 12, paddingTop: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  emptyText: { alignItems: 'center', gap: 6 },
   panelHeading: { gap: 4, paddingHorizontal: 4 },
   emptyBadge: { position: 'absolute', right: -14, bottom: 0 },
   emptyTitle: { ...type.section, textAlign: 'center' },
