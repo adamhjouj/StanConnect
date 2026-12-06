@@ -1,11 +1,10 @@
 # Swipes left on two spots, then double-taps Stan HQ to heart it.
+# No scrolling first: the card is on screen once Meet opens, and a swipe that starts on it moves the card, not the page.
 appId: com.apple.mobilesafari
 ---
-- scrollUntilVisible:
-    element: "Lazy Barista"
-    centerElement: true
-    speed: 15
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Lazy Barista"
+    timeout: 20000
 - swipe:
     from:
       text: "Lazy Barista"
