@@ -14,6 +14,7 @@ import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton,
 import { AccountEmailForm, SignOut } from './Admission';
 import { HoloCard, HoloLookPicker, useHoloLook } from './HoloCard';
 import { RoundButton } from './MemberTabs';
+import { memberProfile, platformOf, useProfile } from './Profile';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { ProfileMenu } from './ProfileMenu';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
@@ -345,7 +346,7 @@ function CreatorSummary({ value }: { value: Summary | null }) {
 
 export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: boolean }) {
   const read = useRead<CircleDirectory>('/circle');
-  const { navigate } = useRuntime();
+  const openProfile = useProfile();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
   if (!read.data) return <Loading />;
   const { circle, currentRound, members } = read.data;
@@ -385,10 +386,12 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
       <View style={circleStyles.group} accessibilityRole="list">
         {visibleMembers.map((member, index) => {
           const tags = [...new Set([...member.nicheTags, ...member.formatTags])].filter(Boolean).map(tag => tag.replaceAll('_', ' '));
-          return <Pressable key={member.userId} accessibilityRole="link"
+          return <Pressable key={member.userId} accessibilityRole="button" accessibilityHint="Opens their profile"
             accessibilityLabel={[member.displayName, member.provenance.label, ...tags, member.completedMeeting ? 'Mutually reported meeting' : '']
               .filter(Boolean).join(', ')}
-            onPress={() => navigate(member.userId === me.userId ? '/profile' : `/circle/members/${member.userId}`)}
+            onPress={event => openProfile(memberProfile({ userId: member.userId, name: member.displayName }, me.userId, {
+              knownFor: member.bio || null, place: member.city || null, tags,
+              platforms: member.links.map(url => ({ platform: platformOf(url), url })) }), event.nativeEvent)}
             style={({ pressed }) => [circleStyles.member, pressed && circleStyles.pressed]}>
             <Avatar name={member.displayName} size={50} />
             <View style={[circleStyles.grow, circleStyles.memberText, index > 0 && circleStyles.divider]}>

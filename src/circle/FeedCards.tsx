@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { MessagesSquare, Search } from '../ui/glyphs';
-import { Avatar } from '../ui/Kit';
+import { PersonAvatar, Press } from '../ui/StanKit';
 import { palette, personTone, stan } from '../ui/theme';
 import { StanleyMood } from '../ui/StanleyMood';
 
@@ -8,17 +8,24 @@ import { StanleyMood } from '../ui/StanleyMood';
  * A member's post in one of your Inspo Groups, between the videos: who, where and when, what they said in their own
  * colour, the XP it earned, and the way to answer. Opens the group's posts.
  */
-export function PostCard({ name, handle, text, xp, when, onOpen }: {
+export function PostCard({ name, handle, text, xp, when, onOpen, onPerson }: {
   name: string; handle: string; text: string; xp: number; when: string; onOpen: () => void;
+  /** Opens the author's profile card from their face or name. */
+  onPerson?: (event?: GestureResponderEvent) => void;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`${name} posted in @${handle}, ${when}: ${text}`}
-    accessibilityHint="Opens the group’s posts" onPress={onOpen} style={({ pressed }) => [styles.post, pressed && styles.pressed]}>
+    accessibilityHint="Opens the group’s posts" onPress={onOpen} style={({ pressed }) => [styles.post, pressed && styles.pressed]}
+    // VoiceOver reads the post as one element, so the author's card is one of its actions.
+    accessibilityActions={onPerson ? [{ name: 'profile', label: `Open ${name}’s profile` }] : undefined}
+    onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'profile') onPerson?.(); }}>
     <View style={styles.head}>
-      <Avatar name={name} size={40} />
-      <View style={styles.headText}>
-        <Text numberOfLines={1} style={styles.who}>{name}<Text style={styles.when}>  {when}</Text></Text>
-        <Text numberOfLines={1} style={styles.where}>posted in @{handle}</Text>
-      </View>
+      <Press onPress={onPerson} disabled={!onPerson} label={`${name}’s profile`} sink={0.95} style={styles.author}>
+        <PersonAvatar name={name} size={40} />
+        <View style={styles.headText}>
+          <Text numberOfLines={1} style={styles.who}>{name}<Text style={styles.when}>  {when}</Text></Text>
+          <Text numberOfLines={1} style={styles.where}>posted in @{handle}</Text>
+        </View>
+      </Press>
       {xp > 0 && <View style={styles.xp}><Text style={styles.xpText}>+{xp} XP</Text></View>}
     </View>
     <View style={[styles.bubble, { backgroundColor: personTone(name).fill }]}>
@@ -49,6 +56,7 @@ const styles = StyleSheet.create({
   post: { gap: 10 },
   pressed: { opacity: 0.7 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  author: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   headText: { flex: 1, minWidth: 0 },
   who: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: stan.ink },
   when: { fontWeight: '400', color: stan.faint },

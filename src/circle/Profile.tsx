@@ -182,7 +182,7 @@ export function ProfileSheet({ person: given, from, onClosed }: { person: Profil
   // Measured once the card has its place: the offset from its centre back to the finger.
   const arrive = (centreX: number, centreY: number) => {
     if (progress.get() > 0 || leaving.get()) return;
-    origin.set(from ? { x: from.pageX - centreX, y: from.pageY - centreY } : { x: 0, y: screen.height * 0.4 });
+    origin.set(from && Number.isFinite(from.pageX) ? { x: from.pageX - centreX, y: from.pageY - centreY } : { x: 0, y: screen.height * 0.4 });
     progress.set(withTiming(1, { duration: still ? 180 : 460, easing: still ? easeOut : pop }));
   };
   const veil = useAnimatedStyle(() => ({ opacity: Math.min(1, progress.value) }));

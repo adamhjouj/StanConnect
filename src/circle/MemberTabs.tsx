@@ -24,13 +24,14 @@ import { InstagramVideo } from './InstagramVideo';
 import { Cheer } from './Alive';
 import { CaughtUp, PostCard } from './FeedCards';
 import { ClimbToast, rankOf, StandingCard, Standings } from './Leaderboard';
-import { ProfileProvider } from './Profile';
+import { memberProfile, ProfileProvider, useProfile } from './Profile';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
+import { PersonAvatar, Press } from '../ui/StanKit';
 import { ArrowRight, ArrowUp, ArrowUpRight, Bell, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
@@ -98,6 +99,7 @@ const styles = StyleSheet.create({
   left: { textAlign: 'left' },
   discoverTitle: { paddingTop: 18, paddingBottom: 6 },
   discoverRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  discoverWho: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   discoverDivider: { marginLeft: 52 },
   joinPill: { minHeight: 32, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
   joinPillText: { fontSize: 15, fontWeight: '600', color: stan.accent },
@@ -479,6 +481,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const standing = boards.find(item => item.handle === read.data?.homeGroup) ?? boards.find(item => rankOf(item.board) <= item.board.entries.length);
   const filling = read.data?.followed.filter(populating) ?? [];
   const pull = usePullRefresh(read.data ?? read.error, () => { read.refresh(); notices.refresh(); });
+  const openProfile = useProfile();
 
   return <>
     <TabPage title="Feed" refreshControl={pull} toolbar={<>
@@ -527,7 +530,8 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
           activity={item.activity} inspo={inspo} onOpenGroup={() => inspo.open(item.activity.group.handle)} />
         : <View key={`post:${item.post.id}`} style={[styles.post, index > 0 && styles.postDivided]}>
           <PostCard name={item.post.name} handle={item.post.handle} text={item.post.text} xp={item.post.xp} when={ago(item.post.createdAt)}
-            onOpen={() => inspo.open(item.post.handle, true)} />
+            onOpen={() => inspo.open(item.post.handle, true)}
+            onPerson={event => openProfile(memberProfile(item.post, me.userId), event?.nativeEvent)} />
         </View>)}
       {stream.length > 0 && <CaughtUp onFind={canFollow ? () => navigate('/feed/search') : undefined} />}
     </TabPage>
@@ -667,16 +671,23 @@ function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: strin
 /** Inspo Groups other members follow, each a tap from joining. */
 function DiscoverList({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: string) => void }) {
   const { read, action, follow } = inspo;
+  const openProfile = useProfile();
   if (!read.data?.discover.length) return null;
+  const join = async (handle: string) => { if (await follow(handle, true)) onJoined(handle); };
   return <View role="list">
     <Text style={[type.section, styles.discoverTitle]} accessibilityRole="header">Other Inspo Groups</Text>
     {read.data.discover.map((handle, index) => <View key={handle}>
       {index > 0 && <View style={[styles.rowDivider, styles.discoverDivider]} />}
       <View style={styles.discoverRow}>
-        <Avatar name={handle} size={40} />
-        <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
+        <Press label={`@${handle}`} hint="Opens their profile" sink={0.97} style={styles.discoverWho}
+          onPress={event => openProfile({ key: `creator:${handle}`, kind: 'creator', name: `@${handle}`, handle,
+            tie: 'An Inspo Group you could join', action: { label: 'Join their Inspo Group', onPress: () => void join(handle) } },
+          event.nativeEvent)}>
+          <PersonAvatar name={handle} size={40} />
+          <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
+        </Press>
         <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Join @${handle}`}
-          isDisabled={action.busy} onPress={async () => { if (await follow(handle, true)) onJoined(handle); }} style={styles.joinPill}>
+          isDisabled={action.busy} onPress={() => void join(handle)} style={styles.joinPill}>
           <Text style={styles.joinPillText}>Join</Text>
         </PressableFeedback>
       </View>
@@ -1068,6 +1079,17 @@ function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
   </Pressable>;
 }
 
+/** The creator at the top of their group's sheet. Tapping them opens their card. */
+function CreatorFace({ group, videos }: { group: CreatorGroup; videos: number }) {
+  const openProfile = useProfile();
+  return <Press label={`@${group.handle}`} hint="Opens their profile" sink={0.94}
+    onPress={event => openProfile({ key: `creator:${group.handle}`, kind: 'creator', name: `@${group.handle}`, handle: group.handle,
+      photo: group.avatar, knownFor: group.knownFor, stats: videos ? [{ value: videos, label: videos === 1 ? 'recent video' : 'recent videos' }] : [] },
+    event.nativeEvent)}>
+    <CreatorAvatar group={group} size={84} />
+  </Press>;
+}
+
 function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean }) {
   const { navigate } = useRuntime();
   const reduceMotion = useReducedMotion();
@@ -1093,7 +1115,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
       <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>
         <View style={styles.sheetHero}>
-          <CreatorAvatar group={group} size={84} />
+          <CreatorFace group={group} videos={videos.length} />
           <Text style={[type.title, styles.center]} accessibilityRole="header" numberOfLines={1}>@{group.handle}</Text>
           <Text style={[styles.hint, styles.newBody]}>{group.knownFor ?? 'Inspo Group'}</Text>
           <View style={styles.sheetActions}>

@@ -4,6 +4,8 @@ import type { Me } from '../../web/lib/contracts/member';
 import type { CreatorStage, MatchDetail, MatchState, MessagePage, RoundDetail, RoundIntent, RoundMessage, WaitlistReason } from '../../web/lib/contracts/round';
 import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { ReportForm } from './Member';
+import { memberProfile, useProfile } from './Profile';
+import { Press } from '../ui/StanKit';
 import { dateInputToInstant, dateOnly, dateTime, errorMessage, RequestError, requestUuid, titleCase, useAction, useClock, useRead, useRuntime, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, FieldGroup, Form, Input, Option, RadioOptions, Select, Toggle } from '../ui/Form';
@@ -239,6 +241,7 @@ export function MatchPage({ matchId, me }: { matchId: string; me: Me }) {
     const timer = setInterval(() => { if (pageVisible()) refreshMatch(); }, 12000);
     return () => clearInterval(timer);
   }, [status, refreshMatch]);
+  const openProfile = useProfile();
   if (error) return <ReadError error={error} retry={refreshMatch} publicMissing />;
   if (!detail) return <Loading />;
   const partner = detail.partner;
@@ -250,7 +253,10 @@ export function MatchPage({ matchId, me }: { matchId: string; me: Me }) {
     <PageHeading back={`/rounds/${detail.roundId}`} eyebrow="Your introduction"
       title={partner ? `Meet ${partner.displayName}.` : 'Your introduction.'} />
     {partner && <Panel className="partner-panel">
-      <Block className="profile-intro"><Avatar name={partner.displayName} large /><Block>
+      <Block className="profile-intro"><Press label={`${partner.displayName}’s profile`} sink={0.94}
+        onPress={event => openProfile(memberProfile({ userId: partner.userId, name: partner.displayName }, me.userId, {
+          knownFor: partner.bio || null, tags: [...new Set([...partner.nicheTags, ...partner.formatTags])] }), event.nativeEvent)}>
+        <Avatar name={partner.displayName} large /></Press><Block>
         <Chip>{matchLabels[detail.status]}</Chip>
         <Copy>{partner.bio}</Copy>
         <Tags values={[...new Set([...partner.nicheTags, ...partner.formatTags])]} />
