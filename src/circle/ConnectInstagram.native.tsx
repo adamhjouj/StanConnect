@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { Button } from 'heroui-native/button';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,9 +32,9 @@ export function ConnectInstagram({ title, description, error, busy, onContinue, 
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f7f7f8' },
+  page: { flex: 1, backgroundColor: stan.page },
   hero: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 8 },
-  title: { ...brandTypeface, fontSize: 30, lineHeight: 34, letterSpacing: -1.1, color: '#191635', textAlign: 'center' },
-  description: { maxWidth: 360, fontSize: 15, lineHeight: 21, color: '#5c5a6e', textAlign: 'center' },
+  title: { ...brandTypeface, fontSize: 30, lineHeight: 34, letterSpacing: -1.1, color: stan.ink, textAlign: 'center' },
+  description: { maxWidth: 360, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },
   actions: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 12, gap: 8 },
 });

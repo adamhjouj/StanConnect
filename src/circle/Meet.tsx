@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
@@ -17,7 +18,7 @@ import { montageStyles, tieLabel, tieScore, type Meet, type MeetPlace, type Meet
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowUp, CalendarDays, Handshake, Heart, MapPin, Play, Sparkles, ThumbsDown, ThumbsUp } from '../ui/icons';
+import { ArrowUp, CalendarDays, Handshake, Heart, MapPin, Play, ThumbsDown, ThumbsUp } from '../ui/icons';
 import { buttonFeedback, easeOut, settleIn } from '../ui/nativeMotion';
 import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
@@ -161,15 +162,23 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
       : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.'} />
     <Feedback {...action} />
 
-    <Panel title="Your Montage Pitch" description="Pick the look Connectly cuts your intro video in. It applies to pitches you send from now on.">
-      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-        {montageStyles.map(style => <Button key={style} tone={style === data.montageStyle ? 'primary' : 'secondary'}
-          disabled={action.busy} aria-checked={style === data.montageStyle} role="radio"
-          onClick={() => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })}>
-          {style[0].toUpperCase() + style.slice(1)}
-        </Button>)}
+    {data.received.map(item => <Panel key={item.userId}>
+      <Person name={item.name} handle={item.handle} />
+      <Typography weight="semibold">{item.name} wants to meet you</Typography>
+      {item.pitch.video === 'ready' && item.pitch.videoUrl ? <PitchVideo url={item.pitch.videoUrl} />
+        : item.pitch.video === 'pending' && <Typography color="muted">Connectly is cutting {item.name}’s Montage Pitch…</Typography>}
+      {item.pitch.ideas ? <View className="gap-2">
+        <Typography weight="semibold">How {item.name} could fit in your videos</Typography>
+        {item.pitch.ideas.map((idea, index) => <View key={idea.title} className="flex-row gap-3">
+          <Typography weight="semibold" className="text-accent" style={styles.count}>{index + 1}</Typography>
+          <Typography className="min-w-0 flex-1"><Typography weight="semibold">{idea.title}. </Typography>{idea.detail}</Typography>
+        </View>)}
+      </View> : <Typography color="muted">Connectly is writing collab ideas…</Typography>}
+      <View className="gap-2">
+        <Button disabled={action.busy} onClick={() => void want(item.userId, true, `You and ${item.name} both want to meet.`)}>Want to Meet</Button>
+        <Button tone="ghost" disabled={action.busy} onClick={() => void want(item.userId, false)}>Not now</Button>
       </View>
-    </Panel>
+    </Panel>)}
 
     {data.matches.length > 0 && !ready && <Panel title="Plan your meetups"
       description="Connectly finds hours you’re both free and spots between you. Then you both swipe and rank.">
@@ -192,24 +201,6 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
       <MatchPlan match={match} ready={Boolean(ready)} />
     </Panel>)}
 
-    {data.received.map(item => <Panel key={item.userId}>
-      <Person name={item.name} handle={item.handle} />
-      <Typography weight="semibold">{item.name} wants to meet you</Typography>
-      {item.pitch.video === 'ready' && item.pitch.videoUrl ? <PitchVideo url={item.pitch.videoUrl} />
-        : item.pitch.video === 'pending' && <Typography color="muted">Connectly is cutting {item.name}’s Montage Pitch…</Typography>}
-      {item.pitch.ideas ? <View className="gap-2">
-        <Typography weight="semibold">How {item.name} could fit in your videos</Typography>
-        {item.pitch.ideas.map(idea => <View key={idea.title} className="flex-row gap-2">
-          <Sparkles size={16} color="#5141ca" aria-hidden />
-          <Typography className="min-w-0 flex-1"><Typography weight="semibold">{idea.title}. </Typography>{idea.detail}</Typography>
-        </View>)}
-      </View> : <Typography color="muted">Connectly is writing collab ideas…</Typography>}
-      <View className="gap-2">
-        <Button disabled={action.busy} onClick={() => void want(item.userId, true, `You and ${item.name} both want to meet.`)}>Want to Meet</Button>
-        <Button tone="ghost" disabled={action.busy} onClick={() => void want(item.userId, false)}>Not now</Button>
-      </View>
-    </Panel>)}
-
     {people.length > 0 ? <Panel title="Creators in your circle">
       {people.map(member => {
         const sent = data.sent.includes(member.userId);
@@ -224,6 +215,16 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
       ? <ReadError error={circle.error} retry={circle.refresh} />
       : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
       : <Loading />)}
+
+    <Panel title="Your Montage Pitch" description="Pick the look Connectly cuts your intro video in. It applies to pitches you send from now on.">
+      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+        {montageStyles.map(style => <Button key={style} tone={style === data.montageStyle ? 'primary' : 'secondary'}
+          disabled={action.busy} aria-checked={style === data.montageStyle} role="radio"
+          onClick={() => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })}>
+          {style[0].toUpperCase() + style.slice(1)}
+        </Button>)}
+      </View>
+    </Panel>
   </>;
 }
 
@@ -232,13 +233,13 @@ function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: bo
   if (plan?.status === 'planned' && plan.startAt) return <View className="gap-2">
     <Typography weight="semibold">You’re meeting {match.name}</Typography>
     <View className="flex-row items-center gap-2">
-      <CalendarDays size={16} color="#625d72" aria-hidden />
+      <CalendarDays size={16} color={stan.muted} aria-hidden />
       <Typography className="min-w-0 flex-1">{dateTime(plan.startAt, TORONTO)} · 1 hour</Typography>
     </View>
     {plan.place ? <>
       {!!plan.place.imageUrl && <Image source={{ uri: plan.place.imageUrl }} accessibilityLabel={`Photo of ${plan.place.name}`} style={styles.photo} />}
       <View className="flex-row items-center gap-2">
-        <MapPin size={16} color="#625d72" aria-hidden />
+        <MapPin size={16} color={stan.muted} aria-hidden />
         <Typography className="min-w-0 flex-1">{[plan.place.name, plan.place.address].filter(Boolean).join(', ')}</Typography>
       </View>
       {plan.place.why ? <Typography type="body-sm" color="muted">{plan.place.why}</Typography> : null}
@@ -283,7 +284,7 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
   return <View className="gap-4">
     {plan.place ? <Animated.View entering={settleIn} style={styles.match}>
       <View className="flex-row items-center gap-2">
-        <Sparkles size={18} color={PURPLE} aria-hidden />
+        <MapPin size={18} color={PURPLE} aria-hidden />
         <Typography weight="semibold" className="min-w-0 flex-1">It’s set. You and {match.name} are meeting at</Typography>
       </View>
       {!!plan.place.imageUrl && <Image source={{ uri: plan.place.imageUrl }} accessibilityLabel={`Photo of ${plan.place.name}`} style={styles.photo} />}
@@ -306,7 +307,7 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
   </View>;
 }
 
-const PURPLE = '#5141ca';
+const PURPLE = stan.accent;
 const NOPE = '#e8553f';
 const YES = '#2fae66';
 const motion = ReduceMotion.System;
@@ -430,7 +431,7 @@ function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name:
   return <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={[styles.suggest, !liquid && styles.frosted]}>
     <MapPin size={18} color={PURPLE} aria-hidden />
     <TextInput value={text} onChangeText={setText} onSubmitEditing={() => void submit()} editable={!busy} maxLength={80}
-      placeholder="Suggest a place…" placeholderTextColor="#77737f" accessibilityLabel="Suggest a place"
+      placeholder="Suggest a place…" placeholderTextColor={stan.faint} accessibilityLabel="Suggest a place"
       accessibilityHint={`Adds it to ${partner}’s cards, hearted by you`}
       returnKeyType="send" submitBehavior="blurAndSubmit" style={styles.suggestInput} />
     {busy ? <ActivityIndicator color={PURPLE} style={styles.send} />
@@ -463,9 +464,10 @@ function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean;
 }
 
 const styles = StyleSheet.create({
+  count: { fontVariant: ['tabular-nums'] },
   card: {
     height: 420, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 28, borderCurve: 'continuous', backgroundColor: '#0c0a18',
-    shadowColor: '#1d1a2b', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6,
+    shadowColor: '#1d1a2b', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
   },
   under: { position: 'absolute', left: 12, right: 12, top: 10, bottom: -10, opacity: 0.35 },
   watermark: { position: 'absolute', top: 36, right: -28, transform: [{ rotate: '12deg' }] },
@@ -478,21 +480,21 @@ const styles = StyleSheet.create({
   // PressableFeedback clips its contents, which would cut this shadow off.
   round: {
     width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', overflow: 'visible',
-    shadowColor: '#1d1a2b', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
+    shadowColor: '#1d1a2b', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 4,
   },
   big: { width: 72, height: 72, borderRadius: 36 },
   suggest: { minHeight: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 6 },
   // Without Liquid Glass, a frosted white stands in.
   frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(25, 22, 53, 0.12)', boxShadow: '0 6px 24px rgba(25, 22, 53, 0.12)' },
-  suggestInput: { flex: 1, minHeight: 44, color: '#191635', fontSize: 16, fontWeight: '500', borderWidth: 0, outlineWidth: 0 },
+  suggestInput: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontWeight: '500', borderWidth: 0, outlineWidth: 0 },
   send: { width: 40, height: 40 },
   sendOn: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: PURPLE },
-  match: { gap: 6, padding: 16, borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#f3f1fc' },
-  photo: { height: 160, borderRadius: 12, borderCurve: 'continuous', backgroundColor: '#e7e4ef' },
-  time: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: '#e7e4ef' },
-  picked: { borderColor: '#5141ca', backgroundColor: '#f3f1fc' },
-  timePressed: { backgroundColor: '#ebe8f7' },
-  rank: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: '#c9c5d6', alignItems: 'center', justifyContent: 'center' },
-  ranked: { borderColor: '#5141ca', backgroundColor: '#5141ca' },
+  match: { gap: 6, padding: 16, borderRadius: 16, borderCurve: 'continuous', backgroundColor: stan.tint },
+  photo: { height: 160, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.tintLine },
+  time: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, borderColor: stan.tintLine },
+  picked: { borderColor: stan.accent, backgroundColor: stan.tint },
+  timePressed: { backgroundColor: stan.tint },
+  rank: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: stan.tintLine, alignItems: 'center', justifyContent: 'center' },
+  ranked: { borderColor: stan.accent, backgroundColor: stan.accent },
 });

@@ -1,3 +1,6 @@
+import { stan } from '../ui/theme';
+import Animated from 'react-native-reanimated';
+import { riseIn } from '../ui/nativeMotion';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -187,9 +190,10 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
     </ScrollView>;
   }
 
-  return <SafeAreaView style={{ flex: 1, backgroundColor: '#f7f7f8' }}>
+  return <SafeAreaView style={{ flex: 1, backgroundColor: stan.page }}>
     <TitleBar left={<StepMenu onSkip={skip} onLogOut={() => void logOut()} />} />
-    {content}
+    {/* Each step rises into place, so moving on reads as progress and not a page swap. */}
+    <Animated.View key={step} entering={riseIn} style={{ flex: 1 }}>{content}</Animated.View>
     {(draftError || action.error || leaving.error) &&
       <Block className="px-5"><Feedback error={action.error || leaving.error || draftError} /></Block>}
   </SafeAreaView>;

@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import type { CreatorMatch, MapProfile, Place } from '../../web/lib/contracts/creator-map';
 import { TORONTO } from '../globe/scene';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
@@ -15,10 +16,10 @@ export type WebPerson =
   | { id: string; kind: 'contact'; profile: MapProfile; contact: WebContact; linkedAvatar?: string };
 
 export const webColors = {
-  you: '#191635',
-  creator: '#5141ca',
+  you: stan.ink,
+  creator: stan.accent,
   found: '#8b7fe8',
-  contact: '#77737f',
+  contact: stan.faint,
 };
 
 export function personLabel(person: WebPerson) {

@@ -1,22 +1,27 @@
+import { stan } from './theme';
 import { Avatar as HeroAvatar } from 'heroui-native/avatar';
 import { Button as HeroButton } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Chip as HeroChip } from 'heroui-native/chip';
 import { useThemeColor } from 'heroui-native/hooks';
+import { Skeleton } from 'heroui-native/skeleton';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
-import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Linking, Pressable, View } from 'react-native';
+import { createContext, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
 import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content.native';
 import { useSubmit } from './Form.native';
 import { useErrorToast } from './toast.native';
 import { ArrowUpRight, ChevronRight, Coffee, LucideProvider, type LucideIcon } from './icons';
-import { buttonFeedback } from './nativeMotion';
+import { buttonFeedback, settleIn } from './nativeMotion';
 
 /** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
 const smooth = { borderCurve: 'continuous' } as const;
+/** A card's edge is a hairline, as a system group's is. A class can only ask for a whole point. */
+const edge = { borderWidth: StyleSheet.hairlineWidth } as const;
 /** A label that counts down keeps its width. */
 const figures = { fontVariant: ['tabular-nums'] } as const;
 
@@ -27,12 +32,12 @@ export function Link({ to, children, replace = false, current, className }: {
   const isPanel = className?.split(' ').includes('panel');
   return <Pressable accessibilityRole="link" accessibilityState={current === undefined ? undefined : { selected: current }}
     onPress={() => navigate(to, replace)} className={isPanel ? 'rounded-2xl active:opacity-75' : 'min-h-11 justify-center active:opacity-70'}>
-    {isPanel ? <Card className="min-h-11 flex-row items-center gap-3 rounded-2xl border border-border">
+    {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-2xl border-border">
       {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
       <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={16} color="#c4c2cc" strokeWidth={2.5} aria-hidden />
     </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
       {/* An icon with no colour of its own would draw black, so it takes the link's. */}
-      <LucideProvider color="#5141ca">
+      <LucideProvider color={stan.accent}>
         {textChildren(children, (text, key) => <Typography key={key} className="text-accent" weight="medium">{text}</Typography>)}
       </LucideProvider>
     </View>}
@@ -61,8 +66,16 @@ export function LinkButton({ to, children, secondary = false }: { to: string; ch
   return <Button tone={secondary ? 'secondary' : 'primary'} onClick={() => navigate(to)}>{children}</Button>;
 }
 
+/** Inside a page pushed in a tab: hands the page's title to the system bar that sits over it. */
+export const PushedPage = createContext<((title: string) => void) | null>(null);
+
 /** `back` is for the web. On a phone the header's chevron and the edge swipe go back; a link here would push a second copy of the page. */
 export function PageHeading({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string; back?: string }) {
+  const nameBar = useContext(PushedPage);
+  // A bar's title is a name, so it loses the full stop the web's headline carries.
+  const name = title.replace(/\.$/, '');
+  useLayoutEffect(() => { nameBar?.(name); }, [name, nameBar]);
+  if (nameBar) return description ? <Typography color="muted">{description}</Typography> : null;
   return <View className="min-w-0 shrink gap-2">
     {eyebrow && <Typography type="body-sm" weight="semibold" className="text-accent">{eyebrow}</Typography>}
     <Typography.Heading type="h2" accessibilityRole="header" style={{ ...brandTypeface, letterSpacing: -0.9 }}>{title}</Typography.Heading>
@@ -73,26 +86,42 @@ export function PageHeading({ eyebrow, title, description }: { eyebrow?: string;
 export function Panel({ title, description, children, id }: {
   title?: string; description?: ReactNode; children?: ReactNode; id?: string; className?: string;
 }) {
-  return <Card nativeID={id} className="gap-3 rounded-2xl border border-border">
-    {title && <Card.Title accessibilityRole="header">{title}</Card.Title>}
-    {description && <Card.Description>{description}</Card.Description>}
-    {textChildren(children)}
-  </Card>;
+  const content = textChildren(children);
+  const heading = (title || description) && <View className="gap-1 px-1">
+    {title && <Typography weight="semibold" accessibilityRole="header" className="text-[17px] leading-[22px]">{title}</Typography>}
+    {description && <Typography type="body-sm" color="muted">{description}</Typography>}
+  </View>;
+  // A section: its title and note sit on the page, and only its content is boxed.
+  return <View nativeID={id} className="gap-2.5">
+    {heading}
+    {content.length > 0 && <Card style={edge} className="gap-3 rounded-2xl border-border">{content}</Card>}
+  </View>;
 }
 
 export function Empty({ title, description, icon: Icon = Coffee, children }: {
   title: string; description?: string; icon?: LucideIcon; children?: ReactNode;
 }) {
-  return <Card className="items-start gap-3 rounded-2xl border border-border">
-    <View className="size-11 items-center justify-center rounded-full bg-default"><Icon size={22} color="#5141ca" aria-hidden /></View>
-    <Card.Title accessibilityRole="header">{title}</Card.Title>
-    {description && <Card.Description>{description}</Card.Description>}{children}
-  </Card>;
+  // Nothing here yet: centred on the page with no box, so it reads as the state of the screen and not as one more card.
+  return <View className="items-center gap-3 px-6 py-8">
+    <View className="size-14 items-center justify-center rounded-full bg-accent-soft"><Icon size={26} color={stan.accent} strokeWidth={1.75} aria-hidden /></View>
+    <View className="items-center gap-1">
+      <Typography weight="semibold" accessibilityRole="header" className="text-center text-[17px] leading-[22px]">{title}</Typography>
+      {description && <Typography type="body-sm" color="muted" className="text-center">{description}</Typography>}
+    </View>
+    {children}
+  </View>;
 }
 
 export function Loading() {
-  return <View className="items-center gap-2 p-6" accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
-    <Spinner /><Typography type="body-sm" color="muted">Loading…</Typography>
+  // The shape of what is coming, so the page doesn't jump when it lands. It pulses; a spinner would blink between every state.
+  return <View className="gap-5 py-2" accessible accessibilityRole="progressbar" accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
+    {[0.72, 0.56, 0.64].map(width => <View key={width} className="flex-row items-center gap-3">
+      <Skeleton variant="pulse" className="size-12 rounded-full" />
+      <View className="flex-1 gap-2">
+        <Skeleton variant="pulse" className="h-3.5 rounded-md" style={{ width: `${width * 100}%` }} />
+        <Skeleton variant="pulse" className="h-3 rounded-md" style={{ width: `${width * 62}%` }} />
+      </View>
+    </View>)}
   </View>;
 }
 
@@ -115,7 +144,9 @@ export function Feedback({ busy, error, success }: { busy?: boolean; error?: str
   useEffect(() => { if (success) AccessibilityInfo.announceForAccessibility(success); }, [success]);
   return <>
     {busy && <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Working…</Copy></View>}
-    {success && <View style={smooth} className="rounded-xl bg-[#edf7f2] px-3 py-2.5"><Copy role="status" className="success">{success}</Copy></View>}
+    {success && <Animated.View entering={settleIn} style={[smooth, { backgroundColor: stan.successTint }]} className="rounded-xl px-3 py-2.5">
+      <Copy role="status" className="success">{success}</Copy>
+    </Animated.View>}
   </>;
 }
 
@@ -140,7 +171,7 @@ export function SourceLink({ url, children }: { url: unknown; children?: ReactNo
   try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return null; }
   return <HeroButton variant="ghost" accessibilityRole="link" animation={buttonFeedback} className="min-h-11"
     onPress={() => void Linking.openURL(url).catch(() => {})}>
-    <HeroButton.Label className="text-accent">{children ?? host}</HeroButton.Label><ArrowUpRight size={15} color="#5141ca" aria-hidden />
+    <HeroButton.Label className="text-accent">{children ?? host}</HeroButton.Label><ArrowUpRight size={15} color={stan.accent} aria-hidden />
   </HeroButton>;
 }
 

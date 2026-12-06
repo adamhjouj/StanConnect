@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -7,16 +8,16 @@ import type { Me } from '../../web/lib/contracts/member';
 import { instagramHandleInput, type PlacementStatus } from '../../web/lib/contracts/placement';
 import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
-import { Check, Plus, Search, Sparkles, X } from '../ui/icons';
+import { Check, Plus, Search, X } from '../ui/icons';
 import { Button, Link, Loading, ReadError } from '../ui/Kit';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast';
-import { StanleyThinking } from './Stanley';
+import { StanleyFace, StanleyThinking } from './Stanley';
 import { errorMessage, requestUuid, useAction, useRead, useRuntime } from './runtime';
 
 const maxPicks = 12;
 const maxSuggestions = 100; // The suggestions API accepts up to 100 handles to exclude.
-const colors = { ink: '#1f1d2b', muted: '#625d72', accent: '#5141ca', soft: '#f1f1f3', line: '#e6e6e9', page: '#f7f7f8' };
+const colors = { ink: stan.ink, muted: stan.muted, accent: stan.accent, soft: stan.soft, line: stan.line, page: stan.page };
 
 type Pick = { handle: string; avatar?: string | null };
 
@@ -217,7 +218,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
       <View style={styles.search}>
         <Search size={18} color={colors.muted} aria-hidden />
         <TextInput testID="inspo-search" value={query} onChangeText={setQuery} onSubmitEditing={submitQuery}
-          placeholder="Search or type an Instagram handle" placeholderTextColor="#8c879a" accessibilityLabel="Search or add an Instagram handle"
+          placeholder="Search or type an Instagram handle" placeholderTextColor={stan.faint} accessibilityLabel="Search or add an Instagram handle"
           editable={!busy} autoCapitalize="none" autoCorrect={false} autoComplete="off" returnKeyType="done" maxLength={310}
           submitBehavior="submit" style={styles.searchInput} />
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={13} onPress={() => setQuery('')}
@@ -241,7 +242,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
       </Pressable>}
 
       <View style={styles.sectionHeading}>
-        <Sparkles size={16} color={colors.accent} aria-hidden />
+        <StanleyFace size={22} />
         <Text accessibilityRole="header" style={styles.section}>Suggested</Text>
         <Text style={styles.muted}>by Stanley</Text>
       </View>
@@ -343,13 +344,13 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   heading: { gap: 6 },
   eyebrow: { color: colors.accent, fontSize: 14, fontWeight: '600' },
-  title: { ...brandTypeface, color: '#142658', fontSize: 30, lineHeight: 36, letterSpacing: -0.9 },
+  title: { ...brandTypeface, color: stan.ink, fontSize: 30, lineHeight: 36, letterSpacing: -0.9 },
   description: { color: colors.muted, fontSize: 16, lineHeight: 23 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  error: { color: '#a32346', fontSize: 14, lineHeight: 20 },
-  notice: { padding: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: '#fbedf1' },
+  error: { color: stan.danger, fontSize: 14, lineHeight: 20 },
+  notice: { padding: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.dangerTint },
   search: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
-    borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: '#ffffff' },
   searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.ink, fontSize: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4,
@@ -357,7 +358,7 @@ const styles = StyleSheet.create({
   chipText: { flexShrink: 1, color: colors.accent, fontSize: 14, fontWeight: '600' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   section: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  card: { overflow: 'hidden', borderRadius: 16, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.line, backgroundColor: '#ffffff' },
+  card: { overflow: 'hidden', borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: '#ffffff' },
   row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   pressed: { backgroundColor: colors.soft },

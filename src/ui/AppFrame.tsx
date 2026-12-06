@@ -1,3 +1,4 @@
+import { stan } from './theme';
 import { HeroUINativeProviderRaw } from 'heroui-native/provider-raw';
 import { type ReactNode } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -11,4 +12,4 @@ export default function AppFrame({ children }: { children: ReactNode }) {
   </SafeAreaProvider>;
 }
 
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#f7f7f8' } });
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: stan.page } });

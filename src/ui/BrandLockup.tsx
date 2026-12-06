@@ -1,3 +1,4 @@
+import { stan } from './theme';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -49,19 +50,19 @@ export function TitleBar({ left }: { left?: ReactNode }) {
 
 const styles = StyleSheet.create({
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9', backgroundColor: '#f7f7f8' },
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: stan.line, backgroundColor: stan.page },
   title: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   side: { flex: 1, flexDirection: 'row' },
   // The mark stands in for the O: sized to the capitals and nudged onto their optical centre.
   titleMark: { width: 17, height: 17, marginHorizontal: 1.5, marginTop: 1 },
-  titleText: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: '#142658' },
-  badge: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: '#5141ca', backgroundColor: '#ecebfb',
+  titleText: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: stan.ink },
+  badge: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: stan.accent, backgroundColor: stan.tint,
     borderRadius: 6, paddingHorizontal: 5, overflow: 'hidden' },
   // Sits in the bar's spare room over the title, so the bar keeps its height.
   badgeAbove: { position: 'absolute', top: -10, left: 0, right: 0, alignItems: 'center' },
   lockup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 9 },
   mark: { width: 40, height: 40 },
   smallMark: { width: 30, height: 30 },
-  wordmark: { ...brandTypeface, fontSize: 27, letterSpacing: -0.8, color: '#142658', flexShrink: 1 },
+  wordmark: { ...brandTypeface, fontSize: 27, letterSpacing: -0.8, color: stan.ink, flexShrink: 1 },
   smallWordmark: { fontSize: 20, letterSpacing: -0.55 },
 });

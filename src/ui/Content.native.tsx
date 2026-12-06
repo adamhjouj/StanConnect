@@ -1,10 +1,12 @@
+import { stan } from './theme';
 import { Button } from 'heroui-native/button';
 import { Card } from 'heroui-native/card';
 import { Typography } from 'heroui-native/text';
 import { Children, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { ChevronDown, ChevronUp } from './icons';
-import { buttonFeedback } from './nativeMotion';
+import Animated from 'react-native-reanimated';
+import { ChevronDown } from './icons';
+import { buttonFeedback, cssEaseOut } from './nativeMotion';
 import type { BlockProps, CopyProps, DisclosureProps, ExternalLinkProps } from './primitives.types';
 
 export function textChildren(children: ReactNode, renderText = (text: string, key: number): ReactNode =>
@@ -32,7 +34,7 @@ export function Block({ as, className = '', id, role, children, ...accessibility
   const border = classes.some(name => ['list-row', 'venue-choice'].includes(name)) ? 'border-border py-3' : '';
   const bubble = classes.includes('message') ? `rounded-lg p-3 ${classes.includes('own') ? 'ml-6 bg-accent-soft' : 'mr-6 bg-default'}` : '';
   const props = { nativeID: id, ...accessibility, 'aria-live': role === 'alert' ? 'assertive' as const : undefined };
-  if (classes.includes('panel')) return <Card {...props} className={`${layout} rounded-2xl border border-border`}>{textChildren(children)}</Card>;
+  if (classes.includes('panel')) return <Card {...props} style={styles.edge} className={`${layout} rounded-2xl border-border`}>{textChildren(children)}</Card>;
   return <View {...props} role={role === 'alert' ? 'alert' : role === 'list' || as === 'ul' ? 'list' : undefined}
     style={[border ? styles.hairline : undefined, bubble ? styles.smooth : undefined]}
     className={`${layout} ${spacing} ${border} ${bubble}`}>{textChildren(children)}</View>;
@@ -53,11 +55,14 @@ export function Copy({ as, className = '', id, role, children, ...accessibility 
 
 export function Disclosure({ title, children, className }: DisclosureProps) {
   const [expanded, setExpanded] = useState(false);
-  const Icon = expanded ? ChevronUp : ChevronDown;
   return <Block className={className}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)}
       className="min-h-11 flex-row items-center justify-between gap-3 rounded-xl py-2 active:opacity-70">
-      <Typography className="flex-1" weight="medium">{title}</Typography><Icon size={17} color="#5141ca" aria-hidden />
+      <Typography className="flex-1" weight="medium">{title}</Typography>
+      {/* One chevron that turns over, so opening reads as the same control changing state. */}
+      <Animated.View style={[turn, { transform: [{ rotate: expanded ? '180deg' : '0deg' }] }]}>
+        <ChevronDown size={17} color={stan.faint} aria-hidden />
+      </Animated.View>
     </Pressable>
     <View className={expanded ? 'gap-3' : 'hidden'} accessibilityElementsHidden={!expanded}
       importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>{children}</View>
@@ -71,8 +76,12 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
   </Button>;
 }
 
+// A transition isn't a StyleSheet value.
+const turn = { transitionProperty: 'transform', transitionDuration: 180, transitionTimingFunction: cssEaseOut } as const;
+
 const styles = StyleSheet.create({
   // List rows part with a hairline, as system lists do, and bubbles round with a continuous curve.
   hairline: { borderBottomWidth: StyleSheet.hairlineWidth },
   smooth: { borderCurve: 'continuous' },
+  edge: { borderWidth: StyleSheet.hairlineWidth },
 });

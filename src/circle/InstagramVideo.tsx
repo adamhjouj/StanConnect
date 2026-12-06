@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { requireOptionalNativeModule } from 'expo';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
 import { lazy, Suspense, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
 const inlineSupported = Platform.OS === 'web' || Boolean(requireOptionalNativeModule('ExpoVideo'));
 
 export const videoFrame = StyleSheet.create({
-  frame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: '#131316', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  frame: { width: '100%', aspectRatio: 4 / 5, backgroundColor: stan.night, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(19, 19, 22, 0.45)' },
   // The tile is too wide to scale, so a press darkens it.
   shadePressed: { backgroundColor: 'rgba(19, 19, 22, 0.6)' },

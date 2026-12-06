@@ -1,13 +1,15 @@
+import { stan } from './theme';
 import { BottomSheet, RNHostView } from '@expo/ui';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { Button } from 'heroui-native/button';
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRuntime } from '../circle/runtime';
 import { Welcome } from '../native/Welcome';
 import { BrandLockup, TitleBar } from './BrandLockup';
 import { ChevronLeft, X } from './icons';
+import { PushedPage } from './Kit.native';
 import { buttonFeedback } from './nativeMotion';
 import type { ShellProps } from './Shell';
 
@@ -21,8 +23,13 @@ const memberNav = [
   { label: 'Curator', path: '/curator' },
 ];
 
+// What a pushed page is called until its own heading names it.
+const pushedTitles: Record<string, string> = { circle: 'Circle', rounds: 'This round', matches: 'Introduction', connections: 'Connections',
+  profile: 'Profile', curator: 'Curator', inbox: 'Inbox' };
+
 export function Shell({ path, me, publicPage, invite, tab, showHeader, back, fullScreen, children }: ShellProps) {
   const { navigate, accountPath } = useRuntime();
+  const [title, setTitle] = useState<string>();
   const admitted = me?.membership?.status === 'admitted';
   const placement = me?.destination === '/placement';
   const nav = admitted || me?.curator ? memberNav.filter(item =>
@@ -38,13 +45,35 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
   </SafeAreaView>;
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
+  const sections = (spacing: string) => me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal
+    showsHorizontalScrollIndicator={false} style={styles.sections} contentContainerClassName={spacing}>
+    {nav.map(item => {
+      const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
+      return <Button key={item.path} size="sm" className="min-h-11" animation={buttonFeedback}
+        variant={selected ? 'secondary' : 'ghost'} accessibilityState={{ selected }}
+        onPress={() => navigate(item.path)}><Button.Label>{item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}</Button.Label></Button>;
+    })}
+  </ScrollView>;
+
+  // A page pushed inside a tab gets the system's bar: its title, the back chevron and the swipe back. The page's own heading names it.
+  if (tab && showHeader) return <PushedPage value={setTitle}>
+    <Stack.Screen options={{ headerShown: true, title: title ?? pushedTitles[path.split('/')[1]] ?? '', headerBackButtonDisplayMode: 'minimal',
+      headerShadowVisible: false, headerTintColor: stan.ink }} />
+    <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets automaticallyAdjustsScrollIndicatorInsets
+      contentContainerStyle={styles.content} contentContainerClassName="mx-auto w-full max-w-2xl px-5 pb-8 pt-2">
+      {sections('items-center gap-1')}
+      {children}
+    </ScrollView>
+  </PushedPage>;
+
   return <SafeAreaView style={styles.page} edges={tab ? ['top', 'left', 'right'] : undefined}>
     {/* Every tab opens under the CONNECT title. Feed and Network are full screen and draw it between their own buttons. */}
     {tab && !showHeader && <TitleBar />}
     {(!tab || showHeader) && <View style={styles.header} className="border-border bg-background">
       <View className="min-h-14 flex-row items-center gap-1 px-3">
         {back && <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
-          onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color="#5141ca" aria-hidden /></Button>}
+          onPress={back} accessibilityLabel="Go back"><ChevronLeft size={23} color={stan.accent} aria-hidden /></Button>}
         <Button variant="ghost" className="min-h-11 shrink px-2" animation={buttonFeedback}
           accessibilityLabel="Stan Connect home" onPress={() => navigate(me ? accountPath(me.destination) : '/')}><BrandLockup compact /></Button>
         <View className="flex-1" />
@@ -53,15 +82,7 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
           <Button.Label>My account</Button.Label>
         </Button>}
       </View>
-      {me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal showsHorizontalScrollIndicator={false}
-        contentContainerClassName="items-center gap-1 px-4 pb-2">
-        {nav.map(item => {
-          const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
-          return <Button key={item.path} size="sm" className="min-h-11" animation={buttonFeedback}
-            variant={selected ? 'secondary' : 'ghost'} accessibilityState={{ selected }}
-            onPress={() => navigate(item.path)}><Button.Label>{item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}</Button.Label></Button>;
-        })}
-      </ScrollView>}
+      {sections('items-center gap-1 px-4 pb-2')}
     </View>}
     <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -77,7 +98,7 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
 function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  return <BottomSheet isPresented onDismiss={onClose} containerColor="#f7f7f8"
+  return <BottomSheet isPresented onDismiss={onClose} containerColor={stan.page}
     contentPadding={{ top: 8, left: 24, right: 24, bottom: 0 }} testID="email-sign-in-sheet">
     <RNHostView matchContents={{ vertical: true }}>
       <ScrollView style={{ maxHeight: height * 0.72 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -85,7 +106,7 @@ function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose:
         accessibilityViewIsModal>
         <View className="mb-1 items-end">
           <Button variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
-            accessibilityLabel="Close sign in" onPress={onClose}><X size={22} color="#625d72" aria-hidden /></Button>
+            accessibilityLabel="Close sign in" onPress={onClose}><X size={22} color={stan.muted} aria-hidden /></Button>
         </View>
         {children}
       </ScrollView>
@@ -95,9 +116,11 @@ function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose:
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  // The links run to the screen's edges, past the page's side padding, and never stretch down the page.
+  sections: { flexGrow: 0, marginHorizontal: -20 },
   header: { borderBottomWidth: StyleSheet.hairlineWidth },
   // Welcome fills the screen; the spinner shown while a signed-in person is sent on sits in the middle.
   home: { flex: 1, justifyContent: 'center' },
-  page: { flex: 1, backgroundColor: '#f7f7f8' },
+  page: { flex: 1, backgroundColor: stan.page },
   content: { gap: 18 },
 });

@@ -1,11 +1,12 @@
+import { stan } from '../ui/theme';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
   type SharedValue } from 'react-native-reanimated';
 import { Heart } from '../ui/icons';
 
-const ink = '#142658';
-const accent = '#5141ca';
+const ink = stan.ink;
+const accent = stan.accent;
 const turn = Math.PI * 2;
 
 /** Connectly, the lookout who spots creators you'd click with. A radar ping and scanning eyes run off one looping clock. */
@@ -58,9 +59,9 @@ const styles = StyleSheet.create({
   eye: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   pupil: { width: 6, height: 6, borderRadius: 3, backgroundColor: ink },
   bubble: { flexShrink: 1, gap: 2, paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#f3f1fc', borderWidth: 1, borderColor: '#e1ddf6' },
-  tail: { position: 'absolute', left: -6, top: '50%', marginTop: -5, width: 10, height: 10, backgroundColor: '#f3f1fc',
-    borderLeftWidth: 1, borderBottomWidth: 1, borderColor: '#e1ddf6', transform: [{ rotate: '45deg' }] },
+    borderRadius: 16, borderCurve: 'continuous', backgroundColor: stan.tint, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.tintLine },
+  tail: { position: 'absolute', left: -6, top: '50%', marginTop: -5, width: 10, height: 10, backgroundColor: stan.tint,
+    borderLeftWidth: 1, borderBottomWidth: 1, borderColor: stan.tintLine, transform: [{ rotate: '45deg' }] },
   name: { color: accent, fontSize: 13, fontWeight: '700' },
   message: { color: ink, fontSize: 15, fontWeight: '500' },
 });

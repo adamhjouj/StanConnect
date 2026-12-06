@@ -1,3 +1,4 @@
+import { stan } from '../../ui/theme';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useMeetTab } from '../../circle/Meet';
 import { useCircleSession } from '../../circle/StanConnect';
@@ -10,7 +11,7 @@ export default function MemberLayout() {
   useStanleyAgent(read.data);
   useContactResearch(read.data?.userId);
   // Like Strava, the map comes first and is where members land.
-  return <NativeTabs tintColor="#5141ca" backBehavior="initialRoute" sidebarAdaptable={false}
+  return <NativeTabs tintColor={stan.accent} backBehavior="initialRoute" sidebarAdaptable={false}
     hidden={!signedIn} minimizeBehavior="never">
     <NativeTabs.Trigger name="web">
       <NativeTabs.Trigger.Label>Network</NativeTabs.Trigger.Label>

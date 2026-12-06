@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
@@ -33,7 +34,7 @@ function InspireUnderline({ width }: { width: number }) {
 
   return <Svg width={width + 8} height={10} viewBox={`0 0 ${width + 8} 10`} style={styles.underline} aria-hidden>
     <AnimatedPath d={`M2 7.5C${width * 0.3} 4 ${width * 0.7} 3.5 ${width + 6} 5`}
-      fill="none" stroke="#5141ca" strokeWidth={2.25} strokeLinecap="round"
+      fill="none" stroke={stan.accent} strokeWidth={2.25} strokeLinecap="round"
       strokeDasharray={[length, length]} animatedProps={animatedProps} />
   </Svg>;
 }
@@ -71,16 +72,9 @@ export function Welcome() {
             <Text style={[styles.tagSoft, line]}>Find</Text>
             <View style={styles.marker}>
               <Text style={[styles.markerText, { fontSize: tagSize, lineHeight: Math.round(tagSize * 1.4) }]}>new creator friends</Text>
-              <Svg width={13} height={13} viewBox="0 0 24 24" style={styles.sparkle}>
-                <Path d="M12 1C12.8 7.5 16.5 11.2 23 12C16.5 12.8 12.8 16.5 12 23C11.2 16.5 7.5 12.8 1 12C7.5 11.2 11.2 7.5 12 1Z"
-                  fill="#f7f7f8" stroke="#191635" strokeWidth={2} strokeLinejoin="round" />
-              </Svg>
             </View>
           </View>
-          <Text style={[styles.tagSoft, line]}>
-            <Text style={[styles.tagSerif, { fontSize: tagSize * 1.3 }]}>through</Text>{' '}
-            <Text style={styles.tagBold}>the creators</Text> that
-          </Text>
+          <Text style={[styles.tagSoft, line]}>through the creators that          </Text>
           <View style={styles.pop} onLayout={({ nativeEvent: { layout } }) => setPopWidth(Math.round(layout.width))}>
             <Text style={[styles.tagPop, line]}>inspire you both.</Text>
             {popWidth > 0 && <InspireUnderline width={popWidth} />}
@@ -162,22 +156,19 @@ const styles = StyleSheet.create({
   hero: { flex: 1, minHeight: 0, alignItems: 'center', gap: 8 },
   globeSpace: { flex: 1, minHeight: 0, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   intro: { alignSelf: 'stretch', alignItems: 'center', gap: 16 },
-  title: { ...brandTypeface, color: '#191635', letterSpacing: -2.5, textAlign: 'center' },
-  titleAccent: { color: '#5141ca' },
+  title: { ...brandTypeface, color: stan.ink, letterSpacing: -2.5, textAlign: 'center' },
+  titleAccent: { color: stan.accent },
   tagline: { alignItems: 'center' },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },
-  tagSoft: { color: '#625d72', fontWeight: '500', textAlign: 'center' },
+  tagSoft: { color: stan.muted, fontWeight: '500', textAlign: 'center' },
   // A marker swipe: tilted, with uneven corners so it reads as drawn rather than a chip.
   marker: {
-    backgroundColor: '#5141ca', paddingHorizontal: 9, paddingVertical: 1, transform: [{ rotate: '-1.5deg' }],
+    backgroundColor: stan.accent, paddingHorizontal: 9, paddingVertical: 1, transform: [{ rotate: '-1.5deg' }],
     borderTopLeftRadius: 9, borderBottomRightRadius: 9, borderTopRightRadius: 4, borderBottomLeftRadius: 4,
   },
   markerText: { ...brandTypeface, color: 'white', letterSpacing: -0.3 },
-  sparkle: { position: 'absolute', top: -8, right: -8 },
-  tagSerif: { fontFamily: 'InstrumentSerif_400Regular_Italic', color: '#191635' },
-  tagBold: { ...brandTypeface, color: '#191635', letterSpacing: -0.3 },
   pop: { paddingBottom: 4 },
-  tagPop: { ...brandTypeface, color: '#191635', letterSpacing: -0.3, textAlign: 'center' },
+  tagPop: { ...brandTypeface, color: stan.ink, letterSpacing: -0.3, textAlign: 'center' },
   underline: { position: 'absolute', left: -4, bottom: -2 },
   actions: { gap: 8 },
   instagramButton: { backgroundColor: '#dd2a7b' },

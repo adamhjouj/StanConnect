@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { Button as MenuButton, Host, Menu } from '@expo/ui/swift-ui';
 import { buttonBorderShape, buttonStyle, controlSize, labelStyle, menuIndicator, menuStyle } from '@expo/ui/swift-ui/modifiers';
@@ -76,5 +77,5 @@ function MontageSheet({ open, onClose }: { open: boolean; onClose: () => void })
 function MontageVideo({ url }: { url: string }) {
   const player = useVideoPlayer(url, instance => { instance.loop = true; instance.play(); });
   return <VideoView player={player} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }}
-    accessibilityLabel="Montage" style={{ height: 480, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, borderCurve: 'continuous', backgroundColor: '#131316' }} />;
+    accessibilityLabel="Montage" style={{ height: 480, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, borderCurve: 'continuous', backgroundColor: stan.night }} />;
 }

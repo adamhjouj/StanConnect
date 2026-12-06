@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Location from 'expo-location';
@@ -9,7 +10,7 @@ import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Image, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
   type NetworkActivityFeed } from '../../web/lib/contracts/feed';
@@ -28,8 +29,7 @@ import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } f
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
 import { ArrowRight, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, RefreshCw, Search, SendHorizontal, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
-import { Ellipsis } from '../ui/icons';
-import { buttonFeedback } from '../ui/nativeMotion';
+import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TORONTO });
@@ -38,38 +38,39 @@ const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-dig
 const styles = StyleSheet.create({
   // Every list row: a 48 avatar, 12 to the text, and a divider that starts where the text does.
   row: { minHeight: 72, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowPressed: { backgroundColor: '#f1f1f3' },
+  rowPressed: { backgroundColor: stan.soft },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#5141ca' },
+  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: stan.accent },
   figures: { fontVariant: ['tabular-nums'] },
   listHeader: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  matchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f1f3' },
-  rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 76, backgroundColor: '#e6e6e9' },
+  matchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
+  rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 76, backgroundColor: stan.line },
   // A leaderboard row has its rank before the avatar: 16 + 24 + 12 + 48 + 12.
   boardDivider: { marginLeft: 112 },
-  sheetHeader: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 6, backgroundColor: stan.fieldLine },
+  sheetHeader: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: stan.line },
   page: { flex: 1, backgroundColor: '#fff' },
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e6e9' },
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: stan.line },
   topSide: { flexDirection: 'row', gap: 8 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // Without Liquid Glass, a white disc stands in.
-  roundFrosted: { backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#dcdce0',
+  roundFrosted: { backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: stan.fieldLine,
     boxShadow: '0 1px 3px rgba(20, 38, 88, 0.1)' },
-  roundPressed: { backgroundColor: '#f1f1f3' },
+  roundPressed: { backgroundColor: stan.soft },
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5484d', borderWidth: 2, borderColor: '#fff' },
+    alignItems: 'center', justifyContent: 'center', backgroundColor: stan.danger, borderWidth: 2, borderColor: '#fff' },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   bubble: { maxWidth: '80%', borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 9 },
   // iOS rounds its cards with a continuous curve; a class can't ask for one.
   smooth: { borderCurve: 'continuous' },
   dimmed: { opacity: 0.5 },
-  ownBubble: { alignSelf: 'flex-end', backgroundColor: '#5141ca', borderBottomRightRadius: 6 },
-  theirBubble: { alignSelf: 'flex-start', backgroundColor: '#f1f1f3', borderBottomLeftRadius: 6 },
+  ownBubble: { alignSelf: 'flex-end', backgroundColor: stan.accent, borderBottomRightRadius: 6 },
+  theirBubble: { alignSelf: 'flex-start', backgroundColor: stan.soft, borderBottomLeftRadius: 6 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e6e6e9' },
-  pill: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
+  pill: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
 });
 
 // Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
@@ -174,7 +175,7 @@ const notPulled = Symbol('not pulled');
 function usePullRefresh(settled: unknown, refresh: () => void) {
   const [pulled, setPulled] = useState<unknown>(notPulled);
   // The read returns a new object each time, so the spinner stops when `settled` is no longer the one that was pulled.
-  return <RefreshControl tintColor="#625d72" refreshing={pulled === settled}
+  return <RefreshControl tintColor={stan.muted} refreshing={pulled === settled}
     onRefresh={() => { setPulled(settled); refresh(); }} />;
 }
 
@@ -184,7 +185,7 @@ function RefreshButton({ settled, onPress }: { settled: unknown; onPress: () => 
   const refreshing = pressed === settled;
   return <HeroButton variant="ghost" isIconOnly className="size-11" animation={buttonFeedback}
     accessibilityLabel="Refresh" accessibilityState={{ busy: refreshing }} onPress={() => { setPressed(settled); onPress(); }}>
-    {refreshing ? <Spinner size="sm" color="#625d72" /> : <RefreshCw size={18} color="#625d72" aria-hidden />}
+    {refreshing ? <Spinner size="sm" color={stan.muted} /> : <RefreshCw size={18} color={stan.muted} aria-hidden />}
   </HeroButton>;
 }
 
@@ -389,19 +390,19 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       <View className="gap-[18px] bg-surface px-5 pb-6 pt-4">
         {canFollow && <View className="gap-5">
           <View className="flex-row items-center justify-between">
-            <Typography weight="bold" accessibilityRole="header">Your week</Typography>
+            <Typography weight="semibold" accessibilityRole="header">Your week</Typography>
             <Pressable accessibilityRole="link" hitSlop={12} onPress={() => navigate('/rounds')} className="active:opacity-60">
-              <Typography type="body-sm" weight="bold" className="text-accent">View round</Typography>
+              <Typography type="body-sm" weight="semibold" className="text-accent">View round</Typography>
             </Pressable>
           </View>
           <View className="flex-row items-center gap-4">
             <View className="items-center gap-1" aria-hidden>
-              <View style={styles.matchIcon}><Coffee size={22} color="#5141ca" /></View>
+              <View style={styles.matchIcon}><Coffee size={22} color={stan.accent} /></View>
               <Typography type="body-sm" weight="semibold" color="muted">Coffee</Typography>
             </View>
             <Typography color="muted" className="min-w-0 flex-1">Meet a creator for coffee this week.</Typography>
             <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={() => navigate('/rounds')} style={styles.pill}>
-              <Typography type="body-sm" weight="bold" className="text-accent-foreground">Find a match</Typography>
+              <Typography type="body-sm" weight="semibold" className="text-accent-foreground">Find a match</Typography>
             </PressableFeedback>
           </View>
         </View>}
@@ -461,7 +462,7 @@ function Row({ name, avatar, title, detail, meta, accent, unread, pin, separated
         <View className="flex-row items-start gap-2">
           <Typography numberOfLines={2} className="min-w-0 flex-1">{title}</Typography>
           <View style={styles.rowMeta}>
-            {pin && <MapPin size={13} color="#625d72" aria-hidden />}
+            {pin && <MapPin size={13} color={stan.muted} aria-hidden />}
             {!!meta && <Typography type="body-xs" color="muted" style={styles.figures}>{meta}</Typography>}
             {unread && <View style={styles.unread} />}
           </View>
@@ -497,7 +498,7 @@ export function RoundButton({ label, icon: Icon, onPress, disabled, children }: 
     <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive={!disabled} style={[styles.round, !liquid && styles.roundFrosted]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
         onPress={onPress} style={({ pressed }) => [styles.round, pressed && !liquid && styles.roundPressed, disabled && { opacity: 0.4 }]}>
-        <Icon size={21} color="#142658" strokeWidth={2.2} aria-hidden />
+        <Icon size={21} color={stan.ink} strokeWidth={2.2} aria-hidden />
       </Pressable>
     </GlassView>
     {children}
@@ -662,10 +663,14 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
               Stanley reads your posts to find creators worth meeting. Ask about your content, your profile or who to meet.
             </Typography>
           </View>
-          {notes.map(item => <View key={item.id} accessible style={[styles.bubble, item.from === 'me' ? styles.ownBubble : styles.theirBubble]}
-            accessibilityLabel={`${item.from === 'me' ? 'You' : 'Stanley'}: ${item.text}`}>
-            <Typography style={item.from === 'me' ? { color: '#fff' } : undefined}>{item.text}</Typography>
-          </View>)}
+          {/* A new message rises in. The history that is there on arrival just appears. */}
+          <LayoutAnimationConfig skipEntering>
+            {notes.map(item => <Animated.View key={item.id} entering={riseIn} accessible
+              style={[styles.bubble, item.from === 'me' ? styles.ownBubble : styles.theirBubble]}
+              accessibilityLabel={`${item.from === 'me' ? 'You' : 'Stanley'}: ${item.text}`}>
+              <Typography style={item.from === 'me' ? { color: '#fff' } : undefined}>{item.text}</Typography>
+            </Animated.View>)}
+          </LayoutAnimationConfig>
           {asks.length > 0 && <StanleyThinking label={answering ? 'Thinking' : 'Working on it'} />}
         </ScrollView>
         <View style={styles.composer}>
@@ -723,7 +728,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
           {canFollow && <HeroButton variant="secondary" isIconOnly className="size-11" animation={buttonFeedback}
             accessibilityLabel={adding ? 'Close join Inspo Group' : 'Join an Inspo Group'}
             accessibilityState={{ expanded: adding }} onPress={() => setAdding(value => !value)}>
-            {adding ? <X size={21} color="#5141ca" aria-hidden /> : <Plus size={23} color="#5141ca" aria-hidden />}
+            {adding ? <X size={21} color={stan.accent} aria-hidden /> : <Plus size={23} color={stan.accent} aria-hidden />}
           </HeroButton>}
         </View>
       </View>
@@ -777,21 +782,21 @@ function ActivityCard({ activity, inspo, onOpenGroup }: { activity: Activity; in
         accessibilityHint={onOpenGroup ? 'Opens Inspo Group' : undefined} className="flex-row items-start gap-3 active:opacity-70">
         <CreatorAvatar group={group} />
         <View className="min-w-0 flex-1 gap-0.5">
-          <Typography weight="bold" numberOfLines={1}>@{group.handle}</Typography>
+          <Typography weight="semibold" numberOfLines={1}>@{group.handle}</Typography>
           <Typography type="body-sm" color="muted" numberOfLines={1}>{postedAt(post.publishedAt)} · Instagram</Typography>
           {group.knownFor && <View className="flex-row items-center gap-1.5">
-            <Clapperboard size={14} color="#625d72" aria-hidden />
+            <Clapperboard size={14} color={stan.muted} aria-hidden />
             <Typography type="body-sm" color="muted" numberOfLines={1} className="min-w-0 flex-1">{group.knownFor}</Typography>
           </View>}
         </View>
-        {onOpenGroup && <Ellipsis size={22} color="#625d72" aria-hidden />}
+        {onOpenGroup && <ChevronRight size={20} color={stan.faint} aria-hidden />}
       </Pressable>
-      <Typography weight="bold" numberOfLines={3} className="text-[23px] leading-7">{activityTitle(activity)}</Typography>
+      <Typography weight="semibold" numberOfLines={3} className="text-[23px] leading-7">{activityTitle(activity)}</Typography>
       <View className="flex-row gap-9">
         {[['Posted', ago(post.publishedAt)], ['This week', String(postedThisWeek(videos))], ['Videos', String(videos.length)]].map(([label, value]) =>
           <View key={label} className="gap-0.5">
             <Typography type="body-sm" color="muted">{label}</Typography>
-            <Typography weight="bold" className="text-[20px] leading-6" style={styles.figures}>{value}</Typography>
+            <Typography weight="semibold" className="text-[20px] leading-6" style={styles.figures}>{value}</Typography>
           </View>)}
       </View>
       <StanleyDescription preview={post.preview} />
@@ -809,7 +814,7 @@ function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
   return <View style={styles.smooth} className="flex-row items-center gap-3 rounded-xl bg-surface-secondary p-3.5">
     <StanleyFace />
     <View className="min-w-0 flex-1 items-start gap-1">
-      <Typography weight="bold">Stanley’s take</Typography>
+      <Typography weight="semibold">Stanley’s take</Typography>
       <Typography type="body-sm" color="muted" numberOfLines={long && !expanded ? 2 : undefined}>
         {preview.status === 'ready' ? preview.text : 'Stanley is writing a description…'}
       </Typography>
@@ -834,6 +839,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']} accessibilityViewIsModal>
+      <View style={styles.grabber} />
       <View style={styles.sheetHeader} className="flex-row items-center gap-3 px-5 py-3">
         <CreatorAvatar group={group} />
         <View className="min-w-0 flex-1">
@@ -842,7 +848,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
         </View>
         <HeroButton variant="secondary" isIconOnly className="size-11" animation={buttonFeedback}
           accessibilityLabel="Close Inspo Group" onPress={close}>
-          <X size={20} color="#5141ca" aria-hidden />
+          <X size={20} color={stan.accent} aria-hidden />
         </HeroButton>
       </View>
       {board ? <GroupBoard handle={group.handle} onBack={() => setBoard(false)} />
@@ -851,12 +857,12 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
           onPress={() => { inspo.setPlaying(undefined); setBoard(true); }} unstable_pressDelay={130}
           style={({ pressed }) => [styles.smooth, pressed && styles.rowPressed]}
           className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
-          <View style={styles.matchIcon}><Trophy size={20} color="#5141ca" aria-hidden /></View>
+          <View style={styles.matchIcon}><Trophy size={20} color={stan.accent} aria-hidden /></View>
           <View className="min-w-0 flex-1 gap-0.5">
             <Typography weight="semibold">Weekly leaderboard</Typography>
             <Typography type="body-sm" color="muted">Post in the group and meet up in person to earn XP.</Typography>
           </View>
-          <ChevronRight size={16} color="#c4c2cc" strokeWidth={2.5} aria-hidden />
+          <ChevronRight size={16} color={stan.faint} aria-hidden />
         </Pressable>}
         {populating(group) && <View className="gap-1">
           <StanleyThinking label="Populating Inspo Group" />
@@ -910,7 +916,7 @@ function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) 
     keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
     <Pressable accessibilityRole="button" accessibilityLabel="Back to videos" hitSlop={8} onPress={onBack}
       className="flex-row items-center gap-1 self-start active:opacity-70">
-      <ChevronLeft size={18} color="#5141ca" aria-hidden />
+      <ChevronLeft size={18} color={stan.accent} aria-hidden />
       <Typography weight="semibold" className="text-accent">Videos</Typography>
     </Pressable>
     <View className="gap-1">

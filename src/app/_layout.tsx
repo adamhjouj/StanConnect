@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { Stack, router, usePathname, type Href } from 'expo-router';
 import App from '../../App';
 
@@ -10,7 +11,7 @@ const navigate = (path: string, replace: boolean) => {
 export default function RootLayout() {
   const path = usePathname();
   return <App navigation={{ path, navigate }}>
-    <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#f7f7f8' } }}>
+    <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: stan.page } }}>
       <Stack.Screen name="sign-in" options={{ animation: 'none' }} />
     </Stack>
   </App>;

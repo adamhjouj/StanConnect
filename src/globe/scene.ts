@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import {
   BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, DataTexture, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
   Group, LinearFilter, MathUtils, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, Quaternion, RedFormat,
@@ -39,7 +40,7 @@ const FOCUS_ZOOM = 4;
 const FLIGHT_SECONDS = 1.4;
 const RADAR = 0.11;
 const SWEEP_SPEED = 2.2;
-const SEARCH = '#5141ca';
+const SEARCH = stan.accent;
 
 type View = { yaw: number; pitch: number; tilt: number; zoom: number };
 const wrap = (angle: number) => MathUtils.euclideanModulo(angle + Math.PI, TAU) - Math.PI;

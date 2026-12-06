@@ -1,9 +1,10 @@
+import { stan } from '../ui/theme';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Place } from '../../web/lib/contracts/creator-map';
-import { ArrowUp, Sparkles, X } from '../ui/icons';
+import { ArrowUp, Search, X } from '../ui/icons';
 import { buttonFeedback } from '../ui/nativeMotion';
 
 export type AskState =
@@ -42,12 +43,12 @@ export function AskConnect({ state, autoFocus, onAsk, onDismiss }: {
 
   return <View pointerEvents="box-none" style={styles.stack}>
     <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={[styles.bar, !liquid && styles.frosted]}>
-      <Sparkles size={18} color="#5141ca" aria-hidden />
+      <Search size={18} color={stan.muted} aria-hidden />
       <TextInput value={query} onChangeText={setQuery} onSubmitEditing={submit} editable={!busy} maxLength={200} autoFocus={autoFocus}
-        placeholder="Ask Connectly" placeholderTextColor="#77737f" accessibilityLabel="Ask Connectly"
+        placeholder="Ask Connectly" placeholderTextColor={stan.faint} accessibilityLabel="Ask Connectly"
         accessibilityHint="For example, find me more content creators in Toronto"
         returnKeyType="search" submitBehavior="blurAndSubmit" style={styles.input} />
-      {busy ? <ActivityIndicator color="#5141ca" style={styles.action} />
+      {busy ? <ActivityIndicator color={stan.accent} style={styles.action} />
         : ready && <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Ask" onPress={submit}
           hitSlop={4} style={[styles.action, styles.send]}>
           <ArrowUp size={18} color="#ffffff" aria-hidden />
@@ -57,7 +58,7 @@ export function AskConnect({ state, autoFocus, onAsk, onDismiss }: {
       <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.statusText}>{status}</Text>
       {!busy && <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={15} onPress={onDismiss}
         style={({ pressed }) => pressed && styles.dim}>
-        <X size={15} color="#625d72" aria-hidden />
+        <X size={15} color={stan.muted} aria-hidden />
       </Pressable>}
     </GlassView>}
   </View>;
@@ -70,12 +71,12 @@ const styles = StyleSheet.create({
   // Without Liquid Glass, a frosted white stands in.
   frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(25, 22, 53, 0.12)', boxShadow: '0 6px 24px rgba(25, 22, 53, 0.12)' },
-  input: { flex: 1, minHeight: 44, color: '#191635', fontSize: 16, fontWeight: '500', outlineWidth: 0 },
+  input: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontWeight: '500', outlineWidth: 0 },
   action: { width: 40, height: 40 },
-  send: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
+  send: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
   dim: { opacity: 0.5 },
   // Tall enough that its dismiss button is a full 44pt target: glass clips touches to its own bounds.
   status: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 44, borderRadius: 22,
     paddingHorizontal: 14, paddingVertical: 7 },
-  statusText: { flexShrink: 1, color: '#3f3d4a', fontSize: 13, fontWeight: '600' },
+  statusText: { flexShrink: 1, color: stan.muted, fontSize: 13, fontWeight: '600' },
 });

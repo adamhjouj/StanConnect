@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { StatusBar } from 'expo-status-bar';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -9,7 +10,7 @@ import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { RoundButton } from '../circle/MemberTabs';
 import { ConnectTitle } from '../ui/BrandLockup';
-import { ArrowRight, ArrowUpRight, Ellipsis, Focus, MapPin, Sparkles, X } from '../ui/icons';
+import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, MapPin, Search, X } from '../ui/icons';
 import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';
@@ -140,7 +141,7 @@ export function CreatorMapScreen({
           {/* The More menu has nothing in it yet. */}
           <RoundButton label="More" icon={Ellipsis} onPress={() => {}} />
           <ConnectTitle />
-          <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Sparkles} onPress={() => {
+          <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Search} onPress={() => {
             if (asking) onDismissAsk();
             else resize(false);
             setAsking(!asking);
@@ -153,19 +154,19 @@ export function CreatorMapScreen({
           {asking && <AskConnect state={ask} autoFocus={!research} onAsk={onAsk} onDismiss={onDismissAsk} />}
           {contactError ? <View style={styles.notice}>
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
-            <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
+            <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color={stan.muted} /></IconButton>
           </View> : null}
         </View> : null}
         {(view || showNotice) && !showUpdates ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
           style={[styles.bottom, styles.bottomRow, { bottom: 12, left: left + 16, right: right + 16 }, fade]}>
           {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
-            <Sparkles size={16} color={webColors.creator} />
+            <Info size={16} color={webColors.creator} />
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
             <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}><Text style={styles.link}>Retry</Text></Pressable>
           </View> : <View />}
           {view && <View style={styles.controls}>
             <IconButton label="Show the whole globe" onPress={() => { select(); setView(null); }}>
-              <Focus size={18} color="#5141ca" />
+              <Focus size={18} color={stan.accent} />
             </IconButton>
           </View>}
         </Reanimated.View> : null}
@@ -187,7 +188,7 @@ export function CreatorMapScreen({
       </>}
       {contactError ? <View style={styles.notice}>
         <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
-        <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color="#625d72" /></IconButton>
+        <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color={stan.muted} /></IconButton>
       </View> : null}
     </View> : null}
     {(view || onContinue || showNotice) ? <View pointerEvents="box-none" style={[styles.bottom, { bottom: lowerInset, left: left + 15, right: right + 15 }]}>
@@ -195,7 +196,7 @@ export function CreatorMapScreen({
         {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
           {status?.status === 'pending' && !networkError
             ? <ActivityIndicator size="small" color={webColors.creator} />
-            : <Sparkles size={16} color={webColors.creator} />}
+            : <Info size={16} color={webColors.creator} />}
           <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
           {status?.status === 'failed' && !networkError && <Pressable accessibilityRole="button" onPress={onRetry} style={linkStyle}>
             <Text style={styles.link}>Retry</Text>
@@ -203,7 +204,7 @@ export function CreatorMapScreen({
         </View> : null}
         {view && <View style={styles.controls}>
           <IconButton label="Show the whole globe" onPress={() => { select(); setView(null); }}>
-            <Focus size={18} color="#5141ca" />
+            <Focus size={18} color={stan.accent} />
           </IconButton>
         </View>}
       </View>
@@ -224,14 +225,14 @@ export function CreatorMapScreen({
             : selection.kind === 'contact' ? 'Direct contact' : selection.profile.handle ? `@${selection.profile.handle}` : 'Your profile'}
         </Text>
       </View>
-      <IconButton label="Close details" onPress={() => select()}><X size={20} color="#625d72" /></IconButton>
+      <IconButton label="Close details" onPress={() => select()}><X size={20} color={stan.muted} /></IconButton>
     </View>}>
       {!!place && <View style={styles.place}>
-        <MapPin size={15} color="#625d72" aria-hidden /><Text style={styles.noticeBody}>{place.name}</Text>
+        <MapPin size={15} color={stan.muted} aria-hidden /><Text style={styles.noticeBody}>{place.name}</Text>
       </View>}
       {focusedVideo && <Pressable accessibilityRole="link" style={linkStyle}
         onPress={() => void Linking.openURL(focusedVideo).catch(() => {})}>
-        <Text style={styles.link}>Watch video on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
+        <Text style={styles.link}>Watch video on Instagram</Text><ArrowUpRight size={16} color={stan.accent} />
       </Pressable>}
       {(selection.kind === 'creator' || selection.kind === 'found') && <ScrollView style={styles.detailScroll} nestedScrollEnabled>
         <Text style={styles.detailBody}>{selection.profile.reason}</Text>
@@ -240,7 +241,7 @@ export function CreatorMapScreen({
       </ScrollView>}
       {(selection.kind === 'creator' || selection.kind === 'found') && <Pressable accessibilityRole="link" style={linkStyle}
         onPress={() => void Linking.openURL(`https://www.instagram.com/${encodeURIComponent(selection.profile.handle)}/`).catch(() => {})}>
-        <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color="#5141ca" />
+        <Text style={styles.link}>View on Instagram</Text><ArrowUpRight size={16} color={stan.accent} />
       </Pressable>}
       {near.length > 0 && !!place && <View style={styles.near}>
         <Text style={styles.nearTitle}>Also in {place.name} <Text style={styles.nearCount}>{near.length}</Text></Text>
@@ -329,7 +330,7 @@ function ContactProfiles({ profiles, search, onSearch, onToggle, disabled }: {
     {search?.status !== 'loading' && search?.status !== 'invalid-name' && onSearch && <>
       <Text style={styles.noticeBody}>Search shares this contact’s name with OpenAI.</Text>
       <Pressable accessibilityRole="button" onPress={onSearch} style={linkStyle}>
-        <Text style={styles.link}>Find public socials</Text><ArrowRight size={16} color="#5141ca" />
+        <Text style={styles.link}>Find public socials</Text><ArrowRight size={16} color={stan.accent} />
       </Pressable>
     </>}
   </ScrollView>;
@@ -341,7 +342,7 @@ function SocialRow({ profile, action, onToggle, disabled }: {
   return <View style={styles.socialRow}>
     <Pressable accessibilityRole="link" style={({ pressed }) => [linkStyle({ pressed }), styles.socialLink]}
       onPress={() => void Linking.openURL(profile.url).catch(() => {})}>
-      <Text style={[styles.link, styles.profileLabel]} numberOfLines={1}>{profile.platform} · {profile.account}</Text><ArrowUpRight size={15} color="#5141ca" />
+      <Text style={[styles.link, styles.profileLabel]} numberOfLines={1}>{profile.platform} · {profile.account}</Text><ArrowUpRight size={15} color={stan.accent} />
     </Pressable>
     {onToggle && <Pressable accessibilityRole="button" accessibilityLabel={`${action} ${profile.platform} profile ${profile.account}`}
       accessibilityState={{ disabled }} disabled={disabled} onPress={() => onToggle(profile)}
@@ -361,36 +362,36 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, overflow: 'hidden', backgroundColor: '#f7f7f8' },
+  screen: { flex: 1, overflow: 'hidden', backgroundColor: stan.page },
   stage: { overflow: 'hidden' },
   fill: { flex: 1 },
   hidden: { display: 'none' },
   workingDot: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#ffffff',
-    backgroundColor: '#5141ca' },
+    backgroundColor: stan.accent },
   globe: { position: 'absolute', left: 0, right: 0 },
   topBar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8 },
   feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff',
-    borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e6e6e9' },
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   near: { gap: 8 },
-  nearTitle: { color: '#191635', fontSize: 13, fontWeight: '600' },
-  nearCount: { color: '#625d72', fontWeight: '400', fontVariant: ['tabular-nums'] },
+  nearTitle: { color: stan.ink, fontSize: 13, fontWeight: '600' },
+  nearCount: { color: stan.muted, fontWeight: '400', fontVariant: ['tabular-nums'] },
   nearList: { gap: 12 },
   nearPerson: { width: 64, alignItems: 'center', gap: 4, overflow: 'visible' },
-  nearName: { maxWidth: 64, color: '#3f3d4a', fontSize: 11 },
+  nearName: { maxWidth: 64, color: stan.muted, fontSize: 11 },
   header: { position: 'absolute', gap: 10 },
-  legendItem: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: '#e6e6e9', borderWidth: 1,
+  legendItem: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderColor: stan.line, borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#ffffff' },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { color: '#3f3d4a', fontSize: 12, fontWeight: '600' },
+  legendText: { color: stan.muted, fontSize: 12, fontWeight: '600' },
   bottom: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   mapNotice: { flexShrink: 1 },
-  controls: { marginLeft: 'auto', flexDirection: 'row', borderWidth: 1, borderRadius: 15, borderCurve: 'continuous', borderColor: '#e6e6e9', backgroundColor: '#ffffff' },
+  controls: { marginLeft: 'auto', flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderRadius: 15, borderCurve: 'continuous', borderColor: stan.line, backgroundColor: '#ffffff' },
   icon: { justifyContent: 'center', alignItems: 'center', width: 44, height: 44, borderRadius: 13 },
   mutedPress: { opacity: 0.72 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 5,
-    minHeight: 44, borderWidth: 1, borderColor: '#e6e6e9', borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#ffffff' },
-  noticeBody: { flexShrink: 1, color: '#3f3d4a', fontSize: 12, lineHeight: 17 },
+    minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line, borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#ffffff' },
+  noticeBody: { flexShrink: 1, color: stan.muted, fontSize: 12, lineHeight: 17 },
   sheetFrame: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%', maxWidth: 560, maxHeight: '80%', alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous',
     backgroundColor: '#ffffff', boxShadow: '0 -6px 24px rgba(25, 22, 53, 0.14)' },
@@ -400,20 +401,20 @@ const styles = StyleSheet.create({
   place: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   identityText: { flex: 1, gap: 3 },
-  name: { color: '#191635', fontWeight: '700', fontSize: 18 },
+  name: { color: stan.ink, fontWeight: '700', fontSize: 18 },
   category: { fontSize: 12, fontWeight: '600' },
   detailScroll: { flexGrow: 0, flexShrink: 1 },
   profileScroll: { flexGrow: 0, flexShrink: 1 },
   socialRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   socialLink: { flex: 1, minWidth: 0 },
   profileLabel: { flexShrink: 1 },
-  detailBody: { color: '#3f3d4a', fontSize: 14, lineHeight: 19 },
+  detailBody: { color: stan.muted, fontSize: 14, lineHeight: 19 },
   topics: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 5 },
-  topic: { color: '#3f3d4a', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, overflow: 'hidden',
-    backgroundColor: '#f1f1f3', fontSize: 11 },
+  topic: { color: stan.muted, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, overflow: 'hidden',
+    backgroundColor: stan.soft, fontSize: 11 },
   connect: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5 },
-  link: { color: '#5141ca', fontWeight: '700', fontSize: 13 },
+  link: { color: stan.accent, fontWeight: '700', fontSize: 13 },
   continue: { width: '100%', maxWidth: 560, alignSelf: 'center', minHeight: 49, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 14, borderCurve: 'continuous', backgroundColor: '#5141ca', paddingHorizontal: 12, paddingVertical: 8 },
+    gap: 8, borderRadius: 14, borderCurve: 'continuous', backgroundColor: stan.accent, paddingHorizontal: 12, paddingVertical: 8 },
   continueText: { color: '#ffffff', fontWeight: '800', fontSize: 14, flexShrink: 1, textAlign: 'center' },
 });

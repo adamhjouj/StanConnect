@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ResearchStep } from '../../web/lib/contracts/contacts';
@@ -22,8 +23,8 @@ function Steps({ steps, live = false }: { steps: ResearchStep[]; live?: boolean 
         accessibilityLabel={busy ? `${step.text}, in progress` : step.text}>
         <View style={styles.rail}>
           <View style={[styles.stepMark, step.kind === 'found' && styles.stepFound]}>
-            {busy ? <ActivityIndicator size="small" color="#5141ca" style={styles.spinner} />
-              : <Icon size={13} strokeWidth={2.5} color={step.kind === 'found' ? '#ffffff' : '#625d72'} aria-hidden />}
+            {busy ? <ActivityIndicator size="small" color={stan.accent} style={styles.spinner} />
+              : <Icon size={13} strokeWidth={2.5} color={step.kind === 'found' ? '#ffffff' : stan.muted} aria-hidden />}
           </View>
           {!last && <View style={styles.line} />}
         </View>
@@ -98,7 +99,7 @@ export function StanleyUpdates({ activity, bottom }: { activity: ResearchActivit
             </View>
             <View style={styles.meta}>
               <Text style={styles.time}>{ago(contact.at)}</Text>
-              {steps && <View style={shown && styles.flipped}><ChevronDown size={16} color="#9a97a3" aria-hidden /></View>}
+              {steps && <View style={shown && styles.flipped}><ChevronDown size={16} color={stan.faint} aria-hidden /></View>}
             </View>
           </Pressable>
           {shown && <View style={styles.trail}><Steps steps={contact.steps} /></View>}
@@ -110,43 +111,43 @@ export function StanleyUpdates({ activity, bottom }: { activity: ResearchActivit
 
 const styles = StyleSheet.create({
   list: { width: '100%', maxWidth: 672, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16, gap: 22 },
-  hero: { gap: 10, padding: 16, paddingTop: 8, borderRadius: 20, backgroundColor: '#f4f3fc' },
+  hero: { gap: 10, padding: 16, paddingTop: 8, borderRadius: 20, backgroundColor: stan.tint },
   finished: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
   steps: { paddingTop: 2 },
   step: { flexDirection: 'row', gap: 10 },
   rail: { width: 24, alignItems: 'center' },
   stepMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: '#d9d6ee' },
-  stepFound: { backgroundColor: '#5141ca', borderColor: '#5141ca' },
+    borderWidth: StyleSheet.hairlineWidth, borderColor: stan.tintLine },
+  stepFound: { backgroundColor: stan.accent, borderColor: stan.accent },
   spinner: { transform: [{ scale: 0.7 }] },
-  line: { flex: 1, width: 2, minHeight: 8, borderRadius: 1, backgroundColor: '#dedbf5' },
-  stepText: { flex: 1, minWidth: 0, paddingTop: 3, color: '#3f3d4a', fontSize: 14, lineHeight: 19 },
-  stepBusy: { color: '#191635', fontWeight: '600' },
+  line: { flex: 1, width: 2, minHeight: 8, borderRadius: 1, backgroundColor: stan.tintLine },
+  stepText: { flex: 1, minWidth: 0, paddingTop: 3, color: stan.muted, fontSize: 14, lineHeight: 19 },
+  stepBusy: { color: stan.ink, fontWeight: '600' },
   stepGap: { paddingBottom: 12 },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: '#dedbf5' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: '#5141ca' },
-  count: { color: '#3f3d4a', fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: stan.tintLine },
+  fill: { height: 6, borderRadius: 3, backgroundColor: stan.accent },
+  count: { color: stan.muted, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   section: { gap: 10 },
-  heading: { paddingHorizontal: 4, color: '#191635', fontSize: 16, fontWeight: '600' },
+  heading: { paddingHorizontal: 4, color: stan.ink, fontSize: 16, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { maxWidth: '100%', overflow: 'hidden', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: '#f1f1f3',
-    color: '#3f3d4a', fontSize: 14, fontWeight: '500' },
+  chip: { maxWidth: '100%', overflow: 'hidden', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: stan.soft,
+    color: stan.muted, fontSize: 14, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 4 },
   pressed: { opacity: 0.6 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 60, backgroundColor: '#e6e6e9' },
-  trail: { marginLeft: 60, marginBottom: 12, padding: 12, borderRadius: 14, backgroundColor: '#f7f7f8' },
-  face: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f1f3' },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 60, backgroundColor: stan.line },
+  trail: { marginLeft: 60, marginBottom: 12, padding: 12, borderRadius: 14, backgroundColor: stan.page },
+  face: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
   photo: { width: 44, height: 44, borderRadius: 22 },
-  initials: { color: '#625d72', fontSize: 15, fontWeight: '600' },
+  initials: { color: stan.muted, fontSize: 15, fontWeight: '600' },
   badge: { position: 'absolute', right: -2, bottom: -2, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: '#ffffff', backgroundColor: '#9a97a3' },
-  badgeFound: { backgroundColor: '#5141ca' },
+    borderWidth: 2, borderColor: '#ffffff', backgroundColor: stan.faint },
+  badgeFound: { backgroundColor: stan.accent },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  name: { color: '#191635', fontSize: 15, fontWeight: '600' },
-  muted: { color: '#625d72' },
-  detail: { color: '#625d72', fontSize: 13, lineHeight: 18 },
+  name: { color: stan.ink, fontSize: 15, fontWeight: '600' },
+  muted: { color: stan.muted },
+  detail: { color: stan.muted, fontSize: 13, lineHeight: 18 },
   meta: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', paddingVertical: 10 },
-  time: { color: '#77737f', fontSize: 12, fontVariant: ['tabular-nums'] },
+  time: { color: stan.faint, fontSize: 12, fontVariant: ['tabular-nums'] },
   flipped: { transform: [{ rotate: '180deg' }] },
 });

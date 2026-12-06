@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
@@ -267,8 +268,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   options: { gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowLabel: { width: 52, color: '#625d72', fontSize: 14, fontWeight: '600' },
+  rowLabel: { width: 52, color: stan.muted, fontSize: 14, fontWeight: '600' },
   swatch: { width: 44, height: 44, borderRadius: 22, padding: 3, borderWidth: 2, borderColor: 'transparent' },
-  swatchSelected: { borderColor: '#5141ca' },
+  swatchSelected: { borderColor: stan.accent },
   swatchFill: { flex: 1, borderRadius: 19 },
 });

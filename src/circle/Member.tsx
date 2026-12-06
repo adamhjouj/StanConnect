@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/icons';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -68,7 +69,7 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
 }
 
 const cardPage = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f7f7f8' },
+  page: { flex: 1, backgroundColor: stan.page },
   // Feed's top bar: the same height and edges, with the title centred between two equal sides.
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
   side: { flex: 1, flexDirection: 'row' },

@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff', boxShadow: shadow },
   stacked: { width: PILL_AVATAR, height: PILL_AVATAR, borderRadius: PILL_AVATAR / 2, borderWidth: 2, borderColor: '#ffffff',
     backgroundColor: '#ffffff' },
-  more: { color: '#191635', fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  avatar: { justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, overflow: 'hidden', backgroundColor: '#f1f1f3' },
+  more: { color: stan.ink, fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  avatar: { justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, overflow: 'hidden', backgroundColor: stan.soft },
   avatarPhoto: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
 });

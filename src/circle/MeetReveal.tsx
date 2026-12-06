@@ -1,3 +1,4 @@
+import { stan } from '../ui/theme';
 import { StatusBar } from 'expo-status-bar';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
@@ -107,8 +108,8 @@ function Reveal({ partner, place, onClose }: { partner: string; place: MeetPlace
               <Defs>
                 <RadialGradient id="meet-glow" cx="50%" cy="50%" r="50%">
                   <Stop offset="0" stopColor="#8b7cff" stopOpacity={0.7} />
-                  <Stop offset="0.4" stopColor="#5141ca" stopOpacity={0.32} />
-                  <Stop offset="1" stopColor="#5141ca" stopOpacity={0} />
+                  <Stop offset="0.4" stopColor={stan.accent} stopOpacity={0.32} />
+                  <Stop offset="1" stopColor={stan.accent} stopOpacity={0} />
                 </RadialGradient>
               </Defs>
               <Circle cx={GLOW / 2} cy={GLOW / 2} r={GLOW / 2} fill="url(#meet-glow)" />
@@ -221,7 +222,7 @@ const styles = StyleSheet.create({
   picked: { color: 'rgba(255,255,255,0.5)', textAlign: 'center' },
   actions: { marginTop: 28, alignItems: 'center', gap: 6 },
   maps: { minHeight: 52, paddingHorizontal: 30, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  mapsText: { ...brandTypeface, fontSize: 16, color: '#191635' },
+  mapsText: { ...brandTypeface, fontSize: 16, color: stan.ink },
   done: { minHeight: 44, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
   doneText: { color: 'rgba(255,255,255,0.7)' },
 });

@@ -2,6 +2,7 @@
 @import 'uniwind';
 @import 'heroui-native/styles';
 
+/* Colours match src/ui/theme.ts, which native styles read. Change both together. */
 @theme {
   --field-border-width: 1px;
 }
@@ -14,9 +15,9 @@
       --surface: #ffffff;
       --surface-secondary: #f1f1f3;
       --default: #f1f1f3;
-      --default-foreground: #3b3164;
+      --default-foreground: #191635;
       --muted: #625d72;
-      --accent: #5141ca;
+      --accent: #4f56f6;
       --accent-foreground: #ffffff;
       --border: #e6e6e9;
       --field-background: #ffffff;
