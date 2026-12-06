@@ -156,17 +156,18 @@ export function pitchPrompt(from: string, to: string | null, idea?: string, them
     // Studio ignores the prose unless the brief opens with this chip line (see server/studio/HANDOFF.md).
     'Use 9:16 aspect ratio. Preferences: add a title card.',
     `Cut a Montage Pitch: a vertical video under 20 seconds that introduces ${who} to ${other ? `${other}, another creator` : 'another creator'}.`,
-    'Every graphic is an animated overlay on full-frame footage: no black bars, text slates, clip numbers, credits, file names or dates.',
+    'Every graphic is an animated overlay on full-frame footage: no black bars, no text slates.',
     `One design system: ${looks[style]}.`,
     // Studio once blurred the end panel together with the shot behind it.
     'Keep text and panels sharp, above every grade, blur and flash, inside safe zones.',
-    `Graphics: a 2-second title over the darkened opening shot with the name, @handle pill, follower chip${shared ? ', shared-theme chips' : ''};`,
-    'an @handle pill pinned top-left under a progress bar with a segment per clip; a lower-third name tag when they say their name;',
-    'a 1.5-second likes and comments chip as each clip starts;',
+    `Graphics: one title card only, 2 seconds over the darkened opening shot, with just the name, @handle pill, follower chip${shared ? ', shared-theme chips' : ''}, no clip number, credit or date;`,
+    'an @handle pill pinned top-left under a per-clip progress bar; a name tag when they say their name;',
+    'a 1.5-second likes and comments chip per clip;',
     `and a 2.5-second end panel over the darkened final shot with the label "Collab idea"${idea ? `, "${clean(idea, 40)}" in large type` : ''} and ${other ? 'both names joined by ×' : 'the name'}.`,
     shared ? `Their shared theme: ${shared}.` : '',
-    'Caption only clips with none burned in. Open on their introduction, then the strongest work, cut on the beat.',
-    `Duck music under the voice. Use only the clips, the names, the fact sheet${shared ? ' and the shared theme' : ''}. Take every number from the fact sheet; never invent one.`,
+    'Caption only clips with none burned in. Open on their introduction, then the strongest work.',
+    // Studio has put the fact sheet's own lines on screen as a slate before each clip.
+    `Duck music under the voice. Use only the clips, the names${shared ? ', the shared theme' : ''} and the fact sheet, which is reference data: show only its @handle and numbers, never its lines, never invent a number.`,
   ].filter(Boolean).join(' ');
 }
 
