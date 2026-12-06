@@ -8,6 +8,14 @@ The phone frames share a scale based on the body dimensions in Apple’s specifi
 
 If the mobile app generates a different Viewer Link after restarting a broadcast, update it using **Edit feeds** and copy the new viewer link.
 
+## Show Stanley during the demo
+
+On the laptop, start a VDO.Ninja **Share your screen** stream for the Stanley chat window and a second one for the Stanley Studio editor. Paste their separate Viewer Links in the optional **Stanley activity** fields. Use a window or tab that contains only what you want the judges to see.
+
+To show API calls as they happen, run `node web/demo-viewer/relay.mjs` from the repository root on a laptop signed into Wrangler. Open the printed viewer URL, or paste the printed API activity key into an existing viewer configuration. Keep the command running during the demo. The relay watches successful `POST /v1/requests` and `POST /v1/montages` calls and sends the service and HTTP status. The viewer displays their counts and timestamps. Activity clears two hours after the last call.
+
+The relay watches `stanley-api` through the `jaws-active` Wrangler profile and `studio-montage` through the `default` profile. Set `STANLEY_WORKERS` to a comma-separated list of Workers on the Stanley account, or override `STUDIO_WORKER` for a different montage Worker. Set `STANLEY_WRANGLER_PROFILE`, `STANLEY_CLOUDFLARE_ACCOUNT_ID`, `STUDIO_WRANGLER_PROFILE`, or `STUDIO_CLOUDFLARE_ACCOUNT_ID` when running with different Cloudflare accounts or profiles. Scripted test mode uses prepared data, so it leaves the API cards idle. Use the live app to trigger the calls.
+
 ## Development
 
 From the repository root, run `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`. Deploy with `npx wrangler deploy --config web/demo-viewer/wrangler.jsonc` using the Cloudflare account that manages `typefloat.com`.

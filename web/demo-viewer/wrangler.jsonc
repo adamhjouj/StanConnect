@@ -1,8 +1,11 @@
 {
   "name": "stanconnect-demo",
+  "main": "./activity.js",
   "account_id": "596e13ca52f6471d85eac10fd916bb82",
   "compatibility_date": "2026-12-05",
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "run_worker_first": ["/api/activity"] },
+  "durable_objects": { "bindings": [{ "name": "ACTIVITY", "class_name": "DemoActivity" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DemoActivity"] }],
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "stream.typefloat.com", "custom_domain": true }]

@@ -14,9 +14,13 @@ export class Api extends DurableObject<Env> {
     this.#starting ??= this.#start().finally(() => { this.#starting = undefined; });
     await this.#starting;
     const url = new URL(request.url);
+    const protocol = url.protocol.slice(0, -1);
     url.protocol = 'http:';
-    url.host = 'container';
-    return this.ctx.container!.getTcpPort(port).fetch(new Request(url, request));
+    // The container port uses HTTP, but OAuth callbacks validate the public origin.
+    const forwarded = new Request(url, request);
+    forwarded.headers.set('Host', url.host);
+    forwarded.headers.set('X-Forwarded-Proto', protocol);
+    return this.ctx.container!.getTcpPort(port).fetch(forwarded);
   }
 
   async #start() {

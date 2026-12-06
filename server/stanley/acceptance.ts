@@ -1,6 +1,8 @@
 // Runs an address book through the whole contact-research loop against the live Stanley: link, research, harness, link
 // checks and saved rows, with the table kept in memory.
 //   bun run stanley:accept cards.json [run-name]
+// The run name is part of every request to Stanley. A new name asks him afresh. The same name reads back the answers
+// he already gave under it, whatever the cards say now, so reuse one only to resume a run that was cut short.
 // cards.json holds up to eight cards as iOS Contacts gives them, each with the answer to mark it against:
 //   [{ "name": "Pete McKinnon", "city": "Toronto, Canada", "socialProfiles": [{ "service": "Instagram", "username": "handle" }],
 //      "urlAddresses": [{ "url": "instagram.com/handle" }], "truth": "instagram_handle" | "one|other" | null }]
@@ -55,7 +57,7 @@ type Card = { name: string; city?: string; socialProfiles?: Parameters<typeof sa
 
 if (import.meta.main) {
   const apiKey = Bun.env.STANLEY_API_KEY;
-  const [file, run = new Date().toISOString().slice(0, 16)] = Bun.argv.slice(2);
+  const [file, run = new Date().toISOString()] = Bun.argv.slice(2);
   if (!apiKey || !file) throw new Error('Set STANLEY_API_KEY and name a cards file.');
   const cards = JSON.parse(readFileSync(file, 'utf8')) as Card[];
   const table = memoryEdges();
@@ -72,10 +74,13 @@ if (import.meta.main) {
     return { id: String(index), name: card.name, ...(urls.length ? { urls } : {}), ...(card.city ? { city: card.city } : {}) };
   });
   const started = Date.now();
-  let state = await connections.link('acceptance', contacts, via, true);
+  // Stanley's API keeps each answer under an ID made from the member, the contact and when it was linked. The table's
+  // times are fixed, so the run name has to make the member unique, or a second run is handed the first run's answers.
+  const member = `acceptance:${run}`;
+  let state = await connections.link(member, contacts, via, true);
   while (state.done < state.total && Date.now() - started < 50 * 60_000) {
     await Bun.sleep(5_000);
-    state = await connections.read('acceptance', via);
+    state = await connections.read(member, via);
   }
   mkdirSync('server/data/stanley', { recursive: true });
   const tally = { right: 0, missed: 0, wrong: 0 };

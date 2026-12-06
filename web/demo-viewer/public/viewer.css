@@ -26,7 +26,7 @@ a { color: inherit; }
 }
 
 .site-header-inner {
-  width: min(100% - 40px, 1140px);
+  width: min(100% - 40px, 1340px);
   min-height: 68px;
   margin: 0 auto;
   display: flex;
@@ -83,7 +83,7 @@ a { color: inherit; }
 .button-dark:hover { background: #292640; }
 
 main {
-  width: min(100% - 40px, 1140px);
+  width: min(100% - 40px, 1340px);
   margin: 0 auto;
 }
 
@@ -117,6 +117,10 @@ main {
   --pair-width: clamp(288px, calc((100svh - 310px) * 135.7 / 149.6), 740px);
   --feed-gap: clamp(14px, 4vw, 58px);
   width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(288px, 1fr);
+  align-items: start;
+  gap: clamp(22px, 3.5vw, 54px);
   padding: clamp(12px, 3vw, 24px);
   border: 1px solid #322f47;
   border-radius: 20px;
@@ -151,11 +155,24 @@ main {
 
 .feed-header h2 {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   color: var(--feed-color);
   font-size: clamp(.88rem, 2.8vw, 1.15rem);
   font-weight: 660;
   letter-spacing: -.014em;
 }
+
+.avatar {
+  flex: none;
+  border: 1px solid #a9a0cc66;
+  border-radius: 50%;
+  background: #2b2640;
+  object-fit: cover;
+}
+
+.feed-name .avatar { width: clamp(21px, 3vw, 28px); height: auto; aspect-ratio: 1; }
 
 .device-model, .device-size { margin: 0; white-space: nowrap; }
 .device-model { color: #eeebf8; font-size: .82rem; font-weight: 600; }
@@ -308,6 +325,66 @@ main {
 .video { pointer-events: none; }
 .video iframe { width: 100%; height: 100%; border: 0; }
 
+.services {
+  display: grid;
+  gap: 12px;
+}
+
+.services-title {
+  margin: 0;
+  color: #eee9fc;
+  font-size: 1.02rem;
+  letter-spacing: -.025em;
+}
+
+.service {
+  overflow: hidden;
+  border: 1px solid #3a354d;
+  border-radius: 15px;
+  background: #161425;
+}
+
+.service-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+}
+
+.service-header h3 { margin: 0 0 2px; font-size: .96rem; font-weight: 680; }
+.service-header p:not(.feed-status) { margin: 0; color: var(--muted); font-size: .76rem; }
+.service-header .avatar { background: #31284d; }
+
+.desktop-screen {
+  position: relative;
+  overflow: hidden;
+  width: calc(100% - 18px);
+  aspect-ratio: 16 / 9;
+  max-height: max(120px, calc((100svh - 435px) / 2));
+  margin-inline: auto;
+  border: 1px solid #342d48;
+  border-radius: 9px;
+  background: #0a0914;
+}
+
+.request-activity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 9px 11px;
+  color: #d4c8ff;
+  font-size: .73rem;
+  transition: background-color .25s;
+}
+
+.request-activity code { color: inherit; }
+.request-activity p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.request-activity[data-recent] { background-color: #203d34; }
+.request-activity[data-recent] p { color: #a7f7ce; font-weight: 650; }
+
 .notice {
   margin: 0 0 16px;
   color: #d7caff;
@@ -333,6 +410,8 @@ main {
   border: 0;
   background: transparent;
 }
+
+.viewer:fullscreen .desktop-screen { max-height: max(120px, calc((100svh - 270px) / 2)); }
 
 dialog {
   width: min(100% - 28px, 500px);
@@ -361,6 +440,9 @@ dialog p { margin: 12px 0; color: #d6cfe8; line-height: 1.5; font-size: .93rem; 
 
 dialog label { display: block; margin: 12px 0 6px; font-size: .89rem; font-weight: 650; }
 .input-model { margin-left: 6px; color: var(--muted); font-size: .8rem; font-weight: 450; }
+.service-setup { min-width: 0; margin: 18px 0 0; padding: 0 12px 13px; border: 1px solid #4a4364; border-radius: 9px; }
+.service-setup legend { padding-inline: 5px; font-size: .89rem; font-weight: 650; }
+.service-setup a { color: #c6b7ff; text-underline-offset: 3px; }
 
 dialog input {
   width: 100%;
@@ -377,6 +459,12 @@ dialog input[aria-invalid='true'] { border-color: #ffaab2; }
 .form-error { color: #ffb3bd; }
 .privacy-note { color: var(--muted); font-size: .8rem; }
 .dialog-actions { margin-top: 14px; }
+
+@media (max-width: 760px) {
+  .feeds { grid-template-columns: minmax(0, 1fr); }
+  .services { width: min(100%, 540px); margin-inline: auto; }
+  .desktop-screen { max-height: none; }
+}
 
 @media (max-width: 500px) {
   .site-header-inner, main { width: calc(100% - 24px); }

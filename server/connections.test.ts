@@ -148,8 +148,9 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   expect(found.e).toMatchObject({ status: 'failed', profiles: [], handle: null });
   expect(found.f).toMatchObject({ status: 'failed', profiles: [], handle: null });
   expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card']);
-  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷'].every(tooShort)).toBe(true);
-  expect(['Keesha Chung', 'Karen X Cheng', 'Henry’s Camera', '李子柒', 'ヒカキン', '李 明', 'Jen Bernard 📷 Ottawa', 'Peter Sarellas (video)'].some(tooShort)).toBe(false);
+  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷', 'Kate S (school run)', 'Анна С.', 'Sarkis - gym', 'Mike (work)'].every(tooShort)).toBe(true);
+  expect(['Keesha Chung', 'Karen X Cheng', 'Henry’s Camera', '李子柒', 'ヒカキン', '李 明', 'Jen Bernard 📷 Ottawa', 'Peter Sarellas (video)',
+    'Dave MacLeod - climbing', 'Mark Watson (comedian)', 'Tatiyanna Williams-Britton', 'Анна Сарвіра'].some(tooShort)).toBe(false);
   expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
 });
 
@@ -181,9 +182,9 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   expect((await confirmResearch({ value: { profiles: threads, place: null }, problems: [] }, [], threadsPage)).value?.profiles.map(profile => profile.url))
     .toEqual(['https://instagram.com/ada', 'https://threads.com/@ada']);
   expect((await confirmResearch({ value: { profiles: threads, place: null }, problems: [] }, threads.slice(2), threadsPage)).value?.profiles).toHaveLength(3);
-  // The card's own link is kept even when the platform says no. With nothing left, the answer fails and says why.
+  // A link the platform says is gone is dropped even when the card saved it. With nothing left, the answer fails and says why.
   const tiktok = links(['https://www.tiktok.com/@nobody']);
-  expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, tiktok, platform)).value?.profiles).toEqual(tiktok);
+  expect(await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, tiktok, platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
   expect(await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, [], platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
   expect(researchPrompt({ name: 'Ada', profiles: [], hint: null }, {}, 'The profile links in the last reply do not exist.').split('\n').at(-1)).toContain('Give only links you opened yourself');
   // His X link stays only when the same handle is theirs elsewhere, or the card has it.
@@ -199,7 +200,10 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   const blocked = (async (input: string | URL) => String(input).includes('instagram.com') ? new Response('', { status: 429 }) : platform(input)) as typeof fetch;
   expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], blocked, opens([]))).value?.profiles).toEqual(stale);
   expect(await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, [], platform, opens(['old.handle']))).toEqual({ value: { profiles: stale, place: null }, problems: [] });
-  expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, stale.slice(0, 1), platform, opens([]))).value?.profiles).toEqual(stale);
+  // A dead Instagram handle on the card goes back to him the same way, and stays when Instagram cannot be asked.
+  expect(await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, stale.slice(0, 1), platform, opens([])))
+    .toEqual({ value: { profiles: stale.slice(1), place: null }, problems: ['The Instagram account in the last reply does not exist now.'] });
+  expect((await confirmResearch({ value: { profiles: stale, place: null }, problems: [] }, stale.slice(0, 1), blocked, opens([]))).value?.profiles).toEqual(stale);
   expect(researchPrompt({ name: 'Ada', profiles: [], hint: null }, {}, 'The Instagram account in the last reply does not exist now.').split('\n').at(-1)).toContain('If it was renamed');
   // When the checks leave only a LinkedIn page, there is nothing left that anyone confirmed.
   const thin = links(['https://www.tiktok.com/@nobody', 'https://www.linkedin.com/in/ada']);
