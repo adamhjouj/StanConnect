@@ -1,0 +1,10 @@
+# The API image copies three source folders. Keep everything heavy or secret out of the build context.
+node_modules
+dist
+ios
+android
+.git
+.env*
+**/*.test.ts
+server/studio/worker
+server/stanley/worker
