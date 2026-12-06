@@ -1,4 +1,4 @@
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { createContext, useContext, useId, type ComponentType, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 // One file per icon, so the bundle carries only these and not Phosphor's 1,500.
 import { ListIcon } from 'phosphor-react-native/src/icons/List';
@@ -60,10 +60,9 @@ import { TicketIcon } from 'phosphor-react-native/src/icons/Ticket';
 import { TiktokLogoIcon } from 'phosphor-react-native/src/icons/TiktokLogo';
 import { TrayIcon } from 'phosphor-react-native/src/icons/Tray';
 import { TrophyIcon } from 'phosphor-react-native/src/icons/Trophy';
-import { UserIcon } from 'phosphor-react-native/src/icons/User';
-import { UsersThreeIcon } from 'phosphor-react-native/src/icons/UsersThree';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { YoutubeLogoIcon } from 'phosphor-react-native/src/icons/YoutubeLogo';
+import Svg, { Circle, Defs, G, Mask, Path, Rect } from 'react-native-svg';
 import { brand, stan } from './theme';
 
 /**
@@ -171,7 +170,62 @@ export const ThumbsUp = make(ThumbsUpIcon, 'ThumbsUp');
 export const Ticket = make(TicketIcon, 'Ticket');
 export const TikTok = make(TiktokLogoIcon, 'TikTok');
 export const Trophy = make(TrophyIcon, 'Trophy');
-export const UserRound = make(UserIcon, 'UserRound');
-export const UsersRound = make(UsersThreeIcon, 'UsersRound');
 export const X = make(XIcon, 'X');
 export const YouTube = make(YoutubeLogoIcon, 'YouTube');
+
+// ——— People ———
+// Our own person and people, in place of Phosphor's. Phosphor's filled people join each head onto its body in one keyhole
+// shape, which at small sizes reads as a mushroom or a chef's hat. These draw a person as iOS draws a contact: a solid
+// round head, a clear gap, and shoulders wider than the head below it. They are solid in every weight, since a person is
+// the glyph that most has to read at a glance. On a 24-point grid.
+
+/** Shoulders as a path: a rounded arc rising from the bottom corners to `top`, `half` wide each side of `cx`. */
+export function shoulders(cx: number, top: number, half: number, bottom: number, corner = 1) {
+  const left = cx - half, right = cx + half, rise = top + (bottom - top) * 0.42;
+  return `M${left} ${bottom - corner} C${left} ${rise} ${cx - half * 0.52} ${top} ${cx} ${top} `
+    + `C${cx + half * 0.52} ${top} ${right} ${rise} ${right} ${bottom - corner} `
+    + `Q${right} ${bottom} ${right - corner} ${bottom} H${left + corner} Q${left} ${bottom} ${left} ${bottom - corner}Z`;
+}
+
+function useInk(color?: string) {
+  const inherited = useContext(GlyphColor);
+  return color ?? inherited ?? stan.ink;
+}
+
+const hide = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const };
+
+/** One person: a round head over shoulders. */
+export function UserRound({ size = glyph.row, color, style, 'aria-hidden': hidden }: GlyphProps) {
+  const ink = useInk(color);
+  return <Svg width={size} height={size} viewBox="0 0 24 24" style={style} {...(hidden ? hide : {})}>
+    <Circle cx="12" cy="7.4" r="4.4" fill={ink} />
+    <Path d={shoulders(12, 14.2, 8.6, 21.6)} fill={ink} />
+  </Svg>;
+}
+
+// Two people, the second behind and to the right; a gap cut around the front one keeps them from merging into one shape.
+const front = { head: { cx: 8.8, cy: 9, r: 3.9 }, body: shoulders(8.8, 15.2, 7.4, 22.2) };
+const back = { head: { cx: 16.4, cy: 6.2, r: 3.4 }, body: shoulders(16.4, 11.8, 6.2, 19.2) };
+
+/** Two people, overlapping: contacts, a circle, a group. In duotone the one behind takes the second colour. */
+export function UsersRound({ size = glyph.row, color, weight = 'bold', tone, toneOpacity, style, 'aria-hidden': hidden }: GlyphProps) {
+  const ink = useInk(color);
+  // Unique per drawing, since the web puts every SVG's ids in one document. Letters only: a colon would break `url()`.
+  const cut = `people${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const behind = weight === 'duotone' ? tone ?? brand[300] : ink;
+  return <Svg width={size} height={size} viewBox="0 0 24 24" style={style} {...(hidden ? hide : {})}>
+    <Defs>
+      <Mask id={cut} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <Rect width="24" height="24" fill="#ffffff" />
+        <Circle cx={front.head.cx} cy={front.head.cy} r={front.head.r + 1.6} fill="#000000" />
+        <Path d={front.body} fill="#000000" stroke="#000000" strokeWidth="3.2" />
+      </Mask>
+    </Defs>
+    <G mask={`url(#${cut})`} opacity={weight === 'duotone' ? toneOpacity ?? (tone ? 1 : 0.55) : 1}>
+      <Circle {...back.head} fill={behind} />
+      <Path d={back.body} fill={behind} />
+    </G>
+    <Circle {...front.head} fill={ink} />
+    <Path d={front.body} fill={ink} />
+  </Svg>;
+}

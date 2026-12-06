@@ -1,4 +1,5 @@
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
+import { shoulders } from './glyphs';
 import { brand, palette, stan } from './theme';
 
 /**
@@ -19,12 +20,23 @@ export function StanArt({ name, size = 40 }: { name: ArtName; size?: number }) {
       <LinearGradient id="coral" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={palette.flameSoft} /><Stop offset="1" stopColor={palette.coral} /></LinearGradient>
       <LinearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#ffffff" /><Stop offset="1" stopColor={palette.silver} /></LinearGradient>
       <LinearGradient id="flame" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={palette.flameSoft} /><Stop offset="1" stopColor={palette.flame} /></LinearGradient>
+      {name === 'group' && <Mask id="groupCut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <Rect width="64" height="64" fill="#ffffff" />
+        <Circle cx={people.front.cx} cy={people.front.cy} r={people.front.r + 4} fill="#000000" />
+        <Path d={people.front.body} fill="#000000" stroke="#000000" strokeWidth="8" />
+      </Mask>}
     </Defs>
     {art[name]}
   </Svg>;
 }
 
 const shade = 'rgba(19, 31, 96, 0.18)';
+
+// The two people of `group`, on the 64-point grid.
+const people = {
+  front: { cx: 23.5, cy: 24, r: 10.4, body: shoulders(23.5, 40.5, 19.7, 59.2, 2.5) },
+  back: { cx: 43.7, cy: 16.5, r: 9.1, body: shoulders(43.7, 31.5, 16.5, 51.2, 2.5) },
+};
 
 const art: Record<ArtName, React.ReactNode> = {
   // Three steps, gold in the middle, a star over first place.
@@ -98,15 +110,15 @@ const art: Record<ArtName, React.ReactNode> = {
     <Rect x="14" y="44" width="36" height="6" rx="3" fill={palette.gold} />
     <Circle cx="10" cy="21" r="4" fill="#ffffff" /><Circle cx="32" cy="14" r="4" fill="#ffffff" /><Circle cx="54" cy="21" r="4" fill="#ffffff" />
   </G>,
-  // Three people side by side, in Stan Community's tints: heads ringed in white, the middle one forward and in gold.
+  // Two people, as the contact glyph draws them: a white one in front and a mint one behind, each a round head over
+  // wider shoulders with a gap between, and a gap cut around the front one so the two never merge into one shape.
   group: <G>
-    <Path d="M3 54 a13 13 0 0 1 26 0z" fill="url(#mint)" />
-    <Path d="M35 54 a13 13 0 0 1 26 0z" fill={palette.sky} />
-    <Circle cx="16" cy="29" r="8" fill={palette.mintLight} stroke="#ffffff" strokeWidth="2.5" />
-    <Circle cx="48" cy="29" r="8" fill={palette.skyLight} stroke="#ffffff" strokeWidth="2.5" />
-    <Path d="M15 58 a17 17 0 0 1 34 0z" fill="url(#gold)" stroke="#ffffff" strokeWidth="2.5" />
-    <Circle cx="32" cy="25" r="10.5" fill="url(#white)" stroke="#ffffff" strokeWidth="3" />
-    <Circle cx="28.5" cy="21.5" r="3" fill="rgba(255,255,255,0.95)" />
+    <G mask="url(#groupCut)">
+      <Circle cx={people.back.cx} cy={people.back.cy} r={people.back.r} fill="url(#mint)" />
+      <Path d={people.back.body} fill="url(#mint)" />
+    </G>
+    <Circle cx={people.front.cx} cy={people.front.cy} r={people.front.r} fill="url(#white)" />
+    <Path d={people.front.body} fill="url(#white)" />
   </G>,
   // A white video card with a purple play button.
   play: <G transform="rotate(8 32 32)">

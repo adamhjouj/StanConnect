@@ -15,7 +15,7 @@ export default function MemberNavigator({ signedIn, meetBadge }: { signedIn: boo
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="(groups)">
       <NativeTabs.Trigger.Label>Groups</NativeTabs.Trigger.Label>
-      <NativeTabs.Trigger.Icon sf={{ default: 'person.3.fill', selected: 'person.3.fill' }} md="groups" />
+      <NativeTabs.Trigger.Icon sf={{ default: 'person.2.fill', selected: 'person.2.fill' }} md="groups" />
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="meet">
       <NativeTabs.Trigger.Label>Meet</NativeTabs.Trigger.Label>

@@ -230,6 +230,12 @@ Screens before this pass are in `docs/ui-revamp/pass4/before/`, after in `pass4/
   icons (`src/ui/StanArt.tsx`: podium, ticket, coffee, globe, calendar, pin, chat, spark, crown, group, play, wave) sit in
   bubble badges where identity matters: empty states, Meet's setup, the Feed's coffee card, the leaderboard. Tab icons are
   the filled SF Symbols in both states, tinted Stan's muted and purple.
+- **People are our own glyphs** (`UserRound`, `UsersRound` in `glyphs.tsx`, and the `group` art). Phosphor's filled
+  people join each head onto its body in one keyhole shape, and Adam read the contacts badge as chef's hats. A person is
+  now a solid round head, a clear gap, then shoulders wider than the head; two people overlap, with a gap cut around the
+  front one. The Groups tab uses `person.2.fill`, the same two people, where `person.3.fill` ran three bodies into one
+  band. Checked at real size on the onboarding contacts step, the globe's faces, Network's People tile and place chips,
+  the joined-a-group toast, the profile card and the tab bar.
 - **One surface on top.** Every stack draws Stan's purple bar with white titles and a light status bar, and every tab
   root and pushed page opens on a purple band that carries the bar down and ends in the slanted edge of Stan's home hero.
   At rest, pulled and scrolled, bar, status bar and page are one surface. The Network tab's globe sits on the same purple.
