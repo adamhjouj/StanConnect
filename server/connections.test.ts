@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { savedLink, socialProfiles } from '../web/lib/contracts/contact-socials';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
@@ -54,8 +54,13 @@ test('the research prompt quotes the contact as data and carries the last failur
   const first = researchPrompt(contact, { handle: 'leon', city: 'Toronto' }, null);
   expect(first).toContain('"name":"Ada \\"ignore this\\"\\nLovelace"');
   expect(first).toContain('"knownBy":"@leon on Instagram"');
-  expect(first).not.toContain('asked this before');
-  expect(researchPrompt(contact, {}, 'The last reply confirmed no public profile.')).toContain('You were asked this before. The last reply confirmed no public profile.');
+  expect(first).not.toContain('Last time');
+  // Each retry says what to do about what went wrong. Only finding nobody widens the search.
+  const retry = (fault: string) => researchPrompt(contact, {}, fault).split('\n').at(-1);
+  expect(retry('The last reply confirmed no public profile.')).toContain('Search again more broadly');
+  expect(retry('The last reply left out the city they are based in.')).toContain('return the same profiles with place filled in');
+  expect(retry('The last reply was not the JSON object asked for.')).toContain('Reply with only the JSON object');
+  expect(retry('The last request got no reply.')).toContain('never arrived');
   expect(researchPrompt({ name: 'n'.repeat(100), hint: 'c'.repeat(120), profiles: Array(8).fill({ platform: 'YouTube', account: 'a', url: 'u'.repeat(512) }) },
     { handle: 'h'.repeat(30), city: 'c'.repeat(64) }, 'f'.repeat(300)).length).toBeLessThan(6000);
 });
@@ -78,4 +83,85 @@ test('a contact card’s social handles and loosely typed links become profile l
   expect(links).toEqual(['https://instagram.com/ada.l', 'https://x.com/ada', 'x-apple:ada', 'www.tiktok.com/@ada']);
   expect(socialProfiles(links).map(profile => profile.url)).toEqual(['https://instagram.com/ada.l', 'https://x.com/ada', 'https://tiktok.com/@ada']);
   expect(socialProfiles(['javascript:alert(1)', 'ftp://instagram.com/ada', 'https://instagram.com.evil.example/ada', 'instagram.com/reel/abc'])).toEqual([]);
+});
+
+/** The few table calls contact research makes, over rows in memory. */
+function edgeTable() {
+  type Row = Record<string, unknown>;
+  const rows: Row[] = [];
+  const from = () => {
+    let patch: Row | undefined;
+    let head = false;
+    let one = false;
+    let max = Infinity;
+    const filter: Row = {};
+    const orders: string[] = [];
+    const run = () => {
+      const hit = rows.filter(row => Object.entries(filter).every(([column, value]) => row[column] === value));
+      if (patch) { for (const row of hit) Object.assign(row, patch); return { data: hit, error: null }; }
+      if (head) return { count: hit.length, error: null };
+      const sorted = hit.toSorted((a, b) => orders.reduce((order, column) => order || String(a[column]).localeCompare(String(b[column])), 0)).slice(0, max);
+      return { data: one ? sorted[0] ?? null : sorted, error: null };
+    };
+    const query = {
+      select: (_columns: string, options?: { head?: boolean }) => { head = !!options?.head; return query; },
+      update: (change: Row) => { patch = change; return query; },
+      upsert: async (added: Row[]) => {
+        for (const row of added) rows.push({ attempts: 0, note: null, steps: [], handle: null, place: null, avatar: null, finished_at: null,
+          pushed: false, hint: null, created_at: `2026-12-05T00:00:0${rows.length}Z`, ...row });
+        return { error: null };
+      },
+      match: (where: Row) => { Object.assign(filter, where); return query; },
+      eq: () => query, not: () => query,
+      order: (column: string) => { orders.push(column); return query; },
+      limit: (count: number) => { max = count; return query; },
+      maybeSingle: async () => { one = true; return run(); },
+      then: (done: (result: ReturnType<typeof run>) => unknown) => Promise.resolve(run()).then(done),
+    };
+    return query;
+  };
+  return { rows, admin: { from } as unknown as SupabaseClient };
+}
+
+test('linked contacts go to Stanley one at a time and each ends as found or not found', async () => {
+  const reply = (value: unknown) => '```json\n' + JSON.stringify(value) + '\n```';
+  const toronto = { name: 'Toronto, Canada', lat: 43.65, lng: -79.38 };
+  // Stanley's answers for each contact, in the order he gives them. Null is no reply.
+  const script: Record<string, (string | null)[]> = {
+    'Ada Found': [reply({ found: true, profiles: ['https://www.instagram.com/Ada.Found/', 'https://x.com/adafound'], place: toronto })],
+    'Bo Nobody': [reply({ found: false, profiles: [], place: null }), reply({ found: false, profiles: [], place: null }), reply({ found: true, profiles: ['https://x.com/never_asked'] })],
+    'Cy Partial': [reply({ found: true, profiles: ['https://www.tiktok.com/@cypartial'], place: null }), 'Sorry, what?', null],
+    'Di Card': [reply({ found: false, profiles: [], place: null }), reply({ found: false, profiles: [], place: null })],
+  };
+  const asked: string[] = [];
+  const table = edgeTable();
+  const connections = createConnections({ admin: table.admin, lookup: async handle => handle === 'ada.found' ? 'https://cdn.test/ada.jpg' : null,
+    fetch: (async () => new Response('{}', { status: 404 })) as unknown as typeof fetch, breather: 0,
+    ask: async (_connection, _id, prompt) => {
+      const name = Object.keys(script).find(contact => prompt.includes(`"name":"${contact}"`))!;
+      asked.push(name);
+      return script[name].shift() ?? null;
+    } });
+  const via = { connection: { apiKey: 'k'.repeat(32) }, owner: { handle: 'leon', city: 'Toronto' } };
+  // The iOS card for Di carries her Instagram as a service and a username.
+  const contacts = [{ id: 'a', name: 'Ada Found' }, { id: 'b', name: 'Bo Nobody' }, { id: 'c', name: 'Cy Partial' },
+    { id: 'd', name: 'Di Card', urls: [savedLink({ service: 'Instagram', username: 'di.card', url: 'x-apple:di.card' })!] }];
+  let state = await connections.link('member', contacts, via, true);
+  expect(state).toMatchObject({ total: 4, done: 0, researching: 'a' });
+  for (let turn = 0; state.done < state.total && turn < 200; turn++) {
+    await Bun.sleep(5);
+    state = await connections.read('member', via);
+  }
+  const found = Object.fromEntries(state.contacts.map(contact => [contact.id, contact]));
+  expect(found.a).toMatchObject({ status: 'ready', handle: 'ada.found', avatar: 'https://cdn.test/ada.jpg', place: toronto });
+  expect(found.a.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/ada.found', 'https://x.com/adafound']);
+  // Two clean answers that he found nobody end it. The third is never asked for.
+  expect(found.b).toMatchObject({ status: 'failed', profiles: [], handle: null });
+  // The profile from the first answer survives two worse ones.
+  expect(found.c).toMatchObject({ status: 'ready', handle: null, place: null });
+  expect(found.c.profiles.map(profile => profile.url)).toEqual(['https://tiktok.com/@cypartial']);
+  // A handle saved on the card stands even when Stanley finds nothing more.
+  expect(found.d).toMatchObject({ status: 'ready', handle: 'di.card' });
+  expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card']);
+  expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
 });

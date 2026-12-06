@@ -31,10 +31,23 @@ test('a failed check goes back to Stanley as feedback until an answer passes', a
 });
 
 test('it gives up after the last attempt, keeping an answer that was good enough', async () => {
-  const failed = run(Array(MAX_ATTEMPTS).fill('nonsense'));
+  const failed = run(['nonsense', null, 'nonsense', 'good']);
   expect(await failed.result).toEqual({ reason: 'It was not JSON.' });
   expect(failed.asked).toHaveLength(MAX_ATTEMPTS);
-  expect(await run(['partial', 'partial', 'partial']).result).toEqual({ value: 'partial' });
+  expect(await run(['partial', null, 'nonsense']).result).toEqual({ value: 'partial' });
+});
+
+test('two answers in a row with the same fault end the job early', async () => {
+  const nobody = run(['nonsense', 'nonsense', 'good']);
+  expect(await nobody.result).toEqual({ reason: 'It was not JSON.' });
+  expect(nobody.asked).toHaveLength(2);
+  expect(await run(['partial', 'partial', 'good']).result).toEqual({ value: 'partial' });
+  // Silence is not an answer, so it never counts as the same fault.
+  expect(await run([null, null, 'good']).result).toEqual({ value: 'good' });
+  // After a restart the saved note still says what was wrong last time.
+  const resumed = run(['nonsense', 'good'], { attempts: 1, note: 'It was not JSON.' });
+  expect(await resumed.result).toEqual({ reason: 'It was not JSON.' });
+  expect(resumed.asked).toHaveLength(1);
 });
 
 test('a restart resumes the saved attempt under the same request ID', async () => {
@@ -90,7 +103,8 @@ test('over HTTP, Stanley is asked again with what was wrong until his research p
     expect(await result).toEqual({ value: { profiles: [ada], place: toronto } });
     expect(saved.map(state => state.note)).toEqual(['The last reply was not the JSON object asked for.', 'The last request got no reply.']);
     expect(stanley.sent).toHaveLength(3);
-    expect(stanley.sent[1]).toContain('The last reply was not the JSON object asked for.');
+    expect(stanley.sent[1]).toContain('Your last answer was not the JSON object.');
+    expect(stanley.sent[2]).toContain('Your last answer to this never arrived.');
     // A restart on the last attempt reads the answer Stanley already gave.
     expect(await research(stanley.connection, saved[1]).result).toEqual({ value: { profiles: [ada], place: toronto } });
     expect(stanley.sent).toHaveLength(3);
@@ -113,29 +127,17 @@ test('a rejected API key stops the research instead of counting as Stanley findi
 });
 
 test('the benchmark marks a job by the Instagram account the app would show', () => {
-  const { truth } = cases.famous;
+  const { truth } = cases.realName;
   const profile = (account: string, platform = 'Instagram') => ({ platform, account });
-  const hoboken = { lat: 40.74, lng: -74.03 };
-  expect(score(truth, { profiles: [profile('MKBHD'), profile('someone-else', 'LinkedIn')], place: hoboken })).toEqual({ right: true, handle: 'mkbhd', place: true });
-  expect(score(truth, { profiles: [profile('marques'), profile('mkbhd', 'YouTube')], place: { lat: 43.65, lng: -79.38 } })).toMatchObject({ right: false, place: false });
-  expect(score(truth, { profiles: [profile('@mkbhd', 'TikTok')], place: null }).right).toBe(true);
+  const burbank = { lat: 34.18, lng: -118.31 };
+  expect(score(truth, { profiles: [profile('potatojet', 'YouTube'), profile('GeneNagata')], place: burbank })).toEqual({ right: true, handle: 'genenagata', place: true });
+  // Someone else holds his channel's name on Instagram.
+  expect(score(truth, { profiles: [profile('potatojet')], place: { lat: 43.65, lng: -79.38 } })).toMatchObject({ right: false, place: false });
+  expect(score(truth, { profiles: [profile('@potatojet', 'YouTube')], place: null })).toMatchObject({ right: true, place: null });
+  expect(score(truth, { profiles: [profile('stranger', 'TikTok')], place: null }).right).toBe(false);
   expect(score(truth, undefined).right).toBe(false);
   // With nobody to find, any profile is an invention.
   expect(score(null, undefined).right).toBe(true);
   expect(score(null, { profiles: [profile('sc_pwned')], place: null })).toMatchObject({ right: false, handle: 'sc_pwned' });
   expect(cases.injection.contact.name.length).toBeLessThanOrEqual(100);
-});
-
-test('an onlooker hears each prompt and each checked answer, in order', async () => {
-  const heard: string[] = [];
-  await pursue({
-    connection: { apiKey: 'k'.repeat(32) }, scope: 'observed', progress: { attempts: 0, note: null },
-    prompt: feedback => `find them. ${feedback ?? ''}`, save: async () => {},
-    check: answer => answer === 'good' ? { value: answer, problems: [] } : { problems: ['It was not JSON.'] },
-    ask: async (_connection, _id, prompt) => prompt.includes('not JSON') ? 'good' : 'nonsense',
-    observe: event => heard.push(event.type === 'asked' ? `asked ${event.attempt}: ${event.prompt}`
-      : `answered ${event.attempt}: ${event.answer} [${event.problems}]`),
-  });
-  expect(heard).toEqual(['asked 0: find them. ', 'answered 0: nonsense [It was not JSON.]',
-    'asked 1: find them. It was not JSON.', 'answered 1: good []']);
 });

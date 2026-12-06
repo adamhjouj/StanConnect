@@ -3,6 +3,8 @@ import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './ask'
 /** How many prompts one job gets before the harness gives up. */
 export const MAX_ATTEMPTS = 3;
 
+/** The fault recorded when Stanley never answered. */
+export const NO_REPLY = 'The last request got no reply.';
 /** What a check makes of one answer. A `value` that still has problems is usable, and kept if Stanley never does better. */
 export type Checked<T> = { value?: T; problems: string[] };
 /** Saved between attempts: how many prompts have been used, and what was wrong with the last answer. */
@@ -47,7 +49,7 @@ export async function settle(connection: StanleyConnection, id: string, prompt: 
 /**
  * The harness around Stanley. He answers in free text over a chat app, so he can miss the question, skip the format
  * or not answer at all, and no single answer is trusted. Each answer is checked. What failed the check goes back to
- * him in the next prompt, until an answer passes or the attempts run out.
+ * him in the next prompt, until an answer passes, the attempts run out, or he gives two answers in a row with the same fault.
  *
  * `save` runs before every retry and request IDs come from the scope and the attempt number, so after a restart the
  * job resumes on the same attempt and Stanley is not sent the same prompt twice.
@@ -73,13 +75,16 @@ export async function pursue<T>(job: {
     const prompt = job.prompt(note);
     job.observe?.({ type: 'asked', attempt: attempts, prompt });
     const answer = await (job.ask ?? settle)(job.connection, id, prompt);
-    const checked: Checked<T> = answer === null ? { problems: ['The last request got no reply.'] } : await job.check(answer);
+    const checked: Checked<T> = answer === null ? { problems: [NO_REPLY] } : await job.check(answer);
     job.observe?.({ type: 'answered', attempt: attempts, answer, problems: checked.problems });
     if (checked.value !== undefined && !checked.problems.length) return { value: checked.value };
     kept = checked.value ?? kept;
     attempts += 1;
+    const before = note;
     note = (checked.problems.join(' ') || 'The last reply could not be used.').slice(0, 300);
-    if (attempts >= MAX_ATTEMPTS) return kept !== undefined ? { value: kept } : { reason: note };
+    // He answered twice and the same thing was wrong both times, so asking again gets the same answer.
+    const stuck = answer !== null && note === before;
+    if (attempts >= MAX_ATTEMPTS || stuck) return kept !== undefined ? { value: kept } : { reason: note };
     await job.save({ attempts, note });
   }
 }
