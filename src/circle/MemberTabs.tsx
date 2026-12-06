@@ -31,8 +31,9 @@ import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
-import { PersonAvatar, Press } from '../ui/StanKit';
-import { ArrowRight, ArrowUp, ArrowUpRight, Bell, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
+import { BubbleBadge, Chip, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
+import { StanArt } from '../ui/StanArt';
+import { ArrowRight, ArrowUp, ArrowUpRight, Bell, Clapperboard, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -164,16 +165,19 @@ const styles = StyleSheet.create({
   rail: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 8, gap: 4 },
   railItem: { width: 76, alignItems: 'center', gap: 6 },
   // Every face sits in the same ring box, so fresh and seen line up; only fresh ones colour it.
-  ring: { width: 68, height: 68, borderRadius: 34, padding: 3, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  ringFresh: { borderColor: stan.accent },
-  railNew: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
-  railLabel: { fontSize: 12, lineHeight: 15, fontFamily: font.medium, color: stan.ink, maxWidth: 72 },
-  coffee: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 10, paddingVertical: 12,
-    borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.tint },
-  coffeeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  coffeeTitle: { fontSize: 16, lineHeight: 21, fontFamily: font.semibold, color: stan.ink },
+  // On the purple band: faces ringed in white, as Stan rings faces on colour; a fresh video rings them in mint.
+  ring: { width: 66, height: 66, borderRadius: 33, padding: 2, borderWidth: 3, borderColor: stan.onBrand, alignItems: 'center',
+    justifyContent: 'center' },
+  ringFresh: { borderColor: stan.cta },
+  ringNew: { borderColor: 'rgba(255, 255, 255, 0.35)', borderStyle: 'dashed' },
+  railNew: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.16)' },
+  railLabel: { fontSize: 12, lineHeight: 15, fontFamily: font.semibold, color: stan.onBrand, maxWidth: 72 },
+  feedTop: { gap: 14, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4 },
+  coffee: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 12, paddingVertical: 14 },
+  coffeeText: { flex: 1, minWidth: 0, gap: 2 },
+  coffeeTitle: { fontSize: 17, lineHeight: 22, fontFamily: font.bold, color: stan.ink },
   coffeeBody: { fontFamily: font.regular, fontSize: 14, lineHeight: 19, color: stan.muted },
-  sectionTitle: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 14 },
+  sectionTitle: { paddingHorizontal: 16, paddingTop: 26, paddingBottom: 14 },
   fillingRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 4 },
   post: { gap: 12, paddingHorizontal: 16, paddingBottom: 26 },
   // Posts part with a hairline that stops short of the edges, as a list's does.
@@ -484,7 +488,11 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const openProfile = useProfile();
 
   return <>
-    <TabPage title="Feed" refreshControl={pull} toolbar={<>
+    <TabPage title="Feed" refreshControl={pull}
+      // The groups you follow, as faces on the purple band: the first thing a feed of people should show.
+      hero={read.data && read.data.followed.length > 0 ? <GroupRail groups={read.data.followed} canFollow={canFollow}
+        onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} /> : undefined}
+      toolbar={<>
     <Stack.Toolbar placement="left">
       <Stack.Toolbar.Button icon="plus" accessibilityLabel="New Inspo Group" disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
     </Stack.Toolbar>
@@ -497,10 +505,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       </Stack.Toolbar.Button>
     </Stack.Toolbar>
     </>}>
-      {/* The groups you follow, as faces: the first thing a feed of people should show. */}
-      {read.data && read.data.followed.length > 0 && <GroupRail groups={read.data.followed} canFollow={canFollow}
-        onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} />}
-      <View className="gap-3 px-4 pb-2 pt-3">
+      <View style={styles.feedTop}>
         {!!me.instagramHandle && <StanleyButton />}
         {canFollow && <CoffeeCard onFind={() => navigate('/rounds')} />}
         {standing && <StandingCard handle={standing.handle} board={standing.board} onOpen={() => inspo.open(standing.handle, true)} />}
@@ -524,7 +529,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
       </Empty> : activities.length === 0 && filling.length === 0 ? <Empty icon={Clapperboard} title="No new videos yet"
         description="When creators in your Inspo Groups post a video, it shows up here." />
-        : <Text style={[type.section, styles.sectionTitle]} accessibilityRole="header">Latest from your groups</Text>)}
+        : <View style={styles.sectionTitle}><SectionHeader eyebrow="New this week" title="Latest from your groups" /></View>)}
       {stream.map((item, index) => 'activity' in item
         ? <ActivityCard key={`${item.activity.group.handle}:${item.activity.post.id}`} first={index === 0}
           activity={item.activity} inspo={inspo} onOpenGroup={() => inspo.open(item.activity.group.handle)} />
@@ -540,7 +545,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
 }
 
 /** A tab's own title: the system's large title in the brand face, which shrinks into the bar on scroll. */
-/** Your Inspo Groups as a row of faces. A ring means the creator posted in the last two days. */
+/** Your Inspo Groups as a row of faces on the purple band, ringed in white; a mint ring means a video in the last two days. */
 function GroupRail({ groups, canFollow, onOpen, onNew }: {
   groups: CreatorGroup[]; canFollow: boolean; onOpen: (handle: string) => void; onNew: () => void;
 }) {
@@ -551,30 +556,28 @@ function GroupRail({ groups, canFollow, onOpen, onNew }: {
       return <Pressable key={group.handle} accessibilityRole="button" onPress={() => onOpen(group.handle)}
         accessibilityLabel={`@${group.handle}${fresh ? ', new video' : ''}`} accessibilityHint="Opens Inspo Group"
         style={({ pressed }) => [styles.railItem, pressed && styles.pressedDim]}>
-        <View style={[styles.ring, fresh && styles.ringFresh]}><CreatorAvatar group={group} size={58} /></View>
+        <View style={[styles.ring, fresh && styles.ringFresh]}><CreatorAvatar group={group} size={56} /></View>
         <Text style={styles.railLabel} numberOfLines={1}>{group.handle}</Text>
       </Pressable>;
     })}
     {canFollow && <Pressable accessibilityRole="button" accessibilityLabel="New Inspo Group" onPress={onNew}
       style={({ pressed }) => [styles.railItem, pressed && styles.pressedDim]}>
-      <View style={styles.ring}><View style={styles.railNew}><Plus size={24} color={stan.accent} aria-hidden /></View></View>
-      <Text style={[styles.railLabel, { color: stan.accent }]} numberOfLines={1}>New group</Text>
+      <View style={[styles.ring, styles.ringNew]}><View style={styles.railNew}><Plus size={24} color={stan.onBrand} weight="bold" aria-hidden /></View></View>
+      <Text style={styles.railLabel} numberOfLines={1}>New group</Text>
     </Pressable>}
   </ScrollView>;
 }
 
-/** The week's one ask: meet a creator for coffee. */
+/** The week's one ask: meet a creator for coffee. Stan's glossy cup in a bubble, and the mint pill. */
 function CoffeeCard({ onFind }: { onFind: () => void }) {
-  return <View style={styles.coffee}>
-    <View style={styles.coffeeIcon}><Coffee size={20} color={stan.accent} aria-hidden /></View>
-    <View className="min-w-0 flex-1 gap-0.5">
+  return <StanCard style={styles.coffee}>
+    <BubbleBadge size={56} tone="gold" tilt={-6}><StanArt name="coffee" size={34} /></BubbleBadge>
+    <View style={styles.coffeeText}>
       <Text style={styles.coffeeTitle}>Coffee this week</Text>
       <Text style={styles.coffeeBody}>Meet a creator from your circle.</Text>
     </View>
-    <PressableFeedback animation={buttonFeedback} accessibilityRole="button" onPress={onFind} style={styles.pill}>
-      <Text style={styles.pillText}>Find a match</Text>
-    </PressableFeedback>
-  </View>;
+    <StanButton label="Find a match" size="sm" arrow={false} onPress={onFind} />
+  </StanCard>;
 }
 
 /** Screens pushed inside the Home tab: /feed/notifications, /feed/messages[/:matchId], /feed/search, /feed/new-group. */
@@ -1051,7 +1054,7 @@ function ActivityCard({ activity, inspo, onOpenGroup, first = false }: { activit
         <Text numberOfLines={1} style={styles.postWho}>@{group.handle}<Text style={styles.postWhen}>  {ago(post.publishedAt)}</Text></Text>
         {!!group.knownFor && <Text numberOfLines={1} style={styles.postMeta}>{group.knownFor}</Text>}
       </View>
-      {thisWeek > 1 && <Text style={styles.postCount}>{thisWeek} this week</Text>}
+      {thisWeek > 1 && <Chip label={`${thisWeek} this week`} emoji="🔥" tone="gold" small />}
     </Pressable>}
     <InstagramVideo post={post} poster={group.avatar} hue={creatorHue(group.handle)} title={activityTitle(activity)} playing={inspo.playing === key}
       onPlay={() => inspo.setPlaying(key)} onStop={() => inspo.setPlaying(undefined)}>

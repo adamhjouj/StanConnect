@@ -1,6 +1,5 @@
-import { font, palette, stan, type } from '../ui/theme';
+import { font, palette, shadow, stan, type } from '../ui/theme';
 import { requireOptionalNativeModule } from 'expo';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
@@ -18,8 +17,9 @@ export const videoFrame = StyleSheet.create({
   shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(19, 19, 22, 0.45)' },
   // The tile is too wide to scale, so a press darkens it.
   shadePressed: { backgroundColor: 'rgba(19, 19, 22, 0.6)' },
-  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.18)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.35)' },
+  // Stan's play button: a white disc with a purple triangle, lifted off the picture.
+  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.surface,
+    boxShadow: shadow.onBrand },
 });
 
 function instagramEmbedUrl(permalink: string) {
@@ -75,8 +75,7 @@ export function InstagramVideo({ post, poster, hue = stan.accent, title, playing
           style={StyleSheet.absoluteFill} />
         {pressed && <View style={[videoFrame.shade, videoFrame.shadePressed]} />}
         <View style={videoFrame.play}>
-          <BlurView intensity={24} tint="light" style={StyleSheet.absoluteFill} />
-          <Play size={26} color="#fff" weight="fill" aria-hidden style={styles.playIcon} />
+          <Play size={26} color={stan.accent} weight="fill" aria-hidden style={styles.playIcon} />
         </View>
         {!!title && <View style={styles.caption} pointerEvents="none">
           <Text style={styles.title} numberOfLines={3}>{title}</Text>

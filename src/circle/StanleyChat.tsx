@@ -8,7 +8,7 @@ import type { Me } from '../../web/lib/contracts/member';
 import { enrichProfile, type StanleyInput, type StanleyReply } from '../../web/lib/contracts/stanley';
 import { pageVisible } from '../ui/environment';
 import { Button, Panel } from '../ui/Kit';
-import { font, stan } from '../ui/theme';
+import { font, radius, shadow, stan } from '../ui/theme';
 import { RequestError, requestUuid, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
 
@@ -209,8 +209,9 @@ export function StanleyButton() {
   return <Pressable accessibilityRole="link" accessibilityLabel={`Stanley${unread ? ', new message' : ''}. ${preview}`}
     onPress={() => navigate('/feed/stanley')} unstable_pressDelay={100}
     style={({ pressed }) => [chat.row, pressed && chat.pressed]}>
-    <StanleyFace size={50} />
-    <View style={chat.text}>
+    <StanleyFace size={52} />
+    {/* Stanley talks to you in a speech bubble, as Stan's own assistant does. */}
+    <View style={chat.bubble}>
       <View style={chat.top}>
         <Text style={chat.name}>Stanley</Text>
         {unread && <View style={chat.dot} />}
@@ -221,10 +222,10 @@ export function StanleyButton() {
 }
 
 const chat = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10,
-    borderRadius: 16, borderCurve: 'continuous' },
-  pressed: { backgroundColor: stan.soft },
-  text: { flex: 1, minWidth: 0, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingVertical: 4 },
+  pressed: { opacity: 0.7, transform: [{ scale: 0.98 }] },
+  bubble: { flex: 1, minWidth: 0, gap: 2, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.card,
+    borderBottomLeftRadius: 6, borderCurve: 'continuous', backgroundColor: stan.surface, boxShadow: shadow.card },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { fontSize: 16, lineHeight: 21, fontFamily: font.semibold, color: stan.ink },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: stan.accent },

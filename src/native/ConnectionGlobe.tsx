@@ -147,8 +147,9 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
     return () => cancelAnimationFrame(pending);
   }, [count, failed, globe, moving, reduceMotion]);
   return <GestureDetector gesture={gesture}><View collapsable={false} aria-hidden style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
+    {/* The poster is drawn in the white page's colours, so a globe with its own look starts from its glow instead. */}
     {(!rendered || failed) && (count === undefined
-      ? <Image source={poster} resizeMode="contain" style={styles.poster} />
+      ? !look && <Image source={poster} resizeMode="contain" style={styles.poster} />
       : <Globe aria-hidden size={Math.min(size, height) * 0.56} color="#8d93d6" />)}
     {!failed && <GLView key={`${size}x${height}`} collapsable={false} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />}
   </View></GestureDetector>;
