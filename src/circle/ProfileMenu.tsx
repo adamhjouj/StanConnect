@@ -23,7 +23,7 @@ export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   const { action, logOut } = useLogOut(me);
 
   const actions: MenuAction[] = [
-    { label: 'Reset onboarding', symbol: 'arrow.counterclockwise', onPress: onReset },
+    { label: me.demoReset ? 'Start over' : 'Reset onboarding', symbol: 'arrow.counterclockwise', onPress: onReset },
     { label: 'Montage', symbol: 'film.stack', onPress: () => setMontage(true) },
   ];
   if (me.membership?.status === 'admitted') actions.push({ label: 'Advanced', symbol: 'gearshape', onPress: () => setAdvanced(true) });

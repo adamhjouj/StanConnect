@@ -1,4 +1,4 @@
-import { contactBatches, researchLimit, type LinkContact } from '../../web/lib/contracts/contacts';
+import { contactBatches, contactMemoryKey, researchLimit, type ContactEdges, type LinkContact } from '../../web/lib/contracts/contacts';
 import { demoContacts, demoEnabled } from '../demoFlow';
 import { readAllContacts } from './allContacts';
 
@@ -21,11 +21,24 @@ export async function linkAddressBook(request: Request) {
   await linkContacts(request, await addressBook());
 }
 
-/** The contacts onboarding offers: the top of the address book by name. */
-// ponytail: Stanley takes one prompt at a time, so only these few are offered. Page through the rest once he has a queue of his own.
-export async function topContacts() {
+/**
+ * The contacts onboarding offers: every one Stanley has researched for this member before, since linking them again
+ * costs him nothing, and, when those are few, the top of the address book by name to make up his usual handful.
+ */
+// ponytail: Stanley takes one prompt at a time, so only a few new ones are offered. Page through the rest once he has a queue of his own.
+export async function topContacts(request: Request) {
   if (demoEnabled) return demoContacts();
-  const contacts = (await addressBook()).sort((a, b) => a.name.localeCompare(b.name)).slice(0, researchLimit);
+  const [book, linked] = await Promise.all([addressBook(), (request('/me/contacts', 'GET', undefined) as Promise<ContactEdges>).catch(() => null)]);
+  const known = new Set(linked?.remembered);
+  const byName = book.sort((a, b) => a.name.localeCompare(b.name));
+  const kept = (contact: LinkContact) => known.has(contactMemoryKey(contact));
+  // An address book often holds the same person twice. Remembered research is by name, so one card of each is offered.
+  const offered = new Set<string>();
+  const remembered = byName.filter(contact => {
+    const key = contactMemoryKey(contact);
+    return known.has(key) && !offered.has(key) && Boolean(offered.add(key));
+  });
+  const contacts = [...remembered, ...byName.filter(contact => !kept(contact)).slice(0, Math.max(researchLimit - remembered.length, 0))];
   if (!contacts.length) throw new Error('Your address book has no named contacts.');
   return contacts;
 }

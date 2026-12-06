@@ -138,10 +138,12 @@ export default {
       if (!validId(id)) return json({ error: 'idempotency_key_must_be_uuid_v4' }, 400);
       const input = montageInput(await readJson(request));
       if (!input || 'error' in input) return json({ error: 'invalid_input', message: input?.error ?? 'Expected JSON.' }, 400);
-      return env.JOBS.getByName(id).submit(
+      const response = await env.JOBS.getByName(id).submit(
         { id, digest: input.digest, links: input.links, prompt: input.prompt, name: input.name },
         { jobId: id, links: input.links, prompt: input.prompt, name: input.name },
       );
+      if (response.ok) console.info('studio_montage_accepted', id);
+      return response;
     }
     return json({ error: 'not_found' }, 404);
   },

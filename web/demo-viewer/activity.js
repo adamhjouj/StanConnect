@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { montageIdPattern, montageStages } from './studio-status.js';
 
 const lifetime = 2 * 60 * 60_000;
 const headers = { 'cache-control': 'private, no-store' };
@@ -13,10 +14,13 @@ export class DemoActivity extends DurableObject {
 
   read() {
     const rows = this.ctx.storage.sql.exec('SELECT * FROM calls WHERE at > ?', Date.now() - lifetime);
-    return Object.fromEntries(rows.toArray().map(({ service, ...call }) => [service, call]));
+    const calls = Object.fromEntries(rows.toArray().map(({ service, ...call }) => [service, call]));
+    const montage = this.ctx.storage.kv.get('latest-studio-job');
+    if (calls.studio && montage?.stage) calls.studio.stage = montage.stage;
+    return calls;
   }
 
-  async record(service, status) {
+  async record(service, status, jobId) {
     const now = Date.now();
     this.ctx.storage.sql.exec('DELETE FROM calls WHERE at <= ?', now - lifetime);
     this.ctx.storage.sql.exec(
@@ -24,7 +28,16 @@ export class DemoActivity extends DurableObject {
        ON CONFLICT(service) DO UPDATE SET count = count + 1, status = excluded.status, at = excluded.at`,
       service, status, now,
     );
+    if (service === 'studio') {
+      if (jobId) this.ctx.storage.kv.put('latest-studio-job', { id: jobId });
+      else this.ctx.storage.kv.delete('latest-studio-job');
+    }
     await this.ctx.storage.setAlarm(now + lifetime);
+  }
+
+  recordStudioStage(jobId, stage) {
+    const montage = this.ctx.storage.kv.get('latest-studio-job');
+    if (montage?.id === jobId) this.ctx.storage.kv.put('latest-studio-job', { id: jobId, stage });
   }
 
   async alarm() {
@@ -42,13 +55,19 @@ export default {
 
     const service = request.headers.get('X-Demo-Service');
     const status = request.headers.get('X-Demo-Status');
-    if (!['stanley', 'studio'].includes(service) || !/^(200|202)$/.test(status ?? '')) {
+    const jobId = request.headers.get('X-Demo-Job');
+    const stage = request.headers.get('X-Demo-Stage');
+    const validJob = service === 'studio' && montageIdPattern.test(jobId ?? '');
+    if (!['stanley', 'studio'].includes(service) || !/^(200|202)$/.test(status ?? '') ||
+        (jobId !== null && !validJob) || (stage !== null && (!validJob || !montageStages.has(stage)))) {
       return new Response(null, { status: 400, headers });
     }
     // The relay key writes to its hash. The key shared with viewers can only read this room.
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
     const room = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    await env.ACTIVITY.getByName(room).record(service, Number(status));
+    const activity = env.ACTIVITY.getByName(room);
+    if (stage) await activity.recordStudioStage(jobId, stage);
+    else await activity.record(service, Number(status), jobId);
     return new Response(null, { status: 204, headers });
   },
 };

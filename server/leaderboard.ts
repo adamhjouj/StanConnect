@@ -65,7 +65,7 @@ export function createLeaderboard(admin: SupabaseClient) {
       // ponytail: sums the week's rows in memory, capped at 2000; make it a SQL aggregate if a group gets that busy.
       xp().select('user_id,name,kind,xp').match(group).gte('created_at', new Date(since).toISOString())
         .order('created_at', { ascending: false }).limit(2000),
-      xp().select('id,user_id,name,text,xp,created_at').match({ ...group, kind: 'post' })
+      xp().select('id,user_id,name,text,xp,photo,created_at').match({ ...group, kind: 'post' })
         .order('created_at', { ascending: false }).limit(30),
     ]);
     const visible = <T extends { user_id: string }>(row: T) => row.user_id === ctx.actor || !hidden.has(row.user_id);
@@ -73,8 +73,9 @@ export function createLeaderboard(admin: SupabaseClient) {
       me: ctx.actor,
       resetsAt: new Date(since + WEEK).toISOString(),
       entries: rank(rows<XpRow>(week).filter(visible)),
-      posts: rows<{ id: string; user_id: string; name: string; text: string; xp: number; created_at: string }>(posts).filter(visible)
-        .map(row => ({ id: row.id, userId: row.user_id, name: row.name, text: row.text, xp: row.xp, createdAt: row.created_at })),
+      posts: rows<{ id: string; user_id: string; name: string; text: string; xp: number; photo: string | null; created_at: string }>(posts).filter(visible)
+        .map(row => ({ id: row.id, userId: row.user_id, name: row.name, text: row.text, xp: row.xp, createdAt: row.created_at,
+          photo: row.photo ? `/photos/${row.photo}` : null })),
     };
   }
 

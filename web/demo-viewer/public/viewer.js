@@ -10,6 +10,15 @@ const clearFeeds = document.querySelector('#clear-feeds');
 const notice = document.querySelector('#notice');
 const activityInput = document.querySelector('#activity-key');
 const activityRows = Array.from(document.querySelectorAll('[data-activity]'));
+const studioBadge = document.querySelector('#studio-badge');
+const studioLabels = {
+  queued: 'Queued',
+  resolving: 'Fetching clips',
+  editing: 'Editing',
+  exporting: 'Preparing export',
+  ready: 'Ready',
+  failed: 'Failed',
+};
 const activityKeyPattern = /^[a-f0-9]{64}$/;
 const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 let activityKey = '';
@@ -22,7 +31,6 @@ const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => 
   return {
     key,
     name,
-    frameTitle: section.dataset.frameTitle ?? `${name}’s phone screen`,
     status: section.querySelector('.feed-status'),
     placeholder: section.querySelector('[data-placeholder]'),
     video: section.querySelector('.video'),
@@ -76,7 +84,7 @@ function showFeeds(values) {
     for (const option of ['cleanoutput', 'transparent', 'noaudio']) source.searchParams.set(option, '1');
 
     const frame = document.createElement('iframe');
-    frame.title = feed.frameTitle;
+    frame.title = `${feed.name}’s phone screen`;
     frame.allow = 'autoplay';
     frame.tabIndex = -1;
     frame.referrerPolicy = 'no-referrer';
@@ -93,13 +101,20 @@ function refreshControls() {
   setup.textContent = configured ? 'Edit feeds' : 'Set up feeds';
 }
 
-function showActivity(message, calls = {}) {
+function showActivity(message, studioPlaceholder, calls = {}) {
   for (const row of activityRows) {
     const call = calls[row.dataset.activity];
     row.parentElement.toggleAttribute('data-recent', Boolean(call && Date.now() - call.at < 12_000));
     const text = call ? `${call.count} ${call.count === 1 ? 'API call' : 'API calls'} · HTTP ${call.status} · ${clock.format(call.at)}` : message;
     if (row.textContent !== text) row.textContent = text;
   }
+
+  const studio = calls.studio;
+  const stage = studio?.stage;
+  const label = Object.hasOwn(studioLabels, stage) ? studioLabels[stage]
+    : studio ? 'Accepted' : studioPlaceholder;
+  if (studioBadge.textContent !== label) studioBadge.textContent = label;
+  studioBadge.dataset.tone = stage === 'ready' || stage === 'failed' ? stage : studio ? 'working' : 'idle';
 }
 
 function watchActivity(key) {
@@ -107,7 +122,8 @@ function watchActivity(key) {
   activityKey = key;
   const version = ++activityVersion;
   clearTimeout(activityTimer);
-  showActivity(key ? 'Waiting for API calls' : 'Activity relay off');
+  if (key) showActivity('Waiting for API calls', 'Idle');
+  else showActivity('Activity relay off', 'Relay off');
   if (!key) return;
 
   async function poll() {
@@ -118,9 +134,9 @@ function watchActivity(key) {
       });
       if (!response.ok) throw new Error('Activity unavailable');
       const calls = await response.json();
-      if (activityVersion === version) showActivity('Waiting for API calls', calls);
+      if (activityVersion === version) showActivity('Waiting for API calls', 'Idle', calls);
     } catch {
-      if (activityVersion === version) showActivity('Activity unavailable');
+      if (activityVersion === version) showActivity('Activity unavailable', 'Unavailable');
     } finally {
       if (activityVersion === version) activityTimer = setTimeout(poll, 2500);
     }
@@ -217,7 +233,7 @@ form.addEventListener('submit', (event) => {
   }
   const active = links.filter(Boolean);
   if (new Set(active.map(link => link.href)).size !== active.length) {
-    formError.textContent = 'Use a different viewer link for each screen.';
+    formError.textContent = 'Use a different viewer link for each phone.';
     formError.hidden = false;
     return;
   }
@@ -252,3 +268,16 @@ document.addEventListener('fullscreenchange', () => {
 
 window.addEventListener('hashchange', readSharedLink);
 readSharedLink();
+
+const connectBeeper = document.querySelector('#beeper-connect');
+connectBeeper.addEventListener('click', async () => {
+  connectBeeper.disabled = true;
+  try {
+    const { openChatSettings } = await import('/beeper/beeper.js');
+    openChatSettings();
+  } catch {
+    document.querySelector('#beeper-status').textContent = 'Could not load the Beeper connection. Try again.';
+  } finally {
+    connectBeeper.disabled = false;
+  }
+});

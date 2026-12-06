@@ -35,7 +35,9 @@ export function researchActivity(edges: ContactEdges | undefined, owner?: string
     finished: finished.map(contact => ({
       id: contact.id, name: contact.name, found: contact.status === 'ready', at: contact.finishedAt!, avatar: contact.avatar, steps: contact.steps,
       detail: contact.status === 'failed' ? 'No public profile Stanley could confirm'
-        : [listed([...new Set(contact.profiles.map(profile => profile.platform))]), contact.place?.name].filter(Boolean).join(' · '),
+        // A card with only a name could be a namesake, so the member is asked to look.
+        : [contact.byName && 'Found by name alone, so check it’s them', listed([...new Set(contact.profiles.map(profile => profile.platform))]), contact.place?.name]
+          .filter(Boolean).join(' · '),
     })),
     total: waiting.length + finished.length,
   };

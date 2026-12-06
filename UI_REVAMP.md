@@ -530,6 +530,7 @@ feed padded to 15 rows by a local change that was not committed.
 - after: `network-scroll` (the same 3-row feed: as far as it scrolls, at rest, and a pull past the top);
 - after: `network-scroll-long` (15 rows: mid-shrink with the notice fading, fully shrunk, rows passing under it).
 
+
 ## Left alone on purpose
 
 - The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.
