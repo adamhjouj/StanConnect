@@ -85,10 +85,12 @@ export function InstagramVideo({ post, poster, hue = stan.accent, title, playing
     </Pressable>}
     {children}
     <View style={styles.links}>
-      {playing && videoUrl && <Pressable accessibilityRole="button" hitSlop={10} onPress={onStop} style={styles.link}>
+      {playing && videoUrl && <Pressable accessibilityRole="button" hitSlop={10} onPress={onStop}
+        style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}>
         <X size={14} color={stan.muted} aria-hidden /><Text style={styles.linkText}>Close player</Text>
       </Pressable>}
-      <Pressable accessibilityRole="link" hitSlop={10} onPress={() => void Linking.openURL(post.url).catch(() => {})} style={styles.link}>
+      <Pressable accessibilityRole="link" hitSlop={10} onPress={() => void Linking.openURL(post.url).catch(() => {})}
+        style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}>
         <Text style={[styles.linkText, styles.linkAccent]}>Watch on Instagram</Text><ArrowUpRight size={14} color={stan.accent} aria-hidden />
       </Pressable>
     </View>
@@ -106,6 +108,7 @@ const styles = StyleSheet.create({
   title: { ...type.section, fontSize: 22, lineHeight: 27, color: '#fff' },
   links: { flexDirection: 'row', alignItems: 'center', gap: 18, minHeight: 24 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24 },
+  linkPressed: { opacity: 0.6 },
   linkText: { fontSize: 14, fontWeight: '600', color: stan.muted },
   linkAccent: { color: stan.accent },
 });

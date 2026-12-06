@@ -1036,7 +1036,7 @@ function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
   // ponytail: length heuristic for "more"; measure rendered lines if short texts get clipped.
   const long = preview.status === 'ready' && preview.text.length > 120;
   return <Pressable disabled={!long} accessibilityRole={long ? 'button' : undefined} accessibilityState={long ? { expanded } : undefined}
-    onPress={() => setExpanded(value => !value)} style={styles.take}>
+    onPress={() => setExpanded(value => !value)} style={({ pressed }) => [styles.take, pressed && styles.pressedDim]}>
     <StanleyFace size={26} />
     <View className="min-w-0 flex-1 gap-1">
       <Text style={styles.takeText} numberOfLines={long && !expanded ? 3 : undefined}>

@@ -60,7 +60,7 @@ export function Segments<Value extends string>({ value, options, onChange, radio
       const on = option.value === value;
       return <Pressable key={option.value} accessibilityRole={radio ? 'radio' : 'tab'} disabled={disabled}
         accessibilityState={radio ? { checked: on, disabled } : { selected: on, disabled }} onPress={() => onChange(option.value)}
-        style={[styles.segment, on && styles.segmentOn]}>
+        style={({ pressed }) => [styles.segment, on && styles.segmentOn, pressed && !on && styles.segmentPressed]}>
         <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{option.label}</Text>
       </Pressable>;
     })}
@@ -71,6 +71,7 @@ const styles = StyleSheet.create({
   segments: { flexDirection: 'row', padding: 2, borderRadius: 10, borderCurve: 'continuous', backgroundColor: stan.soft },
   segment: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
   segmentOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(17, 13, 36, 0.12)' },
+  segmentPressed: { backgroundColor: 'rgba(255, 255, 255, 0.55)' },
   segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
   segmentTextOn: { fontWeight: '600', color: stan.ink },
   page: { flex: 1 },
