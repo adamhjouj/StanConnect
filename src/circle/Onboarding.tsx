@@ -1,4 +1,5 @@
 import { font, stan, type } from '../ui/theme';
+import { router } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { riseIn } from '../ui/nativeMotion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -85,8 +86,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   }
 
   useEffect(() => {
-    if (step === 'complete') navigate('/web', true);
-  }, [navigate, step]);
+    // Switching tabs can leave onboarding on the Profile stack after completion.
+    if (step === 'complete') router.dismissTo('/profile');
+  }, [step]);
 
   // Meta's business login, started from the Connect your Instagram step. Signing in on Welcome went through it
   // too when the server has no Instagram login of its own, and then this step has nothing left to do.
