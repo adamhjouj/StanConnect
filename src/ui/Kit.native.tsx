@@ -114,8 +114,8 @@ export function Empty({ title, description, icon: Icon, mood = 'sleeping', child
       {Icon && <View style={styles.emptyBadge}><Icon size={18} color={stan.accent} strokeWidth={2} aria-hidden /></View>}
     </View>
     <View className="items-center gap-1.5">
-      <Text accessibilityRole="header" style={styles.emptyTitle}>{title}</Text>
-      {description && <Text style={styles.emptyBody}>{description}</Text>}
+      <Text accessibilityRole="header" lineBreakStrategyIOS="push-out" style={styles.emptyTitle}>{title}</Text>
+      {description && <Text lineBreakStrategyIOS="push-out" style={styles.emptyBody}>{description}</Text>}
     </View>
     {children}
   </View>;

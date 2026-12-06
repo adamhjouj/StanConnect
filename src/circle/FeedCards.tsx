@@ -22,7 +22,7 @@ export function PostCard({ name, handle, text, xp, when, onOpen }: {
       {xp > 0 && <View style={styles.xp}><Text style={styles.xpText}>+{xp} XP</Text></View>}
     </View>
     <View style={[styles.bubble, { backgroundColor: personTone(name).fill }]}>
-      <Text style={styles.bubbleText}>{text}</Text>
+      <Text lineBreakStrategyIOS="push-out" style={styles.bubbleText}>{text}</Text>
     </View>
     <View style={styles.reply}>
       <MessagesSquare size={15} color={stan.accent} strokeWidth={2.25} aria-hidden />
@@ -36,7 +36,7 @@ export function CaughtUp({ onFind }: { onFind?: () => void }) {
   return <View style={styles.caught}>
     <StanleyMood mood="waving" size={80} />
     <Text style={styles.caughtTitle} accessibilityRole="header">You’re all caught up</Text>
-    <Text style={styles.caughtBody}>New videos and posts from your groups land here.</Text>
+    <Text lineBreakStrategyIOS="push-out" style={styles.caughtBody}>New videos and posts from your groups land here.</Text>
     {onFind && <Pressable accessibilityRole="button" onPress={onFind}
       style={({ pressed }) => [styles.find, pressed && styles.findPressed]}>
       <Search size={15} color={stan.accent} strokeWidth={2.25} aria-hidden />
@@ -48,7 +48,7 @@ export function CaughtUp({ onFind }: { onFind?: () => void }) {
 const styles = StyleSheet.create({
   post: { gap: 10 },
   pressed: { opacity: 0.7 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headText: { flex: 1, minWidth: 0 },
   who: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: stan.ink },
   when: { fontWeight: '400', color: stan.faint },
@@ -56,10 +56,10 @@ const styles = StyleSheet.create({
   xp: { height: 24, paddingHorizontal: 9, borderRadius: 12, justifyContent: 'center', backgroundColor: palette.goldLight },
   xpText: { fontSize: 12, fontWeight: '700', color: palette.navy, fontVariant: ['tabular-nums'] },
   // Starts under the name, as a reply in a thread would.
-  bubble: { marginLeft: 54, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, borderTopLeftRadius: 6,
+  bubble: { marginLeft: 50, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, borderTopLeftRadius: 6,
     borderCurve: 'continuous' },
   bubbleText: { fontSize: 16, lineHeight: 22, color: stan.ink },
-  reply: { marginLeft: 54, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reply: { marginLeft: 50, flexDirection: 'row', alignItems: 'center', gap: 6 },
   replyText: { fontSize: 14, fontWeight: '600', color: stan.accent },
   caught: { alignItems: 'center', gap: 6, paddingHorizontal: 32, paddingTop: 28, paddingBottom: 12 },
   caughtTitle: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: stan.ink,

@@ -79,7 +79,7 @@ export function StandingCard({ handle, board, onOpen }: { handle: string; board:
     </View>
     <View style={styles.standingText}>
       <Text style={styles.standingTitle} numberOfLines={1}>{headline}</Text>
-      <Text style={styles.standingDetail} numberOfLines={2}>{detail}</Text>
+      <Text style={styles.standingDetail} lineBreakStrategyIOS="push-out" numberOfLines={2}>{detail}</Text>
     </View>
     <ChevronRight size={18} color={stan.faint} aria-hidden />
   </Pressable>;
@@ -145,7 +145,7 @@ export function Standings({ handle, board, climbedHere = 0 }: {
     <View style={styles.empty}>
       <StanleyMood mood="sleeping" size={88} />
       <Text style={styles.emptyTitle}>No XP yet this week</Text>
-      <Text style={styles.emptyBody}>Post or meet up to take first place. {resetsIn(board.resetsAt)}.</Text>
+      <Text lineBreakStrategyIOS="push-out" style={styles.emptyBody}>Post or meet up to take first place. {resetsIn(board.resetsAt)}.</Text>
     </View>
     <Earn />
   </View>;
@@ -213,7 +213,7 @@ function YouCard({ board, sinceLook, climbedHere }: { board: GroupLeaderboard; s
         </View>
         <View style={styles.youText}>
           <Text style={styles.youHeadline}>{headline}</Text>
-          <Text style={styles.youDetail}>{detail}</Text>
+          <Text lineBreakStrategyIOS="push-out" style={styles.youDetail}>{detail}</Text>
         </View>
       </View>
       {entry && above && <GrowBar id={`you:${board.resetsAt}:${board.me}`} fraction={entry.xp / above.xp} height={6}
@@ -309,12 +309,12 @@ function Earn() {
     <View style={[styles.earnTile, { backgroundColor: palette.primaryLight }]}>
       <PenLine size={16} color={stan.accent} strokeWidth={2.25} aria-hidden />
       <Text style={styles.earnXp}>+{groupXp.post} XP</Text>
-      <Text style={styles.earnHow}>a post, for your first {groupXp.dailyPosts} each day</Text>
+      <Text lineBreakStrategyIOS="push-out" style={styles.earnHow}>a post, for your first {groupXp.dailyPosts} each day</Text>
     </View>
     <View style={[styles.earnTile, { backgroundColor: palette.mintLight }]}>
       <Coffee size={16} color={palette.mintDark} strokeWidth={2.25} aria-hidden />
       <Text style={styles.earnXp}>+{groupXp.meetup} XP</Text>
-      <Text style={styles.earnHow}>each, when you meet a member in person</Text>
+      <Text lineBreakStrategyIOS="push-out" style={styles.earnHow}>each, when you meet a member in person</Text>
     </View>
   </View>;
 }
@@ -372,7 +372,8 @@ const styles = StyleSheet.create({
   blockEdge: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
   blockPlace: { ...type.figure, fontSize: 28, lineHeight: 34, color: palette.navy, opacity: 0.55 },
   rows: { gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 12, borderRadius: 16,
+  // Content lines up with the podium and tiles; the tint of your row reaches 10 past it.
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: 16,
     borderCurve: 'continuous' },
   rowYou: { backgroundColor: palette.iris100 },
   rowPressed: { backgroundColor: palette.silverLight },

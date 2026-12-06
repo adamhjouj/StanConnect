@@ -204,7 +204,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const first = () => sections++ === 0;
 
   return <TabPage title="Meet" wash="mint" refreshControl={pull}>
-    <Text style={[styles.muted, styles.lead]}>Creators who want to meet you, and the ones you’d like to meet.</Text>
+    <Text lineBreakStrategyIOS="push-out" style={[styles.muted, styles.lead]}>Creators who want to meet you, and the ones you’d like to meet.</Text>
     <View style={styles.connectly}>
       <ConnectlySays message={suggested[0] ? `${suggested[0].name} just joined @${suggested[0].group}’s Inspo Group. I cut a montage so you can see their work.`
         : data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
@@ -581,7 +581,7 @@ function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean;
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 16, paddingBottom: 8 },
-  lead: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 14 },
+  lead: { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 14 },
   connectly: { paddingHorizontal: 16, paddingBottom: 16 },
   muted: { fontSize: 15, lineHeight: 21, color: stan.muted },
   strong: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
   white: { color: '#fff' },
   flex: { flex: 1, minWidth: 0 },
   done: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: stan.success },
-  section: { gap: 14, paddingHorizontal: 20, paddingVertical: 22 },
+  section: { gap: 14, paddingHorizontal: 16, paddingVertical: 22 },
   sectionRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
   sectionHead: { gap: 4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12 },

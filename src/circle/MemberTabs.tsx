@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   rowWhen: { fontSize: 14, lineHeight: 21, color: stan.faint, fontVariant: ['tabular-nums'] },
   rowDetail: { fontSize: 15, lineHeight: 20, color: stan.muted },
   rowAccent: { color: stan.accent },
-  groupsLead: { paddingHorizontal: 20, paddingTop: 2, paddingBottom: 16, textAlign: 'left' },
+  groupsLead: { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 16, textAlign: 'left' },
   joinPanel: { gap: 12, marginHorizontal: 16, marginBottom: 16, padding: 16, borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.page },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 20, paddingHorizontal: 16 },
   groupsSection: { gap: 10, paddingHorizontal: 16, paddingTop: 30 },
@@ -157,7 +157,8 @@ const styles = StyleSheet.create({
   pill: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
   pillText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   pressedDim: { opacity: 0.6 },
-  rail: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 8, gap: 4 },
+  // The first ring's edge lands 16 from the screen's, under the large title.
+  rail: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 8, gap: 4 },
   railItem: { width: 76, alignItems: 'center', gap: 6 },
   // Every face sits in the same ring box, so fresh and seen line up; only fresh ones colour it.
   ring: { width: 68, height: 68, borderRadius: 34, padding: 3, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
@@ -169,18 +170,18 @@ const styles = StyleSheet.create({
   coffeeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   coffeeTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
   coffeeBody: { fontSize: 14, lineHeight: 19, color: stan.muted },
-  sectionTitle: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 14 },
+  sectionTitle: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 14 },
   fillingRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 4 },
   post: { gap: 12, paddingHorizontal: 16, paddingBottom: 26 },
   // Posts part with a hairline that stops short of the edges, as a list's does.
   postDivided: { paddingTop: 22, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
   postInSheet: { paddingHorizontal: 0 },
-  postHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  postHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   postWho: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: stan.ink },
   postWhen: { fontWeight: '400', color: stan.faint },
   postMeta: { fontSize: 13, lineHeight: 18, color: stan.muted },
   postCount: { fontSize: 12, fontWeight: '600', color: stan.accent, fontVariant: ['tabular-nums'] },
-  take: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 4 },
+  take: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   takeText: { fontSize: 15, lineHeight: 21, color: stan.muted },
   takeName: { fontWeight: '600', color: stan.ink },
   more: { fontSize: 14, fontWeight: '600', color: stan.accent },
@@ -495,14 +496,14 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
       {/* The groups you follow, as faces: the first thing a feed of people should show. */}
       {read.data && read.data.followed.length > 0 && <GroupRail groups={read.data.followed} canFollow={canFollow}
         onOpen={handle => inspo.open(handle)} onNew={() => navigate('/feed/new-group')} />}
-      <View className="gap-3 px-5 pb-2 pt-3">
+      <View className="gap-3 px-4 pb-2 pt-3">
         {!!me.instagramHandle && <StanleyButton />}
         {canFollow && <CoffeeCard onFind={() => navigate('/rounds')} />}
         {standing && <StandingCard handle={standing.handle} board={standing.board} onOpen={() => inspo.open(standing.handle, true)} />}
       </View>
-      {!!read.error && <View className="px-5"><ReadError error={read.error} retry={read.refresh} /></View>}
-      {!read.error && !read.data && <View className="px-5"><Loading /></View>}
-      {filling.length > 0 && <View className="gap-1 px-5 pt-4">
+      {!!read.error && <View className="px-4"><ReadError error={read.error} retry={read.refresh} /></View>}
+      {!read.error && !read.data && <View className="px-4"><Loading /></View>}
+      {filling.length > 0 && <View className="gap-1 px-4 pt-4">
         <StanleyThinking label={filling.length === 1 ? 'Populating your Inspo Group' : `Populating ${filling.length} Inspo Groups`} />
         {filling.map(group => <Pressable key={group.handle} accessibilityRole="button" accessibilityHint="Opens Inspo Group"
           onPress={() => inspo.open(group.handle)} unstable_pressDelay={130}
@@ -601,13 +602,13 @@ function Row({ name, avatar, title, detail, meta, accent, unread, pin, separated
       </View>
       <View style={styles.rowText}>
         <View style={styles.rowTop}>
-          <Text numberOfLines={2} style={styles.rowTitle}>{title}</Text>
+          <Text numberOfLines={2} lineBreakStrategyIOS="push-out" style={styles.rowTitle}>{title}</Text>
           <View style={styles.rowMeta}>
             {pin && <MapPin size={13} color={stan.faint} aria-hidden />}
             {!!meta && <Text style={styles.rowWhen}>{meta}</Text>}
           </View>
         </View>
-        {!!detail && <Text numberOfLines={2} style={[styles.rowDetail, accent && styles.rowAccent]}>{detail}</Text>}
+        {!!detail && <Text numberOfLines={2} lineBreakStrategyIOS="push-out" style={[styles.rowDetail, accent && styles.rowAccent]}>{detail}</Text>}
       </View>
     </Pressable>
   </>;
@@ -925,10 +926,10 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
       <Stack.Toolbar.Button icon={adding ? 'xmark' : 'plus'} accessibilityLabel={adding ? 'Close join Inspo Group' : 'Join an Inspo Group'}
         onPress={() => setAdding(value => !value)} />
     </Stack.Toolbar>}>
-      <Text style={[styles.hint, styles.groupsLead]}>Each group follows one creator and the videos they’re known for.</Text>
-      {!!read.error && <View className="px-5"><ReadError error={read.error} retry={read.refresh} /></View>}
-      {!read.error && !read.data && <View className="px-5"><Loading /></View>}
-      {!inspo.selected && <View className="px-5"><Feedback {...action} /></View>}
+      <Text lineBreakStrategyIOS="push-out" style={[styles.hint, styles.groupsLead]}>Each group follows one creator and the videos they’re known for.</Text>
+      {!!read.error && <View className="px-4"><ReadError error={read.error} retry={read.refresh} /></View>}
+      {!read.error && !read.data && <View className="px-4"><Loading /></View>}
+      {!inspo.selected && <View className="px-4"><Feedback {...action} /></View>}
       {canFollow && adding && <View style={styles.joinPanel}>
         <Text style={type.section} accessibilityRole="header">Join an Inspo Group</Text>
         <JoinGroup inspo={inspo} onJoined={join} />
@@ -979,7 +980,7 @@ function GroupTile({ group, home, width, onOpen }: { group: CreatorGroup; home: 
       {home && <View style={styles.tileHome}><Text style={styles.tileHomeText}>Home</Text></View>}
     </View>
     <Text numberOfLines={1} style={styles.tileHandle}>@{group.handle}</Text>
-    <Text numberOfLines={2} style={[styles.tileKnown, filling && styles.rowAccent]}>{knownFor}</Text>
+    <Text numberOfLines={2} lineBreakStrategyIOS="push-out" style={[styles.tileKnown, filling && styles.rowAccent]}>{knownFor}</Text>
   </Pressable>;
 }
 
@@ -1039,7 +1040,7 @@ function StanleyDescription({ preview }: { preview: CreatorPost['preview'] }) {
     onPress={() => setExpanded(value => !value)} style={({ pressed }) => [styles.take, pressed && styles.pressedDim]}>
     <StanleyFace size={26} />
     <View className="min-w-0 flex-1 gap-1">
-      <Text style={styles.takeText} numberOfLines={long && !expanded ? 3 : undefined}>
+      <Text style={styles.takeText} lineBreakStrategyIOS="push-out" numberOfLines={long && !expanded ? 3 : undefined}>
         <Text style={styles.takeName}>Stanley </Text>
         {preview.status === 'ready' ? preview.text : 'is watching it and writing a description…'}
       </Text>

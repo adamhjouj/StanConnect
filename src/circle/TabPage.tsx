@@ -76,5 +76,6 @@ const styles = StyleSheet.create({
   segmentTextOn: { fontWeight: '600', color: stan.ink },
   page: { flex: 1 },
   wash: { position: 'absolute', top: -400, left: -1000, right: -1000, height: 760 },
-  demo: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 },
+  // 16 from the edge, under the large title's first letter, as every tab's content is.
+  demo: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 2, paddingBottom: 8 },
 });
