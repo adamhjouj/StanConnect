@@ -30,6 +30,8 @@ function auth() {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // Continue with Facebook comes back with a code, which only this device can exchange.
+      flowType: 'pkce',
     } });
     if (native) {
       AppState.addEventListener('change', (state) => {
@@ -122,6 +124,58 @@ export async function startDeviceSession(): Promise<string> {
     throw new ApiError(503, 'unavailable', 'The session could not be started.');
   }
   return data.session.access_token;
+}
+
+/** Where Continue with Facebook returns to the native app. Supabase's redirect allow list names it too. */
+export const facebookReturn = 'stanconnect://auth/callback';
+/** Where it returns on the web, as a page of its own, so leaving it drops the code from the address. */
+export const facebookReturnPath = '/auth/callback';
+const facebookUnavailable = 'Facebook sign-in is temporarily unavailable. Try again.';
+
+async function facebookEnabled() {
+  let settings: unknown;
+  try {
+    const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key! }, signal: AbortSignal.timeout(8_000) });
+    settings = await response.json();
+  } catch {
+    throw new ApiError(503, 'unreachable', 'Stan CONNECT could not be reached. Check your connection and try again.');
+  }
+  const external = typeof settings === 'object' && settings && 'external' in settings ? settings.external : null;
+  return typeof external === 'object' && external !== null && 'facebook' in external && external.facebook === true;
+}
+
+/** Facebook's login through Supabase, which returns to redirectTo with a code. */
+export async function facebookAuthorizeUrl(redirectTo: string): Promise<string> {
+  const client = auth();
+  if (!(await facebookEnabled())) {
+    throw new ApiError(503, 'setup_required', 'Facebook sign-in isn’t set up yet. Sign in with email.');
+  }
+  const { data, error } = await client.signInWithOAuth({ provider: 'facebook',
+    options: { redirectTo, skipBrowserRedirect: true, scopes: 'email' } });
+  if (error) throw authFailure(error, facebookUnavailable);
+  if (!data.url) throw new ApiError(503, 'unavailable', facebookUnavailable);
+  return data.url;
+}
+
+/** Signs in with the code in Supabase's return URL. False means the person turned Facebook down. */
+export async function finishFacebook(returnUrl: string): Promise<boolean> {
+  const url = new URL(returnUrl);
+  // Supabase puts the code, or what went wrong, in the query. Older servers send errors in the fragment.
+  const fields = new URLSearchParams(url.hash.slice(1));
+  url.searchParams.forEach((value, name) => fields.set(name, value));
+  const code = fields.get('code');
+  if (!code) {
+    if (fields.get('error') === 'access_denied') return false;
+    // Supabase can't create an account without an address, and Facebook accounts made with a phone number have none.
+    if (/email/i.test(fields.get('error_description') ?? '')) {
+      throw new ApiError(422, 'facebook_email_missing', 'Your Facebook account has no email address. Sign in with email instead.');
+    }
+    throw new ApiError(502, 'facebook_failed', 'Facebook sign-in could not be completed. Try again.');
+  }
+  const { data, error } = await auth().exchangeCodeForSession(code);
+  if (error) throw authFailure(error, 'Facebook sign-in could not be completed. Try again.');
+  if (!data.session) throw new ApiError(401, 'unauthenticated', 'The session could not be started.');
+  return true;
 }
 
 export async function verifyInstagramMagicLink(tokenHash: string): Promise<void> {

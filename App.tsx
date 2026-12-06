@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { Linking, Platform } from 'react-native';
 import AppFrame from './src/ui/AppFrame';
 import { api, ApiError } from './src/api';
-import { authConfigured, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, subscribeAuth, verifyOtp } from './src/auth';
+import { authConfigured, facebookAuthorizeUrl, facebookReturn, facebookReturnPath, finishFacebook, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, subscribeAuth, verifyOtp } from './src/auth';
 import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type AppNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
 import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, enterDemo, subscribeDemo } from './src/demoFlow';
-import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
+import type { AuthGateway, FacebookStatus, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
 const backend = authConfigured && Boolean(apiUrl);
@@ -40,6 +40,16 @@ const authenticate: AuthGateway = async (action, email = '', otp = '') => {
   } catch (error) { return failure(error); }
 };
 
+const facebookMessage = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Facebook sign-in could not be completed. Try again.';
+
+// On the web, Supabase sends Continue with Facebook back to its return page with a code, or with what went wrong.
+function facebookCallback() {
+  if (native || typeof window === 'undefined') return false;
+  const url = new URL(window.location.href);
+  return url.pathname === facebookReturnPath && (url.searchParams.has('code') || url.searchParams.has('error'));
+}
+
 async function openExternal(url: string) {
   if (/^https?:\/\//i.test(url)) await Linking.openURL(url);
 }
@@ -50,6 +60,41 @@ export default function App({ children, navigation: router }: { children: ReactN
     if (native && authConfigured) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
   }, []);
   const demoSignedIn = Boolean(useSyncExternalStore(subscribeDemo, demoPersona, demoPersona));
+
+  // A page that opens on Facebook's return is already finishing, so it doesn't leave before the code is read.
+  const [facebook, setFacebook] = useState<FacebookStatus>(() => facebookCallback() ? { phase: 'starting' } : { phase: 'idle' });
+  const openingFacebook = useRef(false);
+  // A return can arrive twice on Android, from the auth session and as a link. Its code can be exchanged only once.
+  const receivedFacebook = useRef<string | null>(null);
+  const receiveFacebook = useCallback(async (url: string) => {
+    if (receivedFacebook.current === url) return;
+    receivedFacebook.current = url;
+    setFacebook({ phase: 'starting' });
+    try { setFacebook(await finishFacebook(url) ? { phase: 'complete' } : { phase: 'idle' }); }
+    catch (error) { setFacebook({ phase: 'error', message: facebookMessage(error) }); }
+  }, []);
+  const settleFacebook = useCallback((message?: string) => setFacebook(message ? { phase: 'error', message } : { phase: 'idle' }), []);
+  const startFacebook = useCallback(async () => {
+    // The demo has no Facebook to open: Continue with Facebook signs in whoever the script is waiting for.
+    if (demoEnabled) return demoSignIn();
+    if (openingFacebook.current) return;
+    openingFacebook.current = true;
+    setFacebook({ phase: 'starting' });
+    try {
+      if (!native) {
+        window.location.assign(await facebookAuthorizeUrl(window.location.origin + facebookReturnPath));
+        return;
+      }
+      const result = await openAuthSessionAsync(await facebookAuthorizeUrl(facebookReturn), facebookReturn);
+      if (result.type === 'success') await receiveFacebook(result.url);
+      // Closing the sheet is a change of mind, as with any other sign-in. On Android the return link may still follow.
+      else setFacebook(current => current.phase === 'starting' ? { phase: 'idle' } : current);
+    } catch (error) {
+      setFacebook({ phase: 'error', message: facebookMessage(error) });
+    } finally {
+      openingFacebook.current = false;
+    }
+  }, [receiveFacebook]);
 
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
   const [flow] = useState(() => instagramFlow(backend && !demoEnabled, setInstagram));
@@ -105,6 +150,7 @@ export default function App({ children, navigation: router }: { children: ReactN
   useEffect(() => {
     if (!native) {
       const open = () => {
+        if (facebookCallback()) void receiveFacebook(window.location.href);
         const callback = instagramCallback(window.location.href, window.location.origin);
         const left = leftForInstagram.current;
         leftForInstagram.current = null;
@@ -119,7 +165,12 @@ export default function App({ children, navigation: router }: { children: ReactN
         // logs in, and it expires by itself. One that already has its ticket finishes here.
         else void flow.resume(false);
       };
-      const restorePage = (event: PageTransitionEvent) => { if (event.persisted) open(); };
+      const restorePage = (event: PageTransitionEvent) => {
+        if (!event.persisted) return;
+        // Back from Facebook's page restores this one as it was left, still opening Facebook.
+        setFacebook(current => current.phase === 'starting' ? { phase: 'idle' } : current);
+        open();
+      };
       open();
       window.addEventListener('pageshow', restorePage);
       return () => window.removeEventListener('pageshow', restorePage);
@@ -130,6 +181,10 @@ export default function App({ children, navigation: router }: { children: ReactN
     const open = (url: string | null | undefined) => {
       if (!active || !url) return false;
       if (demoEnabled) return demoLink(url);
+      if (url.startsWith(`${facebookReturn}?`) || url.startsWith(`${facebookReturn}#`)) {
+        void receiveFacebook(url);
+        return true;
+      }
       const callback = instagramCallback(url);
       if (callback) {
         receivedCallback = true;
@@ -151,7 +206,7 @@ export default function App({ children, navigation: router }: { children: ReactN
       setNavigation(current => current.ready ? current : { uri: savedInvite, revision: 0, ready: true });
     });
     return () => { active = false; link.remove(); };
-  }, [flow, saveNativeInvite]);
+  }, [flow, receiveFacebook, saveNativeInvite]);
   return (
     <AppFrame>
       {navigation.ready && <StanConnect
@@ -165,6 +220,9 @@ export default function App({ children, navigation: router }: { children: ReactN
         request={demoEnabled ? demoRequest : request}
         authenticate={authenticate}
         openExternal={openExternal}
+        facebook={facebook}
+        startFacebook={startFacebook}
+        settleFacebook={settleFacebook}
         instagram={instagram}
         startInstagram={startInstagram}
         startDemo={!demoEnabled ? startDemo : undefined}

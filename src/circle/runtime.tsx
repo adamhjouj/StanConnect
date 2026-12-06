@@ -6,6 +6,8 @@ import type { InstagramPurpose, InstagramStatus } from '../auth/instagramFlow';
 export type Reply = { data: unknown } | { error: { code: string; message: string; status?: number } };
 export type Gateway = (path: string, method: string, body?: unknown, requestId?: string) => Promise<Reply>;
 export type AuthGateway = (action: 'send' | 'verify' | 'send-account-email' | 'verify-account-email' | 'sign-out', email?: string, code?: string) => Promise<Reply>;
+/** Continue with Facebook. complete means a session exists and the app still has to move on to the account. */
+export type FacebookStatus = { phase: 'idle' } | { phase: 'starting' } | { phase: 'complete' } | { phase: 'error'; message: string };
 
 export class RequestError extends Error {
   readonly code: string;
@@ -33,6 +35,9 @@ type Runtime = {
   refresh: () => void;
   revision: number;
   signInFor: (path: string) => void;
+  facebook: FacebookStatus;
+  /** Signs in with Facebook, then goes on to path, or the account. */
+  startFacebookFor: (path?: string | null) => void;
   instagram: InstagramStatus;
   /** Opens Instagram's login, or Meta's business login for connect, and comes back to path. */
   startInstagramFor: (path?: string | null, purpose?: InstagramPurpose) => void;

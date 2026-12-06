@@ -32,11 +32,20 @@ enabled = false
 [auth]
 enabled = true
 site_url = "http://localhost:8081"
-additional_redirect_urls = ["http://127.0.0.1:8081"]
+# stanconnect://auth/callback is where Continue with Facebook returns to the native app.
+additional_redirect_urls = ["http://127.0.0.1:8081", "stanconnect://auth/callback"]
 jwt_expiry = 3600
 enable_signup = true
 enable_anonymous_sign_ins = true
 enable_manual_linking = true
+
+# Continue with Facebook. It stays off unless web/.env.local sets SUPABASE_AUTH_EXTERNAL_FACEBOOK_ENABLED=true and
+# the other three values, so CI and checkouts without a Facebook app still start. See web/README.md.
+[auth.external.facebook]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET)"
+redirect_uri = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_REDIRECT_URI)"
 
 [auth.email]
 enable_signup = true

@@ -95,7 +95,7 @@ export function SignIn({ configured, compact = false }: { configured: boolean; c
   </Block>;
 }
 
-function nativeSignInTarget(home: string, target: string | null) {
+export function nativeSignInTarget(home: string, target: string | null) {
   return target && (home !== '/onboarding' || isInvitePath(target)) ? target : home;
 }
 
@@ -234,7 +234,7 @@ type Inspection = {
 };
 
 export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
-  const { request, signInFor, rememberInvite, navigate, accountPath, refresh, instagram, startInstagramFor } = useRuntime();
+  const { request, signInFor, rememberInvite, navigate, accountPath, refresh, facebook, startFacebookFor } = useRuntime();
   const action = useAction();
   const [inspection, setInspection] = useState<Inspection>();
   const [error, setError] = useState<unknown>();
@@ -245,6 +245,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
   const signedInUser = me?.userId;
   const needsEmail = me?.hasVerifiedEmail === false;
   const valid = isInvitePath(path);
+  const opening = facebook.phase === 'starting' || facebook.phase === 'complete';
   useEffect(() => {
     if (!signedInUser || !valid || needsEmail) return;
     let active = true;
@@ -265,15 +266,15 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
     <PageHeading eyebrow="Personal invitation" title="There’s room at the table."
       description={inspection ? `${inspection.inviter.displayName} invited you to ${inspection.inspirationHandle
         ? `the @${inspection.inspirationHandle} Inspo Group` : inspection.circle.name}.`
-        : me ? undefined : 'Connect your Instagram to view your invitation to a private Toronto creator circle.'} />
+        : me ? undefined : 'Sign in to view your invitation to a private Toronto creator circle.'} />
     {!me && <Panel className="auth-panel">
       <Block className="actions">
-        <Button disabled={instagram.phase === 'starting'} onClick={() => startInstagramFor(path)}>
-          {instagram.phase === 'starting' ? 'Opening Instagram…' : 'Continue with Instagram'} <ArrowRight size={17} color="#fff" aria-hidden />
+        <Button disabled={opening} onClick={() => startFacebookFor(path)}>
+          {opening ? 'Opening Facebook…' : 'Continue with Facebook'} <ArrowRight size={17} color="#fff" aria-hidden />
         </Button>
-        <Button tone="secondary" disabled={instagram.phase === 'starting'} onClick={() => signInFor(path)}>Sign in to view invitation</Button>
+        <Button tone="secondary" disabled={opening} onClick={() => signInFor(path)}>Sign in with email</Button>
       </Block>
-      <Feedback error={instagram.phase === 'error' ? instagram.message : ''} />
+      <Feedback error={facebook.phase === 'error' ? facebook.message : ''} />
     </Panel>}
     {needsEmail && <Panel className="auth-panel" title="Verify your invitation address"
       description="Enter the email address that received this invitation.">

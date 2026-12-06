@@ -42,7 +42,7 @@ function InspireUnderline({ width }: { width: number }) {
 
 // Only people who are signed out see Welcome. CircleScreen sends everyone else to their account.
 export function Welcome() {
-  const { instagram, startInstagramFor, startDemo, navigate } = useRuntime();
+  const { facebook, instagram, startFacebookFor, startDemo, navigate } = useRuntime();
   const { width } = useWindowDimensions();
   // The globe takes whatever height is left so the page never needs to scroll.
   const [globeSpace, setGlobeSpace] = useState(0);
@@ -54,8 +54,8 @@ export function Welcome() {
   const titleSize = Math.min(53, contentWidth / 6.6);
   const tagSize = Math.min(17, contentWidth / 20);
   const line = { fontSize: tagSize, lineHeight: Math.round(tagSize * 1.6) };
-  const busy = instagram.phase === 'starting';
-  useErrorToast(instagram.phase === 'error' ? instagram.message : null);
+  const busy = facebook.phase === 'starting' || facebook.phase === 'complete';
+  useErrorToast(facebook.phase === 'error' ? facebook.message : instagram.phase === 'error' ? instagram.message : null);
 
   return <View style={styles.page}>
     <View style={styles.header}>
@@ -92,13 +92,32 @@ export function Welcome() {
     </View>
 
     <View style={styles.actions}>
-      <InstagramButton shimmer busy={busy} onPress={() => startInstagramFor()} />
+      <FacebookButton shimmer busy={busy} onPress={() => startFacebookFor()} />
       <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}
         onLongPress={startDemo} delayLongPress={2000}>
         <Button.Label className="shrink text-center text-accent">Sign in with email</Button.Label>
       </Button>
     </View>
   </View>;
+}
+
+/** Continue with Facebook, in Facebook's blue. Instagram is connected afterwards, in onboarding. */
+function FacebookButton({ busy, shimmer, onPress }: { busy: boolean; shimmer: boolean; onPress: () => void }) {
+  return <Button size="lg" className="h-auto min-h-14 overflow-hidden py-2" style={styles.facebookButton} isDisabled={busy}
+    animation={{ ...buttonFeedback, highlight: { backgroundColor: { value: '#003f99' }, opacity: { value: [0, 0.2] } } }}
+    background={shimmer && !busy ? <Shimmer /> : undefined}
+    accessibilityState={{ busy, disabled: busy }}
+    accessibilityLabel={busy ? 'Opening Facebook' : 'Continue with Facebook'} onPress={onPress}>
+    {busy ? <Spinner color="white" size="sm" /> : <FacebookMark />}
+    <Button.Label className="shrink text-center">{busy ? 'Opening Facebook…' : 'Continue with Facebook'}</Button.Label>
+  </Button>;
+}
+
+// Facebook's mark: a white disc with the f cut out of it, so the button's blue shows through.
+function FacebookMark() {
+  return <Svg width={22} height={22} viewBox="0 0 24 24" aria-hidden>
+    <Path fill="white" d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z" />
+  </Svg>;
 }
 
 /** Continue with Instagram, in Instagram's own gradient. `shimmer` sends a band of light across it every few seconds. */
@@ -179,5 +198,6 @@ const styles = StyleSheet.create({
   underline: { position: 'absolute', left: -4, bottom: -2 },
   actions: { gap: 8 },
   instagramButton: { backgroundColor: '#dd2a7b' },
+  facebookButton: { backgroundColor: '#0866ff' },
   shimmer: { position: 'absolute', top: 0, bottom: 0, left: 0, width: shimmerBand },
 });
