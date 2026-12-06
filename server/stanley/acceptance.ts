@@ -95,7 +95,7 @@ if (import.meta.main) {
     appendFileSync('server/data/stanley/acceptance.jsonl', JSON.stringify({ run, name: contact.name, city: card.city ?? null, outcome, truth: card.truth,
       handle: contact.handle, status: contact.status, profiles: links, place: contact.place?.name ?? null, answers: answers[contact.name] ?? [] }) + '\n');
     console.log(outcome.toUpperCase().padEnd(7), contact.name.padEnd(24), 'truth', String(card.truth).padEnd(22), 'got', String(contact.handle).padEnd(20),
-      `asked ${answers[contact.name]?.length ?? 0}`, contact.place?.name ?? '-', '|', links.map(link => link.replace('https://', '')).join(' '));
+      `asked ${answers[contact.name]?.length ?? 0}`, contact.byName ? 'by name alone' : '', contact.place?.name ?? '-', '|', links.map(link => link.replace('https://', '')).join(' '));
   }
   console.log(`${run}: right ${tally.right}, missed ${tally.missed}, wrong ${tally.wrong}, of ${state.total} in ${Math.round((Date.now() - started) / 1000)} s`);
   process.exit(0);

@@ -23,6 +23,10 @@ test('Stanley’s activity names who he is on, who is waiting and what he finish
     ['Eve', false, 'No public profile Stanley could confirm'], ['Dee', true, 'Instagram and TikTok · Lisbon, Portugal']]);
   expect(activity.total).toBe(5);
 
+  // A match made on the name alone says so, since a namesake would look the same.
+  const named = researchActivity({ total: 1, done: 1, contacts: [{ ...contacts[3], byName: true }], researching: null })!;
+  expect(named.finished[0].detail).toBe('Found by name alone, so check it’s them · Instagram and TikTok · Lisbon, Portugal');
+
   // Before Stanley starts, everyone waits. Once he is done, nothing is "now".
   const waiting = researchActivity({ total: 1, done: 0, contacts: [contact('a', 'A'.repeat(60))], researching: null })!;
   expect(waiting).toMatchObject({ now: { title: 'Getting ready to look up your contacts' }, queued: ['A'.repeat(60)] });

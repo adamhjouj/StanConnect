@@ -137,6 +137,8 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   const found = Object.fromEntries(state.contacts.map(contact => [contact.id, contact]));
   expect(found.a).toMatchObject({ status: 'ready', handle: 'ada.found', avatar: 'https://cdn.test/ada.jpg', place: toronto });
   expect(found.a.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/ada.found', 'https://x.com/adafound']);
+  // Ada's card held only her name, so the match is marked for the member to check. Di's card had her handle.
+  expect([found.a.byName, found.d.byName, found.b.byName]).toEqual([true, false, false]);
   // Two clean answers that he found nobody end it. The third is never asked for.
   expect(found.b).toMatchObject({ status: 'failed', profiles: [], handle: null });
   // The profile from the first answer survives two worse ones.

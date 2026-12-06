@@ -37,6 +37,8 @@ export type ContactEdge = {
   attempts: number;
   /** The progress feed, oldest first. Empty for contacts Stanley never researched. */
   steps: ResearchStep[];
+  /** Stanley matched them on the name alone, which a namesake could also fit. The member should check it is them. */
+  byName?: boolean;
 };
 /** `researching` is the contact Stanley is on now. */
 export type ContactEdges = { total: number; done: number; contacts: ContactEdge[]; researching: string | null };

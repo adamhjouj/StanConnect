@@ -30,6 +30,8 @@ const NO_PROFILE = 'The last reply confirmed no public profile.';
 const NO_CITY = 'The last reply left out the city they are based in.';
 const NO_SUCH = 'The profile links in the last reply do not exist.';
 const NO_OPEN = 'The Instagram account in the last reply does not exist now.';
+/** Saved on a found contact whose card held only a name. A private friend can share a public person's name, and nothing on the card says which this is. */
+const BY_NAME = 'Matched on the name alone.';
 const TOO_SHORT = 'The name on the card is a first name or cut to an initial, which is not enough to tell who they are.';
 
 /**
@@ -399,7 +401,7 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const photo = handle ? await lookup(handle).catch(() => null) : null;
           // ponytail: Instagram's photo links expire after a few weeks. Look them up on read if contacts outlive that.
           const { error } = await edges().update({ ...result.value, handle, avatar: photo && photo.length <= 512 ? photo : null,
-            status: 'ready', ...finished }).match(row);
+            status: 'ready', note: saved.length || data.hint ? null : BY_NAME, ...finished }).match(row);
           if (error) return;
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
@@ -416,10 +418,11 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
 
   /** `via` is Stanley for this person. With it, contacts waiting on him are picked up again. */
   async function read(user: string, via?: Research): Promise<ContactEdges> {
-    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at,steps')
+    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at,steps,note')
       .match({ user_id: user, kind: 'contact' }).order('name').limit(MAX_CONTACTS);
     if (error) throw gatewayFailure(error);
-    const contacts = data.map(({ key, finished_at: finishedAt, created_at: _, ...row }): ContactEdge => ({ id: key, finishedAt, ...row }));
+    const contacts = data.map(({ key, finished_at: finishedAt, created_at: _, note, ...row }): ContactEdge =>
+      ({ id: key, finishedAt, ...row, byName: row.status === 'ready' && note === BY_NAME }));
     if (contacts.some(contact => contact.status === 'pending')) void work(user).catch(() => {});
     // Stanley takes them oldest first, the order `research` reads them in.
     const [next] = via ? data.filter(row => row.status === 'researching')
