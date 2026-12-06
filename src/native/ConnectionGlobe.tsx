@@ -135,12 +135,14 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
       catch (error) { console.warn('Connection globe could not render.', error); setFailed(true); }
       previous = now;
     };
-    const initialFrame = requestAnimationFrame(draw);
-    const timer = moving ? setInterval(draw, 1000 / 30) : undefined;
-    return () => {
-      cancelAnimationFrame(initialFrame);
-      if (timer !== undefined) clearInterval(timer);
+    // Drawn on the display's own clock, one frame per refresh, rather than on a timer that drifts against it.
+    let pending = 0;
+    const loop = () => {
+      draw();
+      if (moving) pending = requestAnimationFrame(loop);
     };
+    pending = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(pending);
   }, [count, failed, globe, moving, reduceMotion]);
   return <GestureDetector gesture={gesture}><View collapsable={false} aria-hidden style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
     {(!rendered || failed) && (count === undefined
