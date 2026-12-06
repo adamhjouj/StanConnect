@@ -2,29 +2,26 @@ const { withEntitlementsPlist } = require('expo/config-plugins');
 
 module.exports = ({ config }) => {
   const staging = process.env.STANCONNECT_APP_VARIANT === 'staging';
-  const plugins = [
-    ...config.plugins,
-    ['expo-notifications', { enableRemoteNotifications: staging }],
-  ];
-
-  if (!staging) {
-    // Incremental prebuild can retain APNs from a previous build, which wildcard profiles cannot sign.
-    return withEntitlementsPlist({ ...config, plugins }, (config) => {
-      delete config.modResults['aps-environment'];
-      return config;
-    });
-  }
-
-  return {
+  const enableRemoteNotifications = staging && process.env.STANCONNECT_IOS_APS_ENVIRONMENT === 'production';
+  const appConfig = {
     ...config,
-    ios: {
-      ...config.ios,
-      bundleIdentifier: 'store.stan.staging',
-    },
     plugins: [
-      ...plugins,
-      // Keep Metro launch links on the local development build.
-      ['expo-dev-client', { addGeneratedScheme: false }],
+      ...config.plugins,
+      ['expo-notifications', { enableRemoteNotifications, mode: 'production' }],
     ],
   };
+
+  if (staging) {
+    appConfig.ios = { ...config.ios, bundleIdentifier: 'com.leonsilicon.stanconnect' };
+    // Keep Metro launch links on the local development build.
+    appConfig.plugins.push(['expo-dev-client', { addGeneratedScheme: false }]);
+  }
+
+  if (enableRemoteNotifications) return appConfig;
+
+  // Incremental prebuild can retain APNs from a previous build.
+  return withEntitlementsPlist(appConfig, (config) => {
+    delete config.modResults['aps-environment'];
+    return config;
+  });
 };

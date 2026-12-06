@@ -26,7 +26,7 @@ Development builds start with real sign-in. On Welcome, hold **Sign in with emai
 
 Push the commit you want to distribute to `staging`. The [Stan Connect TestFlight workflow](.github/workflows/testflight.yml) archives that revision, uploads an internal-only build, and waits for App Store Connect to process it. Enable automatic distribution in the StanConnect internal TestFlight group and add the Apple Account used on the test iPhone.
 
-The app record and App Store Connect provisioning profile use `store.stan.staging`. The archive script selects this ID through `STANCONNECT_APP_VARIANT=staging`. Configure these GitHub Actions secrets for the signing team's credentials.
+The existing TestFlight app record and App Store Connect provisioning profile use `com.leonsilicon.stanconnect`. The archive script selects this bundle ID through `STANCONNECT_APP_VARIANT=staging` and enables remote notifications when the profile includes the production APNs entitlement. Configure these GitHub Actions secrets for the signing team's credentials.
 
 | Secret | Value |
 | --- | --- |
