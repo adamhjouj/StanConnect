@@ -112,7 +112,7 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
           if (result.status !== 'pending') {
             const added = result.status === 'ready' ? result.suggestions.filter(item => !shown.current.has(item.handle)) : [];
             added.forEach(item => shown.current.add(item.handle));
-            setSuggestions(list => [...list, ...added]);
+            setSuggestions(list => [...list, ...added].sort(byName));
             setEnd(result.status === 'ready' ? added.length ? null : 'exhausted' : result.status);
             setPage(null);
             return;
@@ -301,6 +301,11 @@ function CreatorLookup({ handle }: { handle: string }) {
       </> : <StanleyThinking compact label="Looking them up" />}
     </View>
   </View>;
+}
+
+/** Stanley's suggestions in alphabetical order, by the name each row shows (its handle when it has no name). */
+function byName(a: CreatorMatch, b: CreatorMatch) {
+  return (a.name || a.handle).localeCompare(b.name || b.handle, undefined, { sensitivity: 'base' });
 }
 
 /** Handles typed or pasted into search, separated by commas or spaces. */
