@@ -20,9 +20,10 @@
       --accent: #4f56f6;
       --accent-foreground: #ffffff;
       --border: #e6e6e9;
-      --field-background: #ffffff;
+      /* Fields are filled, as iOS draws them; the border matches the fill until focus colours it. */
+      --field-background: #f1f1f3;
       --field-foreground: #191635;
-      --field-border: #dcdce0;
+      --field-border: #f1f1f3;
       --success: #21664e;
       --danger: #af3152;
       --danger-foreground: #ffffff;

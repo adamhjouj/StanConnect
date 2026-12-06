@@ -8,7 +8,6 @@ import type { Me } from '../../web/lib/contracts/member';
 import { enrichProfile, type StanleyInput, type StanleyReply } from '../../web/lib/contracts/stanley';
 import { pageVisible } from '../ui/environment';
 import { Button, Panel } from '../ui/Kit';
-import { ChevronRight } from '../ui/icons';
 import { stan } from '../ui/theme';
 import { RequestError, requestUuid, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -210,7 +209,7 @@ export function StanleyButton() {
   return <Pressable accessibilityRole="link" accessibilityLabel={`Stanley${unread ? ', new message' : ''}. ${preview}`}
     onPress={() => navigate('/feed/stanley')} unstable_pressDelay={100}
     style={({ pressed }) => [chat.row, pressed && chat.pressed]}>
-    <StanleyFace size={44} />
+    <StanleyFace size={50} />
     <View style={chat.text}>
       <View style={chat.top}>
         <Text style={chat.name}>Stanley</Text>
@@ -218,7 +217,6 @@ export function StanleyButton() {
       </View>
       <Text style={chat.preview} numberOfLines={2}>{preview}</Text>
     </View>
-    <ChevronRight size={18} color={stan.faint} aria-hidden />
   </Pressable>;
 }
 
@@ -230,5 +228,5 @@ const chat = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: stan.accent },
-  preview: { fontSize: 14, lineHeight: 19, color: stan.muted },
+  preview: { fontSize: 15, lineHeight: 20, color: stan.muted },
 });

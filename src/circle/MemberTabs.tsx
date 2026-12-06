@@ -19,7 +19,7 @@ import type { Me } from '../../web/lib/contracts/member';
 import type { MessagePage, RoundMessage } from '../../web/lib/contracts/round';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type WebPerson } from '../creator-map/people';
-import { Block, Copy, Disclosure } from '../ui/Content';
+import { Block, Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
 import { useMatchMessages } from './Rounds';
@@ -27,7 +27,7 @@ import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowRight, ArrowUp, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, RefreshCw, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { ArrowRight, ArrowUp, Bell, ChevronLeft, ChevronRight, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, RefreshCw, Search, Trophy, UsersRound, X, type LucideIcon } from '../ui/icons';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -36,14 +36,39 @@ const shortDate = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numer
 const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: TORONTO });
 const styles = StyleSheet.create({
   // Every list row: a 48 avatar, 12 to the text, and a divider that starts where the text does.
-  row: { minHeight: 72, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  rowTitle: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 21, color: stan.ink },
+  rowStrong: { fontWeight: '600' },
+  rowWhen: { fontSize: 14, lineHeight: 21, color: stan.faint, fontVariant: ['tabular-nums'] },
+  rowDetail: { fontSize: 15, lineHeight: 20, color: stan.muted },
+  rowAccent: { color: stan.accent },
+  searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, marginHorizontal: 16, marginTop: 4, marginBottom: 8,
+    paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.soft },
+  searchInput: { flex: 1, height: 40, fontSize: 17, color: stan.ink },
+  noMatch: { paddingHorizontal: 24, paddingTop: 24 },
+  newHero: { alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 8 },
+  newMark: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  newAt: { ...type.title, fontSize: 34, lineHeight: 40, color: stan.accent },
+  newBody: { maxWidth: 300 },
+  center: { textAlign: 'center' },
+  discoverTitle: { paddingTop: 18, paddingBottom: 6 },
+  discoverRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  discoverDivider: { marginLeft: 52 },
+  joinPill: { minHeight: 32, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  joinPillText: { fontSize: 15, fontWeight: '600', color: stan.accent },
+  listSection: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 },
+  pinned: { paddingHorizontal: 16, paddingBottom: 4 },
   rowPressed: { backgroundColor: stan.soft },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: stan.accent },
+  // Sits on the avatar's shoulder, ringed in the page colour, as a badge does.
+  unread: { position: 'absolute', top: 0, right: -1, width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: stan.surface,
+    backgroundColor: stan.accent },
   figures: { fontVariant: ['tabular-nums'] },
   listHeader: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   matchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
-  rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 76, backgroundColor: stan.line },
+  rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 78, backgroundColor: stan.line },
   // A leaderboard row has its rank before the avatar: 16 + 24 + 12 + 48 + 12.
   boardDivider: { marginLeft: 112 },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 6, backgroundColor: stan.fieldLine },
@@ -389,7 +414,7 @@ export function NetworkFeed({ me, active, people, onFocus, scroll }: {
           return <Row key={notice.id} separated={index > 0} name={notice.name} avatar={notice.avatar} detail={notice.body}
             meta={ago(notice.at)} pin={!!person} label={`${notice.actor} ${notice.action}. ${notice.body}`}
             hint={person ? 'Shows them on the globe' : undefined} onPress={person ? () => onFocus(person, notice.videoUrl) : notice.open}
-            title={<><Typography weight="semibold">{notice.actor}</Typography> {notice.action}</>} />;
+            title={<><Text style={styles.rowStrong}>{notice.actor}</Text> {notice.action}</>} />;
         })}
     </ScrollView>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
@@ -527,32 +552,34 @@ function Row({ name, avatar, title, detail, meta, accent, unread, pin, separated
     <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={unread && label ? `Unread. ${label}` : label}
       accessibilityHint={hint} testID={testID} disabled={!onPress} onPress={onPress} unstable_pressDelay={130}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-      <CreatorAvatar group={{ handle: name, avatar }} />
-      <View className="min-w-0 flex-1 gap-0.5">
-        <View className="flex-row items-start gap-2">
-          <Typography numberOfLines={2} className="min-w-0 flex-1">{title}</Typography>
+      <View>
+        <CreatorAvatar group={{ handle: name, avatar }} size={50} />
+        {unread && <View style={styles.unread} />}
+      </View>
+      <View style={styles.rowText}>
+        <View style={styles.rowTop}>
+          <Text numberOfLines={2} style={styles.rowTitle}>{title}</Text>
           <View style={styles.rowMeta}>
-            {pin && <MapPin size={13} color={stan.muted} aria-hidden />}
-            {!!meta && <Typography type="body-xs" color="muted" style={styles.figures}>{meta}</Typography>}
-            {unread && <View style={styles.unread} />}
+            {pin && <MapPin size={13} color={stan.faint} aria-hidden />}
+            {!!meta && <Text style={styles.rowWhen}>{meta}</Text>}
           </View>
         </View>
-        {!!detail && <Typography type="body-sm" color={accent ? 'default' : 'muted'} className={accent ? 'text-accent' : undefined}
-          numberOfLines={2}>{detail}</Typography>}
+        {!!detail && <Text numberOfLines={2} style={[styles.rowDetail, accent && styles.rowAccent]}>{detail}</Text>}
       </View>
     </Pressable>
   </>;
 }
 
 /** The surface a list of rows sits on. */
+/** Rows run edge to edge on the page, parted by hairlines that start where the text does. */
 function List({ children }: { children: ReactNode }) {
-  return <View role="list" style={styles.smooth} className="overflow-hidden rounded-2xl border border-border bg-surface">{children}</View>;
+  return <View role="list">{children}</View>;
 }
 
 function Pushed({ title, padded = true, children }: { title: string; padded?: boolean; children: ReactNode }) {
   return <>
     <Stack.Screen options={{ title }} />
-    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
+    <ScrollView style={styles.page} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
       contentContainerClassName={padded ? 'mx-auto w-full max-w-2xl gap-4 px-5 pb-8 pt-4' : 'pb-8 pt-2'}>
       {children}
@@ -587,14 +614,20 @@ function JoinGroup({ inspo, onJoined }: { inspo: Inspo; onJoined: () => void }) 
       <Field label="Creator’s Instagram handle"><Input name="handle" placeholder="@creator" required maxLength={100} autoCapitalize="none" /></Field>
       <Button type="submit" disabled={action.busy}>Join Inspo Group</Button>
     </Form>
-    {!!read.data?.discover.length && <Disclosure title="Other Inspo Groups">
-      {read.data.discover.map(handle => <Block key={handle} className="spread">
-        <Copy>@{handle}</Copy>
-        <Button tone="secondary" disabled={action.busy} onClick={async () => {
-          if (await follow(handle, true)) onJoined();
-        }}>Join @{handle}</Button>
-      </Block>)}
-    </Disclosure>}
+    {!!read.data?.discover.length && <View role="list">
+      <Text style={[type.section, styles.discoverTitle]} accessibilityRole="header">Other Inspo Groups</Text>
+      {read.data.discover.map((handle, index) => <View key={handle}>
+        {index > 0 && <View style={[styles.rowDivider, styles.discoverDivider]} />}
+        <View style={styles.discoverRow}>
+          <Avatar name={handle} size={40} />
+          <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
+          <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Join @${handle}`}
+            isDisabled={action.busy} onPress={async () => { if (await follow(handle, true)) onJoined(); }} style={styles.joinPill}>
+            <Text style={styles.joinPillText}>Join</Text>
+          </PressableFeedback>
+        </View>
+      </View>)}
+    </View>}
   </>;
 }
 
@@ -602,7 +635,11 @@ function NewGroupScreen({ active }: { active: boolean }) {
   const { navigate } = useRuntime();
   const inspo = useInspo(active);
   return <Pushed title="New Inspo Group">
-    <Typography color="muted">Each group follows one creator. Stanley pulls their latest videos into your Home feed.</Typography>
+    <View style={styles.newHero}>
+      <View style={styles.newMark}><Text style={styles.newAt}>@</Text></View>
+      <Text style={[type.title, styles.center]}>Follow a creator</Text>
+      <Text style={[styles.hint, styles.newBody]}>Each group follows one creator. Stanley pulls their latest videos into your Home feed.</Text>
+    </View>
     <JoinGroup inspo={inspo} onJoined={() => { if (router.canGoBack()) router.back(); else navigate('/feed', true); }} />
     <Feedback busy={inspo.action.busy} error={inspo.action.error} />
   </Pushed>;
@@ -616,15 +653,20 @@ function SearchScreen({ me, active }: { me: Me; active: boolean }) {
   const term = query.trim().replace(/^@/, '').toLowerCase();
   const results = groups.filter(group => group.handle.toLowerCase().includes(term) || group.knownFor?.toLowerCase().includes(term));
   return <>
-    <Pushed title="Search">
-      <HeroInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" autoCapitalize="none"
-        autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" accessibilityLabel="Search your Inspo Groups"
-        onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} variant="primary" className="focus:border-accent ios:focus:outline-transparent" />
-      {!!inspo.read.error && <ReadError error={inspo.read.error} retry={inspo.read.refresh} />}
+    <Pushed title="Search" padded={false}>
+      {/* The search field iOS draws: a magnifier in a soft capsule. */}
+      <View style={styles.searchField}>
+        <Search size={18} color={stan.faint} aria-hidden />
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" placeholderTextColor={stan.faint}
+          autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" autoFocus
+          accessibilityLabel="Search your Inspo Groups" style={styles.searchInput}
+          onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} />
+      </View>
+      {!!inspo.read.error && <View className="px-5"><ReadError error={inspo.read.error} retry={inspo.read.refresh} /></View>}
       {!inspo.read.error && !inspo.read.data ? <Loading /> : groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
         description="Join a creator’s Inspo Group, then search it here.">
         {canFollow && <LinkButton to="/feed/new-group">Join an Inspo Group</LinkButton>}
-      </Empty> : results.length === 0 ? <Typography color="muted" className="text-center">No Inspo Groups match “{query.trim()}”.</Typography>
+      </Empty> : results.length === 0 ? <Text style={[styles.hint, styles.noMatch]}>No Inspo Groups match “{query.trim()}”.</Text>
         : <List>
           {results.map((group, index) => <GroupRow key={group.handle} group={group} home={inspo.read.data?.homeGroup === group.handle}
             separated={index > 0} onOpen={() => inspo.open(group.handle)} />)}
@@ -638,12 +680,14 @@ function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
   const { navigate } = useRuntime();
   const inbox = useRead<Inbox>(active ? '/inbox' : null);
   const conversations = useConversations(inbox.data);
-  return <Pushed title="Messages">
-    {inbox.error ? <ReadError error={inbox.error} retry={inbox.refresh} />
+  return <Pushed title="Messages" padded={false}>
+    {/* Stanley is always here, pinned above the people. */}
+    <View style={styles.pinned}><StanleyButton /></View>
+    {inbox.error ? <View className="px-5"><ReadError error={inbox.error} retry={inbox.refresh} /></View>
       : !conversations ? <Loading /> : !conversations.length ? <Empty icon={MessagesSquare}
         title="No conversations yet" description="When you accept an introduction, you can message that creator here." />
-      : <List>{conversations.map(({ match, last }, index) => <Row key={match.id} separated={index > 0} name={partnerName(match)}
-        title={<Typography weight="semibold">{partnerName(match)}</Typography>} meta={last ? ago(last.createdAt) : undefined}
+      : <List>{conversations.map(({ match, last }) => <Row key={match.id} separated name={partnerName(match)}
+        title={<Text style={styles.rowStrong}>{partnerName(match)}</Text>} meta={last ? ago(last.createdAt) : undefined}
         detail={last ? `${last.authorId === me.userId ? 'You: ' : ''}${last.text}` : 'Say hello'}
         hint="Opens chat" onPress={() => navigate(`/feed/messages/${match.id}`)} />)}</List>}
   </Pushed>;
@@ -787,14 +831,23 @@ function NotificationsScreen({ me, active }: { me: Me; active: boolean }) {
       void AsyncStorage.setItem(seenKey, String(Date.now())).catch(() => {});
     });
   }, [active]);
+  // What arrived since the last visit leads, under New; the rest follows under Earlier.
+  const fresh = seen === undefined ? [] : notices.filter(notice => Date.parse(notice.at) > seen);
+  const earlier = notices.filter(notice => !fresh.includes(notice));
+  const sections = [{ title: 'New', notices: fresh, fresh: true }, { title: fresh.length ? 'Earlier' : 'Recent', notices: earlier, fresh: false }]
+    .filter(section => section.notices.length);
   return <>
-    <Pushed title="Notifications">
-      {!notices.length ? error ? <ReadError error={error} retry={refresh} /> : loading ? <Loading /> : <Empty icon={Bell} title="No notifications yet"
-        description="Introductions, messages and new videos from your Inspo Groups show up here." />
-        : <List>{notices.map((notice, index) => <Row key={notice.id} separated={index > 0} name={notice.name} avatar={notice.avatar}
-          title={<><Typography weight="semibold">{notice.actor}</Typography> {notice.action}</>} detail={notice.body}
-          meta={ago(notice.at)} unread={seen !== undefined && Date.parse(notice.at) > seen}
-          label={`${notice.actor} ${notice.action}. ${notice.body}`} onPress={notice.open} />)}</List>}
+    <Pushed title="Notifications" padded={false}>
+      {!notices.length ? error ? <View className="px-5"><ReadError error={error} retry={refresh} /></View> : loading ? <Loading />
+        : <Empty icon={Bell} title="No notifications yet"
+          description="Introductions, messages and new videos from your Inspo Groups show up here." />
+        : sections.map(section => <View key={section.title} role="list">
+          <Text style={[type.section, styles.listSection]} accessibilityRole="header">{section.title}</Text>
+          {section.notices.map((notice, index) => <Row key={notice.id} separated={index > 0} name={notice.name} avatar={notice.avatar}
+            title={<><Text style={styles.rowStrong}>{notice.actor}</Text> {notice.action}</>} detail={notice.body}
+            meta={ago(notice.at)} unread={section.fresh}
+            label={`${notice.actor} ${notice.action}. ${notice.body}`} onPress={notice.open} />)}
+        </View>)}
     </Pushed>
     <SelectedGroup inspo={inspo} canFollow={me.membership?.status === 'admitted'} />
   </>;
@@ -853,7 +906,7 @@ function GroupRow({ group, home, separated, onOpen }: { group: CreatorGroup; hom
   const knownFor = filling ? `Populating Inspo Group · ${populatingStatus(group)}…`
     : group.knownFor ?? (home ? 'Your home group' : 'Inspo Group');
   return <Row separated={separated} name={group.handle} avatar={group.avatar} accent={filling} detail={knownFor}
-    title={<Typography weight="semibold">@{group.handle}</Typography>} meta={latest ? ago(latest.publishedAt) : undefined}
+    title={<Text style={styles.rowStrong}>@{group.handle}</Text>} meta={latest ? ago(latest.publishedAt) : undefined}
     label={`@${group.handle}. ${knownFor}`} hint="Opens Inspo Group" testID={`inspo-row-${group.handle}`} onPress={onOpen} />;
 }
 
