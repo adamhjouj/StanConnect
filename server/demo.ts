@@ -12,7 +12,6 @@ import { createConnections } from './connections';
 import { resetDemo } from './demoReset';
 import { createInstagramAvatarLookup } from './instagramAvatar';
 import { createMeet, type PrecutPerson } from './meet';
-import { memberStanley } from './stanley/ask';
 import { openAiNarrator } from './stanley/narrator';
 
 const usage = `Usage:
@@ -60,7 +59,7 @@ async function main() {
     // what he finds under each name. When the member links them from their phone, they come back at once.
     const who = await person(values.handle);
     if (!who.userId) throw new Error(`@${who.handle} has not signed in yet. Stanley researches contacts for an account.`);
-    const stanley = memberStanley(config.stanleyChannels, 'telegram', who.handle) ?? config.stanley;
+    const stanley = config.stanley;
     if (!stanley) throw new Error('Set STANLEY_API_KEY so Stanley can be asked.');
     // "Name @ City link" adds what the member knows beyond the name on the card: where they are based, and a profile
     // that is theirs. Stanley starts from a link the way he does from one saved on the card.

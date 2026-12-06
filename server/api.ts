@@ -18,7 +18,7 @@ import { createContactSearch, defaultContactSearchModel } from './contactSocials
 import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
 import { onboardingSchema } from '../web/lib/contracts/onboarding';
-import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyConnection } from './stanley/ask';
+import type { StanleyConnection } from './stanley/ask';
 import { openAiNarrator } from './stanley/narrator';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
@@ -44,7 +44,6 @@ type Config = {
   braveKey?: string;
   instagram: ReturnType<typeof instagramConfig>;
   stanley?: StanleyConnection;
-  stanleyChannels: StanleyChannels;
   discovery?: DiscoveryConfig;
   studio?: { token: string; baseUrl: string };
   montage?: { url: string; key: string };
@@ -93,26 +92,14 @@ export function apiConfig(env: Environment): Config {
     braveKey: env.BRAVE_SEARCH_API_KEY?.trim() || undefined,
     instagram,
     discovery: accountId && accessToken ? { accountId, accessToken, version } : undefined,
+    // Every member asks the same Stanley. Nothing assumes whose account is signed in to it.
     stanley: env.STANLEY_API_KEY ? { apiKey: env.STANLEY_API_KEY, baseUrl: env.STANLEY_API_URL } : undefined,
-    // The member picks a channel after connecting Instagram. Only the owners' handles default to these workers.
-    stanleyChannels: {
-      telegram: stanleyChannel(env, 'TELEGRAM', 'https://stanleyapi.leonsilicon.com', 'leonsilicon'),
-      whatsapp: stanleyChannel(env, 'WHATSAPP', undefined, 'parth_jairam.exe'),
-    },
     studio: studioConfig(env),
     montage: env.MONTAGE_API_KEY
       ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
     google: googleConfig(env),
     demoReset: env.STANCONNECT_DEMO_RESET === '1',
   };
-}
-
-function stanleyChannel(env: Environment, name: string, url: string | undefined, owner: string): StanleyChannel | undefined {
-  const apiKey = env[`STANLEY_${name}_API_KEY`];
-  const baseUrl = env[`STANLEY_${name}_API_URL`] || url;
-  if (!apiKey || !baseUrl) return undefined;
-  const owners = (env[`STANLEY_${name}_HANDLES`] || owner).toLowerCase().split(',').map(handle => handle.trim()).filter(Boolean);
-  return { apiKey, baseUrl: origin(baseUrl, `STANLEY_${name}_API_URL`), owners };
 }
 
 function googleConfig(env: Environment) {
@@ -162,7 +149,7 @@ async function userClient(request: Request, config: Config) {
     throw gatewayFailure({ code: 'unauthenticated' });
   }
   // Without a verified email, only the database knows whether the account may open the app.
-  return { db, actor: user.id, unverified: !verifiedEmail, stanleyChannel: user.user_metadata?.stanleyChannel as unknown,
+  return { db, actor: user.id, unverified: !verifiedEmail,
     onboarding: onboardingSchema.safeParse(user.user_metadata?.onboarding).data };
 }
 
@@ -228,7 +215,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
   const provider = config.openAiKey && config.model && admin ? openAiProvider(config.openAiKey, config.model) : null;
   const searchContacts = config.openAiKey && config.contactSearchModel
     ? createContactSearch(config.openAiKey, config.contactSearchModel) : null;
-  const { feed, activity } = createCreatorFeed(config.discovery, config.stanley);
+  const { stanley } = config;
+  const { feed, activity } = createCreatorFeed(config.discovery, stanley);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
   const avatarImages = createAvatarImages(avatarLookup);
   const creatorPlaces = createCreatorPlaces();
@@ -305,7 +293,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const route = gatewayRoute(request.method, url);
-      const { db, actor, unverified, stanleyChannel, onboarding } = await userClient(request, config);
+      const { db, actor, unverified, onboarding } = await userClient(request, config);
       const requestKey = route.readOnly ? undefined : idempotencyKey(request.headers.get('Idempotency-Key'));
       const body = route.validate(request.method === 'GET' ? null : await boundedJson(request));
       const path = route.path;
@@ -328,7 +316,6 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         // Your Instagram profile photo. Its own read, so a slow lookup never holds up /me.
         if (isAvatar) return Response.json({ data: {
           avatar: account.instagramHandle ? await avatarLookup(account.instagramHandle.toLowerCase()) : null } }, { headers });
-        const stanley = memberStanley(config.stanleyChannels, stanleyChannel, account.instagramHandle) ?? config.stanley;
         if (isContactSearch) {
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });
           const data = await searchContacts(actor, body.name as string, request.signal);

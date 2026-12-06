@@ -1,15 +1,6 @@
 import { createHmac } from 'node:crypto';
 
 export type StanleyConnection = { apiKey: string; baseUrl?: string };
-/** One teammate's own Stanley worker on their Beeper, usable only by the Instagram handles that own it. */
-export type StanleyChannel = StanleyConnection & { owners: string[] };
-export type StanleyChannels = { telegram?: StanleyChannel; whatsapp?: StanleyChannel };
-
-/** The member's chosen channel, or undefined unless their verified Instagram handle owns it. */
-export function memberStanley(channels: StanleyChannels, choice: unknown, handle?: string | null): StanleyConnection | undefined {
-  const channel = choice === 'telegram' || choice === 'whatsapp' ? channels[choice] : undefined;
-  if (channel && handle && channel.owners.includes(handle.toLowerCase())) return { apiKey: channel.apiKey, baseUrl: channel.baseUrl };
-}
 
 /** Stanley requires UUID v4 and shares one request namespace across members, so scope IDs by purpose and actor. */
 export function stanleyRequestId(apiKey: string, scope: string) {

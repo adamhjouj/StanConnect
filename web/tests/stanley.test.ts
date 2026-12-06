@@ -7,7 +7,6 @@ import { placementInput } from '../lib/contracts/placement';
 import { profileInputSchema } from '../lib/contracts/member';
 import { enrichProfile } from '../lib/contracts/stanley';
 import { parseProfileDraft } from '../../server/stanleyChat';
-import { memberStanley } from '../../server/stanley/ask';
 
 test('placement accepts Instagram handles and profile links and normalizes duplicates', () => {
   expect(placementInput.parse({ inspirations: ['@Tech.Creator', 'https://www.instagram.com/tech.creator/', 'maker'] }))
@@ -181,13 +180,4 @@ test('Stanley profile drafts fill only empty profile fields', () => {
   expect(enrichProfile(me as never, { ...draft!, bio: null, city: null, nicheTags: [] })).toBeNull();
   expect(enrichProfile({ ...me, profile: null } as never, draft!)?.input).toMatchObject({
     links: ['https://www.instagram.com/parth/'], cardShare: false, aiConsent: false, pairEvidenceConsent: false });
-});
-
-test('a chosen Stanley channel is used only by the Instagram handles that own it', () => {
-  const channels = { telegram: { apiKey: 'tg', baseUrl: 'https://tg.example', owners: ['leonsilicon'] } };
-  expect(memberStanley(channels, 'telegram', 'LeonSilicon')).toEqual({ apiKey: 'tg', baseUrl: 'https://tg.example' });
-  expect(memberStanley(channels, 'telegram', 'someone.else')).toBeUndefined();
-  expect(memberStanley(channels, 'telegram', null)).toBeUndefined();
-  expect(memberStanley(channels, 'whatsapp', 'leonsilicon')).toBeUndefined();
-  expect(memberStanley(channels, 'owners', 'leonsilicon')).toBeUndefined();
 });
