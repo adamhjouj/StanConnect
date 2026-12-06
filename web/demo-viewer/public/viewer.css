@@ -47,6 +47,7 @@ a { color: inherit; }
 }
 
 .brand img { flex: none; border-radius: 10px; }
+.header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 .button {
   min-height: 38px;
@@ -521,6 +522,8 @@ dialog input[aria-invalid='true'] { border-color: #ffaab2; }
 .privacy-note { color: var(--muted); font-size: .8rem; }
 .dialog-actions { margin-top: 14px; }
 #beeper-notice:empty { display: none; }
+.reset-status:empty { display: none; }
+.reset-status[data-state='error'] { color: #ffb3bd; }
 .verification-code { display: block; font-size: 1.5rem; overflow-wrap: anywhere; }
 #beeper-unlock { margin-top: 14px; }
 #beeper-unlock summary { cursor: pointer; color: #d6cfe8; font-size: .89rem; }
