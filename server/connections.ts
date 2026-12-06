@@ -28,12 +28,14 @@ type Researched = { profiles: SocialProfile[]; place: Place | null };
 const NOT_JSON = 'The last reply was not the JSON object asked for.';
 const NO_PROFILE = 'The last reply confirmed no public profile.';
 const NO_CITY = 'The last reply left out the city they are based in.';
+const NO_SUCH = 'The profile links in the last reply do not exist.';
 
 /** What a retry adds, by what went wrong last time. Only a search that found nobody is worth widening. */
 function again(feedback: string | null) {
   if (!feedback) return [];
   if (feedback === NO_REPLY) return ['Your last answer to this never arrived. Answer in one message that ends with the request reference.'];
   if (feedback === NOT_JSON) return ['Your last answer was not the JSON object. Reply with only the JSON object and the request reference.'];
+  if (feedback === NO_SUCH) return ['The profile links in your last answer do not exist. Give only links you opened yourself, and report found false if there are none.'];
   if (feedback === NO_CITY) return ['Last time you found their profiles but not their city. Check their bios, websites and recent posts for where they are based, and return the same profiles with place filled in. Keep place null rather than guess.'];
   return ['Last time you found no profile. Search again more broadly: other spellings, nicknames, usernames and platforms. Still report found false rather than guess.'];
 }
@@ -56,7 +58,8 @@ export function researchPrompt(contact: { name: string; profiles: SocialProfile[
     '4. Their city is where they are based now, from a bio, website or recent posts. knownByCity only helps tell people apart. It is not their city.',
     'Reply with one JSON object and nothing else besides the request reference:',
     '{"found":true, "profiles":["https://www.instagram.com/handle/"], "place":{"name":"Toronto, Canada", "lat":43.65, "lng":-79.38}, "evidence":"one sentence on what ties these profiles to this person"}',
-    'profiles holds up to 5 direct profile links, Instagram first, then TikTok, YouTube as https://www.youtube.com/@handle, X, LinkedIn, Threads or Bluesky. place is null when nothing public says where they are based.',
+    'profiles holds up to 5 direct profile links, Instagram first, then TikTok, YouTube, X, LinkedIn, Threads or Bluesky, each copied as it appears on the page. List a profile only if you opened it or one of their own pages links to it. Never assume a handle is the same on another platform.',
+    'place is null when nothing public says where they are based.',
     'If no profile passes step 3, or the name is too common to tell people apart, reply {"found":false, "profiles":[], "place":null, "evidence":"what you searched"}. Never guess or invent a handle.',
     ...again(feedback),
   ].join('\n');
@@ -78,6 +81,44 @@ export function checkResearch(answer: string, saved: SocialProfile[], fallback: 
   if (!profiles.length) return { problems: [NO_PROFILE] };
   const place = parsed.place ?? fallback;
   return { value: { profiles, place }, problems: place ? [] : [NO_CITY] };
+}
+
+/** Whether a profile exists, asked of the platform itself. Null where the platform will not say or did not answer. */
+export async function profileExists(profile: SocialProfile, request: typeof fetch = fetch): Promise<boolean | null> {
+  const ask = async (url: string) => {
+    const response = await request(url, { headers: { 'Accept-Language': 'en' }, signal: AbortSignal.timeout(5_000) });
+    await response.body?.cancel();
+    return response;
+  };
+  try {
+    if (profile.platform === 'YouTube') {
+      const page = await ask(profile.url.replace('https://youtube.com', 'https://www.youtube.com'));
+      // In some countries a consent page answers for every channel, and says nothing about this one.
+      return page.status === 404 ? false : page.ok && new URL(page.url).hostname === 'www.youtube.com' ? true : null;
+    }
+    if (profile.platform === 'TikTok') {
+      const embed = await ask('https://www.tiktok.com/oembed?url=' + encodeURIComponent(profile.url.replace('https://tiktok.com', 'https://www.tiktok.com')));
+      return embed.ok ? true : embed.status === 400 ? false : null;
+    }
+    if (profile.platform === 'Bluesky') {
+      const actor = await ask('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' + encodeURIComponent(profile.account));
+      return actor.ok ? true : actor.status === 400 ? false : null;
+    }
+  } catch {
+    // Unreachable is not the same as missing.
+  }
+  return null;
+}
+
+/**
+ * Drops the profiles their platform says do not exist. Stanley sometimes assumes a handle is the same everywhere.
+ * Links saved on the contact card are the member's own and stay.
+ */
+export async function confirmResearch(checked: Checked<Researched>, saved: SocialProfile[], request: typeof fetch = fetch): Promise<Checked<Researched>> {
+  if (!checked.value) return checked;
+  const real = (await Promise.all(checked.value.profiles.map(async profile =>
+    saved.some(mine => mine.url === profile.url) || await profileExists(profile, request) !== false ? [profile] : []))).flat();
+  return real.length ? { ...checked, value: { ...checked.value, profiles: real } } : { problems: [NO_SUCH] };
 }
 
 // Where a contact lands when nothing says where they are.
@@ -269,7 +310,7 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           // Linking a contact again makes a new row, and a fresh set of requests.
           connection, scope: `contact-research:${user}:${data.key}:${data.created_at}`, progress: { attempts: data.attempts, note: data.note },
           prompt: feedback => researchPrompt({ name, profiles: saved, hint: data.hint }, owner, feedback),
-          check: answer => checkResearch(answer, saved, fallback), observe, ask,
+          check: answer => confirmResearch(checkResearch(answer, saved, fallback), saved, request), observe, ask,
           save: async progress => {
             const { data: kept, error } = await edges().update(progress).match(row).select('key');
             // Unlinked while Stanley was working: stop asking about them.

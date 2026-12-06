@@ -6,7 +6,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { socialProfiles } from '../../web/lib/contracts/contact-socials';
-import { checkResearch, researchPrompt, type Research } from '../connections';
+import { checkResearch, confirmResearch, researchPrompt, type Research } from '../connections';
 import { pursue, settle } from './harness';
 
 type Prompt = typeof researchPrompt;
@@ -95,8 +95,8 @@ if (import.meta.main) {
       const result = await pursue({
         connection, scope: `bench:${values.run}:${variant}:${name}`, progress: { attempts: 0, note: null }, save: async () => {},
         prompt: feedback => prompts[variant]({ name: contact.name, profiles: saved, hint: contact.city ?? null }, owner, feedback),
-        check: answer => {
-          const checked = checkResearch(answer, saved, null);
+        check: async answer => {
+          const checked = await confirmResearch(checkResearch(answer, saved, null), saved);
           attempts.at(-1)!.problems = checked.problems;
           return checked;
         },

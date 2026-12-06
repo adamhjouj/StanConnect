@@ -7,7 +7,9 @@ export const contactSearchInput = z.strictObject({
 const sites = {
   'instagram.com': { platform: 'Instagram', profile: /^\/[a-z0-9._]{1,30}\/?$/i, reserved: /^(accounts|about|developer|direct|explore|p|reel|reels|stories|tv)$/i },
   'tiktok.com': { platform: 'TikTok', profile: /^\/@[a-z0-9._]{1,24}\/?$/i },
-  'youtube.com': { platform: 'YouTube', profile: /^\/(?:@[\p{L}\p{N}_.-]+|channel\/UC[\w-]+)\/?$/u },
+  // Older channels still go by youtube.com/name, /c/name and /user/name.
+  'youtube.com': { platform: 'YouTube', profile: /^\/(?:@[\p{L}\p{N}_.-]+|channel\/UC[\w-]+|(?:c\/|user\/)?[\w.-]+)\/?$/u,
+    reserved: /^(watch|shorts|results|playlist|feed|embed|live|gaming|premium|music|kids|tv|account|about|hashtag|post|clip|channel|c|user|upload|signin|logout|trending|t|s|ads|creators)$/i },
   'x.com': { platform: 'X', profile: /^\/[a-z0-9_]{1,15}\/?$/i, reserved: /^(home|explore|search|intent|share|i|settings|login|signup|tos|privacy|hashtag|messages|notifications)$/i },
   'linkedin.com': { platform: 'LinkedIn', profile: /^\/in\/[a-z0-9_-]+\/?$/i },
   'bsky.app': { platform: 'Bluesky', profile: /^\/profile\/[a-z0-9.-]{3,253}\/?$/i },

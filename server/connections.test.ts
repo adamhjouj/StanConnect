@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { savedLink, socialProfiles } from '../web/lib/contracts/contact-socials';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
-import { checkResearch, createConnections, likelyPlace, researchPrompt, searchProfiles } from './connections';
+import { checkResearch, confirmResearch, createConnections, likelyPlace, researchPrompt, searchProfiles } from './connections';
 
 test('search results keep one profile a platform whose username holds part of the name', () => {
   const html = '<a href="https://www.instagram.com/mkbhd\\u003C/strong>/">x</a> https://www.instagram.com/marquesb/ '
@@ -164,4 +164,32 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   expect(found.d).toMatchObject({ status: 'ready', handle: 'di.card' });
   expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card']);
   expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
+});
+
+test('profiles their platform says do not exist are dropped, and a card’s own links stay', async () => {
+  const links = (urls: string[]) => socialProfiles(urls);
+  // Older YouTube addresses count as profiles, and video pages do not.
+  expect(links(['https://www.youtube.com/petermckinnon', 'https://youtube.com/c/Casey', 'https://youtube.com/user/ijustine', 'https://www.youtube.com/watch',
+    'https://www.youtube.com/shorts/abc']).map(profile => profile.url)).toEqual(['https://youtube.com/petermckinnon', 'https://youtube.com/c/casey', 'https://youtube.com/user/ijustine']);
+  const gone = ['youtube.com/@caseyneistat', 'tiktok.com/@nobody', 'actor=gone.bsky.social'];
+  const platform = (async (input: string | URL) => {
+    const url = String(input);
+    const missing = gone.some(part => decodeURIComponent(url).includes(part));
+    if (url.includes('instagram.com') || url.includes('x.com')) throw new Error('never asked');
+    const response = new Response('{}', { status: missing ? (url.includes('youtube') ? 404 : 400) : 200 });
+    Object.defineProperty(response, 'url', { value: url });
+    return response;
+  }) as typeof fetch;
+  const profiles = links(['https://www.instagram.com/caseyneistat/', 'https://www.youtube.com/@caseyneistat', 'https://www.youtube.com/@casey', 'https://x.com/Casey',
+    'https://www.tiktok.com/@nobody', 'https://bsky.app/profile/gone.bsky.social']);
+  const kept = await confirmResearch({ value: { profiles, place: null }, problems: [] }, [], platform);
+  expect(kept.value?.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/caseyneistat', 'https://youtube.com/@casey', 'https://x.com/casey']);
+  // The card's own link is kept even when the platform says no. With nothing left, the answer fails and says why.
+  const tiktok = links(['https://www.tiktok.com/@nobody']);
+  expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, tiktok, platform)).value?.profiles).toEqual(tiktok);
+  expect(await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, [], platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
+  expect(researchPrompt({ name: 'Ada', profiles: [], hint: null }, {}, 'The profile links in the last reply do not exist.').split('\n').at(-1)).toContain('Give only links you opened yourself');
+  // A platform that does not answer says nothing either way.
+  const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
+  expect((await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, [], down)).value?.profiles).toEqual(tiktok);
 });
