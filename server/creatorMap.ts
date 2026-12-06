@@ -9,12 +9,15 @@ import type { StanleyCache } from './stanleyCache';
 export const text = (max: number) => z.string().trim().min(1).max(max);
 export const handle = z.string().trim().toLowerCase().transform(value => value.replace(/^@/, ''))
   .pipe(z.string().regex(/^[a-z0-9._]{1,30}$/));
-const answerSchema = z.object({
-  lane: text(140).nullable(),
-  matches: z.array(z.object({ handle, name: text(65).nullish(), reason: text(300), topics: z.array(text(32)).max(3),
-    // A bad place only takes the creator off the globe.
-    place: placeSchema.nullish().catch(null) })).max(5),
-});
+const matchSchema = z.object({ handle, name: text(65).nullish(), reason: text(300), topics: z.array(text(32)).max(3),
+  // A bad place only takes the creator off the globe.
+  place: placeSchema.nullish().catch(null) });
+type Match = z.infer<typeof matchSchema>;
+const answerSchema = z.object({ lane: text(140).nullable(), matches: z.array(matchSchema).max(5) });
+/** How many creators Stanley names per page of suggestions, and how many of them the Stanley cache keeps per member. */
+const PAGE = 5;
+const POOL = 100;
+const poolSchema = z.array(matchSchema).max(POOL);
 
 type Job =
   | { status: 'unavailable' }
@@ -114,8 +117,9 @@ export function inspoSuggestionsPrompt(subject: string, exclude: string[]) {
 
 /**
  * One page of inspiration suggestions from Stanley. The first page reuses the member's creator map when it has matches.
- * A page is kept in the Stanley cache by the member's handle and the creators it leaves out, so the same page comes back
- * in `CACHED_MS`.
+ * Every creator he suggests after that joins the member's pool in the Stanley cache, kept by their handle. A page comes
+ * from the pool in `CACHED_MS`, as the next creators in it the app hasn't shown or had picked, so a run-through gets the
+ * same suggestions whatever was picked. He is asked for more only once the pool has none left.
  */
 export async function inspoSuggestions(admin: SupabaseClient | null, connection: StanleyConnection | undefined, actor: string,
   subject: string, page: string, exclude: string[], lookup: InstagramAvatarLookup, cache?: StanleyCache): Promise<InspoSuggestions> {
@@ -127,12 +131,12 @@ export async function inspoSuggestions(admin: SupabaseClient | null, connection:
     if (map.status === 'ready' && map.result.matches.length) return { status: 'ready', suggestions: map.result.matches };
   }
   const skip = new Set(exclude);
-  const suggest = async (found: z.infer<typeof answerSchema>): Promise<InspoSuggestions> => ({ status: 'ready',
-    suggestions: await Promise.all(found.matches.filter(match => !skip.has(match.handle))
-      .map(async match => ({ ...match, avatar: await lookup(match.handle) }))) });
-  const key = `suggestions:${subject}:${Bun.hash([...skip].sort().join(',')).toString(36)}`;
-  const cached = await cache?.get(key, answerSchema, asked);
-  if (cached) return suggest(cached);
+  const unseen = (matches: Match[]) => matches.filter(match => !skip.has(match.handle)).slice(0, PAGE);
+  const suggest = async (matches: Match[]): Promise<InspoSuggestions> => ({ status: 'ready',
+    suggestions: await Promise.all(unseen(matches).map(async match => ({ ...match, avatar: await lookup(match.handle) }))) });
+  const key = `suggestions:${subject}`;
+  const pool = await cache?.get(key, poolSchema, asked) ?? [];
+  if (unseen(pool).length) return suggest(pool);
   const id = stanleyRequestId(connection.apiKey, `inspo-suggestions:${actor}:${page}`);
   try {
     let response = await stanleyRequest(connection, id, undefined, 4_000);
@@ -146,8 +150,9 @@ export async function inspoSuggestions(admin: SupabaseClient | null, connection:
     const parsed = ok && job.id === id && job.status === 'completed' && typeof job.answer === 'string'
       ? parseCreatorMatches(job.answer, subject) : null;
     if (!parsed) return { status: 'failed' };
-    await cache?.put(key, parsed);
-    return suggest(parsed);
+    const added = parsed.matches.filter(match => !pool.some(kept => kept.handle === match.handle));
+    if (added.length && pool.length < POOL) await cache?.put(key, [...pool, ...added].slice(0, POOL));
+    return suggest(parsed.matches);
   } catch {
     return { status: 'pending' };
   }

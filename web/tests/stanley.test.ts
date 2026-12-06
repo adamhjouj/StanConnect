@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { creatorMap, inspoSuggestions, parseCreatorMatches } from '../../server/creatorMap';
 import { createInstagramAvatarLookup } from '../../server/instagramAvatar';
+import { createStanleyCache } from '../../server/stanleyCache';
 import { creatorPlacement } from '../../server/placement';
 import { placementInput } from '../lib/contracts/placement';
 import { profileInputSchema } from '../lib/contracts/member';
@@ -116,6 +117,51 @@ test('inspo suggestions start from the creator map, then ask Stanley for new cre
     answer = { lane: null, matches: [{ ...match, handle: 'https://example.com' }] };
     expect(await inspoSuggestions(admin, connection, actor, 'student.builds', crypto.randomUUID(), ['x'], lookup)).toEqual({ status: 'failed' });
     expect(await inspoSuggestions(admin, undefined, actor, 'student.builds', page, [], lookup)).toEqual({ status: 'unavailable' });
+  } finally {
+    server.stop();
+  }
+});
+
+test('suggestions Stanley found once come back from the Stanley cache on every run-through, whatever was picked', async () => {
+  const actor = crypto.randomUUID();
+  const lookup = async (username: string) => `https://scontent.cdninstagram.com/${username}.jpg`;
+  const creator = (handle: string) => ({ handle, name: null, reason: 'Builds apps on camera.', topics: [] });
+  const shown = (...handles: string[]) => ({ status: 'ready' as const, suggestions: handles.map(handle => ({ ...creator(handle), avatar: `https://scontent.cdninstagram.com/${handle}.jpg` })) });
+  const map = { lane: null, avatar: null, matches: [creator('first.page')] };
+  const admin = { rpc: async () => ({ data: { status: 'ready', handle: 'student.builds', result: map } }) } as unknown as SupabaseClient;
+  const prompts: string[] = [];
+  const answers = [[creator('second.page'), creator('also.second')], [creator('third.page')]];
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(request) {
+    if (request.method === 'GET') return Response.json({ error: 'not_found' }, { status: 404 });
+    prompts.push((await request.json()).prompt);
+    return Response.json({ id: request.headers.get('Idempotency-Key'), status: 'completed',
+      answer: JSON.stringify({ lane: null, matches: answers.shift() }) });
+  } });
+  const kept = new Map<string, string>();
+  const cache = createStanleyCache('http://stanley-cache.internal', (async (input: URL, init?: RequestInit) => {
+    const key = decodeURIComponent(input.pathname.slice('/kv/'.length));
+    if (init?.method === 'PUT') { kept.set(key, init.body as string); return new Response(null, { status: 204 }); }
+    return kept.has(key) ? new Response(kept.get(key)) : new Response(null, { status: 404 });
+  }) as typeof fetch);
+  const page = (exclude: string[]) => inspoSuggestions(admin, { apiKey: 'test', baseUrl: server.url.origin }, actor,
+    'student.builds', crypto.randomUUID(), exclude, lookup, cache);
+  try {
+    expect(await page(['first.page'])).toEqual(shown('second.page', 'also.second'));
+    expect(prompts).toHaveLength(1);
+    expect([...kept.keys()]).toEqual(['suggestions:student.builds']);
+
+    // A second run-through, with a creator typed in this time: the same page, from the cache, in half a second.
+    const started = Date.now();
+    expect(await page(['first.page', 'typed.in'])).toEqual(shown('second.page', 'also.second'));
+    expect(Date.now() - started).toBeGreaterThanOrEqual(490);
+    expect(prompts).toHaveLength(1);
+
+    // Once the pool has nothing new, Stanley is asked, and what he finds joins it.
+    expect(await page(['first.page', 'second.page', 'also.second'])).toEqual(shown('third.page'));
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('Do not suggest any of these accounts: @first.page, @second.page, @also.second.');
+    expect(await page(['first.page', 'second.page'])).toEqual(shown('also.second', 'third.page'));
+    expect(prompts).toHaveLength(2);
   } finally {
     server.stop();
   }
