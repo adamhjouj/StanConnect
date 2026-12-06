@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(12);
+select plan(13);
 
 insert into public.circles (id, name, created_at)
 values ('c8000000-0000-4000-8000-000000000001', 'Synthetic Inspo Group test', '2000-01-01');
@@ -59,6 +59,19 @@ update sc_push_private.queue set created_at = now() - interval '5 minutes';
 insert into public.creator_group_follows (circle_id, user_id, handle)
 values ('c8000000-0000-4000-8000-000000000001', 'c8100000-0000-4000-8000-000000000001', 'chrispathway');
 select is((select count(*)::int from sc_push_private.queue where sent_at is null), 1, 'Following a shared group later announces it');
+
+-- With no active circle the setup cannot apply, and the sign-in still links.
+update public.circles set active = false;
+set local role service_role;
+select public.sc_operator_provision_member('synthetic.later', '{"displayName": "Later", "bio": "Tech videos",
+  "stage": "emerging", "nicheTags": ["tech"], "formatTags": [], "strengthTags": ["editing"], "needTags": ["audio"]}',
+  'nicktarmo', '{}');
+reset role;
+insert into auth.users (id, is_anonymous) values ('c8100000-0000-4000-8000-000000000003', true);
+insert into sc_instagram_private.identities (instagram_id, user_id, handle, verified_at)
+values ('17841409999999983', 'c8100000-0000-4000-8000-000000000003', 'synthetic.later', now());
+select is((select count(*)::int from sc_instagram_private.provisions where handle = 'synthetic.later'), 1,
+  'A setup that cannot apply waits without blocking the sign-in');
 
 select * from finish();
 rollback;
