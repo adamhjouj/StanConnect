@@ -5,12 +5,29 @@ appId: com.apple.mobilesafari
 - extendedWaitUntil:
     visible: "Lazy Barista"
     timeout: 20000
-- swipe:
-    from:
-      text: "Lazy Barista"
-    direction: LEFT
-- swipe:
-    from:
-      text: "Balzac.s Distillery District"
-    direction: LEFT
+# A swipe that lands while the card is still arriving does nothing, so each one repeats until its card has gone.
+- repeat:
+    times: 4
+    while:
+      visible: "Lazy Barista"
+    commands:
+      - waitForAnimationToEnd
+      - swipe:
+          from:
+            text: "Lazy Barista"
+          direction: LEFT
+- repeat:
+    times: 4
+    while:
+      visible: "Balzac.s Distillery District"
+    commands:
+      - waitForAnimationToEnd
+      - swipe:
+          from:
+            text: "Balzac.s Distillery District"
+          direction: LEFT
+- extendedWaitUntil:
+    visible: "Stan HQ"
+    timeout: 20000
+- waitForAnimationToEnd
 - doubleTapOn: "Stan HQ"
