@@ -1,12 +1,14 @@
 // Demo mode: EXPO_PUBLIC_DEMO=1 runs the two-minute demo script (.maestro/demo.yaml) on one phone with no backend.
 // Leon and Parth both live here. Continue with Instagram signs in whoever is next, and the link
 // stanconnect://demo/parth (or /leon) hands the phone to the other one.
-// ponytail: state is in memory, so quitting the app starts the script over. Anything off-script answers from the
-// preview fixtures. Move this behind the real API if the demo ever needs two phones.
+// In a browser the same build runs the script too: /demo/parth is the link there, and state is kept in localStorage so it
+// survives the page load.
+// ponytail: on a phone state is in memory, so quitting the app starts the script over. Anything off-script answers from
+// the preview fixtures. Move this behind the real API if the demo ever needs two phones.
 import type { SocialProfile } from '../web/lib/contracts/contact-socials';
 import type { ContactEdges, LinkContact, ResearchStep } from '../web/lib/contracts/contacts';
 import type { CreatorMapStatus, CreatorMatch, Place } from '../web/lib/contracts/creator-map';
-import type { CreatorFeed } from '../web/lib/contracts/feed';
+import type { CreatorFeed, GroupLeaderboard } from '../web/lib/contracts/feed';
 import type { Meet, MeetIdea, MeetPitch, MeetPlace, MeetPlan, MontageStyle } from '../web/lib/contracts/meet';
 import type { CircleDirectory, Me, MemberDetail } from '../web/lib/contracts/member';
 import type { OnboardingProgress } from '../web/lib/contracts/onboarding';
@@ -88,7 +90,7 @@ type Votes = { hearts: string[]; passes: string[]; ranking: number[] | null };
 const fresh = () => ({
   active: null as Persona | null,
   next: 'leon' as Persona,
-  seen: new Set<Persona>(),
+  seen: [] as Persona[],
   onboarding: { leon: { step: 'contacts', inspirations: [] }, parth: { step: 'complete', inspirations: ['mkbhd', 'ijustine'] } } as Record<Persona, OnboardingProgress>,
   follows: { leon: [] as string[], parth: ['mkbhd', 'ijustine'] },
   linked: [] as LinkContact[],
@@ -102,9 +104,13 @@ const fresh = () => ({
   // The latest thing each of them has to be told. It shows as a banner the next time the phone is theirs.
   notes: { leon: null, parth: null } as Record<Persona, DemoNote | null>,
 });
-let state = fresh();
+const storageKey = 'stan-connect:demo';
+const storage = scriptedDemo && typeof window !== 'undefined' ? window.localStorage : undefined;
+const saved = storage?.getItem(storageKey);
+let state: ReturnType<typeof fresh> = saved ? JSON.parse(saved) : fresh();
+const save = () => storage?.setItem(storageKey, JSON.stringify(state));
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach(listener => listener());
+const emit = () => { save(); listeners.forEach(listener => listener()); };
 
 export function subscribeDemo(listener: () => void) {
   listeners.add(listener);
@@ -128,7 +134,7 @@ export function clearDemoNote() {
 /** Continue with Instagram: signs in whoever the script is waiting for. */
 export function demoSignIn() {
   state.active = state.next;
-  state.seen.add(state.next);
+  if (!state.seen.includes(state.next)) state.seen.push(state.next);
   state.next = other(state.next);
   emit();
 }
@@ -150,14 +156,14 @@ export function demoSignOut() {
 
 /** Hands the phone to `persona`. Their first time, they land on Welcome and sign in themselves. */
 export function demoSwitch(persona: Persona) {
-  if (state.seen.has(persona)) state.active = persona;
+  if (state.seen.includes(persona)) state.active = persona;
   else [state.active, state.next] = [null, persona];
   emit();
 }
 
-/** The persona a stanconnect://demo/… link names; `reset` starts the script over. */
+/** The persona a stanconnect://demo/… link (or, in a browser, a /demo/… page) names; `reset` starts the script over. */
 export function demoLink(url: string) {
-  const target = /^stanconnect:\/\/demo\/(leon|parth|reset)\/?$/.exec(url)?.[1];
+  const target = /^(?:stanconnect:\/)?\/demo\/(leon|parth|reset)\/?$/.exec(url)?.[1];
   if (target === 'reset') {
     state = fresh();
     void forgetReveals();
@@ -174,7 +180,10 @@ async function forgetReveals() {
   const keys = (await AsyncStorage.getAllKeys()).filter(key => prefixes.some(prefix => key.startsWith(prefix)));
   if (keys.length) await AsyncStorage.multiRemove(keys);
 }
-if (demoEnabled) void forgetReveals().catch(() => {});
+// A phone forgets them at launch, since its script starts over then. A browser keeps the script across page loads.
+if (demoEnabled && !storage) void forgetReveals().catch(() => {});
+// In a browser the hand-over link is a page: apply it, then show the app from its home page.
+if (storage && demoLink(window.location.pathname)) window.history.replaceState(null, '', '/');
 
 export const demoOnboarding = (userId: string) => state.onboarding[personaOf(userId) ?? 'leon'];
 
@@ -183,6 +192,7 @@ export function saveDemoOnboarding(userId: string, progress: OnboardingProgress)
   if (!persona) return;
   const joined = progress.step === 'complete' && state.onboarding[persona].step !== 'complete';
   state.onboarding[persona] = progress;
+  save();
   if (joined && persona === 'leon') {
     notify('parth', `Leon just joined @${sharedGroup()}’s Inspo Group`, 'You’re in it too. Connectly cut a montage of Leon so you can see if you’d click.');
   }
@@ -333,6 +343,8 @@ export const demoRequest: Gateway = async (target, method, body) => {
     const member = directory().members.find(entry => entry.userId === path.slice('/circle/members/'.length));
     data = member && { ...member, summary: null, evidence: [], connection: null } satisfies MemberDetail;
   } else if (path === '/feed' && verb === 'GET') data = feed(persona);
+  // The preview fixtures' board is full of people who aren't in this script.
+  else if (path === '/feed/leaderboard' && verb === 'GET') data = { me: people[persona].id, resetsAt: times[2], entries: [], posts: [] } satisfies GroupLeaderboard;
   else if (path === '/feed/follow') {
     const handle = String(input.handle);
     state.follows[persona] = state.follows[persona].filter(item => item !== handle).concat(input.following ? [handle] : []);
@@ -353,5 +365,6 @@ export const demoRequest: Gateway = async (target, method, body) => {
     data = { status: 'ready', suggestions: creators.filter(item => !exclude.includes(item.handle)) };
   } else if (path === '/meet' && verb === 'GET') data = meet(persona);
   else if (path.startsWith('/meet/') && !path.startsWith('/meet/montage')) data = meetWrite(persona, path, input as MeetBody);
+  if (verb !== 'GET') save();
   return data === undefined ? previewRequest(target, method, body) : { data };
 };

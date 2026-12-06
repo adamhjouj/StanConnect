@@ -1,5 +1,5 @@
 # Swipes left on two spots, then hearts Stan HQ. The thumbs-down button stands in if a swipe doesn't register.
-appId: store.stan.connect.local
+appId: com.apple.mobilesafari
 ---
 - scrollUntilVisible:
     element: "Thumbs down on Lazy Barista"

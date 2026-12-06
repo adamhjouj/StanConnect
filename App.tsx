@@ -10,7 +10,6 @@ import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
 import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, developmentBuild, enterDevelopmentDemo, subscribeDemo } from './src/demoFlow';
 import { previewEnabled as previewBuild, previewRequest } from './src/preview';
-import { DemoBanner } from './src/ui/DemoBanner';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
@@ -165,7 +164,7 @@ export default function App({ children, navigation: router }: { children?: React
         startDemo={native && developmentBuild && !demoEnabled ? startDemo : undefined}
         resumeInstagram={resumeInstagram}
         saveNativeInvite={saveNativeInvite}
-      >{demoEnabled && children ? <>{children}<DemoBanner /></> : children}</StanConnect>}
+      >{children}</StanConnect>}
     </AppFrame>
   );
 }

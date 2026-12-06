@@ -7,7 +7,9 @@ import { OnboardingPage } from './Onboarding';
 import { nativeHome } from './onboardingProgress';
 import { CreatorMapPage } from './CreatorMap';
 import { CuratorPage } from './Curator';
+import { demoEnabled } from '../demoFlow';
 import { DemoContext } from '../ui/BrandLockup';
+import { DemoBanner } from '../ui/DemoBanner';
 import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
@@ -176,6 +178,7 @@ export default function StanConnect({
   return <RuntimeProvider value={runtime}>
     <CircleSessionProvider configured={configured} native={native} nativeSignedIn={nativeSignedIn}>
       {children ?? <CircleScreen path={path} />}
+      {demoEnabled && <DemoBanner path={path} />}
     </CircleSessionProvider>
   </RuntimeProvider>;
 }
@@ -215,6 +218,8 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   const { signInFor, navigate, revision, invitation, accountPath } = useRuntime();
   const { read, configured, native, inCircle, signedIn, anon } = useCircleSession();
   const me = read.data;
+  // The demo script runs in a browser too, so there the web build opens the phone's onboarding and Meet.
+  const phone = native || demoEnabled;
   const showTabs = Boolean(tab && signedIn);
   // On a phone, Welcome is only for people who are signed out. Anyone signed in goes straight to their account.
   const holdWelcome = native && configured && path === '/' && !anon;
@@ -264,7 +269,7 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     <Link to={accountPath(me.destination)}>Continue to your account</Link>
   </Empty> : <NotFound />;
   else if (path === '/apply' || path === '/application') screen = <ApplicationPage me={me} statusOnly={path === '/application'} />;
-  else if (native && path === '/onboarding') {
+  else if (phone && path === '/onboarding') {
     fullScreen = true;
     screen = <OnboardingPage me={me} />;
   }
@@ -294,10 +299,10 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   }
   else if (native && path === '/inspo') screen = <InspoPage me={me} active={active} />;
   else if (native && path === '/inbox') screen = <InboxPage me={me} active={active} />;
-  else if (native && path === '/meet') screen = <MeetPage me={me} active={active} />;
-  else if (native && first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth && back) {
+  else if (phone && path === '/meet') screen = <MeetPage me={me} active={active} />;
+  else if (phone && first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth && (back || !native)) {
     fullScreen = true;
-    screen = <MeetRevealPage userId={third} onClose={back} />;
+    screen = <MeetRevealPage userId={third} onClose={back ?? (() => navigate('/meet', true))} />;
   }
   else if (path === '/circle') screen = <CirclePage me={me} />;
   else if (first === 'circle' && second === 'members' && third && pageId.test(third) && !fourth) screen = <MemberPage me={me} memberId={third} />;

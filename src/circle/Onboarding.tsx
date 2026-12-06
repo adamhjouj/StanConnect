@@ -17,6 +17,7 @@ import { ConnectInstagram } from './ConnectInstagram';
 import { ProfilePage } from './Member';
 import { afterInstagram, onboardingProgress } from './onboardingProgress';
 import { InspoPicker, PlacementPage } from './Placement';
+import { demoEnabled } from '../demoFlow';
 import { useAction, useRuntime } from './runtime';
 import { StepMenu } from './StepMenu';
 
@@ -166,7 +167,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
       </> : <>
         <PageHeading eyebrow="Onboarding" title="Connect your contacts"
           description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet." />
-        {canPickContacts && <Button disabled={action.busy} onClick={() => void action.run(async () => {
+        {(canPickContacts || demoEnabled) && <Button disabled={action.busy} onClick={() => void action.run(async () => {
           const contacts = await topContacts();
           setOffered(contacts);
           setPicked(new Set(contacts.map(contact => contact.id)));
