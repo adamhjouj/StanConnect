@@ -89,12 +89,13 @@
     "server:prototype": "bun server/index.ts",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
-    "test": "bun test web/tests/feed.test.ts web/tests/ai.test.ts web/tests/gateway.test.ts web/tests/instagram-client.test.ts web/tests/instagram.test.ts web/tests/matching.test.ts web/tests/stanley.test.ts server/stanley/api.test.ts server/stanley/harness.test.ts server/stanley/narrator.test.ts server/studio/intro.test.ts server/studio/montage.test.ts server/meet.test.ts server/connections.test.ts server/leaderboard.test.ts src/creator-map/globe.test.ts src/creator-map/researchUpdates.test.ts src/circle/holoLook.test.ts src/native/instagramScene.test.ts src/preview.test.ts src/demoFlow.test.ts",
+    "test": "bun test web/tests/feed.test.ts web/tests/ai.test.ts web/tests/gateway.test.ts web/tests/instagram-client.test.ts web/tests/instagram.test.ts web/tests/matching.test.ts web/tests/stanley.test.ts server/stanley/api.test.ts server/stanley/harness.test.ts server/stanley/narrator.test.ts server/studio/intro.test.ts server/studio/montage.test.ts server/meet.test.ts server/pushes.test.ts server/connections.test.ts server/leaderboard.test.ts src/creator-map/globe.test.ts src/creator-map/researchUpdates.test.ts src/circle/holoLook.test.ts src/native/instagramScene.test.ts src/preview.test.ts src/demoFlow.test.ts",
     "test:ai:live": "STANCONNECT_OPENAI_SMOKE=1 bun --env-file=.env.local test web/tests/ai.test.ts --test-name-pattern 'configured OpenAI'",
     "test:e2e": "tsx --test web/tests/e2e.test.ts",
     "db:test": "supabase --workdir web test db",
     "bootstrap:curators": "tsx web/scripts/bootstrap-curators.ts",
     "seed:demo": "tsx web/scripts/seed-demo.ts",
+    "provision:members": "tsx web/scripts/provision-members.ts",
     "data:maintain": "tsx web/scripts/maintain-data.ts"
   },
   "private": true
