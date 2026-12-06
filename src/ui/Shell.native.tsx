@@ -1,4 +1,4 @@
-import { stan } from './theme';
+import { font, stan } from './theme';
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { router, Stack } from 'expo-router';
 import { Button } from 'heroui-native/button';
@@ -10,6 +10,7 @@ import { Welcome } from '../native/Welcome';
 import { BrandLockup, brandMark, TitleBar } from './BrandLockup';
 import { ChevronLeft, X } from './glyphs';
 import { PushedPage } from './Kit.native';
+import { BrandBand, brandBar } from './StanKit';
 import { buttonFeedback } from './nativeMotion';
 import type { ShellProps } from './Shell';
 
@@ -45,14 +46,15 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
   </SafeAreaView>;
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
-  const sections = (spacing: string) => me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal
+  const sections = (spacing: string, onBrand = false) => me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal
     showsHorizontalScrollIndicator={false} style={styles.sections} contentContainerClassName={spacing}>
     {nav.map(item => {
       const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
-      // The section you're in sits on the indigo wash; the others are plain words, as a scope bar draws them.
-      return <Button key={item.path} size="sm" className={selected ? 'min-h-9 bg-accent-soft' : 'min-h-9'} animation={buttonFeedback}
+      // The section you're in is a white pill, as Stan's chips sit on its purple; the others are plain words.
+      return <Button key={item.path} size="sm" className="min-h-9" animation={buttonFeedback}
+        style={selected ? (onBrand ? styles.sectionOnBrand : styles.sectionOn) : undefined}
         variant="ghost" accessibilityState={{ selected }} onPress={() => navigate(item.path)}>
-        <Button.Label className={selected ? 'text-accent' : 'text-muted'}>
+        <Button.Label style={[styles.sectionText, { color: onBrand ? (selected ? stan.ink : stan.onBrand) : selected ? stan.accentInk : stan.muted }]}>
           {item.path === '/circle' && me.membership?.inspirationHandle ? 'Group' : item.label}
         </Button.Label>
       </Button>;
@@ -61,13 +63,13 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
 
   // A page pushed inside a tab gets the system's bar: its title, the back chevron and the swipe back. The page's own heading names it.
   if (tab && showHeader) return <PushedPage value={setTitle}>
-    <Stack.Screen options={{ headerShown: true, title: title ?? pushedTitles[path.split('/')[1]] ?? '', headerBackButtonDisplayMode: 'minimal',
-      headerShadowVisible: false, headerTintColor: stan.ink }} />
+    <Stack.Screen options={{ ...brandBar, headerShown: true, title: title ?? pushedTitles[path.split('/')[1]] ?? '' }} />
     <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets automaticallyAdjustsScrollIndicatorInsets
-      contentContainerStyle={styles.content} contentContainerClassName="mx-auto w-full max-w-2xl px-5 pb-8 pt-2">
-      {sections('items-center gap-1')}
-      {children}
+      contentContainerClassName="mx-auto w-full max-w-2xl pb-8">
+      {/* The bar's purple carries on under it, holding the section links, and ends in Stan's slanted edge. */}
+      <BrandBand style={styles.pushedBand}>{sections('items-center gap-1 px-3', true)}</BrandBand>
+      <View style={styles.content} className="px-4 pt-2">{children}</View>
     </ScrollView>
   </PushedPage>;
 
@@ -125,7 +127,11 @@ function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose:
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   // The links run to the screen's edges, past the page's side padding, and never stretch down the page.
-  sections: { flexGrow: 0, marginHorizontal: -20 },
+  sections: { flexGrow: 0 },
+  sectionOn: { backgroundColor: stan.tint },
+  sectionOnBrand: { backgroundColor: stan.surface },
+  sectionText: { fontFamily: font.semibold },
+  pushedBand: { paddingTop: 4, minHeight: 36 },
   header: { borderBottomWidth: StyleSheet.hairlineWidth },
   // Welcome fills the screen; the spinner shown while a signed-in person is sent on sits in the middle.
   home: { flex: 1, justifyContent: 'center' },
@@ -133,6 +139,6 @@ const styles = StyleSheet.create({
   content: { gap: 18 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 18 },
   sheetMark: { width: 44, height: 44 },
-  sheetClose: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e9e9ee' },
+  sheetClose: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.soft },
   sheetClosePressed: { opacity: 0.6 },
 });

@@ -13,6 +13,8 @@ export default function RootLayout() {
   return <App navigation={{ path, navigate }}>
     <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: stan.page } }}>
       <Stack.Screen name="sign-in" options={{ animation: 'none' }} />
+      {/* Every member screen opens on Stan's purple bar, so the status bar over it is white. */}
+      <Stack.Screen name="(member)" options={{ statusBarStyle: 'light' }} />
     </Stack>
   </App>;
 }

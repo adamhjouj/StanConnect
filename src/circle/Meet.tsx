@@ -188,8 +188,8 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     refresh();
   }, 'Google Calendar connected.');
 
-  if (read.error) return <TabPage title="Meet" wash="mint"><View style={styles.pad}><ReadError error={read.error} retry={read.refresh} /></View></TabPage>;
-  if (!data) return <TabPage title="Meet" wash="mint"><View style={styles.pad}><Loading /></View></TabPage>;
+  if (read.error) return <TabPage title="Meet"><View style={styles.pad}><ReadError error={read.error} retry={read.refresh} /></View></TabPage>;
+  if (!data) return <TabPage title="Meet"><View style={styles.pad}><Loading /></View></TabPage>;
   const suggested = data.suggested ?? [];
   const busy = new Set([...data.matches, ...data.received, ...suggested].map(item => item.userId));
   const ties = new Map(data.ties.map(tie => [tie.userId, tie]));
@@ -203,7 +203,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   let sections = 0;
   const first = () => sections++ === 0;
 
-  return <TabPage title="Meet" wash="mint" refreshControl={pull}>
+  return <TabPage title="Meet" refreshControl={pull}>
     <Text lineBreakStrategyIOS="push-out" style={[styles.muted, styles.lead]}>Creators who want to meet you, and the ones you’d like to meet.</Text>
     <View style={styles.connectly}>
       <ConnectlySays message={suggested[0] ? `${suggested[0].name} just joined @${suggested[0].group}’s Inspo Group. I cut a montage so you can see their work.`

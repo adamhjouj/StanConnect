@@ -1,12 +1,9 @@
-import { lift, personTone, stan } from './theme';
-import { Button as HeroButton } from 'heroui-native/button';
+import { font, stan, type } from './theme';
 import { Card } from 'heroui-native/card';
-import { Chip as HeroChip } from 'heroui-native/chip';
-import { useThemeColor } from 'heroui-native/hooks';
 import { Skeleton } from 'heroui-native/skeleton';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
-import { createContext, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
@@ -14,17 +11,16 @@ import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content.native';
 import { useSubmit } from './Form.native';
 import { useErrorToast } from './toast.native';
-import { ArrowUpRight, ChevronRight, GlyphProvider, type Glyph } from './glyphs';
-import { buttonFeedback, settleIn } from './nativeMotion';
+import { ArrowRight, ArrowUpRight, ChevronRight, glyph, GlyphProvider, type Glyph } from './glyphs';
+import { settleIn } from './nativeMotion';
 import { StanleyMood, type StanleyMoodName } from './StanleyMood';
+import { BubbleBadge, Chip as StanChip, PersonAvatar, Press, StanCard, type ButtonTone } from './StanKit';
 
 /** iOS rounds its cards with a continuous curve; a class can't ask for one. HeroUI's Card already does. */
 const smooth = { borderCurve: 'continuous' } as const;
 /** A card's edge is a hairline, as a system group's is. A class can only ask for a whole point. */
 // Grouped content is white on the grey page, as iOS draws it: no outline.
 const edge = { borderWidth: 0, borderCurve: 'continuous' } as const;
-/** A label that counts down keeps its width. */
-const figures = { fontVariant: ['tabular-nums'] } as const;
 
 export function Link({ to, children, replace = false, current, className }: {
   to: string; children: ReactNode; className?: string; replace?: boolean; current?: boolean;
@@ -35,7 +31,7 @@ export function Link({ to, children, replace = false, current, className }: {
     onPress={() => navigate(to, replace)} className={isPanel ? 'rounded-2xl active:opacity-75' : 'min-h-11 justify-center active:opacity-70'}>
     {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-3xl">
       {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
-      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={16} color="#c4c2cc" aria-hidden />
+      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={glyph.inline} color={stan.faint} aria-hidden />
     </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
       {/* An icon with no colour of its own would draw black, so it takes the link's. */}
       <GlyphProvider color={stan.accent}>
@@ -45,23 +41,34 @@ export function Link({ to, children, replace = false, current, className }: {
   </Pressable>;
 }
 
-/** The colour HeroUI gives each tone's label, so an icon beside it matches instead of drawing black. */
-const labelColor = { primary: 'accent-foreground', secondary: 'accent-soft-foreground', ghost: 'default-foreground', danger: 'danger-foreground' } as const;
+/** The kit's tones on Stan's pills: primary is the mint call to action, secondary the brand tint. */
+const tones = { primary: 'cta', secondary: 'soft', ghost: 'ghost', danger: 'danger' } as const satisfies Record<string, ButtonTone>;
+const toneLook: Record<ButtonTone, { fill: string; ink: string }> = {
+  cta: { fill: stan.cta, ink: stan.ctaInk }, brand: { fill: stan.accent, ink: stan.onBrand }, white: { fill: stan.surface, ink: stan.ink },
+  soft: { fill: stan.tint, ink: stan.accentInk }, ghost: { fill: 'transparent', ink: stan.accent }, danger: { fill: stan.dangerTint, ink: stan.danger },
+};
 
+/**
+ * Stan's pill button, for forms and pages. A trailing arrow among the children becomes the button's own, drawn in its
+ * label colour, so a forward action reads as Stan's "Continue →".
+ */
 export function Button({ children, tone = 'primary', type, value, onClick, disabled, role, 'aria-label': label, 'aria-checked': checked }: {
   children: ReactNode; tone?: 'primary' | 'secondary' | 'ghost' | 'danger'; type?: 'button' | 'submit';
   value?: string; onClick?: () => void; disabled?: boolean; role?: 'radio'; 'aria-label'?: string; 'aria-checked'?: boolean;
 }) {
   const submit = useSubmit();
-  const iconColor = useThemeColor(labelColor[tone]);
-  // Secondary sits on the indigo wash, so it never reads as one of the grey fields beside it.
-  return <HeroButton variant={tone} isDisabled={disabled} animation={buttonFeedback}
-    className={tone === 'secondary' ? 'h-auto bg-accent-soft py-2' : 'h-auto py-2'} style={{ minHeight: 48 }}
-    accessibilityLabel={label} role={role} aria-checked={checked} onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}>
-    <GlyphProvider color={iconColor}>
-      {textChildren(children, (text, key) => <HeroButton.Label key={key} className="shrink text-center" style={figures}>{text}</HeroButton.Label>)}
+  const look = toneLook[tones[tone]];
+  const all = Children.toArray(children);
+  const parts = all.filter(child => !(isValidElement(child) && child.type === ArrowRight));
+  const arrow = parts.length < all.length;
+  return <Press disabled={disabled} label={label} role={role ?? 'button'} selected={role === 'radio' ? checked : undefined}
+    onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}
+    style={[styles.button, { backgroundColor: look.fill }, tone === 'ghost' && styles.buttonGhost]}>
+    <GlyphProvider color={look.ink}>
+      {textChildren(parts, (text, key) => <Text key={key} style={[styles.buttonText, { color: look.ink }]}>{text}</Text>)}
+      {arrow && <ArrowRight size={glyph.row} aria-hidden />}
     </GlyphProvider>
-  </HeroButton>;
+  </Press>;
 }
 
 export function LinkButton({ to, children, secondary = false }: { to: string; children: ReactNode; secondary?: boolean }) {
@@ -97,7 +104,7 @@ export function Panel({ title, description, children, id }: {
   // A section: its title and note sit on the page, and only its content is grouped.
   return <View nativeID={id} className="gap-2.5 pt-2">
     {heading}
-    {content.length > 0 && <Card style={edge} className="gap-3 rounded-3xl">{content}</Card>}
+    {content.length > 0 && <StanCard style={styles.panel}>{content}</StanCard>}
   </View>;
 }
 
@@ -107,11 +114,11 @@ export function Empty({ title, description, icon: Icon, mood = 'sleeping', child
   mood?: StanleyMoodName;
 }) {
   // Nothing here yet: centred on the page with no box, so it reads as the state of the screen and not as one more card.
-  // Stanley holds the space, with the screen's own icon pinned to him so the state still says what it's about.
+  // Stanley holds the space, with the screen's own glyph in a Stan bubble badge beside him.
   return <View className="items-center gap-4 px-8 py-10">
     <View>
       <StanleyMood mood={mood} size={92} />
-      {Icon && <View style={styles.emptyBadge}><Icon size={18} color={stan.accent} aria-hidden /></View>}
+      {Icon && <View style={styles.emptyBadge}><BubbleBadge icon={Icon} size={44} tilt={8} /></View>}
     </View>
     <View className="items-center gap-1.5">
       <Text accessibilityRole="header" lineBreakStrategyIOS="push-out" style={styles.emptyTitle}>{title}</Text>
@@ -160,7 +167,7 @@ export function Feedback({ busy, error, success }: { busy?: boolean; error?: str
 }
 
 export function Chip({ children }: { children: ReactNode }) {
-  return <HeroChip variant="soft" color="accent" className="self-start"><HeroChip.Label>{children}</HeroChip.Label></HeroChip>;
+  return <StanChip label={Children.toArray(children).join('')} tone="tint" small />;
 }
 
 export function Tags({ values }: { values: readonly string[] }) {
@@ -169,25 +176,18 @@ export function Tags({ values }: { values: readonly string[] }) {
   </View>;
 }
 
-/** Someone with no photo: their initials in the brand face, on a Stan tint that's theirs on every screen. */
+/** Someone with no photo: their initials on their own Stan tint, the same on every screen (see `PersonAvatar`). */
 export function Avatar({ name, large = false, size = large ? 64 : 48 }: { name: string; large?: boolean; size?: number }) {
-  // A handle like northlight.films reads as one word; a name gives two initials.
-  const initials = name.trim().replace(/^@/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
-  const tone = personTone(name);
-  return <View aria-hidden style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.fill }]}>
-    <Text allowFontScaling={false} style={[styles.initials, { color: tone.ink, fontSize: Math.round(size * 0.36),
-      letterSpacing: size > 40 ? -0.5 : 0 }]}>{initials || '·'}</Text>
-  </View>;
+  return <PersonAvatar name={name} size={size} />;
 }
 
 export function SourceLink({ url, children }: { url: unknown; children?: ReactNode; className?: string }) {
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
   let host: string;
   try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return null; }
-  return <HeroButton variant="ghost" accessibilityRole="link" animation={buttonFeedback} className="min-h-11"
-    onPress={() => void Linking.openURL(url).catch(() => {})}>
-    <HeroButton.Label className="text-accent">{children ?? host}</HeroButton.Label><ArrowUpRight size={15} color={stan.accent} aria-hidden />
-  </HeroButton>;
+  return <Press role="link" onPress={() => void Linking.openURL(url).catch(() => {})} style={styles.source}>
+    <Text style={styles.sourceText}>{children ?? host}</Text><ArrowUpRight size={glyph.inline} color={stan.accent} aria-hidden />
+  </Press>;
 }
 
 export function EvidenceChips({ evidence, sources = [] }: {
@@ -205,11 +205,15 @@ export function EvidenceChips({ evidence, sources = [] }: {
 }
 
 const styles = StyleSheet.create({
-  panelTitle: { ...brandTypeface, fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: stan.ink },
-  emptyBadge: { position: 'absolute', right: -8, bottom: 6, width: 36, height: 36, borderRadius: 18, alignItems: 'center',
-    justifyContent: 'center', backgroundColor: '#ffffff', borderWidth: 1, borderColor: stan.tintLine, boxShadow: lift },
-  emptyTitle: { ...brandTypeface, fontSize: 20, lineHeight: 25, letterSpacing: -0.45, color: stan.ink, textAlign: 'center' },
+  panelTitle: { ...type.section },
+  panel: { gap: 12 },
+  button: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22,
+    borderRadius: 999, borderCurve: 'continuous' },
+  buttonGhost: { paddingHorizontal: 8 },
+  buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  emptyBadge: { position: 'absolute', right: -14, bottom: 0 },
+  emptyTitle: { ...type.section, textAlign: 'center' },
   emptyBody: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
-  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
-  initials: { ...brandTypeface, color: stan.accent },
+  source: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  sourceText: { fontFamily: font.semibold, fontSize: 15, color: stan.accent },
 });

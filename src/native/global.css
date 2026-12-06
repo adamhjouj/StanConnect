@@ -23,9 +23,6 @@
       /* Stan's purple (--color-stan-500); white on it is 4.9:1. */
       --accent: #6355ff;
       --accent-foreground: #ffffff;
-      /* Secondary buttons: the brand tint with the deeper brand text (--color-stan-100, -700). */
-      --accent-soft: #e9ecff;
-      --accent-soft-foreground: #492ad8;
       --border: #dae0ea;
       /* Fields as Stan's sign-up draws them: white, a 1px line, purple when focused. */
       --field-background: #ffffff;

@@ -6,9 +6,10 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 export const DemoContext = createContext(false);
 
 /** "Test mode", when the circle is synthetic. Tabs with a large title show it under the title. */
-export function DemoBadge({ above = false }: { above?: boolean }) {
+export function DemoBadge({ above = false, onBrand = false }: { above?: boolean; onBrand?: boolean }) {
   if (!useContext(DemoContext)) return null;
-  const badge = <Text style={styles.badge} allowFontScaling={false}>Test mode</Text>;
+  // On Stan's purple it is a white tag, as their chips sit on colour.
+  const badge = <Text style={[styles.badge, onBrand && styles.badgeOnBrand]} allowFontScaling={false}>Test mode</Text>;
   return above ? <View style={styles.badgeAbove} pointerEvents="none">{badge}</View> : badge;
 }
 
@@ -62,6 +63,7 @@ const styles = StyleSheet.create({
   badge: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: stan.accent, backgroundColor: stan.tint,
     borderRadius: 6, paddingHorizontal: 5, overflow: 'hidden' },
   // Sits in the bar's spare room over the title, so the bar keeps its height.
+  badgeOnBrand: { fontSize: 11, lineHeight: 14, paddingHorizontal: 8, paddingVertical: 3, color: stan.ink, backgroundColor: stan.surface },
   badgeAbove: { position: 'absolute', top: -10, left: 0, right: 0, alignItems: 'center' },
   lockup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 9 },
   mark: { width: 40, height: 40 },
