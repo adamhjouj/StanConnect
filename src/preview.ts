@@ -5,12 +5,16 @@ import type { CreatorMapStatus, CreatorMatch } from '../web/lib/contracts/creato
 import type { CreatorFeed, CreatorGroup, GroupLeaderboard, Inbox, NetworkActivityFeed } from '../web/lib/contracts/feed';
 import type { Meet, MeetPlace } from '../web/lib/contracts/meet';
 import type { CircleDirectory, Connections, Me, MemberDetail } from '../web/lib/contracts/member';
+import type { MessagePage } from '../web/lib/contracts/round';
 import type { Gateway } from './circle/runtime';
 
 export const previewEnabled = process.env.EXPO_PUBLIC_PREVIEW === '1';
 
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const days = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
+// Made-up people need faces and made-up studios need pictures, or every screen previews as a wall of initials.
+const face = (n: number, woman = true) => `https://randomuser.me/api/portraits/${woman ? 'women' : 'men'}/${n}.jpg`;
+const picture = (seed: string) => `https://picsum.photos/seed/${seed}/400/400`;
 const [self, circleId] = [id(1), id(100)];
 const provenance = { kind: 'founding' as const, label: 'Founding member', inviter: null };
 
@@ -41,46 +45,76 @@ const me: Me = {
 };
 
 const matches: CreatorMatch[] = [
-  { handle: 'northlight.films', name: 'Northlight Films', avatar: null, reason: 'Documents small makers the way you do.', topics: ['Film', 'Craft'], place: { name: 'Toronto', lat: 43.65, lng: -79.38 } },
-  { handle: 'paperboat.studio', name: 'Paperboat Studio', avatar: null, reason: 'Short, warm portraits of shop owners.', topics: ['Photography'], place: { name: 'Montréal', lat: 45.5, lng: -73.57 } },
-  { handle: 'slowfeast', name: 'Slow Feast', avatar: null, reason: 'Food stories told through the people cooking.', topics: ['Food', 'Writing'], place: { name: 'Lisbon', lat: 38.72, lng: -9.14 } },
-  { handle: 'tokyo.afterhours', name: 'Tokyo After Hours', avatar: null, reason: 'Night street films with a similar pace.', topics: ['Film', 'Music'], place: { name: 'Tokyo', lat: 35.68, lng: 139.69 } },
+  { handle: 'northlight.films', name: 'Northlight Films', avatar: picture('northlight'), reason: 'Documents small makers the way you do.', topics: ['Film', 'Craft'], place: { name: 'Toronto', lat: 43.65, lng: -79.38 } },
+  { handle: 'paperboat.studio', name: 'Paperboat Studio', avatar: picture('paperboat'), reason: 'Short, warm portraits of shop owners.', topics: ['Photography'], place: { name: 'Montréal', lat: 45.5, lng: -73.57 } },
+  { handle: 'slowfeast', name: 'Slow Feast', avatar: picture('slowfeast'), reason: 'Food stories told through the people cooking.', topics: ['Food', 'Writing'], place: { name: 'Lisbon', lat: 38.72, lng: -9.14 } },
+  { handle: 'tokyo.afterhours', name: 'Tokyo After Hours', avatar: picture('tokyonight'), reason: 'Night street films with a similar pace.', topics: ['Film', 'Music'], place: { name: 'Tokyo', lat: 35.68, lng: 139.69 } },
 ];
-const creatorMap: CreatorMapStatus = { status: 'ready', result: { lane: 'Short films about makers', matches, avatar: null } };
+const ownFace = face(32, false);
+const creatorMap: CreatorMapStatus = { status: 'ready', result: { lane: 'Short films about makers', matches, avatar: ownFace } };
 
-const contact = (n: number, name: string, handle: string, city: string, lat: number, lng: number): ContactEdges['contacts'][number] => ({
-  id: `contact-${n}`, name, handle, place: { name: city, lat, lng }, avatar: null, status: 'ready', finishedAt: days(-1), pushed: false,
+const contact = (n: number, name: string, handle: string, city: string, lat: number, lng: number, avatar: string): ContactEdges['contacts'][number] => ({
+  id: `contact-${n}`, name, handle, place: { name: city, lat, lng }, avatar, status: 'ready', finishedAt: days(-1), pushed: false,
   attempts: 1, steps: [], profiles: [{ platform: 'Instagram', account: handle, url: `https://instagram.com/${handle}` }],
 });
 const contacts: ContactEdges = { total: 3, done: 3, researching: null, contacts: [
-  contact(1, 'Priya Nair', 'priya.makes', 'Vancouver', 49.28, -123.12),
-  contact(2, 'Tom Becker', 'tombecker', 'Berlin', 52.52, 13.4),
-  contact(3, 'Lena Ortiz', 'lena.ortiz', 'Mexico City', 19.43, -99.13),
+  contact(1, 'Priya Nair', 'priya.makes', 'Vancouver', 49.28, -123.12, face(65)),
+  contact(2, 'Tom Becker', 'tombecker', 'Berlin', 52.52, 13.4, face(41, false)),
+  contact(3, 'Lena Ortiz', 'lena.ortiz', 'Mexico City', 19.43, -99.13, face(17)),
 ] };
 
-const post = (handle: string, n: number, caption: string) => ({
-  id: `${handle}-${n}`, url: `https://www.instagram.com/p/${handle}${n}/`, publishedAt: days(-n), video: false, caption,
-  preview: { status: 'ready' as const, text: caption, source: 'caption' as const },
+const post = (handle: string, hours: number, caption: string, take: string) => ({
+  id: `${handle}-${hours}`, url: `https://www.instagram.com/p/${handle.replace(/\W/g, '')}${hours}/`, publishedAt: days(-hours / 24),
+  video: true, videoUrl: null, caption, preview: { status: 'ready' as const, text: take, source: 'video' as const },
 });
-const group = (handle: string, knownFor: string): CreatorGroup => ({
-  handle, avatar: null, knownFor, mediaStatus: 'ready', latestReel: null,
-  posts: [post(handle, 1, 'A morning with the last neon sign maker downtown.'), post(handle, 3, 'What the studio looks like at 5 a.m.')],
+const group = (handle: string, knownFor: string, posts: CreatorGroup['posts']): CreatorGroup => ({
+  handle, avatar: matches.find(match => match.handle === handle)?.avatar ?? null, knownFor, mediaStatus: 'ready', latestReel: null, posts,
 });
 const feed: CreatorFeed = {
   homeGroup: 'northlight.films',
-  followed: [group('northlight.films', 'Short documentaries about makers'), group('paperboat.studio', 'Portraits of shop owners')],
+  followed: [
+    group('northlight.films', 'Short documentaries about makers', [
+      post('northlight.films', 3, 'A morning with the last neon sign maker downtown.\n#neon #toronto',
+        'One continuous handheld take that follows the glass from flame to sign, with no music, just the torch. The cut lands on the sign switching on at dusk.'),
+      post('northlight.films', 52, 'What the studio looks like at 5 a.m.',
+        'Quiet B-roll of an empty workshop, then the owner arriving. Shot on a 35mm lens at eye level, so it feels like you walked in with them.'),
+    ]),
+    group('paperboat.studio', 'Portraits of shop owners', [
+      post('paperboat.studio', 9, 'Mr. Lee has fixed watches on Spadina for 41 years.',
+        'A still portrait that slowly becomes video. The owner talks over close-ups of his hands, and the last frame is the shop sign.'),
+      post('paperboat.studio', 75, 'Three bakers, one oven, 4 a.m.',
+        'Fast cuts timed to the kneading, then one long shot when the bread comes out. Captions carry the story instead of a voiceover.'),
+    ]),
+  ],
   discover: ['slowfeast', 'tokyo.afterhours'],
 };
-const leaderboard: GroupLeaderboard = {
+const leaderboard = (handle: string): GroupLeaderboard => ({
   me: self, resetsAt: days(4),
   entries: members.slice(0, 4).map((member, index) => ({ userId: member.userId, name: member.displayName, xp: 120 - index * 30, posts: 4 - index, meetups: index % 2 })),
+  // Each group has its own posts, so their ids differ between groups.
   posts: [
-    { id: 'post-1', userId: id(2), name: 'Maya Shah', text: 'Photo walk on Saturday morning, who’s in?', xp: 10, createdAt: days(-1) },
-    { id: 'post-2', userId: self, name: 'Alex Morgan', text: 'Rough cut of the neon film is done.', xp: 10, createdAt: days(-2) },
+    { id: `${handle}:post-1`, userId: id(2), name: 'Maya Shah', text: 'Photo walk on Saturday morning, who’s in?', xp: 10, createdAt: days(-1) },
+    { id: `${handle}:post-2`, userId: self, name: 'Alex Morgan', text: 'Rough cut of the neon film is done.', xp: 10, createdAt: days(-2) },
   ],
-};
-const inbox: Inbox = { matches: [] };
-const network: NetworkActivityFeed = { status: 'ready', videos: [] };
+});
+const [introId, chatId] = [id(300), id(301)];
+const inbox: Inbox = { matches: [
+  { id: introId, status: 'offered', version: 1, currentVersion: 1, createdAt: days(-0.2), partnerName: 'Jules Okafor' },
+  { id: chatId, status: 'planning', version: 2, currentVersion: 2, createdAt: days(-3), partnerName: 'Maya Shah' },
+] };
+const message = (n: number, authorId: string, text: string, hoursAgo: number) =>
+  ({ id: `message-${n}`, authorId, text, clientMessageId: `client-${n}`, createdAt: days(-hoursAgo / 24) });
+const thread: MessagePage = { canMessage: true, nextCursor: null, messages: [
+  message(1, id(2), 'Hey! Stanley said we both shoot people at work. Coffee this week?', 30),
+  message(2, self, 'Yes! I’m free Thursday after 4.', 29),
+  message(3, id(2), 'Thursday works. Sam James on Harbord? I’ll bring the film camera.', 2),
+] };
+const network: NetworkActivityFeed = { status: 'ready', videos: [
+  { id: 'priya-1', handle: 'priya.makes', avatar: face(65), url: 'https://www.instagram.com/p/priyamakes1/', publishedAt: days(-0.08),
+    caption: 'Glazing day. Forty mugs, two cracked, zero regrets.' },
+  { id: 'lena-1', handle: 'lena.ortiz', avatar: face(17), url: 'https://www.instagram.com/p/lenaortiz1/', publishedAt: days(-0.6),
+    caption: 'Market tour in Coyoacán, part two.' },
+] };
 
 const spot = (name: string, address: string, why: string): MeetPlace => ({
   name, address, why, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`,
@@ -116,21 +150,24 @@ const memberDetail = (userId: string): MemberDetail | undefined => {
 };
 
 export const previewReads: Record<string, unknown> = {
-  '/me': me, '/me/avatar': { avatar: null }, '/me/contacts': contacts, '/me/network-activity': network, '/me/placement': { status: 'joined' },
-  '/feed': feed, '/feed/leaderboard': leaderboard, '/inbox': inbox, '/circle': directory, '/connections': connections, '/meet': meet,
+  '/me': me, '/me/avatar': { avatar: ownFace }, '/me/contacts': contacts, '/me/network-activity': network, '/me/placement': { status: 'joined' },
+  '/feed': feed, '/inbox': inbox, '/circle': directory, '/connections': connections, '/meet': meet,
   '/applications/me': { membership: me.membership, application: null },
 };
 const writes: Record<string, unknown> = {
   '/me/profile': me, '/me/creator-map': creatorMap, '/me/contacts': contacts, '/me/contact-socials': [],
   '/me/stanley': { status: 'ready', answer: 'Preview mode: Stanley is offline, so this is a canned reply.' },
   '/me/ask/place': { place: null }, '/me/ask/creators': { creators: matches }, '/me/inspo-suggestions': { status: 'ready', suggestions: matches },
-  '/feed/follow': feed, '/feed/post': leaderboard, '/feed/checkin': { met: [], nearby: 0, xp: 0 },
+  '/feed/follow': feed, '/feed/checkin': { met: [], nearby: 0, xp: 0 },
 };
 
 export const previewRequest: Gateway = async (target, method) => {
   const path = target.split('?')[0];
   const read = method.toUpperCase() === 'GET';
-  const data = read ? previewReads[path] ?? memberDetail(path.replace('/circle/members/', ''))
+  const handle = new URLSearchParams(target.split('?')[1] ?? '').get('handle') ?? '';
+  const data = path === '/feed/leaderboard' || path === '/feed/post' ? leaderboard(handle)
+    : read && path.startsWith('/matches/') && path.endsWith('/messages') ? (path.includes(chatId) ? thread : { ...thread, messages: [] })
+    : read ? previewReads[path] ?? memberDetail(path.replace('/circle/members/', ''))
     // Meet's votes and settings all answer with the whole Meet.
     : writes[path] ?? (path.startsWith('/meet/') && !/\/(calendar|montage)/.test(path) ? meet : undefined);
   return data === undefined ? { error: { code: 'unavailable', message: 'This isn’t available in preview mode.', status: 503 } } : { data };
