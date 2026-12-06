@@ -1,4 +1,4 @@
-import { creatorHue, font, palette, shadow, stan, type } from '../ui/theme';
+import { brand, creatorHue, font, palette, shadow, stan, type } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -121,6 +121,11 @@ const styles = StyleSheet.create({
   topBar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: stan.line },
   topSide: { flexDirection: 'row', gap: 8 },
+  chatBar: { backgroundColor: brand[500], borderBottomWidth: 0 },
+  partner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  partnerText: { flex: 1, minWidth: 0 },
+  partnerName: { fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: stan.onBrand },
+  partnerHandle: { fontFamily: font.medium, fontSize: 13, lineHeight: 17, color: stan.onBrandSoft },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // Without Liquid Glass, a white disc stands in.
   roundFrosted: { backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: stan.fieldLine,
@@ -638,6 +643,10 @@ function Pushed({ title, padded = true, children }: { title: string; padded?: bo
   </>;
 }
 
+/**
+ * A round glass button for a bar we draw ourselves (a chat, the Profile stage), so it matches the system's glass back and
+ * toolbar buttons on every other bar. On a surface of our own, use the kit's RoundButton.
+ */
 export function RoundButton({ label, icon: Icon, onPress, disabled, children }: {
   label: string; icon: Glyph; onPress: () => void; disabled?: boolean; children?: ReactNode;
 }) {
@@ -809,6 +818,7 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
   const match = inbox.data?.matches.find(item => item.id === matchId);
   const name = profile.data?.name ?? match?.partnerName ?? 'A creator';
   const title = profile.data || match ? name : 'Messages';
+  const openProfile = useProfile();
   // The server reports whether this thread accepts new messages.
   const { messages, error, loaded, canSend, retry, send, action } = useMatchMessages(matchId, true);
   const [draft, setDraft] = useState('');
@@ -818,15 +828,20 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
     if (text && await send(text)) setDraft(current => current.trim() === text ? '' : current);
   };
   return <View style={[styles.grow, styles.page]}>
-    <Stack.Screen options={{ title, headerShown: false }} />
-    <SafeAreaView style={styles.topBar} edges={['top']}>
+    <Stack.Screen options={{ title, headerShown: false, statusBarStyle: 'light' }} />
+    {/* Stan's purple bar, as every other pushed page has it; the person in it opens their card. */}
+    <SafeAreaView style={[styles.topBar, styles.chatBar]} edges={['top']}>
       <RoundButton label="Go back" icon={ChevronLeft}
         onPress={() => { if (router.canGoBack()) router.back(); else navigate('/feed/messages', true); }} />
-      {(profile.data || match) && <CreatorAvatar group={{ handle: name, avatar: profile.data?.avatar }} />}
-      <View className="min-w-0 flex-1">
-        <Typography accessibilityRole="header" weight="bold" numberOfLines={1}>{title}</Typography>
-        {!!profile.data?.handle && <Typography type="body-sm" color="muted" numberOfLines={1}>@{profile.data.handle}</Typography>}
-      </View>
+      {profile.data || match ? <Press style={styles.partner} sink={0.98} label={`${name}, open profile`}
+        onPress={event => openProfile({ key: `match:${matchId}`, kind: 'member', name, handle: profile.data?.handle,
+          photo: profile.data?.avatar, tie: 'Introduced by Stanley', action: null }, event.nativeEvent)}>
+        <PersonAvatar name={name} uri={profile.data?.avatar} size={40} ring={stan.onBrand} />
+        <View style={styles.partnerText}>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.partnerName}>{title}</Text>
+          {!!profile.data?.handle && <Text numberOfLines={1} style={styles.partnerHandle}>@{profile.data.handle}</Text>}
+        </View>
+      </Press> : <Text accessibilityRole="header" numberOfLines={1} style={styles.partnerName}>{title}</Text>}
     </SafeAreaView>
     <Thread label={`Messages with ${name}`} list={list} composer={<>
       {action.error ? <View className="px-4 pb-2"><Feedback error={action.error} /></View> : null}
