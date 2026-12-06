@@ -12,7 +12,8 @@ export const stan = {
   /** The accent as a wash, and the hairline that goes with it. */
   tint: '#eeefff',
   tintLine: '#dcdeff',
-  page: '#f7f7f8',
+  /** Stan's warm paper (see `palette.paper`). */
+  page: '#faf8f4',
   surface: '#ffffff',
   soft: '#f1f1f3',
   line: '#e6e6e9',
@@ -24,6 +25,67 @@ export const stan = {
   /** Behind video and photos while they load. */
   night: '#131316',
 } as const;
+
+/**
+ * Stan's wider palette, for colour beyond the one accent: tinted surfaces, section backgrounds, rank and status, charts.
+ * Every value is taken from Stan's own products, not invented. Where each comes from:
+ * - `icon*`: the app icon's gradient (`assets/stan-connect-icon.svg`).
+ * - `primary*`, `mint*`, `gold*`, `flame*`, `coral*`, `sky*`, `orchid*`, `navy`, `silver`: stan.store's design tokens,
+ *   the `--stan-*` custom properties in its stylesheet (primary, positive, yellow, orange, negative, cerulean/blue,
+ *   purple, text-dark, gray-dark).
+ * - `iris*`, `paper`, and the chart order: getstanley.ai's tokens (`--iris-*`, `--bg`, `--chart-*`).
+ * - `stanley`, `dome`, `eyes`: sampled from Stanley's render and gifs (`assets/stanley-character.webp`, `assets/stanley/`).
+ * Light tints are surfaces; strong colours are marks, bars and badges, with ink or white text by contrast.
+ */
+export const palette = {
+  iconFrom: '#6d55ff',
+  iconTo: '#3e69ff',
+  primary: '#6355ff',
+  primaryLight: '#ebebff',
+  primarySoft: '#b5bcff',
+  primaryDark: '#00106d',
+  iris100: '#eceafe',
+  iris300: '#c3bcff',
+  iris500: '#8479ff',
+  iris700: '#5a4ee0',
+  stanley: '#7467ff',
+  dome: '#dde5fe',
+  eyes: '#020e6b',
+  /** Stan's "positive": new, up, met, done. Text on its tint uses `mintDark`. */
+  mint: '#22edc8',
+  mintSoft: '#74fbe3',
+  mintLight: '#e4fff9',
+  mintDark: '#00554b',
+  /** Stan's yellow: first place, streaks, highlights. Ink text on it. */
+  gold: '#ffbb00',
+  goldSoft: '#ffd875',
+  goldLight: '#fff7e1',
+  /** Stan's orange: heat, a hot streak, third place. */
+  flame: '#f85918',
+  flameSoft: '#ffdcce',
+  flameLight: '#fff6f2',
+  /** Stan's negative: down a place, an error. */
+  coral: '#ff5050',
+  coralLight: '#fff2f2',
+  sky: '#5383ff',
+  skyLight: '#d5ecff',
+  skyFaint: '#f3f6fd',
+  orchid: '#974597',
+  orchidLight: '#fcdeff',
+  /** Stan's dark text colour, for deep surfaces. */
+  navy: '#131f60',
+  /** Stan's gray-dark: second place. */
+  silver: '#b5c2d5',
+  silverLight: '#eef1f5',
+  /** Stanley's site background, and the app's splash: a warm paper the page sits on. */
+  paper: '#faf8f4',
+} as const;
+
+/** getstanley.ai's chart order, for series that need telling apart. */
+export const chart = ['#8479ff', '#d05e48', '#3d7fb8', '#c2872a', '#3f9e6e'] as const;
+
+/** stan.store's card shadow: violet-tinted, so a white card lifts off the paper without a grey smudge. */
+export const lift = '0 1px 2px rgba(26, 20, 102, 0.06), 0 12px 24px -10px rgba(42, 31, 153, 0.15)';
 
 const display = { fontFamily: 'PlusJakartaSans_800ExtraBold', fontWeight: 'normal' } as const;
 

@@ -10,7 +10,7 @@
 @layer theme {
   :root {
     @variant light {
-      --background: #f7f7f8;
+      --background: #faf8f4;
       --foreground: #191635;
       --surface: #ffffff;
       --surface-secondary: #f1f1f3;

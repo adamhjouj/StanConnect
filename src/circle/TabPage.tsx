@@ -1,8 +1,9 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Stack } from 'expo-router';
 import { useContext, useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type RefreshControlProps } from 'react-native';
 import { DemoBadge, DemoContext } from '../ui/BrandLockup';
-import { barTitles, stan } from '../ui/theme';
+import { barTitles, palette, stan } from '../ui/theme';
 
 /** A tab's own name as the system's large title, which folds into the bar as the page scrolls. */
 export function LargeTitle({ title }: { title: string }) {
@@ -10,21 +11,30 @@ export function LargeTitle({ title }: { title: string }) {
     headerShadowVisible: false, headerLargeTitleShadowVisible: false, ...barTitles, headerTintColor: stan.ink }} />;
 }
 
-/** A tab's root: the large title, then its content on the white page. */
-export function TabPage({ title, refreshControl, toolbar, children }: {
-  title: string; refreshControl?: ReactElement<RefreshControlProps>; toolbar?: ReactNode; children: ReactNode;
+/** The Stan tints a tab can wash its top in, so each tab has its own colour (see `palette` in theme.ts). */
+const washes = { iris: palette.iris100, sky: palette.skyLight, mint: palette.mintLight, gold: palette.goldLight } as const;
+export type Wash = keyof typeof washes;
+
+/**
+ * A tab's root: the large title over a wash of the tab's colour that fades into the paper, then its content.
+ * The wash stays put while the content scrolls over it.
+ */
+export function TabPage({ title, wash, refreshControl, toolbar, children }: {
+  title: string; wash?: Wash; refreshControl?: ReactElement<RefreshControlProps>; toolbar?: ReactNode; children: ReactNode;
 }) {
   const demo = useContext(DemoContext);
-  return <>
+  return <View style={styles.screen}>
     <LargeTitle title={title} />
     {toolbar}
+    {wash && <LinearGradient pointerEvents="none" colors={[washes[wash], 'rgba(250, 248, 244, 0)']} locations={[0.35, 1]}
+      style={styles.wash} />}
     <ScrollView style={styles.page} contentInsetAdjustmentBehavior="automatic" automaticallyAdjustsScrollIndicatorInsets
       automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerClassName="mx-auto w-full max-w-2xl pb-10" refreshControl={refreshControl}>
       {demo && <View style={styles.demo}><DemoBadge /></View>}
       {children}
     </ScrollView>
-  </>;
+  </View>;
 }
 
 const notPulled = Symbol('not pulled');
@@ -62,6 +72,8 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(17, 13, 36, 0.12)' },
   segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
   segmentTextOn: { fontWeight: '600', color: stan.ink },
-  page: { flex: 1, backgroundColor: stan.surface },
+  screen: { flex: 1, backgroundColor: stan.page },
+  page: { flex: 1 },
+  wash: { position: 'absolute', top: 0, left: 0, right: 0, height: 460 },
   demo: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 },
 });

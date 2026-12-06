@@ -458,7 +458,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
   const pull = usePullRefresh(read.data ?? read.error, () => { read.refresh(); notices.refresh(); });
 
   return <>
-    <TabPage title="Feed" refreshControl={pull} toolbar={<>
+    <TabPage title="Feed" wash="iris" refreshControl={pull} toolbar={<>
     <Stack.Toolbar placement="left">
       <Stack.Toolbar.Button icon="plus" accessibilityLabel="New Inspo Group" disabled={!canFollow} onPress={() => navigate('/feed/new-group')} />
     </Stack.Toolbar>
@@ -879,7 +879,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
   const tile = (Math.min(width, 672) - 16 * 2 - 12) / 2;
 
   return <>
-    <TabPage title="Groups" refreshControl={pull} toolbar={canFollow && <Stack.Toolbar placement="right">
+    <TabPage title="Groups" wash="sky" refreshControl={pull} toolbar={canFollow && <Stack.Toolbar placement="right">
       <Stack.Toolbar.Button icon={adding ? 'xmark' : 'plus'} accessibilityLabel={adding ? 'Close join Inspo Group' : 'Join an Inspo Group'}
         onPress={() => setAdding(value => !value)} />
     </Stack.Toolbar>}>
