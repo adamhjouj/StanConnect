@@ -30,6 +30,19 @@ const NO_PROFILE = 'The last reply confirmed no public profile.';
 const NO_CITY = 'The last reply left out the city they are based in.';
 const NO_SUCH = 'The profile links in the last reply do not exist.';
 const NO_OPEN = 'The Instagram account in the last reply does not exist now.';
+const TOO_SHORT = 'The name on the card is a first name or cut to an initial, which is not enough to tell who they are.';
+
+/**
+ * Whether a card's name is too little to research: one word, like "Segen", or a surname cut to an initial, like
+ * "Keesha C.". In live runs Stanley answered both with a creator of that first name he had been asked about before,
+ * and every member's requests share his one chat. Such a card needs a saved link.
+ */
+export function tooShort(name: string) {
+  const words = name.trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
+  // Chinese, Japanese and Korean names are written whole, without a space.
+  if (words.length === 1) return !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(words[0]);
+  return words.length === 0 || /^[A-Za-z]\.?$/.test(words.at(-1)!);
+}
 
 /** What a retry adds, by what went wrong last time. Only a search that found nobody is worth widening. */
 function again(feedback: string | null) {
@@ -56,7 +69,7 @@ export function researchPrompt(contact: { name: string; profiles: SocialProfile[
     'How to search:',
     '1. Start from savedLinks when there are any. They are this person’s own accounts, and their bios link to the other platforms.',
     '2. Otherwise search the web and Instagram for the name, with city and knownBy as clues. The name is as a friend saved it, so allow for nicknames and small misspellings.',
-    '3. Keep a profile only when something public ties it to this person: the same name and city, a link between two of their profiles, or a follow or tag with the person who knows them. A matching name alone is not enough.',
+    '3. Keep a profile only when something public ties it to this person: the same name and city, a link between two of their profiles, or a follow or tag with the person who knows them. A matching name alone is not enough, and a first name alone identifies nobody. Every request comes from a different address book, so never fill in a name with someone from an earlier request.',
     '4. Their city is where they are based now, from a bio, website or recent posts. knownByCity only helps tell people apart. It is not their city.',
     'Reply with one JSON object and nothing else besides the request reference:',
     '{"found":true, "profiles":["https://www.instagram.com/handle/"], "place":{"name":"Toronto, Canada", "lat":43.65, "lng":-79.38}, "evidence":"one sentence on what ties these profiles to this person"}',
@@ -315,11 +328,13 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         const { data } = await edges().select('key,name,profiles,hint,attempts,note,created_at,steps').match(key)
           .order('created_at').order('key').limit(1).maybeSingle();
         if (!data) return;
-        await new Promise(resolve => setTimeout(resolve, breather));
         const row = { ...key, key: data.key };
         const name = data.name ?? '';
         const saved = data.profiles as SocialProfile[];
-        const fallback = data.hint ? await geocode(data.hint).catch(() => null) : null;
+        // Without a link on the card, a first name or a name cut to an initial is not sent to Stanley at all.
+        const short = !saved.length && tooShort(name);
+        if (!short) await new Promise(resolve => setTimeout(resolve, breather));
+        const fallback = data.hint && !short ? await geocode(data.hint).catch(() => null) : null;
         // The progress feed. Each event is narrated in turn and saved, without holding up the harness.
         let steps = data.steps as Step[];
         let telling = Promise.resolve();
@@ -333,7 +348,7 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
             await edges().update({ steps }).match(row);
           }).catch(() => {});
         };
-        const result = await pursue({
+        const result: Awaited<ReturnType<typeof pursue<Researched>>> = short ? { reason: TOO_SHORT } : await pursue({
           // Linking a contact again makes a new row, and a fresh set of requests.
           connection, scope: `contact-research:${user}:${data.key}:${data.created_at}`, progress: { attempts: data.attempts, note: data.note },
           prompt: feedback => researchPrompt({ name, profiles: saved, hint: data.hint }, owner, feedback),
@@ -355,8 +370,9 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
             status: 'ready', ...finished }).match(row);
           if (error) return;
         } else {
-          const pushed = await push(user, 'Stanley couldn’t find a contact',
-            `Stanley searched for ${name} and found no public profile he could confirm.`).catch(() => false);
+          const pushed = await push(user, 'Stanley couldn’t find a contact', short
+            ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
+            : `Stanley searched for ${name} and found no public profile he could confirm.`).catch(() => false);
           const { error } = await edges().update({ status: 'failed', note: result.reason, pushed, ...finished }).match(row);
           if (error) return;
         }

@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { savedLink, socialProfiles } from '../web/lib/contracts/contact-socials';
 import { contactBatches } from '../web/lib/contracts/contacts';
 import { tieLabel, tieScore } from '../web/lib/contracts/meet';
-import { checkResearch, confirmResearch, createConnections, likelyPlace, researchPrompt, searchProfiles } from './connections';
+import { checkResearch, confirmResearch, createConnections, likelyPlace, researchPrompt, searchProfiles, tooShort } from './connections';
 
 test('search results keep one profile a platform whose username holds part of the name', () => {
   const html = '<a href="https://www.instagram.com/mkbhd\\u003C/strong>/">x</a> https://www.instagram.com/marquesb/ '
@@ -151,9 +151,9 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   const via = { connection: { apiKey: 'k'.repeat(32) }, owner: { handle: 'leon', city: 'Toronto' } };
   // The iOS card for Di carries her Instagram as a service and a username.
   const contacts = [{ id: 'a', name: 'Ada Found' }, { id: 'b', name: 'Bo Nobody' }, { id: 'c', name: 'Cy Partial' },
-    { id: 'd', name: 'Di Card', urls: [savedLink({ service: 'Instagram', username: 'di.card', url: 'x-apple:di.card' })!] }];
+    { id: 'd', name: 'Di Card', urls: [savedLink({ service: 'Instagram', username: 'di.card', url: 'x-apple:di.card' })!] }, { id: 'e', name: 'Ada F.' }, { id: 'f', name: 'Ada' }];
   let state = await connections.link('member', contacts, via, true);
-  expect(state).toMatchObject({ total: 4, done: 0, researching: 'a' });
+  expect(state).toMatchObject({ total: 6, done: 0, researching: 'a' });
   for (let turn = 0; state.done < state.total && turn < 200; turn++) {
     await Bun.sleep(5);
     state = await connections.read('member', via);
@@ -168,7 +168,12 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   expect(found.c.profiles.map(profile => profile.url)).toEqual(['https://tiktok.com/@cypartial']);
   // A handle saved on the card stands even when Stanley finds nothing more.
   expect(found.d).toMatchObject({ status: 'ready', handle: 'di.card' });
+  // A first name or a name cut to an initial is never sent to Stanley: he would answer with the first Ada he knows of.
+  expect(found.e).toMatchObject({ status: 'failed', profiles: [], handle: null });
+  expect(found.f).toMatchObject({ status: 'failed', profiles: [], handle: null });
   expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card']);
+  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷'].every(tooShort)).toBe(true);
+  expect(['Keesha Chung', 'Karen X Cheng', 'Henry’s Camera', '李子柒', 'ヒカキン', '李 明', 'Jen Bernard 📷 Ottawa', 'Peter Sarellas (video)'].some(tooShort)).toBe(false);
   expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
 });
 
