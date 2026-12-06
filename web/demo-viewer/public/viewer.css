@@ -114,7 +114,7 @@ main {
 .viewer-actions, .dialog-actions, .app-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .feeds {
-  --phone-width: clamp(160px, calc((100svh - 210px) * .475), 390px);
+  --phone-width: clamp(160px, calc((100svh - 280px) * .47368), 390px);
   width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, var(--phone-width)));
