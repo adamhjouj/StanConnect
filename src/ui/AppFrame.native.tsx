@@ -1,4 +1,7 @@
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -11,7 +14,11 @@ import { Toaster } from 'sonner-native';
 import '../native/global.css';
 
 export default function AppFrame({ children }: { children: ReactNode }) {
-  const [fontsLoaded, fontError] = useFonts({ PlusJakartaSans_800ExtraBold, InstrumentSerif_400Regular_Italic });
+  const [fontsLoaded, fontError] = useFonts({
+    // Stan's face in the weights its products use: 800 for display, 700 for names and buttons, 500 and 600 for labels.
+    PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
+    InstrumentSerif_400Regular_Italic,
+  });
   return <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider>
       <HeroUINativeProviderRaw>

@@ -2,7 +2,8 @@
 @import 'uniwind';
 @import 'heroui-native/styles';
 
-/* Colours match src/ui/theme.ts, which native styles read. Change both together. */
+/* Colours match src/ui/theme.ts, which native styles read, and come from Stan's products (docs/ui-revamp/STAN_SYSTEM.md).
+   Change both together. */
 @theme {
   --field-border-width: 1px;
 }
@@ -10,22 +11,28 @@
 @layer theme {
   :root {
     @variant light {
-      --background: #faf8f4;
-      --foreground: #191635;
+      /* Stan's grey section colour under white cards (--stan-gray-soft-color). */
+      --background: #f2f4f8;
+      /* Navy text (--stan-text-dark-color) and secondary text (--stan-blue-5). */
+      --foreground: #131f60;
       --surface: #ffffff;
-      --surface-secondary: #f1f1f3;
-      --default: #f1f1f3;
-      --default-foreground: #191635;
-      --muted: #625d72;
-      --accent: #4f56f6;
+      --surface-secondary: #eef1f5;
+      --default: #eef1f5;
+      --default-foreground: #131f60;
+      --muted: #48638c;
+      /* Stan's purple (--color-stan-500); white on it is 4.9:1. */
+      --accent: #6355ff;
       --accent-foreground: #ffffff;
-      --border: #e6e6e9;
-      /* Fields are filled, as iOS draws them; the border matches the fill until focus colours it. */
-      --field-background: #f1f1f3;
-      --field-foreground: #191635;
-      --field-border: #f1f1f3;
-      --success: #21664e;
-      --danger: #af3152;
+      /* Secondary buttons: the brand tint with the deeper brand text (--color-stan-100, -700). */
+      --accent-soft: #e9ecff;
+      --accent-soft-foreground: #492ad8;
+      --border: #dae0ea;
+      /* Fields as Stan's sign-up draws them: white, a 1px line, purple when focused. */
+      --field-background: #ffffff;
+      --field-foreground: #131f60;
+      --field-border: #dddfe7;
+      --success: #00554b;
+      --danger: #c51414;
       --danger-foreground: #ffffff;
       --surface-shadow: none;
       --field-shadow: none;
