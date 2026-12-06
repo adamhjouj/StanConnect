@@ -383,15 +383,15 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   rowTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   rowTitle: { flexShrink: 1 },
-  rowMeta: { marginLeft: 'auto', fontSize: 13, color: stan.muted, fontVariant: ['tabular-nums'] },
-  rowSubtitle: { fontSize: 14, lineHeight: 19, color: stan.muted },
+  rowMeta: { marginLeft: 'auto', fontFamily: font.regular, fontSize: 13, color: stan.muted, fontVariant: ['tabular-nums'] },
+  rowSubtitle: { fontFamily: font.regular, fontSize: 14, lineHeight: 19, color: stan.muted },
   section: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   sectionText: { flex: 1, minWidth: 0, gap: 2 },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: radius.pill,
     alignSelf: 'flex-start' },
   chipSmall: { minHeight: 24, paddingHorizontal: 9, gap: 4 },
-  chipEmoji: { fontSize: 14 },
+  chipEmoji: { fontFamily: font.regular, fontSize: 14 },
   chipEmojiSmall: { fontSize: 11 },
   chipText: { fontFamily: font.bold, fontSize: 13, flexShrink: 1 },
   chipTextSmall: { fontSize: 11.5 },
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
   coinText: { fontFamily: font.heavy, fontVariant: ['tabular-nums'] },
   highlight: { borderRadius: 10, borderCurve: 'continuous', paddingHorizontal: 6, alignSelf: 'flex-start' },
   stat: { gap: 2 },
-  statLabel: { fontSize: 13, lineHeight: 17, color: stan.muted },
+  statLabel: { fontFamily: font.regular, fontSize: 13, lineHeight: 17, color: stan.muted },
 });
 
 const roundTones = { soft: styles.roundSoft, veil: styles.roundVeil, white: styles.roundWhite };

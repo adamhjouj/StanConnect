@@ -1,3 +1,4 @@
+import { font } from './theme';
 import { usePathname } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -50,9 +51,9 @@ const styles = StyleSheet.create({
   banner: { position: 'absolute', left: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 24,
     borderCurve: 'continuous', backgroundColor: 'rgba(250, 250, 252, 0.97)', boxShadow: '0 10px 30px rgba(25, 22, 53, 0.22)' },
   icon: { width: 40, height: 40, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: '#5141ca' },
-  mark: { color: '#ffffff', fontSize: 20, fontWeight: '800' },
+  mark: { color: '#ffffff', fontSize: 20, fontFamily: font.heavy },
   text: { flex: 1, minWidth: 0, gap: 1 },
-  app: { color: '#77737f', fontSize: 11, fontWeight: '600' },
-  title: { color: '#191635', fontSize: 15, fontWeight: '700' },
-  body: { color: '#3f3d4a', fontSize: 14, lineHeight: 18 },
+  app: { color: '#77737f', fontSize: 11, fontFamily: font.semibold },
+  title: { color: '#191635', fontSize: 15, fontFamily: font.bold },
+  body: { color: '#3f3d4a', fontFamily: font.regular, fontSize: 14, lineHeight: 18 },
 });

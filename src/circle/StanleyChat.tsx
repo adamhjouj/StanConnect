@@ -8,7 +8,7 @@ import type { Me } from '../../web/lib/contracts/member';
 import { enrichProfile, type StanleyInput, type StanleyReply } from '../../web/lib/contracts/stanley';
 import { pageVisible } from '../ui/environment';
 import { Button, Panel } from '../ui/Kit';
-import { stan } from '../ui/theme';
+import { font, stan } from '../ui/theme';
 import { RequestError, requestUuid, useRuntime } from './runtime';
 import { StanleyFace, StanleyThinking } from './Stanley';
 
@@ -226,7 +226,7 @@ const chat = StyleSheet.create({
   pressed: { backgroundColor: stan.soft },
   text: { flex: 1, minWidth: 0, gap: 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
+  name: { fontSize: 16, lineHeight: 21, fontFamily: font.semibold, color: stan.ink },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: stan.accent },
-  preview: { fontSize: 15, lineHeight: 20, color: stan.muted },
+  preview: { fontFamily: font.regular, fontSize: 15, lineHeight: 20, color: stan.muted },
 });

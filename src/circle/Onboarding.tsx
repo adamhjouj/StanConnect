@@ -1,4 +1,4 @@
-import { stan, type } from '../ui/theme';
+import { font, stan, type } from '../ui/theme';
 import Animated from 'react-native-reanimated';
 import { riseIn } from '../ui/nativeMotion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -252,8 +252,8 @@ const styles = StyleSheet.create({
   stepBody: { gap: 20, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24 },
   stepHead: { gap: 10 },
   title: { ...type.title, fontSize: 32, lineHeight: 37, letterSpacing: -1 },
-  lead: { fontSize: 17, lineHeight: 24, color: stan.muted },
-  fine: { fontSize: 13, lineHeight: 18, color: stan.faint },
+  lead: { fontFamily: font.regular, fontSize: 17, lineHeight: 24, color: stan.muted },
+  fine: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: stan.faint },
   mark: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
   footer: { gap: 6, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
 });

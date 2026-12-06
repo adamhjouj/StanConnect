@@ -1,4 +1,4 @@
-import { stan } from '../ui/theme';
+import { font, stan } from '../ui/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Button } from 'heroui-native/button';
 import { Spinner } from 'heroui-native/spinner';
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   titleAccent: { color: stan.accent },
   tagline: { alignItems: 'center' },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },
-  tagSoft: { color: stan.muted, fontWeight: '500', textAlign: 'center' },
+  tagSoft: { color: stan.muted, fontFamily: font.medium, textAlign: 'center' },
   // A marker swipe: tilted, with uneven corners so it reads as drawn rather than a chip.
   marker: {
     backgroundColor: stan.accent, paddingHorizontal: 9, paddingVertical: 1, transform: [{ rotate: '-1.5deg' }],

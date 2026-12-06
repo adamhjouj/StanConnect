@@ -5,7 +5,7 @@ import Animated, {
   FadeOut, interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { easeOut, settleIn } from '../ui/nativeMotion';
-import { lift, palette } from '../ui/theme';
+import { font, lift, palette } from '../ui/theme';
 
 // What has already counted or grown this session. A number counts up the first time it is seen, not on every visit.
 const seen = new Set<string>();
@@ -132,8 +132,8 @@ const styles = StyleSheet.create({
     padding: 12, borderRadius: 18, borderCurve: 'continuous', backgroundColor: palette.mintLight,
     borderWidth: StyleSheet.hairlineWidth, borderColor: palette.mintSoft, boxShadow: lift },
   cheerIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
-  cheerText: { flex: 1, fontSize: 15, lineHeight: 20, color: palette.mintDark },
-  cheerStrong: { fontWeight: '700' },
+  cheerText: { flex: 1, fontFamily: font.regular, fontSize: 15, lineHeight: 20, color: palette.mintDark },
+  cheerStrong: { fontFamily: font.bold },
   track: { overflow: 'hidden' },
   burst: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 10 },
   bit: { position: 'absolute' },

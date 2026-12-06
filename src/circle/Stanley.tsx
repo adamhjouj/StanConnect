@@ -1,4 +1,4 @@
-import { stan } from '../ui/theme';
+import { font, stan } from '../ui/theme';
 import { StanleyMood } from '../ui/StanleyMood';
 import { useEffect } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   face: { overflow: 'hidden', backgroundColor: stan.tint },
   bubble: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10,
     borderRadius: 18, borderBottomLeftRadius: 6, borderCurve: 'continuous', backgroundColor: stan.tint },
-  label: { color: stan.ink, fontSize: 15, fontWeight: '600' },
+  label: { color: stan.ink, fontSize: 15, fontFamily: font.semibold },
   dots: { flexDirection: 'row', gap: 3, paddingTop: 4 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: stan.accent },
 });

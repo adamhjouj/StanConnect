@@ -1,4 +1,4 @@
-import { stan } from '../ui/theme';
+import { font, stan } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
@@ -244,13 +244,13 @@ const styles = StyleSheet.create({
   face: { flex: 1, padding: 18, justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   mark: { width: 34, height: 34 },
-  kind: { color: 'rgba(255, 255, 255, 0.8)', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
+  kind: { color: 'rgba(255, 255, 255, 0.8)', fontSize: 11, fontFamily: font.bold, letterSpacing: 1.4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   photo: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.85)', backgroundColor: 'rgba(255, 255, 255, 0.15)' },
   identity: { flex: 1, minWidth: 0, gap: 3 },
   name: { ...brandTypeface, color: '#fff', fontSize: 28, letterSpacing: -0.7 },
-  detail: { color: 'rgba(255, 255, 255, 0.85)', fontSize: 14, fontWeight: '600' },
-  niches: { color: 'rgba(255, 255, 255, 0.65)', fontSize: 12, textTransform: 'capitalize' },
+  detail: { color: 'rgba(255, 255, 255, 0.85)', fontSize: 14, fontFamily: font.semibold },
+  niches: { color: 'rgba(255, 255, 255, 0.65)', fontFamily: font.regular, fontSize: 12, textTransform: 'capitalize' },
   // Three times the card each way, so it can slide without showing an edge. Screen lets the foil light the stock without dimming the type.
   foil: { position: 'absolute', top: '-100%', left: '-100%', width: '300%', height: '300%', mixBlendMode: 'screen' },
   glare: { position: 'absolute', top: 0, left: 0 },
@@ -264,11 +264,11 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', minHeight: 48, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255, 255, 255, 0.3)', paddingTop: 14 },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
   statValue: { ...brandTypeface, color: '#fff', fontSize: 22, fontVariant: ['tabular-nums'] },
-  statLabel: { color: 'rgba(255, 255, 255, 0.65)', fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+  statLabel: { color: 'rgba(255, 255, 255, 0.65)', fontSize: 10, fontFamily: font.bold, letterSpacing: 1.2 },
   pressed: { opacity: 0.6 },
   options: { gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowLabel: { width: 52, color: stan.muted, fontSize: 14, fontWeight: '600' },
+  rowLabel: { width: 52, color: stan.muted, fontSize: 14, fontFamily: font.semibold },
   swatch: { width: 44, height: 44, borderRadius: 22, padding: 3, borderWidth: 2, borderColor: 'transparent' },
   swatchSelected: { borderColor: stan.accent },
   swatchFill: { flex: 1, borderRadius: 19 },

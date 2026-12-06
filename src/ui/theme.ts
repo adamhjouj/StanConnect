@@ -171,6 +171,7 @@ export const radius = {
 
 /** Plus Jakarta Sans, Stan's face, in the weights the app loads. Paragraph text stays in the system face. */
 export const font = {
+  regular: 'PlusJakartaSans_400Regular',
   medium: 'PlusJakartaSans_500Medium',
   semibold: 'PlusJakartaSans_600SemiBold',
   bold: 'PlusJakartaSans_700Bold',

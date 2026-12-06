@@ -25,5 +25,5 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous', backgroundColor: stan.tint },
   bubbleOnBrand: { backgroundColor: stan.surface, boxShadow: shadow.onBrand },
   name: { color: stan.accent, fontSize: 13, lineHeight: 17, fontFamily: font.bold },
-  message: { color: stan.ink, fontSize: 16, lineHeight: 22 },
+  message: { color: stan.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 22 },
 });

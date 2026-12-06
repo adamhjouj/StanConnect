@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1, fontVariant: ['tabular-nums'] },
   emptyBadge: { position: 'absolute', right: -14, bottom: 0 },
   emptyTitle: { ...type.section, textAlign: 'center' },
-  emptyBody: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
+  emptyBody: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
   source: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   sourceText: { fontFamily: font.semibold, fontSize: 15, color: stan.accent },
 });

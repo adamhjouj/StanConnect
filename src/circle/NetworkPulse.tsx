@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MapAvatar } from '../creator-map/Globe';
 import { clusterPeople, placeName, type LngLat, type WebPerson } from '../creator-map/people';
 import { Activity, Globe, MapPin, UsersRound, type Glyph } from '../ui/glyphs';
-import { palette, stan } from '../ui/theme';
+import { font, palette, stan } from '../ui/theme';
 import { CountUp } from './Alive';
 
 // Within this many degrees a place counts as the one the globe is showing.
@@ -77,15 +77,15 @@ const styles = StyleSheet.create({
   tile: { flex: 1, gap: 2, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 10, borderRadius: 18, borderCurve: 'continuous' },
   figure: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 26, lineHeight: 31, letterSpacing: -0.8, color: palette.navy,
     fontVariant: ['tabular-nums'], marginTop: 4 },
-  label: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: stan.muted },
+  label: { fontSize: 13, lineHeight: 17, fontFamily: font.semibold, color: stan.muted },
   places: { gap: 8, paddingHorizontal: 16 },
   chip: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 6, paddingRight: 12, borderRadius: 20,
     borderCurve: 'continuous', backgroundColor: stan.page, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   chipOn: { backgroundColor: stan.accent, borderColor: stan.accent },
   chipPressed: { opacity: 0.7 },
-  chipText: { fontSize: 15, fontWeight: '600', color: stan.ink, maxWidth: 140 },
+  chipText: { fontSize: 15, fontFamily: font.semibold, color: stan.ink, maxWidth: 140 },
   chipTextOn: { color: '#fff' },
-  chipCount: { fontSize: 13, fontWeight: '700', color: stan.muted, fontVariant: ['tabular-nums'] },
+  chipCount: { fontSize: 13, fontFamily: font.bold, color: stan.muted, fontVariant: ['tabular-nums'] },
   everywhere: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   faces: { flexDirection: 'row' },
   face: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center',

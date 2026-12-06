@@ -1,4 +1,4 @@
-import { palette, stan, type } from '../ui/theme';
+import { font, palette, stan, type } from '../ui/theme';
 import { requireOptionalNativeModule } from 'expo';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -109,6 +109,6 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', alignItems: 'center', gap: 18, minHeight: 24 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24 },
   linkPressed: { opacity: 0.6 },
-  linkText: { fontSize: 14, fontWeight: '600', color: stan.muted },
+  linkText: { fontSize: 14, fontFamily: font.semibold, color: stan.muted },
   linkAccent: { color: stan.accent },
 });

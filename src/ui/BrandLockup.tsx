@@ -1,4 +1,4 @@
-import { stan } from './theme';
+import { font, stan } from './theme';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   titleMarkLight: { borderRadius: 8.5, borderWidth: 1.5, borderColor: '#ffffff' },
   titleText: { ...brandTypeface, fontSize: 22, letterSpacing: -0.4, color: stan.ink },
   lightText: { color: '#fff' },
-  badge: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: stan.accent, backgroundColor: stan.tint,
+  badge: { fontSize: 9, lineHeight: 12, fontFamily: font.semibold, color: stan.accent, backgroundColor: stan.tint,
     borderRadius: 6, paddingHorizontal: 5, overflow: 'hidden' },
   // Sits in the bar's spare room over the title, so the bar keeps its height.
   badgeOnBrand: { fontSize: 11, lineHeight: 14, paddingHorizontal: 8, paddingVertical: 3, color: stan.ink, backgroundColor: stan.surface },

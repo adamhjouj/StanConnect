@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { MessagesSquare, Search } from '../ui/glyphs';
 import { PersonAvatar, Press } from '../ui/StanKit';
-import { palette, personTone, stan } from '../ui/theme';
+import { font, palette, personTone, stan } from '../ui/theme';
 import { StanleyMood } from '../ui/StanleyMood';
 
 /**
@@ -58,23 +58,23 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   author: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   headText: { flex: 1, minWidth: 0 },
-  who: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: stan.ink },
-  when: { fontWeight: '400', color: stan.faint },
-  where: { fontSize: 13, lineHeight: 18, color: stan.muted },
+  who: { fontSize: 15, lineHeight: 20, fontFamily: font.semibold, color: stan.ink },
+  when: { fontFamily: font.regular, color: stan.faint },
+  where: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: stan.muted },
   xp: { height: 24, paddingHorizontal: 9, borderRadius: 12, justifyContent: 'center', backgroundColor: palette.goldLight },
-  xpText: { fontSize: 12, fontWeight: '700', color: palette.navy, fontVariant: ['tabular-nums'] },
+  xpText: { fontSize: 12, fontFamily: font.bold, color: palette.navy, fontVariant: ['tabular-nums'] },
   // Starts under the name, as a reply in a thread would.
   bubble: { marginLeft: 50, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, borderTopLeftRadius: 6,
     borderCurve: 'continuous' },
-  bubbleText: { fontSize: 16, lineHeight: 22, color: stan.ink },
+  bubbleText: { fontFamily: font.regular, fontSize: 16, lineHeight: 22, color: stan.ink },
   reply: { marginLeft: 50, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  replyText: { fontSize: 14, fontWeight: '600', color: stan.accent },
+  replyText: { fontSize: 14, fontFamily: font.semibold, color: stan.accent },
   caught: { alignItems: 'center', gap: 6, paddingHorizontal: 32, paddingTop: 28, paddingBottom: 12 },
   caughtTitle: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: stan.ink,
     marginTop: 4 },
-  caughtBody: { fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },
+  caughtBody: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center' },
   find: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, marginTop: 8, paddingHorizontal: 16, borderRadius: 20,
     backgroundColor: palette.primaryLight },
   findPressed: { backgroundColor: palette.iris300 },
-  findText: { fontSize: 15, fontWeight: '600', color: stan.accent },
+  findText: { fontSize: 15, fontFamily: font.semibold, color: stan.accent },
 });

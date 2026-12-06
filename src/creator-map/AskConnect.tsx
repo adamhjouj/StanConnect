@@ -1,4 +1,4 @@
-import { stan } from '../ui/theme';
+import { font, stan } from '../ui/theme';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState } from 'react';
@@ -71,12 +71,12 @@ const styles = StyleSheet.create({
   // Without Liquid Glass, a frosted white stands in.
   frosted: { backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(25, 22, 53, 0.12)', boxShadow: '0 6px 24px rgba(25, 22, 53, 0.12)' },
-  input: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontWeight: '500', outlineWidth: 0 },
+  input: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontFamily: font.medium, outlineWidth: 0 },
   action: { width: 40, height: 40 },
   send: { borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.accent },
   dim: { opacity: 0.5 },
   // Tall enough that its dismiss button is a full 44pt target: glass clips touches to its own bounds.
   status: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 44, borderRadius: 22,
     paddingHorizontal: 14, paddingVertical: 7 },
-  statusText: { flexShrink: 1, color: stan.muted, fontSize: 13, fontWeight: '600' },
+  statusText: { flexShrink: 1, color: stan.muted, fontSize: 13, fontFamily: font.semibold },
 });

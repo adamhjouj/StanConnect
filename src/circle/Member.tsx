@@ -1,4 +1,4 @@
-import { stan, type } from '../ui/theme';
+import { font, stan, type } from '../ui/theme';
 import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -663,18 +663,18 @@ const circleStyles = StyleSheet.create({
   memberText: { gap: 2, paddingVertical: 14, paddingRight: 16 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { color: stan.ink, fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  detail: { color: stan.muted, fontSize: 14, lineHeight: 19 },
-  tags: { color: stan.accent, fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  name: { color: stan.ink, fontSize: 17, lineHeight: 22, fontFamily: font.semibold },
+  detail: { color: stan.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
+  tags: { color: stan.accent, fontSize: 13, lineHeight: 18, fontFamily: font.medium },
   hero: { alignItems: 'center', gap: 14, paddingTop: 8, paddingBottom: 4 },
   heroText: { alignItems: 'center', gap: 4 },
   factRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   met: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: stan.tint },
-  metText: { color: stan.accent, fontSize: 13, fontWeight: '600' },
-  bio: { color: stan.ink, fontSize: 17, lineHeight: 25 },
+  metText: { color: stan.accent, fontSize: 13, fontFamily: font.semibold },
+  bio: { color: stan.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 25 },
   fact: { gap: 4, padding: 16 },
   factDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
-  factValue: { color: stan.ink, fontSize: 16, lineHeight: 22 },
+  factValue: { color: stan.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 22 },
   allowance: { gap: 12, paddingBottom: 6 },
   allowanceHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   allowanceFigure: { ...type.largeTitle, color: stan.accent, fontVariant: ['tabular-nums'], minWidth: 34 },

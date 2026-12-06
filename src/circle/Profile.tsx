@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   bodyScroll: { flexGrow: 0 },
   body: { padding: 20, paddingTop: 22, gap: 16 },
   block: { gap: 4 },
-  knownFor: { fontSize: 16, lineHeight: 23, color: stan.ink },
+  knownFor: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: stan.ink },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   standing: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12,
     borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: palette.goldSoft },
