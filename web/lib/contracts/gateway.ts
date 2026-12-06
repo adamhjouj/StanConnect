@@ -4,7 +4,7 @@ import { roundSchemas } from './round';
 import { ApiError } from '../../../src/api/errors';
 import { followInput, groupCheckinInput, groupInput, groupPostInput } from './feed';
 import { placementInput } from './placement';
-import { askCreatorsInput, askPlaceInput, creatorMapInput, inspoSuggestionsInput } from './creator-map';
+import { askCreatorsInput, askPlaceInput, creatorMapInput, creatorProfileInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
 import { contactsLinkInput, contactsUnlinkInput } from './contacts';
 import { stanleyInput } from './stanley';
@@ -37,6 +37,7 @@ const routes: Route[] = [
   { method: 'POST', path: 'me/placement', input: placementInput },
   { method: 'POST', path: 'me/creator-map', input: creatorMapInput },
   { method: 'POST', path: 'me/inspo-suggestions', input: inspoSuggestionsInput },
+  { method: 'POST', path: 'me/creator-profile', input: creatorProfileInput, readOnly: true },
   { method: 'POST', path: 'me/stanley', input: stanleyInput },
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
   { method: 'GET', path: 'me/avatar' },

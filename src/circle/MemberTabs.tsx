@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', backgroundColor: stan.soft },
   sheetBody: { paddingHorizontal: 16, paddingBottom: 24 },
   sheetHero: { alignItems: 'center', gap: 8, paddingTop: 24, paddingBottom: 20 },
+  sheetWho: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: stan.ink, textAlign: 'center' },
   sheetActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 6 },
   sheetFoot: { gap: 8, paddingTop: 12 },
   sheetSegments: { marginBottom: 20 },
@@ -1196,7 +1197,9 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
         <View style={styles.sheetHero}>
           <CreatorFace group={group} videos={videos.length} />
           <Text style={[type.title, styles.center]} accessibilityRole="header" numberOfLines={1}>@{group.handle}</Text>
-          <Text style={[styles.hint, styles.newBody]}>{group.knownFor ?? 'Inspo Group'}</Text>
+          {/* Who they are, where Stanley has looked them up: their name and city, then what they make. */}
+          {(group.name || group.place) && <Text style={styles.sheetWho}>{[group.name, group.place].filter(Boolean).join(' · ')}</Text>}
+          <Text style={[styles.hint, styles.newBody]}>{group.about ?? group.knownFor ?? 'Inspo Group'}</Text>
           <View style={styles.sheetActions}>
             {/* Wrapped so the chip centres on the row; the kit's chip keeps its width in a column by aligning to the start. */}
             {home && <View><Chip label="Your home group" emoji="🏠" tone="mint" /></View>}

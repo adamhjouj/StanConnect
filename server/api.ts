@@ -12,6 +12,7 @@ import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
+import { creatorProfile, creatorProfiles } from './creatorProfile';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
@@ -305,13 +306,14 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isCreatorMap = path[0] === 'me' && path[1] === 'creator-map';
       const isContactSearch = path[0] === 'me' && path[1] === 'contact-socials';
       const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
+      const isProfile = path[0] === 'me' && path[1] === 'creator-profile';
       const isStanley = path[0] === 'me' && path[1] === 'stanley';
       const isAsk = path[0] === 'me' && path[1] === 'ask';
       const isContacts = path[0] === 'me' && path[1] === 'contacts';
       const isAvatar = path[0] === 'me' && path[1] === 'avatar';
       const isNetworkActivity = path[0] === 'me' && path[1] === 'network-activity';
       if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch
-        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isAsk || isStanley) {
+        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isProfile || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -354,6 +356,11 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         }
         if (isStanley) {
           const data = await stanleyReply(stanley, actor, account, requestKey!, body as StanleyInput);
+          return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
+        }
+        if (isProfile) {
+          if (!admin) throw gatewayFailure({ code: 'setup_required' });
+          const data = await creatorProfile(admin, stanley, actor, body.handle as string, avatarLookup);
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isSuggestions) {
@@ -413,7 +420,13 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
             : await board.checkin(ctx, handle, { lat: body.lat as number, lng: body.lng as number });
           return Response.json({ data }, { headers });
         }
-        return Response.json({ data: await feed(groups.data) }, { headers });
+        // Each group also says who its creator is, where Stanley has looked them up.
+        const [shown, profiles] = await Promise.all([feed(groups.data), creatorProfiles(admin, groups.data.followed as string[]).catch(() => new Map())]);
+        const data = { ...shown, followed: shown.followed.map(group => {
+          const profile = profiles.get(group.handle);
+          return profile ? { ...group, name: profile.name, about: profile.about, place: profile.place?.name ?? null } : group;
+        }) };
+        return Response.json({ data }, { headers });
       }
       if (path.length === 2 && path[0] === 'me' && path[1] === 'placement') {
         if (!admin) throw gatewayFailure({ code: 'setup_required' });

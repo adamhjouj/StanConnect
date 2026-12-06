@@ -204,7 +204,9 @@ function templateIdeas({ from, to }: Pair): MeetIdea[] {
   const format = to.formats[0] ?? to.niches[0];
   const skill = from.strengths[0] ?? from.niches[0];
   return [
-    { title: 'Guest spot', detail: `${from.name} could make a cameo in one of your ${format ? `${format} ` : ''}videos.` },
+    // A format tag like "short video" already says video.
+    { title: 'Guest spot', detail: `${from.name} could make a cameo in one of your ${!format ? 'videos'
+      : /videos?$/i.test(format) ? format.replace(/videos?$/i, 'videos') : `${format} videos`}.` },
     ...(skill ? [{ title: `Swap notes on ${skill}`, detail: `${from.name} could show you how they approach ${skill}.` }] : []),
   ];
 }

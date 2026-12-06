@@ -54,6 +54,10 @@ export type CreatorGroup = {
   handle: string;
   avatar?: string | null;
   knownFor?: string | null;
+  /** Who the creator is, once Stanley has looked them up: their name, what they make and where they are based. */
+  name?: string | null;
+  about?: string | null;
+  place?: string | null;
   latestReel?: CreatorPost | null;
   posts: CreatorPost[];
   mediaStatus: 'pending' | 'ready' | 'unavailable' | 'unconfigured';
