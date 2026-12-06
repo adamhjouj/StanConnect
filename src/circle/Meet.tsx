@@ -146,7 +146,7 @@ function PitchCard({ who, eyebrow, headline, note, pitch, busy, onYes, onNo }: {
         </View>}
       <Ideas name={who.name} pitch={pitch} />
       <View style={styles.answer}>
-        <StanButton label="Not now" tone="soft" disabled={busy} onPress={onNo} />
+        <StanButton label="Not now" tone="soft" inline disabled={busy} onPress={onNo} />
         <View style={styles.flex}><StanButton label="Want to meet" tone="cta" wide disabled={busy} onPress={onYes} /></View>
       </View>
     </StanCard>
@@ -392,7 +392,7 @@ function Meetup({ match, tilt = 0 }: { match: Meet['matches'][number]; tilt?: nu
     </View>
     <View style={styles.ticketFoot}>
       <Person who={match}>
-        {place && /^https?:\/\//i.test(place.mapsUrl) && <StanButton label="Maps" tone="cta" size="sm"
+        {place && /^https?:\/\//i.test(place.mapsUrl) && <StanButton label="Maps" tone="cta" size="sm" inline
           accessibilityLabel={`Open ${place.name} in Maps`} onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />}
       </Person>
     </View>

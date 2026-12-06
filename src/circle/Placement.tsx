@@ -272,7 +272,7 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
         : end === 'unavailable' ? <Text style={styles.muted}>Suggestions are unavailable right now. Type a handle above.</Text>
           : end && suggestions.length < maxSuggestions ? <View style={styles.endRow}>
             <Text style={[styles.muted, styles.grow]}>{end === 'failed' ? 'Stanley couldn’t find suggestions this time.' : 'Stanley has no new suggestions.'}</Text>
-            <StanButton label="Ask again" tone="soft" size="sm" onPress={askStanley} />
+            <StanButton label="Ask again" tone="soft" size="sm" inline onPress={askStanley} />
           </View> : null}
 
       {placement && !onSkip && <View style={styles.links}>

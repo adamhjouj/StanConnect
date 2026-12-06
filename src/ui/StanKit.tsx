@@ -92,17 +92,20 @@ const buttonTones: Record<ButtonTone, { fill: string; ink: string; shadow?: stri
 };
 const buttonSizes = { lg: { height: 56, text: 18, pad: 28 }, md: { height: 48, text: 16, pad: 22 }, sm: { height: 36, text: 14, pad: 14 } } as const;
 
-/** Stan's pill button. `arrow` adds their trailing arrow; the mint call to action carries one unless told not to. */
+/**
+ * Stan's pill button. `arrow` adds their trailing arrow; the mint call to action carries one unless told not to. In a
+ * column it keeps its own width (`wide` stretches it); `inline` centres it on a row instead of pinning it to the top.
+ */
 export function StanButton({ label, onPress, tone = 'cta', size = 'md', icon: Icon, arrow = tone === 'cta', disabled, busy, wide,
-  accessibilityLabel, testID }: {
+  inline, accessibilityLabel, testID }: {
   label: string; onPress?: () => void; tone?: ButtonTone; size?: keyof typeof buttonSizes; icon?: Glyph; arrow?: boolean;
-  disabled?: boolean; busy?: boolean; wide?: boolean; accessibilityLabel?: string; testID?: string;
+  disabled?: boolean; busy?: boolean; wide?: boolean; inline?: boolean; accessibilityLabel?: string; testID?: string;
 }) {
   const look = buttonTones[tone];
   const measure = buttonSizes[size];
   return <Press onPress={onPress} disabled={disabled || busy} label={accessibilityLabel ?? label} testID={testID}
     style={[styles.button, { minHeight: measure.height, paddingHorizontal: measure.pad, backgroundColor: look.fill,
-      boxShadow: look.shadow }, wide && styles.wide, tone === 'ghost' && styles.ghost]}>
+      boxShadow: look.shadow }, wide && styles.wide, inline && styles.inline, tone === 'ghost' && styles.ghost]}>
     <GlyphProvider color={look.ink}>
       {Icon && <Icon size={size === 'sm' ? glyph.inline : glyph.row} weight="bold" aria-hidden />}
       <Text numberOfLines={1} style={[styles.buttonText, { fontSize: measure.text, color: look.ink },
@@ -375,6 +378,7 @@ const styles = StyleSheet.create({
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill,
     borderCurve: 'continuous', alignSelf: 'flex-start' },
   wide: { alignSelf: 'stretch' },
+  inline: { alignSelf: 'center' },
   ghost: { paddingHorizontal: 6 },
   buttonText: { fontFamily: font.bold, flexShrink: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
   buttonTextHeavy: { fontFamily: font.heavy, letterSpacing: -0.2 },

@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   rowAccent: { color: stan.accent },
   groupsLead: { paddingHorizontal: 16, paddingBottom: 6, fontFamily: font.semibold, fontSize: 17, lineHeight: 23, color: stan.onBrandSoft },
   joinPanel: { gap: 12, marginHorizontal: 16, marginBottom: 16, padding: 16, borderRadius: 20, borderCurve: 'continuous', backgroundColor: stan.page },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 20, paddingHorizontal: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 20, paddingHorizontal: 16, paddingTop: 16 },
   groupsSection: { gap: 10, paddingHorizontal: 16, paddingTop: 30 },
   groupsDiscover: { paddingHorizontal: 16, paddingTop: 12 },
   tile: { gap: 2 },
@@ -569,7 +569,7 @@ function CoffeeCard({ onFind }: { onFind: () => void }) {
       <Text style={styles.coffeeTitle}>Coffee this week</Text>
       <Text style={styles.coffeeBody}>Meet a creator from your circle.</Text>
     </View>
-    <StanButton label="Find a match" size="sm" arrow={false} onPress={onFind} />
+    <StanButton label="Find a match" size="sm" arrow={false} inline onPress={onFind} />
   </StanCard>;
 }
 
@@ -683,7 +683,7 @@ function DiscoverList({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: st
           <PersonAvatar name={handle} size={40} />
           <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
         </Press>
-        <StanButton label="Join" size="sm" accessibilityLabel={`Join @${handle}`} disabled={action.busy} onPress={() => void join(handle)} />
+        <StanButton label="Join" tone="soft" size="sm" inline accessibilityLabel={`Join @${handle}`} disabled={action.busy} onPress={() => void join(handle)} />
       </View>
     </View>)}
     </View></StanCard>
