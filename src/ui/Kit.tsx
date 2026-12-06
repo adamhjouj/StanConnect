@@ -99,12 +99,13 @@ export function Panel({ title, description, children, id }: {
   title?: string; description?: ReactNode; children?: ReactNode; id?: string; className?: string;
 }) {
   const content = textChildren(children);
-  const heading = (title || description) && <View className="gap-1 px-1">
+  const heading = (title || description) && <View style={styles.panelHeading}>
     {title && <Text accessibilityRole="header" style={styles.panelTitle}>{title}</Text>}
     {description && <Typography type="body-sm" color="muted">{description}</Typography>}
   </View>;
-  // A section: its title and note sit on the page, and only its content is grouped.
-  return <View nativeID={id} className="gap-2.5 pt-2">
+  // A section: its title and note sit on the page, and only its content is grouped. The spacing is a style: as a
+  // `gap-2.5` class it didn't apply, and the note ran into the card.
+  return <View nativeID={id} style={styles.panelSection}>
     {heading}
     {content.length > 0 && <StanCard style={styles.panel}>{content}</StanCard>}
   </View>;
@@ -215,6 +216,8 @@ const styles = StyleSheet.create({
     borderRadius: 999, borderCurve: 'continuous' },
   buttonGhost: { paddingHorizontal: 8 },
   buttonText: { fontFamily: font.bold, fontSize: 16, lineHeight: 20, textAlign: 'center', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  panelSection: { gap: 12, paddingTop: 8 },
+  panelHeading: { gap: 4, paddingHorizontal: 4 },
   emptyBadge: { position: 'absolute', right: -14, bottom: 0 },
   emptyTitle: { ...type.section, textAlign: 'center' },
   emptyBody: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },

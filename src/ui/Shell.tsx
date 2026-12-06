@@ -3,7 +3,7 @@ import { BottomSheet, RNHostView } from '@expo/ui';
 import { router, Stack } from 'expo-router';
 import { Button } from 'heroui-native/button';
 import { useState, type ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRuntime } from '../circle/runtime';
 import { Welcome } from '../native/Welcome';
@@ -51,8 +51,9 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
   </SafeAreaView>;
   if (fullScreen) return <View style={styles.grow}>{children}</View>;
 
-  const sections = (spacing: string, onBrand = false) => me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal
-    showsHorizontalScrollIndicator={false} style={styles.sections} contentContainerClassName={spacing}>
+  // The row's inset is a style: as a class on the content container it didn't apply, and the first pill met the screen's edge.
+  const sections = (spacing: StyleProp<ViewStyle>, onBrand = false) => me && !publicPage && !invite && path !== '/creator-map' && <ScrollView horizontal
+    showsHorizontalScrollIndicator={false} style={styles.sections} contentContainerStyle={spacing}>
     {nav.map(item => {
       const selected = path === item.path || path.startsWith(`${item.path}/`) || (item.path === '/rounds' && path.startsWith('/matches/'));
       // The section you're in is a white pill, as Stan's chips sit on its purple; the others are plain words.
@@ -73,8 +74,8 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
       contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets automaticallyAdjustsScrollIndicatorInsets
       contentContainerClassName="mx-auto w-full max-w-2xl pb-8">
       {/* The bar's purple carries on under it, holding the section links, and ends in Stan's slanted edge. */}
-      <BrandBand style={styles.pushedBand}>{sections('items-center gap-1 px-3', true)}</BrandBand>
-      <View style={styles.content} className="px-4 pt-2">{children}</View>
+      <BrandBand style={styles.pushedBand}>{sections(styles.sectionsOnBand, true)}</BrandBand>
+      <View style={[styles.content, styles.pushedContent]} className="px-4">{children}</View>
     </ScrollView>
   </PushedPage>;
 
@@ -93,7 +94,7 @@ export function Shell({ path, me, publicPage, invite, tab, showHeader, back, ful
           <Button.Label>My account</Button.Label>
         </Button>}
       </View>
-      {sections('items-center gap-1 px-4 pb-2')}
+      {sections(styles.sectionsOnPage)}
     </View>}
     <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView key={path} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -133,6 +134,10 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   // The links run to the screen's edges, past the page's side padding, and never stretch down the page.
   sections: { flexGrow: 0 },
+  sectionsOnBand: { alignItems: 'center', gap: 4, paddingHorizontal: 12 },
+  sectionsOnPage: { alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingBottom: 8 },
+  // Clear of the band's slanted edge, which runs deepest on the left where the text starts.
+  pushedContent: { paddingTop: 14 },
   sectionOn: { backgroundColor: stan.tint },
   sectionOnBrand: { backgroundColor: stan.surface },
   sectionText: { fontFamily: font.semibold },
