@@ -11,6 +11,7 @@ type SystemSymbol = NonNullable<ComponentProps<typeof SystemButton>['systemImage
 export type MenuAction = { label: string; symbol: SystemSymbol; onPress: () => void; destructive?: boolean };
 export type ActionMenuProps = { label: string; icon: Glyph; symbol: SystemSymbol; actions: readonly MenuAction[] };
 
+/** Android's menu. iOS draws the system's (`ActionMenu.ios.tsx`) and a browser Radix's (`ActionMenu.web.tsx`): this popover doesn't show there. */
 export function ActionMenu({ label, icon: Icon, actions }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
 
