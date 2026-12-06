@@ -1,7 +1,8 @@
-import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/icons';
+import { BottomSheet, RNHostView } from '@expo/ui';
+import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
@@ -42,11 +43,16 @@ function SummaryText({ value }: { value: Summary }) {
   </Block>;
 }
 
-/** The Profile tab: your player card from the CONNECT bar down to the tabs. Edit, top right, opens the profile itself. */
+/** The Profile tab shows your player card and opens the profile editor over it. */
 export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
   const { navigate, refresh } = useRuntime();
-  const [look] = useHoloLook(me.userId, active);
+  const cardLook = useHoloLook(me.userId, active);
+  const [look] = cardLook;
+  const [editing, setEditing] = useState(false);
   const reset = useAction();
+
+  if (!active && editing) setEditing(false);
+
   return <SafeAreaView style={cardPage.page} edges={['top', 'left', 'right', 'bottom']}>
     <View style={cardPage.bar}>
       <View style={cardPage.side}>
@@ -59,12 +65,35 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
       </View>
       <ConnectTitle />
       <View style={[cardPage.side, cardPage.end]}>
-        <RoundButton label="Edit profile" icon={Pencil} onPress={() => navigate('/profile/edit')} />
+        <RoundButton label="Edit profile" icon={Pencil} onPress={() => setEditing(true)} />
       </View>
     </View>
     <Feedback error={reset.error} />
-    <View style={cardPage.card}><HoloCard me={me} look={look} active={active} full /></View>
+    <View style={cardPage.card}><HoloCard me={me} look={look} active={active && !editing} full /></View>
+    <ProfileEditSheet me={me} open={active && editing} onClose={() => setEditing(false)} cardLook={cardLook} />
   </SafeAreaView>;
+}
+
+function ProfileEditSheet({ me, open, onClose, cardLook }: {
+  me: Me; open: boolean; onClose: () => void; cardLook: ReturnType<typeof useHoloLook>;
+}) {
+  const { height } = useWindowDimensions();
+  const { bottom } = useSafeAreaInsets();
+
+  return <BottomSheet isPresented={open} onDismiss={onClose} containerColor="#f7f7f8"
+    contentPadding={{ top: 8, left: 20, right: 20 }} testID="profile-edit-sheet">
+    <RNHostView matchContents={{ vertical: true }}>
+      <View style={{ height: height * 0.77 }} accessibilityViewIsModal>
+        <View style={cardPage.sheetClose}>
+          <RoundButton label="Close profile editor" icon={X} onPress={onClose} />
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ paddingBottom: Math.max(24, bottom) }}>
+          {open && <ProfilePage me={me} cardLook={cardLook} />}
+        </ScrollView>
+      </View>
+    </RNHostView>
+  </BottomSheet>;
 }
 
 const cardPage = StyleSheet.create({
@@ -74,13 +103,16 @@ const cardPage = StyleSheet.create({
   side: { flex: 1, flexDirection: 'row' },
   end: { justifyContent: 'flex-end' },
   card: { flex: 1, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14 },
+  sheetClose: { alignItems: 'flex-end', paddingBottom: 8 },
 });
 
-export function ProfilePage({ me, onboarding = false, active = true, onComplete }: {
+export function ProfilePage({ me, onboarding = false, active = true, onComplete, cardLook }: {
   me: Me; onboarding?: boolean; active?: boolean; onComplete?: (saved: Me) => void;
+  cardLook?: ReturnType<typeof useHoloLook>;
 }) {
   const [savedNotice, setSavedNotice] = useState('');
-  const [look, chooseLook] = useHoloLook(me.userId);
+  const savedLook = useHoloLook(me.userId, !onboarding && !cardLook);
+  const [look, chooseLook] = cardLook ?? savedLook;
   const accountActions = Platform.OS !== 'web' && !onboarding;
   const resume = accountActions && onboardingProgress(me).step !== 'complete';
   const canJoin = accountActions && me.membership?.status !== 'admitted' && !me.curator;
