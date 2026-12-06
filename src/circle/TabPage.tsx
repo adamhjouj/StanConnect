@@ -63,5 +63,5 @@ const styles = StyleSheet.create({
   segmentText: { fontSize: 14, fontWeight: '500', color: stan.muted },
   segmentTextOn: { fontWeight: '600', color: stan.ink },
   page: { flex: 1, backgroundColor: stan.surface },
-  demo: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 2 },
+  demo: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 },
 });

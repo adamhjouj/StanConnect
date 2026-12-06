@@ -7,7 +7,7 @@ import Animated, {
   Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, RadialGradient, Stop } from 'react-native-svg';
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
 import { ArrowUpRight, MapPin } from '../ui/icons';
@@ -144,7 +144,10 @@ function Reveal({ you, partner, place, onClose }: {
           </View>
           <View style={styles.perforation}>
             <View style={[styles.notch, styles.notchLeft]} />
-            <View style={styles.dashes} />
+            {/* Drawn, since iOS won't dash one side of a border. */}
+            <Svg height={2} style={styles.dashes}>
+              <Line x1="0" y1="1" x2="100%" y2="1" stroke="rgba(255,255,255,0.22)" strokeWidth={1.5} strokeDasharray="6 5" />
+            </Svg>
             <View style={[styles.notch, styles.notchRight]} />
           </View>
           <Text style={styles.picked}>You and {partner} both picked it.</Text>
@@ -231,7 +234,7 @@ const styles = StyleSheet.create({
   notch: { width: 20, height: 20, borderRadius: 10, backgroundColor: INK },
   notchLeft: { marginLeft: -10 },
   notchRight: { marginRight: -10 },
-  dashes: { flex: 1, marginHorizontal: 6, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.2)' },
+  dashes: { flex: 1, marginHorizontal: 6 },
   picked: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 18, fontSize: 14, lineHeight: 19, color: 'rgba(255,255,255,0.6)' },
   actions: { marginTop: 8, gap: 4 },
   maps: { minHeight: 54, flexDirection: 'row', gap: 6, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
