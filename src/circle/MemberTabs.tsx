@@ -6,7 +6,7 @@ import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Image, Keyboard, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import { NetworkPulse } from './NetworkPulse';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
 import { InstagramVideo } from './InstagramVideo';
+import { ClimbToast, rankOf, Standings } from './Leaderboard';
 import { Segments, TabPage, usePullRefresh } from './TabPage';
 import { useMatchMessages } from './Rounds';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -73,14 +74,7 @@ const styles = StyleSheet.create({
   homeChipText: { fontSize: 15, fontWeight: '600', color: stan.ink },
   sheetFoot: { gap: 8, paddingTop: 12 },
   sheetSegments: { marginBottom: 20 },
-  board: { gap: 12 },
-  rank: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: 16,
-    borderCurve: 'continuous' },
-  rankYou: { backgroundColor: stan.page },
-  rankPlace: { width: 22, textAlign: 'center', fontSize: 18, color: stan.faint },
-  rankFirst: { color: stan.accent },
-  rankXp: { ...type.figure, fontSize: 18 },
-  rankUnit: { fontFamily: undefined, fontSize: 13, fontWeight: '600', color: stan.muted },
+  board: { gap: 16 },
   boardNote: { fontSize: 13, lineHeight: 18 },
   boardPosts: { paddingTop: 12 },
   boardComposer: { marginHorizontal: -12 },
@@ -1008,11 +1002,13 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
   const reduceMotion = useReducedMotion();
   const { read, action, follow, selected, setSelected } = inspo;
   const [board, setBoard] = useState(false);
+  const [climb, setClimb] = useState<{ from: number; to: number; at: number }>();
+  const endClimb = useCallback(() => setClimb(undefined), []);
   const group = read.data?.followed.find(item => item.handle === selected);
   if (!group) return null;
   const home = read.data?.homeGroup === group.handle;
   const videos = groupVideos(group);
-  const close = () => { setSelected(undefined); inspo.setPlaying(undefined); setBoard(false); };
+  const close = () => { setSelected(undefined); inspo.setPlaying(undefined); setBoard(false); setClimb(undefined); };
 
   return <Modal visible animationType={reduceMotion ? 'fade' : 'slide'} presentationStyle="pageSheet"
     allowSwipeDismissal onRequestClose={close}>
@@ -1040,7 +1036,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
           <Segments value={board ? 'board' : 'videos'} onChange={value => { inspo.setPlaying(undefined); setBoard(value === 'board'); }}
             options={[{ value: 'videos', label: 'Videos' }, { value: 'board', label: 'Leaderboard' }]} />
         </View>}
-        {board ? <GroupBoard handle={group.handle} /> : <View>
+        {board ? <GroupBoard handle={group.handle} onClimb={(from, to) => setClimb({ from, to, at: Date.now() })} /> : <View>
           {populating(group) && <View className="gap-1 pb-4">
             <StanleyThinking label="Populating Inspo Group" />
             <Copy className="muted">{populatingStatus(group)}…</Copy>
@@ -1057,18 +1053,30 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
           <Feedback busy={action.busy} error={action.error} />
         </View>
       </ScrollView>
+      {climb && <ClimbToast key={climb.at} from={climb.from} to={climb.to} onDone={endClimb} />}
     </SafeAreaView>
   </Modal>;
 }
 
 /** An Inspo Group's weekly leaderboard: post in the group or check in beside another member to earn XP. */
-function GroupBoard({ handle }: { handle: string }) {
+function GroupBoard({ handle, onClimb }: { handle: string; onClimb: (from: number, to: number) => void }) {
   const { request } = useRuntime();
   const read = useRead<GroupLeaderboard>(`/feed/leaderboard?handle=${encodeURIComponent(handle)}`);
   const action = useAction();
   const [draft, setDraft] = useState('');
   const [note, setNote] = useState('');
   const board = read.data;
+  // Where you stood when the board first loaded, so a post or a check-in that carries you up can be cheered.
+  const [openedAt, setOpenedAt] = useState<number>();
+  if (board && openedAt === undefined) setOpenedAt(rankOf(board));
+  const rank = board ? rankOf(board) : undefined;
+  const lastRank = useRef<number>(undefined);
+  useEffect(() => {
+    if (rank === undefined) return;
+    const before = lastRank.current;
+    lastRank.current = rank;
+    if (before !== undefined && rank < before) onClimb(before, rank);
+  }, [onClimb, rank]);
 
   const post = async () => {
     const text = draft.trim();
@@ -1090,32 +1098,9 @@ function GroupBoard({ handle }: { handle: string }) {
   };
 
   return <View style={styles.board}>
-    <Text style={[styles.hint, styles.left]}>
-      +{groupXp.post} XP for each of your first {groupXp.dailyPosts} posts a day. +{groupXp.meetup} XP each when you meet a
-      group member in person.{board ? ` Resets ${shortDate.format(Date.parse(board.resetsAt))}.` : ''}
-    </Text>
     {!!read.error && <ReadError error={read.error} retry={read.refresh} />}
     {!read.error && !board && <Loading />}
-    {board && (board.entries.length === 0
-      ? <Text style={[styles.hint, styles.left]}>No XP yet this week. Post or meet up to take first place.</Text>
-      : <View role="list" accessibilityLabel="This week’s leaderboard">
-        {board.entries.map((entry, index) => {
-          const you = entry.userId === board.me;
-          return <View key={entry.userId} style={[styles.rank, you && styles.rankYou]} accessible
-            accessibilityLabel={`${index + 1}. ${entry.name}${you ? ', you' : ''}, ${entry.xp} XP`}>
-            <Text style={[type.figure, styles.rankPlace, index === 0 && styles.rankFirst]}>{index + 1}</Text>
-            <Avatar name={entry.name} size={44} />
-            <View style={styles.rowText}>
-              <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>{entry.name}{you ? ' (you)' : ''}</Text>
-              <Text numberOfLines={1} style={styles.rowDetail}>
-                {[entry.posts && `${entry.posts} post${entry.posts > 1 ? 's' : ''}`,
-                  entry.meetups && `${entry.meetups} meetup${entry.meetups > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
-            <Text style={[styles.rankXp, index === 0 && styles.rankFirst]}>{entry.xp}<Text style={styles.rankUnit}> XP</Text></Text>
-          </View>;
-        })}
-      </View>)}
+    {board && <Standings handle={handle} board={board} climbedHere={openedAt && rank ? Math.max(0, openedAt - rank) : 0} />}
     <View className="gap-2 pt-2">
       <Button disabled={action.busy} onClick={() => void checkIn()}>Check in at a meetup</Button>
       <Text style={[styles.hint, styles.left, styles.boardNote]}>

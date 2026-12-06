@@ -88,9 +88,17 @@ const feed: CreatorFeed = {
   ],
   discover: ['slowfeast', 'tokyo.afterhours'],
 };
+// Posts and meetups add up to the XP. Your posts here count, so two of them carry you past Jules and up the board.
+let previewPosts = 0;
+const week: [member: number, posts: number, meetups: number][] = [[1, 4, 2], [2, 1, 1], [0, 5, 0], [4, 3, 0], [3, 2, 0]];
+// The week ends at the next Monday's midnight, the same moment on every launch, as the server's does.
+const weekEnds = new Date(new Date().setHours(24 * ((8 - new Date().getDay()) % 7 || 7), 0, 0, 0)).toISOString();
 const leaderboard = (handle: string): GroupLeaderboard => ({
-  me: self, resetsAt: days(4),
-  entries: members.slice(0, 4).map((member, index) => ({ userId: member.userId, name: member.displayName, xp: 120 - index * 30, posts: 4 - index, meetups: index % 2 })),
+  me: self, resetsAt: weekEnds,
+  entries: week.map(([member, posts, meetups]) => {
+    const own = posts + (member === 0 ? previewPosts : 0);
+    return { userId: members[member]!.userId, name: members[member]!.displayName, xp: own * 10 + meetups * 50, posts: own, meetups };
+  }).sort((a, b) => b.xp - a.xp),
   // Each group has its own posts, so their ids differ between groups.
   posts: [
     { id: `${handle}:post-1`, userId: id(2), name: 'Maya Shah', text: 'Photo walk on Saturday morning, who’s in?', xp: 10, createdAt: days(-1) },
@@ -170,6 +178,7 @@ export const previewRequest: Gateway = async (target, method) => {
   const path = target.split('?')[0];
   const read = method.toUpperCase() === 'GET';
   const handle = new URLSearchParams(target.split('?')[1] ?? '').get('handle') ?? '';
+  if (path === '/feed/post') previewPosts++;
   const data = path === '/feed/leaderboard' || path === '/feed/post' ? leaderboard(handle)
     : read && path.startsWith('/matches/') && path.endsWith('/messages') ? (path.includes(chatId) ? thread : { ...thread, messages: [] })
     : read ? previewReads[path] ?? memberDetail(path.replace('/circle/members/', ''))

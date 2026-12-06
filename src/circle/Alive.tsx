@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, {
   interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
@@ -10,7 +10,7 @@ import { palette } from '../ui/theme';
 const seen = new Set<string>();
 
 /** Marks `id` seen and says whether this is the first time, once per mount. Reduce Motion counts everything as seen. */
-function useFirstSight(id: string) {
+export function useFirstSight(id: string) {
   const reduce = useReducedMotion();
   const [first] = useState(() => !reduce && !seen.has(id));
   useEffect(() => { seen.add(id); }, [id]);
@@ -89,13 +89,19 @@ const bits = Array.from({ length: 22 }, (_, index) => ({
 
 /**
  * A burst of Stan-coloured bits from the middle of its parent, for a rare moment that deserves it: a group joined,
- * a new rank, a meetup set. Changing `trigger` fires it again; 0 never fires. Reduce Motion skips it.
+ * a new rank, a meetup set. It fires each time `trigger` rises, never when it falls. Reduce Motion skips it.
  */
 export function Burst({ trigger }: { trigger: number }) {
   const reduce = useReducedMotion();
   const t = useSharedValue(0);
+  const fired = useRef(0);
   useEffect(() => {
-    if (!trigger || reduce) return;
+    if (trigger <= fired.current) {
+      fired.current = trigger;
+      return;
+    }
+    fired.current = trigger;
+    if (reduce) return;
     t.value = 0;
     t.value = withTiming(1, { duration: 1100, easing: easeOut });
   }, [reduce, t, trigger]);
