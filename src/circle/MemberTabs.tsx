@@ -422,10 +422,8 @@ export function NetworkFeed({ me, active, people, onFocus, scroll }: {
     <ScrollView {...scroll} className="flex-1" contentContainerStyle={{ paddingBottom: bottom + 16 }}
       refreshControl={pull}>
       <View style={styles.listHeader}>
-        <Typography weight="semibold" accessibilityRole="header">Your network</Typography>
-        {others > 0 && <Typography type="body-sm" color="muted" style={styles.figures}>
-          {others} {others === 1 ? 'person' : 'people'}
-        </Typography>}
+        <Text style={type.section} accessibilityRole="header">Your network</Text>
+        {others > 0 && <Text style={[styles.rowWhen, styles.figures]}>{others} {others === 1 ? 'person' : 'people'}</Text>}
       </View>
       {!items.length ? loading ? <Loading />
         : error || inspo.read.error ? <View className="px-4"><ReadError error={error ?? inspo.read.error} retry={refreshFeed} /></View>

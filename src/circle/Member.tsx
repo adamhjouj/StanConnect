@@ -1,7 +1,7 @@
-import { stan } from '../ui/theme';
-import { ArrowRight, Award, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/icons';
+import { stan, type } from '../ui/theme';
+import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -345,6 +345,7 @@ function CreatorSummary({ value }: { value: Summary | null }) {
 
 export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: boolean }) {
   const read = useRead<CircleDirectory>('/circle');
+  const { navigate } = useRuntime();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
   if (!read.data) return <Loading />;
   const { circle, currentRound, members } = read.data;
@@ -358,19 +359,50 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
       description={roundOnly ? 'Make time for a new introduction when it works for you.'
         : group ? `Meet Toronto creators in ${circle.name} who share this inspiration.`
         : `A private circle for Toronto creators with ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
-    <Panel title={currentRound ? 'Current round' : 'No round is open'} className="feature-panel"
-      description={currentRound ? `Opt-in cutoff ${dateTime(currentRound.optInCutoff, zone)}` : 'Curators open each round when the circle is ready.'}>
-      {currentRound && <Block className="actions"><LinkButton to={`/rounds/${currentRound.id}`}>Open this round <ArrowRight size={17} aria-hidden /></LinkButton></Block>}
-    </Panel>
-    {!roundOnly && (showPeople ? <Block as="section" className="stack"><Copy as="h2">{group ? 'Creators in your group' : 'Creators in your circle'}</Copy><Block className="grid three">
-      {visibleMembers.map(member => <Link key={member.userId} to={member.userId === me.userId ? '/profile' : `/circle/members/${member.userId}`} className="member-card panel">
-        <Avatar name={member.displayName} />
-        <Copy as="h3">{member.displayName}</Copy>
-        <Copy className="muted">{member.provenance.label}</Copy>
-        <Tags values={[...new Set([...member.nicheTags, ...member.formatTags])]} />
-        {member.completedMeeting && <Copy className="badge-row"><Award size={16} aria-hidden /> Mutually reported meeting</Copy>}
-      </Link>)}
-    </Block></Block> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'Your founding circle is being formed'}
+    {/* The round as one grouped row: what's open, when it closes, and the way in. On its own page with nothing open,
+        the page says so in the middle, as iOS does when there's nothing to show. */}
+    {roundOnly && !currentRound ? <Empty icon={CalendarDays} title="No round is open"
+      description="Curators open each round when the circle is ready." /> : <View style={circleStyles.group}>
+      <View style={circleStyles.round}>
+        <View style={[circleStyles.roundMark, currentRound && circleStyles.roundMarkOn]}>
+          <CalendarDays size={22} color={currentRound ? '#ffffff' : stan.accent} aria-hidden />
+        </View>
+        <View style={circleStyles.grow}>
+          <Text style={circleStyles.name} accessibilityRole="header">{currentRound ? 'Current round' : 'No round is open'}</Text>
+          <Text style={circleStyles.detail}>{currentRound ? `Opt-in cutoff ${dateTime(currentRound.optInCutoff, zone)}`
+            : 'Curators open each round when the circle is ready.'}</Text>
+        </View>
+      </View>
+      {currentRound && <View style={circleStyles.roundAction}>
+        <LinkButton to={`/rounds/${currentRound.id}`}>Open this round <ArrowRight size={17} aria-hidden /></LinkButton>
+      </View>}
+    </View>}
+    {!roundOnly && (showPeople ? <View style={circleStyles.section}>
+      <View style={circleStyles.sectionHead}>
+        <Text style={type.section} accessibilityRole="header">{group ? 'Creators in your group' : 'Creators in your circle'}</Text>
+        <Text style={[circleStyles.detail, circleStyles.figures]}>{visibleMembers.length}</Text>
+      </View>
+      <View style={circleStyles.group} accessibilityRole="list">
+        {visibleMembers.map((member, index) => {
+          const tags = [...new Set([...member.nicheTags, ...member.formatTags])].filter(Boolean).map(tag => tag.replaceAll('_', ' '));
+          return <Pressable key={member.userId} accessibilityRole="link"
+            accessibilityLabel={[member.displayName, member.provenance.label, ...tags, member.completedMeeting ? 'Mutually reported meeting' : '']
+              .filter(Boolean).join(', ')}
+            onPress={() => navigate(member.userId === me.userId ? '/profile' : `/circle/members/${member.userId}`)}
+            style={({ pressed }) => [circleStyles.member, pressed && circleStyles.pressed]}>
+            <Avatar name={member.displayName} size={50} />
+            <View style={[circleStyles.grow, circleStyles.memberText, index > 0 && circleStyles.divider]}>
+              <View style={circleStyles.nameRow}>
+                <Text style={[circleStyles.name, circleStyles.shrink]} numberOfLines={1}>{member.displayName}</Text>
+                {member.completedMeeting && <Award size={15} color={stan.accent} aria-hidden />}
+              </View>
+              <Text style={circleStyles.detail} numberOfLines={1}>{member.provenance.label}</Text>
+              {tags.length > 0 && <Text style={circleStyles.tags} numberOfLines={1}>{tags.join(' · ')}</Text>}
+            </View>
+          </Pressable>;
+        })}
+      </View>
+    </View> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'Your founding circle is being formed'}
       description="Member profiles will appear here when they join and choose to share their card.">
       {me.membership?.status === 'admitted' && <LinkButton to="/connections" secondary>View connections & invites</LinkButton>}
     </Empty>)}
@@ -382,19 +414,37 @@ export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
   const data = read.data;
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
   if (!data) return <Loading />;
+  const facts = [data.city, data.stage && titleCase(data.stage)].filter(Boolean).join(' · ');
   return <Block className="narrow">
     <PageHeading back="/circle" eyebrow="Creator circle" title={data.displayName} />
-    <Panel className="stack">
-      <Block className="profile-intro"><Avatar name={data.displayName} large /><Block>
-        {data.city && <Copy className="badge-row"><MapPin size={16} aria-hidden /> {data.city}</Copy>}
-        {data.stage && <Chip>{titleCase(data.stage)}</Chip>}
-        <Copy className="muted">{data.provenance.label}</Copy>
-        {data.completedMeeting && <Copy className="badge-row"><Award size={16} aria-hidden /> Mutually reported meeting</Copy>}</Block></Block>
-      <Copy>{data.bio}</Copy>
-      <Tags values={[...new Set([...data.nicheTags, ...data.formatTags])]} />
-      <Block className="grid two"><Block><Copy as="h3">Can share</Copy><Tags values={data.strengthTags} /></Block><Block><Copy as="h3">Interested in</Copy><Tags values={data.needTags} /></Block></Block>
-      {data.links.length > 0 && <Block><Copy as="h3">Creator references</Copy><Block className="tags">{data.links.map(url => <SourceLink key={url} url={url} />)}</Block></Block>}
-    </Panel>
+    {/* Who they are first, the way a contact card opens: face, name, where and how far along. */}
+    <View style={circleStyles.hero}>
+      <Avatar name={data.displayName} size={96} />
+      <View style={circleStyles.heroText}>
+        <Text style={[type.title, circleStyles.center]} accessibilityRole="header">{data.displayName}</Text>
+        {!!facts && <View style={circleStyles.factRow}>
+          {data.city && <MapPin size={14} color={stan.muted} aria-hidden />}
+          <Text style={circleStyles.detail}>{facts}</Text>
+        </View>}
+        <Text style={[circleStyles.detail, circleStyles.center]}>{data.provenance.label}</Text>
+      </View>
+      {data.completedMeeting && <View style={circleStyles.met}>
+        <Award size={15} color={stan.accent} aria-hidden /><Text style={circleStyles.metText}>Mutually reported meeting</Text>
+      </View>}
+    </View>
+    {!!data.bio && <Text style={circleStyles.bio}>{data.bio}</Text>}
+    <Tags values={[...new Set([...data.nicheTags, ...data.formatTags])]} />
+    {(data.strengthTags.length > 0 || data.needTags.length > 0) && <View style={circleStyles.group}>
+      {data.strengthTags.length > 0 && <View style={circleStyles.fact}>
+        <Text style={type.overline}>Can share</Text>
+        <Text style={circleStyles.factValue}>{data.strengthTags.map(tag => titleCase(tag.replaceAll('_', ' '))).join(', ')}</Text>
+      </View>}
+      {data.needTags.length > 0 && <View style={[circleStyles.fact, data.strengthTags.length > 0 && circleStyles.factDivider]}>
+        <Text style={type.overline}>Interested in</Text>
+        <Text style={circleStyles.factValue}>{data.needTags.map(tag => titleCase(tag.replaceAll('_', ' '))).join(', ')}</Text>
+      </View>}
+    </View>}
+    {data.links.length > 0 && <Panel title="Creator references"><Block className="tags">{data.links.map(url => <SourceLink key={url} url={url} />)}</Block></Panel>}
     {data.summary !== null && <Panel title="Approved summary"><SummaryText value={data.summary as Summary} /></Panel>}
     {data.evidence.length > 0 && <Panel title="Circle-shared excerpts">
       {data.evidence.map(excerpt => <Block key={excerpt.id}><Copy as="h3">{titleCase(excerpt.kind)}</Copy><Copy as="blockquote">{excerpt.text}</Copy>
@@ -476,8 +526,7 @@ export function ConnectionsPage({ me }: { me: Me }) {
         <Panel title="Personal invitations" description={me.membership?.inspirationHandle
           ? `Invite someone you know to the @${me.membership.inspirationHandle} Inspo Group. Each unused link reserves an invite until it expires or is revoked.`
           : 'Redeemed invitations use an allowance slot. Unused links reserve one until expiry or revocation.'}>
-          <Block as="dl" className="metrics"><Block><Copy as="dt">Used</Copy><Block as="dd">{allowance.used}</Block></Block><Block><Copy as="dt">Reserved</Copy><Block as="dd">{allowance.reserved}</Block></Block>
-            <Block><Copy as="dt">Available</Copy><Block as="dd">{allowance.available}</Block></Block></Block>
+          <Allowance {...allowance} />
           {circleId && (allowance.available > 0 ? <InviteForm circleId={circleId} onIssue={issued} />
             : <Copy className="muted">There’s no available invitation capacity right now.</Copy>)}
           {linkError && <Copy role="status" className="feedback">This link was already issued. Reissue it below if you need a fresh copy.</Copy>}
@@ -501,6 +550,26 @@ export function ConnectionsPage({ me }: { me: Me }) {
       </Panel>
     </Block>
   </>;
+}
+
+/** What's left of your invitations, as a figure and a bar of used, reserved and available slots. */
+function Allowance({ used, reserved, available }: Connections['allowance']) {
+  const total = Math.max(1, used + reserved + available);
+  return <View style={circleStyles.allowance} accessible
+    accessibilityLabel={`${available} available, ${used} used, ${reserved} reserved`}>
+    <View style={circleStyles.allowanceHead}>
+      <Text style={circleStyles.allowanceFigure}>{available}</Text>
+      <View style={circleStyles.grow}>
+        <Text style={circleStyles.name}>Available</Text>
+        <Text style={[circleStyles.detail, circleStyles.figures]}>{used} used · {reserved} reserved</Text>
+      </View>
+    </View>
+    <View style={circleStyles.meter}>
+      {used > 0 && <View style={[circleStyles.meterPart, { flex: used / total, backgroundColor: stan.accent }]} />}
+      {reserved > 0 && <View style={[circleStyles.meterPart, { flex: reserved / total, backgroundColor: stan.tintLine }]} />}
+      <View style={[circleStyles.meterPart, { flex: available / total }]} />
+    </View>
+  </View>;
 }
 
 function InviteForm({ circleId, onIssue }: { circleId: string; onIssue: (result?: IssuedInvite) => void }) {
@@ -572,3 +641,40 @@ function ConnectionRow({ connection }: { connection: Connections['connections'][
   </Block>;
 }
 
+const circleStyles = StyleSheet.create({
+  grow: { flex: 1, minWidth: 0 },
+  shrink: { flexShrink: 1 },
+  center: { textAlign: 'center' },
+  figures: { fontVariant: ['tabular-nums'] },
+  // An inset grouped list, as in Settings: white, rounded, no outline.
+  group: { overflow: 'hidden', borderRadius: 22, borderCurve: 'continuous', backgroundColor: '#ffffff' },
+  round: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  roundMark: { width: 44, height: 44, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: stan.tint },
+  roundMarkOn: { backgroundColor: stan.accent },
+  roundAction: { paddingHorizontal: 16, paddingBottom: 16 },
+  section: { gap: 10, paddingTop: 8 },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16 },
+  pressed: { backgroundColor: stan.soft },
+  memberText: { gap: 2, paddingVertical: 14, paddingRight: 16 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { color: stan.ink, fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  detail: { color: stan.muted, fontSize: 14, lineHeight: 19 },
+  tags: { color: stan.accent, fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  hero: { alignItems: 'center', gap: 14, paddingTop: 8, paddingBottom: 4 },
+  heroText: { alignItems: 'center', gap: 4 },
+  factRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  met: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: stan.tint },
+  metText: { color: stan.accent, fontSize: 13, fontWeight: '600' },
+  bio: { color: stan.ink, fontSize: 17, lineHeight: 25 },
+  fact: { gap: 4, padding: 16 },
+  factDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: stan.line },
+  factValue: { color: stan.ink, fontSize: 16, lineHeight: 22 },
+  allowance: { gap: 12, paddingBottom: 6 },
+  allowanceHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  allowanceFigure: { ...type.largeTitle, color: stan.accent, fontVariant: ['tabular-nums'], minWidth: 34 },
+  meter: { height: 6, flexDirection: 'row', gap: 2, overflow: 'hidden', borderRadius: 3, backgroundColor: stan.soft },
+  meterPart: { borderRadius: 3 },
+});
