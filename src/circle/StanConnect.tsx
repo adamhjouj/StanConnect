@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Component, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import { facebookReturnPath } from '../auth';
@@ -15,6 +16,7 @@ import { Landing, Shell } from '../ui/Shell';
 import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
 import { MeetPage } from './Meet';
+import { MeetChatPage } from './MeetChat';
 import { MeetRevealPage } from './MeetReveal';
 import { CirclePage, ConnectionsPage, MemberPage, ProfileCardPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
@@ -312,7 +314,12 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   }
   else if (first === 'meet' && second === 'reveal' && third && pageId.test(third) && !fourth) {
     fullScreen = true;
-    screen = <MeetRevealPage me={me} userId={third} onClose={back ?? (() => navigate('/meet', true))} />;
+    screen = <MeetRevealPage me={me} userId={third} onClose={back ?? (() => navigate('/meet', true))}
+      onChat={() => router.dismissTo(`/meet/chat/${third}`)} />;
+  }
+  else if (first === 'meet' && second === 'chat' && third && pageId.test(third) && !fourth) {
+    fullScreen = true;
+    screen = <MeetChatPage me={me} userId={third} active={active} onBack={back ?? (() => navigate('/meet', true))} />;
   }
   else if (path === '/circle') screen = <CirclePage me={me} />;
   else if (first === 'circle' && second === 'members' && third && pageId.test(third) && !fourth) screen = <MemberPage me={me} memberId={third} />;

@@ -6,14 +6,16 @@ import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { ActionSheetIOS, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { ActionSheetIOS, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  type GestureResponderEvent, type ScrollViewProps } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
   type NetworkActivityFeed } from '../../web/lib/contracts/feed';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
+import type { Meet } from '../../web/lib/contracts/meet';
 import type { MessagePage, MessagePartner, RoundMessage } from '../../web/lib/contracts/round';
 import { useKeyboardHeight } from '../ui/keyboard';
 import { useMapInsets } from '../creator-map/insets';
@@ -35,7 +37,7 @@ import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } f
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
 import { BubbleBadge, Chip, emphasise, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
-import { useAvatar } from '../ui/avatar';
+import { photoAddress, useAvatar } from '../ui/avatar';
 import { StanArt } from '../ui/StanArt';
 import { ArrowRight, ArrowUp, ArrowUpRight, Bell, ChevronLeft, Clapperboard, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
 import { buttonFeedback, landInAfter, riseIn } from '../ui/nativeMotion';
@@ -79,6 +81,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', backgroundColor: stan.soft },
   sheetBody: { paddingHorizontal: 16, paddingBottom: 24 },
   sheetHero: { alignItems: 'center', gap: 8, paddingTop: 24, paddingBottom: 20 },
+  sheetWho: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: stan.ink, textAlign: 'center' },
   sheetActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 6 },
   sheetFoot: { gap: 8, paddingTop: 12 },
   sheetSegments: { marginBottom: 20 },
@@ -89,6 +92,7 @@ const styles = StyleSheet.create({
   groupPost: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
   postDividerInset: { marginLeft: 46 },
   postDate: { fontSize: 13, fontFamily: font.medium, color: stan.faint, paddingHorizontal: 4 },
+  postPhoto: { width: 200, aspectRatio: 3 / 4, marginTop: 8, borderRadius: 18, borderCurve: 'continuous', backgroundColor: stan.soft },
   // Stan's field: white, a soft outline, their input radius.
   searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, marginHorizontal: 16, marginTop: 12, marginBottom: 8,
     paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous', backgroundColor: stan.surface, borderWidth: 1.5,
@@ -204,6 +208,16 @@ const styles = StyleSheet.create({
 // Older iOS 26 betas lack the glass API, so check both before asking for Liquid Glass.
 const liquid = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
+// A group's leaderboard asked for from another tab, such as Meet after a meetup photo. The Groups tab opens it when it next shows.
+let boardAsked: string | undefined;
+const boardWatchers = new Set<() => void>();
+const watchBoard = (run: () => void) => { boardWatchers.add(run); return () => { boardWatchers.delete(run); }; };
+function askBoard(handle: string | undefined) {
+  boardAsked = handle;
+  boardWatchers.forEach(run => run());
+}
+export const showGroupBoard = (handle: string) => askBoard(handle);
+
 type Activity = { group: CreatorGroup; post: CreatorPost };
 type InboxMatch = Inbox['matches'][number];
 type Conversation = { match: InboxMatch; last: RoundMessage | null; canMessage: boolean };
@@ -297,6 +311,14 @@ function useInspo(active: boolean) {
   const follow = (handle: string, following: boolean) =>
     action.mutate<CreatorFeed>('/feed/follow', 'PUT', { handle, following });
   const open = (handle: string, onBoard = false) => { setPlaying(undefined); setBoard(onBoard); setSelected(handle); };
+  // A leaderboard asked for from elsewhere opens once this screen shows and has that group.
+  const asked = useSyncExternalStore(watchBoard, () => boardAsked);
+  const hasAsked = active && !!asked && !!read.data?.followed.some(group => group.handle === asked);
+  useEffect(() => {
+    if (!hasAsked) return;
+    const timer = setTimeout(() => { askBoard(undefined); setPlaying(undefined); setBoard(true); setSelected(asked); }, 0);
+    return () => clearTimeout(timer);
+  }, [asked, hasAsked]);
   return { read, action, follow, selected, setSelected, open, board, setBoard, playing, setPlaying };
 }
 
@@ -401,9 +423,9 @@ function useGroupBoards(feed: CreatorFeed | undefined, enabled: boolean) {
   return boards;
 }
 
-/** What other members posted in your Inspo Groups. */
+/** What other members posted in your Inspo Groups, and your own meetup photos: a meetup is news for both of you. */
 function groupPosts(boards: GroupBoardRead[]): GroupPost[] {
-  return boards.flatMap(({ handle, board }) => board.posts.filter(post => post.userId !== board.me).map(post => ({ ...post, handle })));
+  return boards.flatMap(({ handle, board }) => board.posts.filter(post => post.userId !== board.me || post.photo).map(post => ({ ...post, handle })));
 }
 
 /** Whether a time falls in the last seven days. */
@@ -542,6 +564,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         : <Animated.View key={`post:${item.post.id}`} entering={index < LANDING ? landInAfter(index * 70) : undefined}
           style={[styles.post, index > 0 && styles.postDivided]}>
           <PostCard name={item.post.name} handle={item.post.handle} text={item.post.text} xp={item.post.xp} when={ago(item.post.createdAt)}
+            photo={photoAddress(item.post.photo)} authorHandle={item.post.authorHandle}
             onOpen={() => inspo.open(item.post.handle, true)}
             onPerson={event => openProfile(memberProfile(item.post, me.userId), event?.nativeEvent)} />
         </Animated.View>)}
@@ -757,11 +780,17 @@ function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
   const { navigate } = useRuntime();
   const inbox = useRead<Inbox>(active ? '/inbox' : null);
   const conversations = useConversations(inbox.data);
+  // Everyone you both want to meet has a chat of their own, in Meet.
+  const meeting = useRead<Meet>(active && me.membership?.status === 'admitted' ? '/meet' : null).data?.matches ?? [];
   return <Pushed title="Messages" padded={false}>
     {/* Stanley is always here, pinned above the people. */}
     <View style={styles.pinned}><StanleyButton /></View>
+    {meeting.length > 0 && <List>{meeting.map((match, index) => <Row key={match.userId} separated={index > 0} name={match.name}
+      title={<Text style={styles.rowStrong}>{match.name}</Text>} accent hint="Opens chat"
+      detail={match.plan?.status === 'planned' && match.plan.place ? `Meeting at ${match.plan.place.name}` : 'You both want to meet'}
+      onPress={() => navigate(`/meet/chat/${match.userId}`)} />)}</List>}
     {inbox.error ? <View className="px-5"><ReadError error={inbox.error} retry={inbox.refresh} /></View>
-      : !conversations ? <Loading /> : !conversations.length ? <Empty icon={MessagesSquare}
+      : !conversations ? <Loading /> : !conversations.length ? meeting.length > 0 ? null : <Empty icon={MessagesSquare}
         title="No conversations yet" description="When you accept an introduction, you can message that creator here." />
       : <List>{conversations.map(({ match, last }) => <Row key={match.id} separated name={partnerName(match)}
         title={<Text style={styles.rowStrong}>{partnerName(match)}</Text>} meta={last ? ago(last.createdAt) : undefined}
@@ -774,7 +803,7 @@ function MessagesScreen({ me, active }: { me: Me; active: boolean }) {
  * A conversation: the thread fills the screen and the composer rides the keyboard, resting on the tab bar when it's down.
  * The keyboard's own height drives it, so nothing has to measure where the screen starts.
  */
-function Thread({ label, list, composer, children }: {
+export function Thread({ label, list, composer, children }: {
   label: string; list: RefObject<ComponentRef<typeof ScrollView> | null>; composer: ReactNode; children: ReactNode;
 }) {
   const keyboardHeight = useKeyboardHeight();
@@ -792,7 +821,7 @@ function Thread({ label, list, composer, children }: {
 }
 
 /** A capsule field and a send button that lights up once there is something to send. */
-function Composer({ value, onChange, placeholder, busy, onSend }: {
+export function Composer({ value, onChange, placeholder, busy, onSend }: {
   value: string; onChange: (text: string) => void; placeholder: string; busy: boolean; onSend: () => void;
 }) {
   const ready = !busy && !!value.trim();
@@ -807,12 +836,29 @@ function Composer({ value, onChange, placeholder, busy, onSend }: {
 }
 
 /** One message. Runs from the same person sit close, and only the last of a run gets the tucked corner. */
-function Bubble({ own, text, tone = 'person', last, label }: { own: boolean; text: string; tone?: 'person' | 'stanley'; last: boolean; label: string }) {
+export function Bubble({ own, text, tone = 'person', last, label }: { own: boolean; text: string; tone?: 'person' | 'stanley'; last: boolean; label: string }) {
   return <View accessible accessibilityLabel={label} style={[styles.bubble, own ? styles.ownBubble : tone === 'stanley' ? styles.stanleyBubble : styles.theirBubble,
     last && (own ? styles.ownTail : styles.theirTail)]}>
     <Text style={[styles.bubbleText, own && styles.ownText]}>{text}</Text>
   </View>;
 }
+
+/** A chat's bar, on Stan's purple: the way back, and the person, who opens their card. */
+export function ChatBar({ name, handle, avatar, onBack, onProfile }: {
+  name: string; handle?: string | null; avatar?: string | null; onBack: () => void; onProfile?: (event: GestureResponderEvent) => void;
+}) {
+  return <SafeAreaView style={[styles.topBar, styles.chatBar]} edges={['top']}>
+    <RoundButton label="Go back" icon={ChevronLeft} onPress={onBack} />
+    <Press style={styles.partner} sink={0.98} label={`${name}, open profile`} disabled={!onProfile} onPress={onProfile}>
+      <PersonAvatar name={name} uri={avatar} handle={handle} size={40} ring={stan.onBrand} />
+      <View style={styles.partnerText}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.partnerName}>{name}</Text>
+        {!!handle && <Text numberOfLines={1} style={styles.partnerHandle}>@{handle}</Text>}
+      </View>
+    </Press>
+  </SafeAreaView>;
+}
+
 
 function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
   const { navigate } = useRuntime();
@@ -1151,7 +1197,9 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
         <View style={styles.sheetHero}>
           <CreatorFace group={group} videos={videos.length} />
           <Text style={[type.title, styles.center]} accessibilityRole="header" numberOfLines={1}>@{group.handle}</Text>
-          <Text style={[styles.hint, styles.newBody]}>{group.knownFor ?? 'Inspo Group'}</Text>
+          {/* Who they are, where Stanley has looked them up: their name and city, then what they make. */}
+          {(group.name || group.place) && <Text style={styles.sheetWho}>{[group.name, group.place].filter(Boolean).join(' · ')}</Text>}
+          <Text style={[styles.hint, styles.newBody]}>{group.about ?? group.knownFor ?? 'Inspo Group'}</Text>
           <View style={styles.sheetActions}>
             {/* Wrapped so the chip centres on the row; the kit's chip keeps its width in a column by aligning to the start. */}
             {home && <View><Chip label="Your home group" emoji="🏠" tone="mint" /></View>}
@@ -1248,11 +1296,13 @@ function GroupBoard({ handle, onClimb }: { handle: string; onClimb: (from: numbe
     {board?.posts.map((item, index) => <View key={item.id}>
       {index > 0 && <View style={[styles.rowDivider, styles.postDividerInset]} />}
       <View style={styles.groupPost}>
-        <Avatar name={item.name} size={36} />
+        <PersonAvatar name={item.name} handle={item.authorHandle} size={36} />
         <View style={styles.rowText}>
           <Text numberOfLines={1} style={styles.rowTitle}><Text style={styles.rowStrong}>{item.name}</Text>
             <Text style={styles.rowWhen}>  {item.xp ? `+${item.xp} XP · ` : ''}{ago(item.createdAt)}</Text></Text>
           <Text style={styles.bubbleText}>{item.text}</Text>
+          {!!photoAddress(item.photo) && <Image source={{ uri: photoAddress(item.photo)! }} accessibilityLabel={`${item.name}’s meetup photo`}
+            style={styles.postPhoto} />}
         </View>
       </View>
     </View>)}

@@ -3,6 +3,7 @@
   "main": "./activity.js",
   "account_id": "596e13ca52f6471d85eac10fd916bb82",
   "compatibility_date": "2026-12-05",
+  "build": { "command": "bun install --frozen-lockfile && bun run build", "cwd": "web/demo-viewer" },
   "assets": { "directory": "./public", "run_worker_first": ["/api/activity"] },
   "durable_objects": { "bindings": [{ "name": "ACTIVITY", "class_name": "DemoActivity" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DemoActivity"] }],

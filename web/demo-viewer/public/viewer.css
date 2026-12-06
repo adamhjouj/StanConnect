@@ -356,17 +356,64 @@ main {
 .service-header p:not(.feed-status) { margin: 0; color: var(--muted); font-size: .76rem; }
 .service-header .avatar { background: #31284d; }
 
-.desktop-screen {
+.chat-readonly {
+  padding: 4px 7px;
+  border: 1px solid #514663;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.beeper-panel {
   position: relative;
-  overflow: hidden;
-  width: calc(100% - 18px);
-  aspect-ratio: 16 / 9;
-  max-height: max(120px, calc((100svh - 435px) / 2));
-  margin-inline: auto;
+  height: clamp(205px, calc(100svh - 495px), 600px);
+  margin-inline: 9px;
   border: 1px solid #342d48;
   border-radius: 9px;
   background: #0a0914;
 }
+
+.chat-empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 20px;
+  color: var(--muted);
+  text-align: center;
+  font-size: .86rem;
+}
+
+.chat-empty p { margin: 0; }
+.beeper-chat { height: 100%; overflow-y: auto; scrollbar-color: #514663 #141325; }
+.beeper-messages { display: grid; gap: 10px; margin: 0; padding: 12px; list-style: none; }
+.beeper-message {
+  justify-self: start;
+  width: fit-content;
+  max-width: 92%;
+  padding: 8px 10px;
+  border: 1px solid #3d344e;
+  border-radius: 9px;
+  background: #211a30;
+  color: #f0eafa;
+  overflow-wrap: anywhere;
+}
+.beeper-message.mine { justify-self: end; background: #202941; border-color: #35415e; }
+.beeper-message span { font-size: .71rem; color: var(--muted); }
+.beeper-message p { margin: 3px 0 0; font-size: .85rem; line-height: 1.45; white-space: pre-wrap; }
+
+.chat-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 11px 0;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.chat-controls .button { min-height: 32px; padding-block: 5px; }
 
 .request-activity {
   display: flex;
@@ -384,6 +431,20 @@ main {
 .request-activity p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 .request-activity[data-recent] { background-color: #203d34; }
 .request-activity[data-recent] p { color: #a7f7ce; font-weight: 650; }
+
+.studio-endpoint { color: #d4c8ff; font-size: .73rem; }
+.studio-badge {
+  padding: 4px 8px;
+  border: 1px solid #514663;
+  border-radius: 999px;
+  color: #ded6ef;
+  font-size: .73rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.studio-badge[data-tone="working"] { background: #302553; border-color: #69568a; color: #eee1ff; }
+.studio-badge[data-tone="ready"] { background: #203d34; border-color: #416856; color: #a7f7ce; }
+.studio-badge[data-tone="failed"] { background: #43283c; border-color: #7c4b62; color: #ffd0df; }
 
 .notice {
   margin: 0 0 16px;
@@ -411,7 +472,7 @@ main {
   background: transparent;
 }
 
-.viewer:fullscreen .desktop-screen { max-height: max(120px, calc((100svh - 270px) / 2)); }
+.viewer:fullscreen .beeper-panel { height: clamp(205px, calc(100svh - 293px), 900px); }
 
 dialog {
   width: min(100% - 28px, 500px);
@@ -444,7 +505,8 @@ dialog label { display: block; margin: 12px 0 6px; font-size: .89rem; font-weigh
 .service-setup legend { padding-inline: 5px; font-size: .89rem; font-weight: 650; }
 .service-setup a { color: #c6b7ff; text-underline-offset: 3px; }
 
-dialog input {
+dialog input, dialog select {
+  font: inherit;
   width: 100%;
   min-height: 42px;
   padding: 8px 11px;
@@ -459,11 +521,12 @@ dialog input[aria-invalid='true'] { border-color: #ffaab2; }
 .form-error { color: #ffb3bd; }
 .privacy-note { color: var(--muted); font-size: .8rem; }
 .dialog-actions { margin-top: 14px; }
+#beeper-notice:empty { display: none; }
 
 @media (max-width: 760px) {
   .feeds { grid-template-columns: minmax(0, 1fr); }
   .services { width: min(100%, 540px); margin-inline: auto; }
-  .desktop-screen { max-height: none; }
+  .beeper-panel { height: clamp(205px, 52svh, 480px); }
 }
 
 @media (max-width: 500px) {

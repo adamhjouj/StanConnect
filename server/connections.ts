@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { socialProfiles, type SocialProfile } from '../web/lib/contracts/contact-socials';
-import { researchLimit, type ContactEdge, type ContactEdges, type LinkContact, type ResearchStep } from '../web/lib/contracts/contacts';
+import { contactMemoryKey, researchLimit, type ContactEdge, type ContactEdges, type LinkContact, type ResearchStep } from '../web/lib/contracts/contacts';
 import { placeSchema, type CreatorMatch, type Place } from '../web/lib/contracts/creator-map';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
@@ -30,6 +30,8 @@ const NO_PROFILE = 'The last reply confirmed no public profile.';
 const NO_CITY = 'The last reply left out the city they are based in.';
 const NO_SUCH = 'The profile links in the last reply do not exist.';
 const NO_OPEN = 'The Instagram account in the last reply does not exist now.';
+/** Saved on a found contact whose card held only a name. A private friend can share a public person's name, and nothing on the card says which this is. */
+const BY_NAME = 'Matched on the name alone.';
 const TOO_SHORT = 'The name on the card is a first name or cut to an initial, which is not enough to tell who they are.';
 
 /**
@@ -39,7 +41,9 @@ const TOO_SHORT = 'The name on the card is a first name or cut to an initial, wh
  */
 export function tooShort(name: string) {
   // A note after the name, like "(school run)" or "- gym", says nothing about who they are.
-  const words = name.replace(/\(.*?\)/g, ' ').split(/\s[-–—]\s/)[0].trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
+  // So does a title or what they are to the member: "Uncle Roger" is a Roger, and "Dr Patel" a Patel.
+  const title = /^(mum|mom|mummy|mommy|dad|daddy|grandma|grandpa|granny|uncle|aunt|auntie|aunty|cousin|dr|mr|mrs|ms|prof)\.?$/i;
+  const words = name.replace(/\(.*?\)/g, ' ').split(/\s[-–—]\s/)[0].trim().split(/\s+/).filter(word => /\p{L}/u.test(word) && !title.test(word));
   // Chinese, Japanese and Korean names are written whole, without a space.
   const whole = (word: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word);
   if (words.length === 1) return !whole(words[0]);
@@ -180,13 +184,7 @@ export async function confirmResearch(checked: Checked<Researched>, saved: Socia
     if (exists === false) return [profile];
     return !mine(profile) && unsure(profile) && exists !== true ? [profile] : [];
   }))).flat());
-  const real = checked.value.profiles.filter(profile => !gone.has(profile));
-  // On X he picks handles by likeness to the name: an audit found one that exists but is not the person's.
-  // His X link stays only when the same handle is theirs on another platform.
-  // X allows no dots, so ada.found and adafound count as the same handle.
-  const plain = (profile: SocialProfile) => profile.account.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const handles = new Set(real.filter(profile => profile.platform !== 'X').map(plain));
-  const profiles = real.filter(profile => profile.platform !== 'X' || mine(profile) || handles.has(plain(profile)));
+  const profiles = checked.value.profiles.filter(profile => !gone.has(profile));
   // The Instagram account is the one the app shows, so a dead one goes back to him: it may have been renamed.
   const deadInstagram = [...gone].some(profile => profile.platform === 'Instagram');
   if (!profiles.length) return { problems: [deadInstagram ? NO_OPEN : NO_SUCH] };
@@ -251,9 +249,12 @@ type Config = { admin: SupabaseClient; lookup: InstagramAvatarLookup; braveKey?:
   /** For tests: how Stanley is asked, and the pause before each contact. */
   ask?: typeof settle; breather?: number };
 type Found = Pick<ContactEdge, 'handle' | 'profiles' | 'place' | 'avatar'>;
+/** What Stanley found for a contact, kept after the Contact Edge is gone. */
+type Remembered = Found & { steps: Step[]; note: string | null; attempts: number };
 
 export function createConnections({ admin, lookup, braveKey, fetch: request = fetch, narrate = createNarrator(), ask, breather = BREATHER }: Config) {
   const edges = () => admin.from('connection_edges');
+  const memory = () => admin.from('contact_memory');
   // ponytail: in-memory, one API process. Pending rows stay in the table, so the next read after a restart resumes them.
   const working = new Set<string>();
   const researching = new Set<string>();
@@ -398,14 +399,25 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const handle = result.value.profiles.find(profile => profile.platform === 'Instagram')?.account.toLowerCase() ?? null;
           const photo = handle ? await lookup(handle).catch(() => null) : null;
           // ponytail: Instagram's photo links expire after a few weeks. Look them up on read if contacts outlive that.
-          const { error } = await edges().update({ ...result.value, handle, avatar: photo && photo.length <= 512 ? photo : null,
-            status: 'ready', ...finished }).match(row);
+          const found: Remembered = { ...result.value, handle, avatar: photo && photo.length <= 512 ? photo : null,
+            // A card link that was thrown out as dead ties them to nobody, so only the ones still there count.
+            note: data.hint || saved.some(card => result.value.profiles.some(profile => profile.url === card.url)) ? null : BY_NAME, steps, attempts: new Set(steps.map(step => step.attempt)).size || 1 };
+          const { steps: _, attempts: __, ...edge } = found;
+          const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
           if (error) return;
+          // Kept past the edge, so linking this contact again does not send Stanley after them twice.
+          await memory().upsert({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }), name,
+            result: found, again: false, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
+        } else if (await recall(user, row, name, saved)) {
+          // Stanley was asked again and did not come through. What he found for them before still stands.
+          continue;
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
             ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
             : `Stanley searched for ${name} and found no public profile he could confirm.`).catch(() => false);
-          const { error } = await edges().update({ status: 'failed', note: result.reason, pushed, ...finished }).match(row);
+          // A saved link its platform says is gone would otherwise stay on the row and be read as their handle.
+          const live = (await Promise.all(saved.map(async profile => await profileExists(profile, request, lookup) === false ? [] : [profile]))).flat();
+          const { error } = await edges().update({ status: 'failed', note: result.reason, pushed, profiles: live, ...finished }).match(row);
           if (error) return;
         }
       }
@@ -414,19 +426,31 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
     }
   }
 
+  /** Links a contact with what Stanley found for them before, if he found anything. False when he never did. */
+  async function recall(user: string, row: Record<string, string>, name: string, saved: SocialProfile[]) {
+    const { data } = await memory().select('result').match({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }) })
+      .not('result', 'is', null).maybeSingle();
+    if (!data) return false;
+    const { attempts: _, ...edge } = data.result as Remembered;
+    const { error } = await edges().update({ ...edge, status: 'ready', finished_at: new Date().toISOString() }).match(row);
+    return !error;
+  }
+
   /** `via` is Stanley for this person. With it, contacts waiting on him are picked up again. */
   async function read(user: string, via?: Research): Promise<ContactEdges> {
-    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at,steps')
+    const { data, error } = await edges().select('key,name,handle,profiles,place,avatar,status,finished_at,pushed,attempts,created_at,steps,note')
       .match({ user_id: user, kind: 'contact' }).order('name').limit(MAX_CONTACTS);
     if (error) throw gatewayFailure(error);
-    const contacts = data.map(({ key, finished_at: finishedAt, created_at: _, ...row }): ContactEdge => ({ id: key, finishedAt, ...row }));
+    const contacts = data.map(({ key, finished_at: finishedAt, created_at: _, note, ...row }): ContactEdge =>
+      ({ id: key, finishedAt, ...row, byName: row.status === 'ready' && note === BY_NAME }));
     if (contacts.some(contact => contact.status === 'pending')) void work(user).catch(() => {});
     // Stanley takes them oldest first, the order `research` reads them in.
     const [next] = via ? data.filter(row => row.status === 'researching')
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || (a.key < b.key ? -1 : 1)) : [];
     if (via && next) void research(user, via).catch(() => {});
     const done = contacts.filter(contact => contact.status === 'ready' || contact.status === 'failed').length;
-    return { total: contacts.length, done, contacts, researching: next?.key ?? null };
+    const kept = await memory().select('key').eq('user_id', user).limit(MAX_CONTACTS);
+    return { total: contacts.length, done, contacts, researching: next?.key ?? null, remembered: (kept.data ?? []).map(row => row.key) };
   }
 
   return {
@@ -458,12 +482,28 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         if (error) throw gatewayFailure(error);
         return count ?? 0;
       };
-      const room = Math.min(MAX_CONTACTS - await count({}), status === 'researching' ? researchLimit - await count({ status }) : MAX_CONTACTS);
-      const rows = contacts.slice(0, Math.max(room, 0)).map(contact => ({
+      // Stanley already researched some of these for this member. They are linked at once with what he found, and
+      // leave his queue to the ones he has not seen.
+      // One marked `again` is researched afresh, so Stanley's work can be seen happening.
+      const kept = stanley ? await memory().select('key,result').match({ user_id: user, again: false }).not('result', 'is', null)
+        .in('key', contacts.map(contactMemoryKey)) : { data: [] };
+      const known = new Map((kept.data ?? []).map(row => [row.key as string, row.result as Remembered | undefined]));
+      const recalled = (contact: LinkContact) => known.get(contactMemoryKey(contact));
+      const total = Math.max(MAX_CONTACTS - await count({}), 0);
+      const now = new Date().toISOString();
+      const found = contacts.flatMap(contact => {
+        const { attempts: _, ...edge } = recalled(contact) ?? { attempts: null };
+        return 'profiles' in edge ? [{ user_id: user, kind: 'contact', key: contact.id, name: contact.name, hint: contact.city ?? null,
+          ...edge, status: 'ready', finished_at: now }] : [];
+      }).slice(0, total);
+      const room = Math.min(total - found.length, status === 'researching' ? researchLimit - await count({ status }) : MAX_CONTACTS);
+      const asked = contacts.filter(contact => !recalled(contact)).slice(0, Math.max(room, 0)).map(contact => ({
         user_id: user, kind: 'contact', key: contact.id, name: contact.name, hint: contact.city ?? null,
         profiles: socialProfiles(contact.urls ?? []), status,
       }));
-      if (rows.length) {
+      // Two writes: PostgREST wants every row of one write to hold the same columns.
+      for (const rows of [found, asked]) {
+        if (!rows.length) continue;
         const { error } = await edges().upsert(rows, { onConflict: 'user_id,kind,key', ignoreDuplicates: true });
         if (error) throw gatewayFailure(error);
       }

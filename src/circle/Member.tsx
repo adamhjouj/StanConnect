@@ -52,7 +52,7 @@ function SummaryText({ value }: { value: Summary }) {
  * Edit, top right, opens the profile itself.
  */
 export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
-  const { navigate, refresh } = useRuntime();
+  const { navigate, refresh, request } = useRuntime();
   const cardLook = useHoloLook(me.userId, active);
   const [look] = cardLook;
   const [editing, setEditing] = useState(false);
@@ -75,8 +75,14 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
       <View style={cardPage.bar}>
         <View style={cardPage.side}>
           <ProfileMenu me={me} onReset={() => void reset.run(async () => {
-            if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
-            await saveOnboarding(me.userId, initialOnboarding(me));
+            if (me.demoReset) {
+              // Where the API offers it, starting over is done there: it leaves your Inspo Groups and clears Meet too.
+              if (!await confirmAction('Start over? You leave your Inspo Groups, and your contacts, chats, meetups and XP are cleared. What Stanley found is kept.')) return;
+              await request('/me/reset', 'POST', {});
+            } else {
+              if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
+              await saveOnboarding(me.userId, initialOnboarding(me));
+            }
             refresh();
             navigate('/onboarding', true);
           })} />

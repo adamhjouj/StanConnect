@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { MessagesSquare, Search } from '../ui/glyphs';
 import { PersonAvatar, Press } from '../ui/StanKit';
 import { font, palette, personTone, stan } from '../ui/theme';
@@ -8,8 +8,12 @@ import { StanleyMood } from '../ui/StanleyMood';
  * A member's post in one of your Inspo Groups, between the videos: who, where and when, what they said in their own
  * colour, the XP it earned, and the way to answer. Opens the group's posts.
  */
-export function PostCard({ name, handle, text, xp, when, onOpen, onPerson }: {
+export function PostCard({ name, handle, text, xp, when, photo, authorHandle, onOpen, onPerson }: {
   name: string; handle: string; text: string; xp: number; when: string; onOpen: () => void;
+  /** The author's Instagram handle, for their photo. `handle` is the group's. */
+  authorHandle?: string | null;
+  /** A meetup photo, shown under the words. */
+  photo?: string | null;
   /** Opens the author's profile card from their face or name. */
   onPerson?: (event?: GestureResponderEvent) => void;
 }) {
@@ -20,7 +24,7 @@ export function PostCard({ name, handle, text, xp, when, onOpen, onPerson }: {
     onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'profile') onPerson?.(); }}>
     <View style={styles.head}>
       <Press onPress={onPerson} disabled={!onPerson} label={`${name}’s profile`} sink={0.95} style={styles.author}>
-        <PersonAvatar name={name} size={40} />
+        <PersonAvatar name={name} handle={authorHandle} size={40} />
         <View style={styles.headText}>
           <Text numberOfLines={1} style={styles.who}>{name}<Text style={styles.when}>  {when}</Text></Text>
           <Text numberOfLines={1} style={styles.where}>posted in @{handle}</Text>
@@ -31,6 +35,7 @@ export function PostCard({ name, handle, text, xp, when, onOpen, onPerson }: {
     <View style={[styles.bubble, { backgroundColor: personTone(name).fill }]}>
       <Text lineBreakStrategyIOS="push-out" style={styles.bubbleText}>{text}</Text>
     </View>
+    {!!photo && <Image source={{ uri: photo }} accessibilityLabel={`${name}’s meetup photo`} style={styles.photo} />}
     <View style={styles.reply}>
       <MessagesSquare size={15} color={stan.accent} aria-hidden />
       <Text style={styles.replyText}>Reply in the group</Text>
@@ -67,6 +72,9 @@ const styles = StyleSheet.create({
   bubble: { marginLeft: 50, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, borderTopLeftRadius: 6,
     borderCurve: 'continuous' },
   bubbleText: { fontFamily: font.regular, fontSize: 16, lineHeight: 22, color: stan.ink },
+  // The photo sits where the words do, turned a little, as Stan lays its pictures.
+  photo: { marginLeft: 50, width: 220, aspectRatio: 3 / 4, borderRadius: 22, borderCurve: 'continuous', borderWidth: 4, borderColor: stan.surface,
+    backgroundColor: stan.soft, transform: [{ rotate: '-1.5deg' }] },
   reply: { marginLeft: 50, flexDirection: 'row', alignItems: 'center', gap: 6 },
   replyText: { fontSize: 14, fontFamily: font.semibold, color: stan.accent },
   caught: { alignItems: 'center', gap: 6, paddingHorizontal: 32, paddingTop: 28, paddingBottom: 12 },

@@ -13,6 +13,8 @@ const members = [{
     formatTags: ["short video"],
     strengthTags: ["storytelling", "editing"],
     needTags: ["collaborators"],
+    // The look his Montage Pitches are cut in, unless he has picked one himself.
+    montageStyle: "anime",
   },
   homeGroup: "nicktarmo",
   follows: ["chrispathway", "swerikcodes", "volkan.js", "chrisoh.zip"],

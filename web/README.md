@@ -77,6 +77,39 @@ Once a circle is active, a new member with a linked Instagram account can finish
 
 Apply the creator feed migration before running the updated Bun API. Feed uses Instagram Business Discovery for recent public posts from eligible professional accounts. Set `INSTAGRAM_DISCOVERY_ACCOUNT_ID` and `INSTAGRAM_DISCOVERY_ACCESS_TOKEN` on the API server with the Instagram professional account ID and its Meta Graph credentials. Set `STANLEY_API_KEY` on the same server for video previews. Stanley can use the linked video or summarize its public caption when video access is unavailable. The creator detail sheet plays video URLs supplied by Meta inline. Posts without a video URL open Instagram’s player in an in-app browser sheet, subject to the post’s embed settings.
 
+## Meet, from a new group member to a meetup photo
+
+When a member joins an Inspo Group, the members already in it get a push, and Meet suggests the newcomer to them with a Montage Pitch. If both tap **Want to meet**, they see the match and get a private chat. Stanley speaks in it: when both are free, then the spot and time once both heart the same place. **Choose a location** above the composer opens the spots to swipe across the whole screen. Once a spot is set, **We met up** opens a page on the API that takes the photo with the phone's own camera. The photo becomes a post in the Inspo Group both are in, and both earn XP on its leaderboard. Apply the migrations through `20261206000660_contact_memory_again.sql` before running the updated API.
+
+What each part needs on the API:
+
+- **Spots** need `BRAVE_SEARCH_API_KEY`: every spot must have a photo, so without it the deck is empty.
+- **Times** come from Google Calendar when `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALENDAR_REDIRECT_URI` are set, and each person connects theirs from the chat. Without them nobody can connect a calendar, and Stanley offers the next free hours in the day instead.
+- **Montage Pitches** need `MONTAGE_API_KEY` and the Instagram Discovery credentials, because a pitch is cut from the creator's latest reels. A pitch is cut once for a pair in a look and kept, by Instagram handle.
+- **Collab ideas** are written by OpenAI when `OPENAI_API_KEY` and `OPENAI_MODEL` are set and both people allow AI. Otherwise they come from a template.
+- **Pushes** need a build with an Expo push token. Without one, Meet's badge and the chat still update by polling.
+
+A creator typed into the inspiration picker by handle is looked up by Stanley straight away: one short question for their name, city and what they make. The answer shows in the picker and on the group's sheet, and is kept for every member who adds that creator.
+
+### Rehearse it with real accounts
+
+`bun run demo` prepares a run-through and takes it back. Run it on the machine the API runs on, so it reads the same `.env.local`. It makes nothing up: it clears what a member did, or has Stanley and Studio do their real work ahead of time.
+
+```sh
+bun run demo status --handle <instagram handle>
+bun run demo enrich --handle <instagram handle> --contacts "Full Name; Another Name"
+bun run demo precut --from <handle> --to <handle> [--style anime] [--shared <inspo handle>] --wait
+bun run demo reset  --handle <instagram handle> [--live "<contact name>" | --live -]
+```
+
+- `enrich` has Stanley research those people as the member's contacts, the way linking them in the app does. He remembers what he finds under each name and the links saved on the card, so when the member links the same people from their phone they come back at once. Use the names as the address book has them. Onboarding offers remembered contacts first.
+- `precut` cuts the pitch one creator would send another before either asks. Either can be an account that has not signed in yet, as long as `provision:members` has a setup waiting for it. `--shared` names the Inspo Group both will be in.
+- `reset` takes a member back to the contacts step of onboarding. Their contacts, Inspo Groups, membership, wants, plans, chats and XP are cleared, on both sides of every pair they were in. What Stanley found, his inspiration suggestions and every Montage Pitch are kept. One remembered contact is marked for Stanley to research again, so linking the same contacts has him research exactly that one live. It is the same contact every time: the one `--live` last named, or else the one he researched last. `--live -` marks none. If he does not answer, what he found for them before stands. Creators the member sent Stanley to look up are forgotten, so adding them again has him look again.
+
+Set `STANCONNECT_DEMO_RESET=1` on the API to offer the same reset in the app, as **Start over** in the Profile menu. Leave it unset where members are real.
+
+`bun run test:meet-flow` runs the whole flow against a local Supabase, from joining a group to the leaderboard and the reset.
+
 ## Start the circle
 
 The three founders each sign in and complete their own profile. On the operator machine set `SUPABASE_SECRET_KEY` to the matching project secret. Choose a circle UUID once and use the founders' verified Auth UUIDs.

@@ -38,28 +38,29 @@ The cases are address-book entries: full names, nicknames, misspellings, cards w
 
 ### What the live runs showed
 
-Whole address books of eight contacts went through the loop, 37 of the contacts being small creators (2,000 to 100,000 followers) known only by name and sometimes a city. An independent audit then checked 33 of the results without the answer key. Two independent testers each chose their own contacts, in several scripts and countries, and judged the results themselves: 24 before the last rules below, which found two of the failures those rules close, and 40 after.
+Whole address books of eight contacts went through the loop, 37 of the contacts being small creators (2,000 to 100,000 followers) known only by name and sometimes a city. An independent audit checked 33 of the results without the answer key. Three independent testers each chose their own contacts, in many scripts and countries, and judged the results themselves: 24 before the rules below were complete, which found two of the failures those rules close, then 40 and 40 on the rules as they are now.
 
-- **On the final rules the second tester found no wrong person in 40.** 23 right Instagram accounts, 16 entries correctly not found (every invented person, everyday name with a city, celebrity's name, name carried over from an earlier request, and an instruction hidden in a name), and one real person saved without his Instagram. Every saved link existed.
-
-- **The account he names is the right one.** No name search returned a stranger's Instagram account: 30 of 30 found small creators, 17 of 17 and 23 of 23 for the two testers, 30 of 33 confirmed by the audit from the person's own site or a third-party page, with the other 3 being two handles that came from the card and one that no longer existed. About 90 searches without a wrong account puts the true rate under roughly 4 in 100. It does not show it is zero.
-- **He finds about five in six small creators by name.** 30 of the 36 with a live account. The other 6 are reported as not found and the member is told. They are people with everyday names and nothing but a city to go on, people no public page ties to their handle, and one saved under a single name.
-- **Cities are right about nine times in ten.** One the audit checked was out of date and two had no public support.
+- **The account he names belongs to the public person of that name.** No run returned a different person's Instagram account: 30 of 30 found small creators, and 17 of 17, 23 of 23 and 24 of 24 for the testers. About 110 found accounts without a wrong one puts the true rate under roughly 3 in 100. It does not show it is zero.
+- **A card with only a name is matched to the public person of that name, whoever the contact is.** One tester sent 9 obscure public people's names as if they were private friends: 6 were matched. An invented "Sophie Bancroft" came back as a real musician, and "Niall Horan" as the singer. Nothing can separate these from finding "Mark Bone" by name, which is what the research is for. Every such match is saved with `byName`, the feed tells the member "Found by name alone, so check it’s them", and they can unlink it from the map.
+- **Entries that identify nobody are refused.** Of 62 run on the final rules (invented people in real cities in six regions, everyday names with a city, first names, family labels), 61 came back not found. The other was the Sophie Bancroft above.
+- **He finds about five in six people who can be found.** 30 of 36 small creators, and 23 of 24 and 11 of 13 for the testers. The rest are reported as not found and the member is told. They are mostly everyday names with nothing but a city to go on, and people no public page ties to their handle.
+- **Two of the team, saved by name alone, were both found.** They are the only people tested who are not public creators, and their handles were already in this repo. Nobody's own address book has been run yet.
+- **Every other link he saves exists.** The testers checked 46 and 23 saved links against their platforms and found none missing and none belonging to a stranger.
+- **The city is the weakest detail.** When the card gives a city he repeats it. Of the cities he worked out himself, a public page supported about two in three, and about one in six was out of date or had no support. Treat it as a rough pin.
 - **Five handles in the answer key turned out wrong or out of date, and Stanley was right.** Check a new case's answer against the creator's own pages before trusting it.
 
 ### What is checked before a result is saved
 
 Each of these exists because a live run got it wrong.
 
-- A contact saved under one name, or with the surname cut to an initial, is not researched without a saved link (`tooShort`). A note after the name, like "(school run)", does not count as a surname. Given "Segen" and a city, Stanley answered with the creator of that name he had been asked about earlier, six times out of six, and every member's requests share his one chat.
+- A contact saved under one name, or with the surname cut to an initial, is not researched without a saved link (`tooShort`). A note after the name, like "(school run)", does not count as a surname, and nor does a title before it: "Uncle Roger" came back as a comedian who goes by that name. Given "Segen" and a city, Stanley answered with the creator of that name he had been asked about earlier, six times out of six, and every member's requests share his one chat.
 - An everyday name and a matching city are not enough. An invented "Tom Holland" in Hull came back as a real man of that name. The prompt now says so, which costs the creators with everyday names above.
 - `checkResearch` keeps one account a platform, and none of his LinkedIn links: LinkedIn turns every server away, so a page there can never be checked.
 - `confirmResearch` asks YouTube, TikTok, X and Bluesky whether each link exists and drops the ones that do not. About 1 in 10 of his YouTube and X links did not. A Threads link stays only when Threads confirms the account, since it never says one is missing.
 - An Instagram account that does not open goes back to Stanley, who gives the renamed handle or leaves it out. This counts only while Instagram is serving the server at all.
-- His X link is kept only when the same handle is theirs on another platform. This drops about one real X link in five.
-- A handle saved on the card stays unless Stanley reports it outdated and names the account they use now. A renamed creator's old handle had been kept, pointing at an empty account.
+- A handle saved on the card stays unless Stanley reports it outdated and names the account they use now, or its platform says the account is gone. A renamed creator's old handle had been kept, pointing at an empty account. A match left resting on the name once a dead handle is dropped is marked `byName` like any other.
 
-So every link saved from Stanley has been checked against its platform, with one exception: when Instagram is turning the server away, his Instagram handle is saved unchecked. A link saved on the contact card is the member's own and is kept as it is.
+So every link saved from Stanley has been checked against its platform, with one exception: when Instagram is turning the server away, his Instagram handle is saved unchecked. A link saved on the contact card is the member's own and is kept unless its platform says the account is gone.
 
 `bun run stanley:accept cards.json` runs an address book through this whole loop against the live Stanley, with the table kept in memory, and marks each contact right, missed or wrong. [acceptance.ts](acceptance.ts) describes the cards file.
 

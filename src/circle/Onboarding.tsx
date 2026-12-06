@@ -170,7 +170,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
           </Toggle>)}
         </Panel>
         <Text style={styles.fine}>
-          For now Stanley takes the first {offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t
+          For now Stanley takes {offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t
           find someone. Their names, saved links and cities are sent to Stan CONNECT and to Stanley, and what he finds goes to OpenAI to
           write your progress updates.
         </Text>
@@ -178,7 +178,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
         description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet."
         footer={<>
           {(canPickContacts || demoEnabled) && <Button disabled={action.busy} onClick={() => void action.run(async () => {
-            const contacts = await topContacts();
+            const contacts = await topContacts(request);
             setOffered(contacts);
             setPicked(new Set(contacts.map(contact => contact.id)));
           })}>Choose contacts</Button>}
@@ -206,8 +206,9 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
       <Progress step={step} />
       <View style={styles.side} />
     </View>
-    {/* Each step rises into place, so moving on reads as progress and not a page swap. */}
-    <Animated.View key={step} entering={riseIn} style={styles.grow}>{content}</Animated.View>
+    {/* Each step rises into place, so moving on reads as progress and not a page swap. Picking inspirations and joining
+        their groups are one screen: remounting it between the two would drop the answer to the join it had just sent. */}
+    <Animated.View key={step === 'placement' ? 'inspirations' : step} entering={riseIn} style={styles.grow}>{content}</Animated.View>
     {(draftError || action.error || leaving.error) &&
       <Block className="px-5"><Feedback error={action.error || leaving.error || draftError} /></Block>}
   </SafeAreaView>;

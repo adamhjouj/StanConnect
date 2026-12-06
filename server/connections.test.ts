@@ -113,12 +113,15 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
     'Bo Nobody': [reply({ found: false, profiles: [], place: null }), reply({ found: false, profiles: [], place: null }), reply({ found: true, profiles: ['https://x.com/never_asked'] })],
     'Cy Partial': [reply({ found: true, profiles: ['https://www.tiktok.com/@cypartial'], place: null }), 'Sorry, what?', null],
     'Di Card': [reply({ found: false, profiles: [], place: null }), reply({ found: false, profiles: [], place: null })],
+    // Both cards carry a TikTok handle that TikTok says is gone.
+    'Eli Mistyped': [reply({ found: true, profiles: ['https://www.instagram.com/eli/'], place: toronto })],
+    'Flo Mistyped': [reply({ found: false, profiles: [], place: null }), reply({ found: false, profiles: [], place: null })],
   };
   const asked: string[] = [];
   const table = memoryEdges();
   const connections = createConnections({ admin: table.admin, lookup: async handle => handle === 'ada.found' ? 'https://cdn.test/ada.jpg' : null,
-    // No platform answers here, so every link Stanley gives is kept.
-    fetch: (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch, breather: 0,
+    // TikTok says the one handle is gone. No other platform answers here, so every other link is kept.
+    fetch: (async (input: string | URL) => new Response('{}', { status: String(input).includes('gone') ? 400 : 503 })) as unknown as typeof fetch, breather: 0,
     ask: async (_connection, _id, prompt) => {
       const name = Object.keys(script).find(contact => prompt.includes(`"name":"${contact}"`))!;
       asked.push(name);
@@ -127,9 +130,10 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   const via = { connection: { apiKey: 'k'.repeat(32) }, owner: { handle: 'leon', city: 'Toronto' } };
   // The iOS card for Di carries her Instagram as a service and a username.
   const contacts = [{ id: 'a', name: 'Ada Found' }, { id: 'b', name: 'Bo Nobody' }, { id: 'c', name: 'Cy Partial' },
-    { id: 'd', name: 'Di Card', urls: [savedLink({ service: 'Instagram', username: 'di.card', url: 'x-apple:di.card' })!] }, { id: 'e', name: 'Ada F.' }, { id: 'f', name: 'Ada' }];
+    { id: 'd', name: 'Di Card', urls: [savedLink({ service: 'Instagram', username: 'di.card', url: 'x-apple:di.card' })!] }, { id: 'e', name: 'Ada F.' }, { id: 'f', name: 'Ada' },
+    { id: 'g', name: 'Eli Mistyped', urls: ['https://www.tiktok.com/@eli_gone'] }, { id: 'h', name: 'Flo Mistyped', urls: ['https://www.tiktok.com/@flo_gone'] }];
   let state = await connections.link('member', contacts, via, true);
-  expect(state).toMatchObject({ total: 6, done: 0, researching: 'a' });
+  expect(state).toMatchObject({ total: 8, done: 0, researching: 'a' });
   for (let turn = 0; state.done < state.total && turn < 200; turn++) {
     await Bun.sleep(5);
     state = await connections.read('member', via);
@@ -137,6 +141,8 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   const found = Object.fromEntries(state.contacts.map(contact => [contact.id, contact]));
   expect(found.a).toMatchObject({ status: 'ready', handle: 'ada.found', avatar: 'https://cdn.test/ada.jpg', place: toronto });
   expect(found.a.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/ada.found', 'https://x.com/adafound']);
+  // Ada's card held only her name, so the match is marked for the member to check. Di's card had her handle.
+  expect([found.a.byName, found.d.byName, found.b.byName]).toEqual([true, false, false]);
   // Two clean answers that he found nobody end it. The third is never asked for.
   expect(found.b).toMatchObject({ status: 'failed', profiles: [], handle: null });
   // The profile from the first answer survives two worse ones.
@@ -147,10 +153,15 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   // A first name or a name cut to an initial is never sent to Stanley: he would answer with the first Ada he knows of.
   expect(found.e).toMatchObject({ status: 'failed', profiles: [], handle: null });
   expect(found.f).toMatchObject({ status: 'failed', profiles: [], handle: null });
-  expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card']);
-  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷', 'Kate S (school run)', 'Анна С.', 'Sarkis - gym', 'Mike (work)'].every(tooShort)).toBe(true);
+  // Eli's dead handle is dropped, so the match rests on his name and says so. Flo is not found, and her dead handle goes too.
+  expect(found.g).toMatchObject({ status: 'ready', handle: 'eli', byName: true });
+  expect(found.g.profiles.map(profile => profile.url)).toEqual(['https://instagram.com/eli']);
+  expect(found.h).toMatchObject({ status: 'failed', profiles: [] });
+  expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card', 'Eli Mistyped', 'Flo Mistyped', 'Flo Mistyped']);
+  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷', 'Kate S (school run)', 'Анна С.', 'Sarkis - gym', 'Mike (work)',
+    'Uncle Roger', 'Dr Patel', 'Auntie Linda', 'Mum Mobile'].every(tooShort)).toBe(true);
   expect(['Keesha Chung', 'Karen X Cheng', 'Henry’s Camera', '李子柒', 'ヒカキン', '李 明', 'Jen Bernard 📷 Ottawa', 'Peter Sarellas (video)',
-    'Dave MacLeod - climbing', 'Mark Watson (comedian)', 'Tatiyanna Williams-Britton', 'Анна Сарвіра'].some(tooShort)).toBe(false);
+    'Dave MacLeod - climbing', 'Mark Watson (comedian)', 'Tatiyanna Williams-Britton', 'Анна Сарвіра', 'Dr. Ada Lovelace', 'Nan Goldin'].some(tooShort)).toBe(false);
   expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
 });
 
@@ -187,11 +198,9 @@ test('profiles their platform says do not exist are dropped, and a card’s own 
   expect(await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, tiktok, platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
   expect(await confirmResearch({ value: { profiles: tiktok, place: null }, problems: [] }, [], platform)).toEqual({ problems: ['The profile links in the last reply do not exist.'] });
   expect(researchPrompt({ name: 'Ada', profiles: [], hint: null }, {}, 'The profile links in the last reply do not exist.').split('\n').at(-1)).toContain('Give only links you opened yourself');
-  // His X link stays only when the same handle is theirs elsewhere, or the card has it.
-  const mixed = links(['https://www.instagram.com/ada/', 'https://x.com/ada', 'https://x.com/ada_lovelace', 'https://www.youtube.com/@adamakes']);
-  expect((await confirmResearch({ value: { profiles: mixed, place: null }, problems: [] }, [], platform)).value?.profiles.map(profile => profile.platform)).toEqual(['Instagram', 'X', 'YouTube']);
-  const cardX = links(['https://x.com/ada_lovelace']);
-  expect((await confirmResearch({ value: { profiles: [...cardX, ...mixed.slice(0, 1)], place: null }, problems: [] }, cardX, platform)).value?.profiles.map(profile => profile.account)).toEqual(['ada_lovelace', 'ada']);
+  // An X account that exists stays whatever its handle: people often go by another name there.
+  const mixed = links(['https://www.instagram.com/ada/', 'https://x.com/ada_lovelace', 'https://x.com/deactivated']);
+  expect((await confirmResearch({ value: { profiles: mixed, place: null }, problems: [] }, [], platform)).value?.profiles.map(profile => profile.account)).toEqual(['ada', 'ada_lovelace']);
   // An Instagram account that does not open goes back to Stanley, but only while Instagram is opening accounts at all.
   const opens = (handles: string[]) => async (handle: string) => handles.includes(handle) ? 'https://cdn.test/photo.jpg' : null;
   const stale = links(['https://www.instagram.com/old.handle/', 'https://www.tiktok.com/@ada']);

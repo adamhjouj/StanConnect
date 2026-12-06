@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { montageStyles } from '../web/lib/contracts/meet';
-import { freeSlots, pitchPrompt, placePhoto, publicAddress, settle } from './meet';
+import { firstOpen, freeSlots, photoType, pitchPrompt, placePhoto, publicAddress, settle, themeOf } from './meet';
 
 // 2026-12-07 is a Monday; Toronto is UTC-5 in December.
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
@@ -79,4 +79,23 @@ test('a spot\'s photo is the first Brave-proxied thumbnail for its name and addr
   expect(await placePhoto(brave([]), 'key', { name: 'Nowhere', address: '' })).toBeNull();
   expect(asked).toBe('Nowhere Toronto');
   expect(await placePhoto(brave(results, 400), 'key', { name: 'Arvo Coffee', address: '' })).toBeNull();
+});
+
+test('an agreed spot takes the first offered time still ahead', () => {
+  const times = ['2026-12-09T15:00:00Z', '2026-12-07T15:00:00Z', '2026-12-08T15:00:00Z'];
+  expect(firstOpen(times, Date.parse('2026-12-07T16:00:00Z'))).toBe('2026-12-08T15:00:00Z');
+  expect(firstOpen(times, Date.parse('2026-12-10T00:00:00Z'))).toBeNull();
+});
+
+test('a meetup photo is a JPEG or a PNG, and nothing else', () => {
+  expect(photoType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+  expect(photoType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d]))).toBe('image/png');
+  expect(photoType(new TextEncoder().encode('<svg onload=alert(1)>'))).toBeNull();
+  expect(photoType(new Uint8Array())).toBeNull();
+});
+
+test('what two creators share is the groups both are in and the tags on both cards', () => {
+  expect(themeOf([['nicktarmo', 'mkbhd'], ['wesbos', 'nicktarmo']], [{ niches: ['tech'], formats: ['short video'] }, { niches: ['tech', 'ai'], formats: [] }]))
+    .toEqual({ inspo: ['nicktarmo'], niches: ['tech'] });
+  expect(themeOf([[], ['nicktarmo']], [{ niches: [], formats: [] }, { niches: ['tech'], formats: [] }])).toEqual({ inspo: [], niches: [] });
 });
