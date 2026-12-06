@@ -41,7 +41,7 @@ test('Stanley is asked once about a creator, and his answer is kept for everyone
   expect(await creatorProfile(admin, connection, 'leon', 'nicktarmo', lookup, ask)).toEqual({ status: 'pending' });
   expect(await creatorProfile(admin, connection, 'leon', 'nicktarmo', lookup, ask)).toEqual({ status: 'pending' });
   answer = '{"name":"Nick Tarmo","about":"Builds Stan and films it.","place":null}';
-  const ready = { status: 'ready', profile: { handle: 'nicktarmo', name: 'Nick Tarmo', about: 'Builds Stan and films it.', place: null,
+  const ready = { status: 'ready' as const, profile: { handle: 'nicktarmo', name: 'Nick Tarmo', about: 'Builds Stan and films it.', place: null,
     avatar: 'https://scontent.cdninstagram.com/nick.jpg' } };
   expect(await creatorProfile(admin, connection, 'leon', 'nicktarmo', lookup, ask)).toEqual(ready);
   // Another member adding the same creator gets the kept answer, with no Stanley at all.

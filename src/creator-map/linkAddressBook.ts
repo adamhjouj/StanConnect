@@ -22,17 +22,18 @@ export async function linkAddressBook(request: Request) {
 }
 
 /**
- * The contacts onboarding offers: the ones Stanley has researched for this member before come first, since linking
- * them again costs him nothing, then the top of the address book by name.
+ * The contacts onboarding offers: every one Stanley has researched for this member before, since linking them again
+ * costs him nothing, and, when those are few, the top of the address book by name to make up his usual handful.
  */
-// ponytail: Stanley takes one prompt at a time, so only these few are offered. Page through the rest once he has a queue of his own.
+// ponytail: Stanley takes one prompt at a time, so only a few new ones are offered. Page through the rest once he has a queue of his own.
 export async function topContacts(request: Request) {
   if (demoEnabled) return demoContacts();
   const [book, linked] = await Promise.all([addressBook(), (request('/me/contacts', 'GET', undefined) as Promise<ContactEdges>).catch(() => null)]);
   const known = new Set(linked?.remembered);
   const byName = book.sort((a, b) => a.name.localeCompare(b.name));
   const kept = (contact: LinkContact) => known.has(contactMemoryKey(contact));
-  const contacts = [...byName.filter(kept), ...byName.filter(contact => !kept(contact))].slice(0, researchLimit);
+  const remembered = byName.filter(kept);
+  const contacts = [...remembered, ...byName.filter(contact => !kept(contact)).slice(0, Math.max(researchLimit - remembered.length, 0))];
   if (!contacts.length) throw new Error('Your address book has no named contacts.');
   return contacts;
 }
