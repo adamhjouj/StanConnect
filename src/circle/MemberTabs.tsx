@@ -548,7 +548,7 @@ function SearchScreen({ me, active }: { me: Me; active: boolean }) {
     <Pushed title="Search">
       <HeroInput value={query} onChangeText={setQuery} placeholder="Search your Inspo Groups" autoCapitalize="none"
         autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" accessibilityLabel="Search your Inspo Groups"
-        onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} variant="primary" className="focus:border-accent" />
+        onSubmitEditing={() => { if (results[0]) inspo.open(results[0].handle); }} variant="primary" className="focus:border-accent ios:focus:outline-transparent" />
       {!!inspo.read.error && <ReadError error={inspo.read.error} retry={inspo.read.refresh} />}
       {!inspo.read.error && !inspo.read.data ? <Loading /> : groups.length === 0 ? <Empty icon={UsersRound} title="No Inspo Groups yet"
         description="Join a creator’s Inspo Group, then search it here.">
@@ -620,7 +620,7 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
         {loaded && (canSend ? <View style={styles.composer}>
           <View className="min-w-0 flex-1">
             <HeroInput value={draft} onChangeText={setDraft} placeholder={`Message ${name}`} maxLength={1000} multiline
-              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent" />
+              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent ios:focus:outline-transparent" />
           </View>
           <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
             isDisabled={action.busy || !draft.trim()} onPress={submit} style={[styles.send, (action.busy || !draft.trim()) && styles.dimmed]}>
@@ -671,7 +671,7 @@ function StanleyScreen({ me, active }: { me: Me; active: boolean }) {
         <View style={styles.composer}>
           <View className="min-w-0 flex-1">
             <HeroInput value={draft} onChangeText={setDraft} placeholder="Message Stanley" maxLength={1000} multiline
-              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent" />
+              accessibilityLabel="Message" variant="primary" className="max-h-32 py-3 focus:border-accent ios:focus:outline-transparent" />
           </View>
           <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
             isDisabled={answering || !draft.trim()} onPress={submit} style={[styles.send, (answering || !draft.trim()) && styles.dimmed]}>
@@ -950,7 +950,7 @@ function GroupBoard({ handle, onBack }: { handle: string; onBack: () => void }) 
     </View>
     <View className="gap-2">
       <HeroInput value={draft} onChangeText={setDraft} placeholder={`Post to the @${handle} group`} maxLength={500} multiline
-        accessibilityLabel="Post" variant="primary" className="max-h-32 py-3 focus:border-accent" />
+        accessibilityLabel="Post" variant="primary" className="max-h-32 py-3 focus:border-accent ios:focus:outline-transparent" />
       <Button tone="secondary" disabled={action.busy || !draft.trim()} onClick={() => void post()}>Post</Button>
     </View>
     <Feedback busy={action.busy} error={action.error} />

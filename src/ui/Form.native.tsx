@@ -103,8 +103,8 @@ export function Input(props: InputProps) {
   const nativeProps = { value: current, onChangeText: update, placeholder, autoComplete, maxLength, editable: !readOnly,
     selectTextOnFocus: selectOnFocus, accessibilityLabel: label, accessibilityHint: hint, keyboardType: keyboard,
     autoCapitalize: literal ? 'none' as const : 'sentences' as const, autoCorrect: !literal, secureTextEntry: type === 'password' } as const;
-  return rows ? <TextArea {...nativeProps} variant="primary" className="focus:border-accent" numberOfLines={rows} />
-    : <HeroInput {...nativeProps} variant="primary" className="focus:border-accent" />;
+  return rows ? <TextArea {...nativeProps} variant="primary" className="focus:border-accent ios:focus:outline-transparent" numberOfLines={rows} />
+    : <HeroInput {...nativeProps} variant="primary" className="focus:border-accent ios:focus:outline-transparent" />;
 }
 
 function wallDate(date: Date) {

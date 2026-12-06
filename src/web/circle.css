@@ -82,7 +82,6 @@ code { overflow-wrap: anywhere; }
 .lede { color: var(--muted); max-width: 64ch; font-size: clamp(17px, 2vw, 19px); }
 .auth-layout { width: min(100%, 530px); margin: 22px auto 0; display: grid; gap: 18px; }
 .auth-layout .page-heading h1 { font-size: clamp(43px, 6vw, 68px); }
-.auth-note { color: var(--muted); font-size: .9rem; display: flex; align-items: center; gap: 8px; }
 .auth-layout > a { align-items: center; display: inline-flex; min-height: 44px; width: fit-content; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 17px; padding: clamp(18px, 2.4vw, 29px); display: grid; gap: 12px; align-content: start; }
 .info-panel, .feature-panel { background: var(--soft); border-color: var(--line); }

@@ -1,4 +1,4 @@
-import { ArrowRight, KeyRound, Mail } from '../ui/icons';
+import { ArrowRight, KeyRound } from '../ui/icons';
 import { useEffect, useState } from 'react';
 import { Image, Platform, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -78,7 +78,7 @@ export function SignIn({ configured, compact = false }: { configured: boolean; c
   const { request, returnPath, invitation, clearReturnPath, navigate, accountPath, refresh } = useRuntime();
   const Container = compact ? Block : Panel;
   return <Block className="auth-layout">
-    <PageHeading eyebrow="Your account" title="Welcome to the circle." description="Sign in with your email to pick up where you left off." />
+    <PageHeading title="Welcome to the circle." description="Sign in with the email your invite went to, if you have one." />
     <Container className="auth-panel">
       {!configured ? <Block role="alert" className="feedback danger"><KeyRound size={19} aria-hidden /> Email sign-in is unavailable until Supabase Auth and the API are configured.</Block> :
         <EmailCodeForm onVerified={async () => {
@@ -91,7 +91,6 @@ export function SignIn({ configured, compact = false }: { configured: boolean; c
           navigate(next, true);
         }} />}
     </Container>
-    <Copy className="auth-note"><Mail size={16} aria-hidden /> Use the address your invitation was sent to if you have one.</Copy>
     {!compact && <Link to="/">Back to Stan CONNECT</Link>}
   </Block>;
 }
