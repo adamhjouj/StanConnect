@@ -1,33 +1,35 @@
 # Swipes left on two spots, then double-taps Stan HQ to heart it.
-# No scrolling first: the card is on screen once Meet opens, and a swipe that starts on it moves the card, not the page.
 appId: com.apple.mobilesafari
 ---
-- extendedWaitUntil:
-    visible: "Lazy Barista"
-    timeout: 20000
+# The line above the card goes to the middle of the screen, which puts the card under it, around 72% of the way down.
+- scrollUntilVisible:
+    element: "Double-tap the one you love.*"
+    centerElement: true
+    speed: 15
+- waitForAnimationToEnd
+- assertVisible: "Lazy Barista"
 # A swipe that lands while the card is still arriving does nothing, so each one repeats until its card has gone.
 - repeat:
     times: 4
     while:
       visible: "Lazy Barista"
     commands:
-      - waitForAnimationToEnd
       - swipe:
-          from:
-            text: "Lazy Barista"
-          direction: LEFT
+          start: 88%, 72%
+          end: 4%, 72%
+      - waitForAnimationToEnd
 - repeat:
     times: 4
     while:
       visible: "Balzac.s Distillery District"
     commands:
-      - waitForAnimationToEnd
       - swipe:
-          from:
-            text: "Balzac.s Distillery District"
-          direction: LEFT
+          start: 88%, 72%
+          end: 4%, 72%
+      - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Stan HQ"
     timeout: 20000
 - waitForAnimationToEnd
-- doubleTapOn: "Stan HQ"
+- doubleTapOn:
+    point: 50%, 72%
