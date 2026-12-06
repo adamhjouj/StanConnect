@@ -4,7 +4,7 @@ import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Place } from '../../web/lib/contracts/creator-map';
-import { ArrowUp, Search, X } from '../ui/icons';
+import { ArrowUp, Search, X } from '../ui/glyphs';
 import { buttonFeedback } from '../ui/nativeMotion';
 
 export type AskState =

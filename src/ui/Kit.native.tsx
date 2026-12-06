@@ -14,7 +14,7 @@ import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content.native';
 import { useSubmit } from './Form.native';
 import { useErrorToast } from './toast.native';
-import { ArrowUpRight, ChevronRight, LucideProvider, type LucideIcon } from './icons';
+import { ArrowUpRight, ChevronRight, GlyphProvider, type Glyph } from './glyphs';
 import { buttonFeedback, settleIn } from './nativeMotion';
 import { StanleyMood, type StanleyMoodName } from './StanleyMood';
 
@@ -35,12 +35,12 @@ export function Link({ to, children, replace = false, current, className }: {
     onPress={() => navigate(to, replace)} className={isPanel ? 'rounded-2xl active:opacity-75' : 'min-h-11 justify-center active:opacity-70'}>
     {isPanel ? <Card style={edge} className="min-h-11 flex-row items-center gap-3 rounded-3xl">
       {/* The disclosure chevron is as faint as the one in a system list, so it never competes with the row's text. */}
-      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={16} color="#c4c2cc" strokeWidth={2.5} aria-hidden />
+      <View className="min-w-0 flex-1 gap-2">{textChildren(children)}</View><ChevronRight size={16} color="#c4c2cc" aria-hidden />
     </Card> : <View className="flex-row flex-wrap items-center gap-1.5">
       {/* An icon with no colour of its own would draw black, so it takes the link's. */}
-      <LucideProvider color={stan.accent}>
+      <GlyphProvider color={stan.accent}>
         {textChildren(children, (text, key) => <Typography key={key} className="text-accent" weight="medium">{text}</Typography>)}
-      </LucideProvider>
+      </GlyphProvider>
     </View>}
   </Pressable>;
 }
@@ -58,9 +58,9 @@ export function Button({ children, tone = 'primary', type, value, onClick, disab
   return <HeroButton variant={tone} isDisabled={disabled} animation={buttonFeedback}
     className={tone === 'secondary' ? 'h-auto bg-accent-soft py-2' : 'h-auto py-2'} style={{ minHeight: 48 }}
     accessibilityLabel={label} role={role} aria-checked={checked} onPress={type === 'submit' ? () => submit?.(value ?? null) : onClick}>
-    <LucideProvider color={iconColor}>
+    <GlyphProvider color={iconColor}>
       {textChildren(children, (text, key) => <HeroButton.Label key={key} className="shrink text-center" style={figures}>{text}</HeroButton.Label>)}
-    </LucideProvider>
+    </GlyphProvider>
   </HeroButton>;
 }
 
@@ -102,7 +102,7 @@ export function Panel({ title, description, children, id }: {
 }
 
 export function Empty({ title, description, icon: Icon, mood = 'sleeping', children }: {
-  title: string; description?: string; icon?: LucideIcon; children?: ReactNode;
+  title: string; description?: string; icon?: Glyph; children?: ReactNode;
   /** Stanley asleep while there's nothing yet; idle when something went wrong and he's waiting on you. */
   mood?: StanleyMoodName;
 }) {
@@ -111,7 +111,7 @@ export function Empty({ title, description, icon: Icon, mood = 'sleeping', child
   return <View className="items-center gap-4 px-8 py-10">
     <View>
       <StanleyMood mood={mood} size={92} />
-      {Icon && <View style={styles.emptyBadge}><Icon size={18} color={stan.accent} strokeWidth={2} aria-hidden /></View>}
+      {Icon && <View style={styles.emptyBadge}><Icon size={18} color={stan.accent} aria-hidden /></View>}
     </View>
     <View className="items-center gap-1.5">
       <Text accessibilityRole="header" lineBreakStrategyIOS="push-out" style={styles.emptyTitle}>{title}</Text>

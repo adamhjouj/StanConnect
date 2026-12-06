@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Coffee, ShieldCheck } from '../ui/icons';
+import { ArrowRight, CalendarDays, Coffee, ShieldCheck } from '../ui/glyphs';
 import { useState } from 'react';
 import type { CuratorOverview, Me, Membership } from '../../web/lib/contracts/member';
 import type { CuratorRoundDetail, MatchDetail, RoundPreview, RunKind, Venue } from '../../web/lib/contracts/round';

@@ -1,4 +1,4 @@
-import { ArrowRight, KeyRound } from '../ui/icons';
+import { ArrowRight, KeyRound } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
 import { Image, Platform, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';

@@ -17,7 +17,7 @@ import { montageStyles, tieLabel, tieScore, type Meet, type MeetPitch, type Meet
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, ReadError, SourceLink } from '../ui/Kit';
-import { ArrowUp, ArrowUpRight, CalendarDays, Check, Handshake, Heart, Lock, MapPin, Play, ThumbsDown, ThumbsUp } from '../ui/icons';
+import { ArrowUp, ArrowUpRight, CalendarDays, Check, Handshake, Heart, Lock, MapPin, Play, ThumbsDown, ThumbsUp } from '../ui/glyphs';
 import { buttonFeedback, easeOut, settleIn } from '../ui/nativeMotion';
 import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
@@ -83,7 +83,7 @@ function PitchVideo({ url, name }: { url: string; name: string }) {
     {({ pressed }) => <>
       <LinearGradient colors={[PURPLE, '#2b2a7a', stan.ink]} locations={[0, 0.55, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }}
         style={StyleSheet.absoluteFill} />
-      <View style={[videoFrame.play, pressed && { opacity: 0.6 }]}><Play size={28} color="#fff" fill="#fff" aria-hidden style={{ marginLeft: 3 }} /></View>
+      <View style={[videoFrame.play, pressed && { opacity: 0.6 }]}><Play size={28} color="#fff" weight="fill" aria-hidden style={{ marginLeft: 3 }} /></View>
       <View style={styles.pitchCaption} pointerEvents="none">
         <Text style={styles.pitchOverline}>Montage Pitch</Text>
         <Text style={styles.pitchName} numberOfLines={2}>{name}</Text>
@@ -288,7 +288,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
                   accessibilityState={{ selected: sent }}
                   onPress={() => void want(member.userId, !sent, sent ? undefined : `Connectly is sending ${member.displayName} your Montage Pitch.`)}
                   style={[styles.ask, sent && styles.asked]}>
-                  {sent && <Check size={15} color={PURPLE} strokeWidth={2.75} aria-hidden />}
+                  {sent && <Check size={15} color={PURPLE} aria-hidden />}
                   <Text style={[styles.askText, sent && styles.askedText]}>{sent ? 'Requested' : 'Want to Meet'}</Text>
                 </PressableFeedback>
               </Person>
@@ -500,7 +500,7 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
             <ThumbsDown size={22} color="#fff" aria-hidden />
           </Animated.View>
           <Animated.View style={[styles.pop, heart]} pointerEvents="none">
-            <Heart size={110} color="#fff" fill="#fff" aria-hidden />
+            <Heart size={110} color="#fff" weight="fill" aria-hidden />
           </Animated.View>
         </Animated.View>
       </GestureDetector>
@@ -508,15 +508,15 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
     <View className="flex-row items-center justify-center gap-6">
       <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Thumbs down on ${spot.name}`}
         onPress={() => fling('pass')} style={styles.round}>
-        <ThumbsDown size={25} color={NOPE} strokeWidth={2.25} aria-hidden />
+        <ThumbsDown size={25} color={NOPE} aria-hidden />
       </PressableFeedback>
       <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Heart ${spot.name}`}
         onPress={() => fling('heart')} style={[styles.round, styles.big, { backgroundColor: PURPLE }]}>
-        <Heart size={30} color="#fff" fill="#fff" aria-hidden />
+        <Heart size={30} color="#fff" weight="fill" aria-hidden />
       </PressableFeedback>
       <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel={`Thumbs up on ${spot.name}`}
         onPress={() => fling('like')} style={styles.round}>
-        <ThumbsUp size={25} color={YES} strokeWidth={2.25} aria-hidden />
+        <ThumbsUp size={25} color={YES} aria-hidden />
       </PressableFeedback>
     </View>
   </View>;

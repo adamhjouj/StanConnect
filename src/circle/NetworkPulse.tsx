@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MapAvatar } from '../creator-map/Globe';
 import { clusterPeople, placeName, type LngLat, type WebPerson } from '../creator-map/people';
-import { Activity, Globe, MapPin, UsersRound, type LucideIcon } from '../ui/icons';
+import { Activity, Globe, MapPin, UsersRound, type Glyph } from '../ui/glyphs';
 import { palette, stan } from '../ui/theme';
 import { CountUp } from './Alive';
 
@@ -50,10 +50,10 @@ export function NetworkPulse({ people, fresh, view, onFly }: {
 }
 
 function Tile({ id, icon: Icon, value, label, tint, mark }: {
-  id: string; icon: LucideIcon; value: number; label: string; tint: string; mark: string;
+  id: string; icon: Glyph; value: number; label: string; tint: string; mark: string;
 }) {
   return <View style={[styles.tile, { backgroundColor: tint }]} accessible accessibilityLabel={`${value} ${label}`}>
-    <Icon size={16} color={mark} strokeWidth={2.25} aria-hidden />
+    <Icon size={16} color={mark} aria-hidden />
     <CountUp id={id} value={value} style={styles.figure} />
     <Text style={styles.label} numberOfLines={1}>{label}</Text>
   </View>;
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: stan.muted },
   places: { gap: 8, paddingHorizontal: 16 },
   chip: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 6, paddingRight: 12, borderRadius: 20,
-    borderCurve: 'continuous', backgroundColor: palette.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
+    borderCurve: 'continuous', backgroundColor: stan.page, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   chipOn: { backgroundColor: stan.accent, borderColor: stan.accent },
   chipPressed: { opacity: 0.7 },
   chipText: { fontSize: 15, fontWeight: '600', color: stan.ink, maxWidth: 140 },

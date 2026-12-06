@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MessagesSquare, Search } from '../ui/icons';
+import { MessagesSquare, Search } from '../ui/glyphs';
 import { Avatar } from '../ui/Kit';
 import { palette, personTone, stan } from '../ui/theme';
 import { StanleyMood } from '../ui/StanleyMood';
@@ -25,7 +25,7 @@ export function PostCard({ name, handle, text, xp, when, onOpen }: {
       <Text lineBreakStrategyIOS="push-out" style={styles.bubbleText}>{text}</Text>
     </View>
     <View style={styles.reply}>
-      <MessagesSquare size={15} color={stan.accent} strokeWidth={2.25} aria-hidden />
+      <MessagesSquare size={15} color={stan.accent} aria-hidden />
       <Text style={styles.replyText}>Reply in the group</Text>
     </View>
   </Pressable>;
@@ -39,7 +39,7 @@ export function CaughtUp({ onFind }: { onFind?: () => void }) {
     <Text lineBreakStrategyIOS="push-out" style={styles.caughtBody}>New videos and posts from your groups land here.</Text>
     {onFind && <Pressable accessibilityRole="button" onPress={onFind}
       style={({ pressed }) => [styles.find, pressed && styles.findPressed]}>
-      <Search size={15} color={stan.accent} strokeWidth={2.25} aria-hidden />
+      <Search size={15} color={stan.accent} aria-hidden />
       <Text style={styles.findText}>Find another group</Text>
     </Pressable>}
   </View>;

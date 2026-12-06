@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import type { ResearchStep } from '../../web/lib/contracts/contacts';
 import { ago } from '../circle/MemberTabs';
 import { StanleyFace, StanleyThinking } from '../circle/Stanley';
-import { Check, ChevronDown, CircleQuestionMark, Eye, RotateCw, Search, ShieldCheck, X } from '../ui/icons';
+import { Check, ChevronDown, CircleQuestionMark, Eye, RotateCw, Search, ShieldCheck, X } from '../ui/glyphs';
 import { listed, type ResearchActivity } from './researchUpdates';
 
 const QUEUE_SHOWN = 5;
@@ -24,7 +24,7 @@ function Steps({ steps, live = false }: { steps: ResearchStep[]; live?: boolean 
         <View style={styles.rail}>
           <View style={[styles.stepMark, step.kind === 'found' && styles.stepFound]}>
             {busy ? <ActivityIndicator size="small" color={stan.accent} style={styles.spinner} />
-              : <Icon size={13} strokeWidth={2.5} color={step.kind === 'found' ? '#ffffff' : stan.muted} aria-hidden />}
+              : <Icon size={13} color={step.kind === 'found' ? '#ffffff' : stan.muted} aria-hidden />}
           </View>
           {!last && <View style={styles.line} />}
         </View>
@@ -43,7 +43,7 @@ function Face({ name, avatar, found }: { name: string; avatar: string | null; fo
       : <Text style={styles.initials} allowFontScaling={false}>
         {name.split(/\s+/).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join('')}
       </Text>}
-    <View style={[styles.badge, found && styles.badgeFound]}><Badge size={10} strokeWidth={3.5} color="#ffffff" /></View>
+    <View style={[styles.badge, found && styles.badgeFound]}><Badge size={10} color="#ffffff" /></View>
   </View>;
 }
 

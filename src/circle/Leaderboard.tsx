@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { groupXp, type GroupLeaderboard } from '../../web/lib/contracts/feed';
-import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy, type LucideIcon } from '../ui/icons';
+import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy, type Glyph } from '../ui/glyphs';
 import { Avatar } from '../ui/Kit';
 import { easeOut, riseIn } from '../ui/nativeMotion';
-import { palette, stan, type } from '../ui/theme';
+import { palette, stan, type, gloss, glossLocations } from '../ui/theme';
 import { StanleyMood } from '../ui/StanleyMood';
 import { Burst, Cheer, CountUp, GrowBar, useFirstSight } from './Alive';
 
@@ -75,7 +75,7 @@ export function StandingCard({ handle, board, onOpen }: { handle: string; board:
       {board.entries.length ? board.entries.slice(0, 3).map((person, place) => <View key={person.userId}
         style={[styles.standingFace, { borderColor: medals[place]!.ring, zIndex: 3 - place }, place > 0 && styles.standingStacked]}>
         <Avatar name={person.name} size={30} />
-      </View>) : <View style={styles.standingTrophy}><Trophy size={20} color={palette.flame} strokeWidth={2.25} aria-hidden /></View>}
+      </View>) : <View style={styles.standingTrophy}><Trophy size={20} color={palette.flame} aria-hidden /></View>}
     </View>
     <View style={styles.standingText}>
       <Text style={styles.standingTitle} numberOfLines={1}>{headline}</Text>
@@ -204,7 +204,7 @@ function YouCard({ board, sinceLook, climbedHere }: { board: GroupLeaderboard; s
     : below ? `${entry.xp - below.xp} XP ahead of ${firstName(below.name)}. Keep posting to hold it.`
     : 'Nobody else has XP yet this week.';
   return <View>
-    <LinearGradient colors={[palette.iconFrom, palette.iconTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.you}
+    <LinearGradient colors={gloss} locations={glossLocations} style={styles.you}
       accessible accessibilityLabel={`${headline}. ${detail} ${resetsIn(board.resetsAt)}.${climbed ? ` Up ${plural(climbed, 'place')}.` : ''}`}>
       <View style={styles.youTop}>
         <View style={styles.youRank}>
@@ -221,7 +221,7 @@ function YouCard({ board, sinceLook, climbedHere }: { board: GroupLeaderboard; s
       <View style={styles.youFoot}>
         <Text style={styles.youMeta}>{entry ? `${entry.xp} XP this week · ` : ''}{resetsIn(board.resetsAt)}</Text>
         {climbed > 0 && <View style={styles.climbed}>
-          <ArrowUp size={13} color={palette.mintDark} strokeWidth={3} aria-hidden />
+          <ArrowUp size={13} color={palette.mintDark} aria-hidden />
           <Text style={styles.climbedText}>{plural(climbed, 'place')}</Text>
         </View>}
       </View>
@@ -249,7 +249,7 @@ function Step({ handle, entry, place, you, move, open, onPress }: {
     accessibilityHint="Shows how they earned it" onPress={onPress} style={styles.step}>
     {({ pressed }) => <>
       <View style={[styles.stepHead, pressed && styles.stepPressed]}>
-        {place === 0 ? <Crown size={22} color={palette.gold} fill={palette.goldSoft} strokeWidth={2.25} aria-hidden />
+        {place === 0 ? <Crown size={22} color={palette.gold} weight="fill" aria-hidden />
           : <View style={styles.crownSpace} />}
         <View style={[styles.ring, { borderColor: medal.ring, borderRadius: size / 2 + 4 }, open && styles.ringOpen]}>
           <Avatar name={entry.name} size={size} />
@@ -295,9 +295,9 @@ function Detail({ entries, index, you }: { entries: Entry[]; index: number; you:
   </Animated.View>;
 }
 
-function Stat({ icon: Icon, mark, label, xp }: { icon: LucideIcon; mark: string; label: string; xp: number }) {
+function Stat({ icon: Icon, mark, label, xp }: { icon: Glyph; mark: string; label: string; xp: number }) {
   return <View style={styles.stat}>
-    <Icon size={15} color={mark} strokeWidth={2.25} aria-hidden />
+    <Icon size={15} color={mark} aria-hidden />
     <Text style={styles.statLabel}>{label}</Text>
     <Text style={styles.statXp}>{xp} XP</Text>
   </View>;
@@ -307,12 +307,12 @@ function Stat({ icon: Icon, mark, label, xp }: { icon: LucideIcon; mark: string;
 function Earn() {
   return <View style={styles.earn}>
     <View style={[styles.earnTile, { backgroundColor: palette.primaryLight }]}>
-      <PenLine size={16} color={stan.accent} strokeWidth={2.25} aria-hidden />
+      <PenLine size={16} color={stan.accent} aria-hidden />
       <Text style={styles.earnXp}>+{groupXp.post} XP</Text>
       <Text lineBreakStrategyIOS="push-out" style={styles.earnHow}>a post, for your first {groupXp.dailyPosts} each day</Text>
     </View>
     <View style={[styles.earnTile, { backgroundColor: palette.mintLight }]}>
-      <Coffee size={16} color={palette.mintDark} strokeWidth={2.25} aria-hidden />
+      <Coffee size={16} color={palette.mintDark} aria-hidden />
       <Text style={styles.earnXp}>+{groupXp.meetup} XP</Text>
       <Text lineBreakStrategyIOS="push-out" style={styles.earnHow}>each, when you meet a member in person</Text>
     </View>
@@ -334,7 +334,7 @@ function Move({ move }: { move?: number | 'new' }) {
   const up = move > 0;
   const Arrow = up ? ArrowUp : ArrowDown;
   return <View style={[styles.move, { backgroundColor: up ? palette.mintLight : palette.coralLight }]} aria-hidden>
-    <Arrow size={11} color={up ? palette.mintDark : palette.coral} strokeWidth={3} />
+    <Arrow size={12} color={up ? palette.mintDark : palette.coral} />
     <Text style={[styles.moveText, { color: up ? palette.mintDark : palette.coral }]}>{Math.abs(move)}</Text>
   </View>;
 }
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowName: { flexShrink: 1, fontSize: 16, lineHeight: 21, fontWeight: '600', color: stan.ink },
   rowXp: { ...type.figure, fontSize: 17, color: palette.navy, fontVariant: ['tabular-nums'] },
-  detail: { marginTop: 8, padding: 14, gap: 10, borderRadius: 18, borderCurve: 'continuous', backgroundColor: palette.paper,
+  detail: { marginTop: 8, padding: 14, gap: 10, borderRadius: 18, borderCurve: 'continuous', backgroundColor: stan.page,
     borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   detailName: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: stan.ink },
   split: { flexDirection: 'row', height: 10, gap: 3, borderRadius: 5, overflow: 'hidden' },

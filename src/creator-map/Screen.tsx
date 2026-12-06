@@ -11,7 +11,7 @@ import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { RoundButton } from '../circle/MemberTabs';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { GlobeGlow } from '../ui/GlobeGlow';
-import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, MapPin, Search, X } from '../ui/icons';
+import { ArrowRight, ArrowUpRight, Ellipsis, Focus, Info, MapPin, Search, X } from '../ui/glyphs';
 import { buttonFeedback, easeInOut } from '../ui/nativeMotion';
 import { AskConnect, type AskState } from './AskConnect';
 import { MapAvatar, NetworkGlobe } from './Globe';

@@ -1,4 +1,4 @@
-import { ArrowRight, Award, CalendarDays, Clock3, Coffee, GitBranch, MapPin, MessageCircle, Send } from '../ui/icons';
+import { ArrowRight, Award, CalendarDays, Clock3, Coffee, GitBranch, MapPin, MessageCircle, Send } from '../ui/glyphs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import type { CreatorStage, MatchDetail, MatchState, MessagePage, RoundDetail, RoundIntent, RoundMessage, WaitlistReason } from '../../web/lib/contracts/round';

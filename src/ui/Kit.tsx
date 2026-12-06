@@ -1,5 +1,5 @@
-import { AlertCircle, ArrowLeft, ArrowUpRight, Check, Coffee, LoaderCircle, type LucideIcon } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { AlertCircle, ArrowLeft, ArrowUpRight, Check, Coffee, LoaderCircle } from 'lucide-react';
+import type { ButtonHTMLAttributes, ComponentType, ReactNode } from 'react';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
 import { BrandLockup } from './BrandLockup';
 
@@ -46,7 +46,8 @@ export function Panel({ title, description, children, id, className = '' }: {
 }
 
 export function Empty({ title, description, icon: Icon = Coffee, children }: {
-  title: string; description?: string; icon?: LucideIcon; children?: ReactNode;
+  // Any icon that takes a size: lucide's here, and the phone's Phosphor set through the native kit, which shares these types.
+  title: string; description?: string; icon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>; children?: ReactNode;
 }) {
   return <div className="empty panel"><span className="feature-icon"><Icon size={23} aria-hidden /></span>
     <h2>{title}</h2>{description && <p>{description}</p>}{children}</div>;

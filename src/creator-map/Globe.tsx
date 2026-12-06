@@ -5,7 +5,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { GlobeScene } from '../globe/scene';
 import { ConnectionGlobe } from '../native/ConnectionGlobe';
-import { UserRound } from '../ui/icons';
+import { UserRound } from '../ui/glyphs';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { clusterPeople, personLabel, webColors, type Cluster, type LngLat, type WebPerson } from './people';
 

@@ -8,7 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRuntime } from '../circle/runtime';
 import { Welcome } from '../native/Welcome';
 import { BrandLockup, brandMark, TitleBar } from './BrandLockup';
-import { ChevronLeft, X } from './icons';
+import { ChevronLeft, X } from './glyphs';
 import { PushedPage } from './Kit.native';
 import { buttonFeedback } from './nativeMotion';
 import type { ShellProps } from './Shell';
@@ -113,7 +113,7 @@ function EmailSignInSheet({ children, onClose }: { children: ReactNode; onClose:
           <Image source={brandMark} style={styles.sheetMark} accessible={false} />
           <Pressable accessibilityRole="button" accessibilityLabel="Close sign in" hitSlop={8} onPress={onClose}
             style={({ pressed }) => [styles.sheetClose, pressed && styles.sheetClosePressed]}>
-            <X size={17} color={stan.muted} strokeWidth={2.5} aria-hidden />
+            <X size={17} color={stan.muted} aria-hidden />
           </Pressable>
         </View>
         {children}

@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, RadialGradient, Stop } from 'react-native-svg';
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
-import { ArrowUpRight, MapPin } from '../ui/icons';
+import { ArrowUpRight, MapPin } from '../ui/glyphs';
 import { brandTypeface } from '../ui/BrandLockup';
 import { Avatar, Button, Loading, NotFound, ReadError } from '../ui/Kit';
 import { buttonFeedback, easeOut } from '../ui/nativeMotion';

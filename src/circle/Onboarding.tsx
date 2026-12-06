@@ -14,7 +14,7 @@ import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
 import { Button, Feedback, Loading, Panel, ReadError } from '../ui/Kit';
-import { BadgeCheck, BookUser, Mail, type LucideIcon } from '../ui/icons';
+import { BadgeCheck, BookUser, Mail, type Glyph } from '../ui/glyphs';
 import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
 import { ConnectInstagram } from './ConnectInstagram';
 import { ProfilePage } from './Member';
@@ -220,8 +220,8 @@ function Progress({ step }: { step: OnboardingProgress['step'] }) {
   </View>;
 }
 
-function Mark({ icon: Icon }: { icon: LucideIcon }) {
-  return <View style={styles.mark}><Icon size={34} color={stan.accent} strokeWidth={1.75} aria-hidden /></View>;
+function Mark({ icon: Icon }: { icon: Glyph }) {
+  return <View style={styles.mark}><Icon size={34} color={stan.accent} aria-hidden /></View>;
 }
 
 /** One step: its mark and title at the top, what it asks in the middle, and its buttons held at the bottom within reach. */

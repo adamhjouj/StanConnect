@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import type { LucideIcon } from '../ui/icons';
+import type { Glyph } from '../ui/glyphs';
 import Animated, {
   FadeOut, interpolate, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue,
 } from 'react-native-reanimated';
@@ -113,7 +113,7 @@ function Bit({ t, angle, distance, size, color, square }: { t: SharedValue<numbe
  * page `top` points down for a few seconds and leaves, so nothing under it moves. Screen readers hear it once.
  */
 export function Cheer({ icon: Icon, title, body, top, onDone }: {
-  icon: LucideIcon; title: string; body?: string; top: number; onDone: () => void;
+  icon: Glyph; title: string; body?: string; top: number; onDone: () => void;
 }) {
   useEffect(() => {
     const timer = setTimeout(onDone, 3500);
@@ -121,7 +121,7 @@ export function Cheer({ icon: Icon, title, body, top, onDone }: {
   }, [onDone]);
   return <Animated.View entering={settleIn} exiting={FadeOut.duration(200)} pointerEvents="none" style={[styles.cheer, { top }]}
     accessible accessibilityLiveRegion="polite" accessibilityLabel={body ? `${title} ${body}` : title}>
-    <View style={styles.cheerIcon}><Icon size={18} color={palette.mintDark} strokeWidth={2.25} aria-hidden /></View>
+    <View style={styles.cheerIcon}><Icon size={18} color={palette.mintDark} weight="fill" aria-hidden /></View>
     <Text style={styles.cheerText}><Text style={styles.cheerStrong}>{title}</Text>{body ? ` ${body}` : ''}</Text>
     <Burst trigger={1} />
   </Animated.View>;

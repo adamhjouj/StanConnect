@@ -30,7 +30,7 @@ import { StanleyFace, StanleyThinking } from './Stanley';
 import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } from './StanleyChat';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
-import { ArrowRight, ArrowUp, ArrowUpRight, Bell, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type LucideIcon } from '../ui/icons';
+import { ArrowRight, ArrowUp, ArrowUpRight, Bell, Clapperboard, Coffee, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
 import { buttonFeedback, riseIn } from '../ui/nativeMotion';
 import { dateOnly, requestUuid, stringValue, titleCase, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
@@ -552,7 +552,7 @@ function GroupRail({ groups, canFollow, onOpen, onNew }: {
     })}
     {canFollow && <Pressable accessibilityRole="button" accessibilityLabel="New Inspo Group" onPress={onNew}
       style={({ pressed }) => [styles.railItem, pressed && styles.pressedDim]}>
-      <View style={styles.ring}><View style={styles.railNew}><Plus size={24} color={stan.accent} strokeWidth={2.25} aria-hidden /></View></View>
+      <View style={styles.ring}><View style={styles.railNew}><Plus size={24} color={stan.accent} aria-hidden /></View></View>
       <Text style={[styles.railLabel, { color: stan.accent }]} numberOfLines={1}>New group</Text>
     </Pressable>}
   </ScrollView>;
@@ -561,7 +561,7 @@ function GroupRail({ groups, canFollow, onOpen, onNew }: {
 /** The week's one ask: meet a creator for coffee. */
 function CoffeeCard({ onFind }: { onFind: () => void }) {
   return <View style={styles.coffee}>
-    <View style={styles.coffeeIcon}><Coffee size={20} color={stan.accent} strokeWidth={2.1} aria-hidden /></View>
+    <View style={styles.coffeeIcon}><Coffee size={20} color={stan.accent} aria-hidden /></View>
     <View className="min-w-0 flex-1 gap-0.5">
       <Text style={styles.coffeeTitle}>Coffee this week</Text>
       <Text style={styles.coffeeBody}>Meet a creator from your circle.</Text>
@@ -632,14 +632,14 @@ function Pushed({ title, padded = true, children }: { title: string; padded?: bo
 }
 
 export function RoundButton({ label, icon: Icon, onPress, disabled, children }: {
-  label: string; icon: LucideIcon; onPress: () => void; disabled?: boolean; children?: ReactNode;
+  label: string; icon: Glyph; onPress: () => void; disabled?: boolean; children?: ReactNode;
 }) {
   // The badge sits outside the glass, which clips to its circle. Fading the glass itself would break the effect, so only the icon dims.
   return <View>
     <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive={!disabled} style={[styles.round, !liquid && styles.roundFrosted]}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
         onPress={onPress} style={({ pressed }) => [styles.round, pressed && !liquid && styles.roundPressed, disabled && { opacity: 0.4 }]}>
-        <Icon size={21} color={stan.ink} strokeWidth={2.2} aria-hidden />
+        <Icon size={21} color={stan.ink} aria-hidden />
       </Pressable>
     </GlassView>
     {children}
@@ -776,7 +776,7 @@ function Composer({ value, onChange, placeholder, busy, onSend }: {
       multiline accessibilityLabel="Message" style={styles.composerField} />
     <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityLabel="Send"
       isDisabled={!ready} onPress={onSend} style={[styles.send, !ready && styles.sendIdle]}>
-      <ArrowUp size={20} color="#fff" strokeWidth={2.5} aria-hidden />
+      <ArrowUp size={20} color="#fff" aria-hidden />
     </PressableFeedback>
   </View>;
 }
@@ -1085,7 +1085,7 @@ function SelectedGroup({ inspo, canFollow }: { inspo: Inspo; canFollow: boolean 
       <View style={styles.grabber} />
       <Pressable accessibilityRole="button" accessibilityLabel="Close Inspo Group" hitSlop={10} onPress={close}
         style={({ pressed }) => [styles.sheetClose, pressed && styles.pressedDim]}>
-        <X size={17} color={stan.muted} strokeWidth={2.5} aria-hidden />
+        <X size={17} color={stan.muted} aria-hidden />
       </Pressable>
       <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>

@@ -5,7 +5,7 @@ import { Typography } from 'heroui-native/text';
 import { Children, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { ChevronDown } from './icons';
+import { ChevronDown } from './glyphs';
 import { buttonFeedback, cssEaseOut } from './nativeMotion';
 import type { BlockProps, CopyProps, DisclosureProps, ExternalLinkProps } from './primitives.types';
 

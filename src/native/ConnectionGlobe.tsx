@@ -4,7 +4,7 @@ import { AccessibilityInfo, AppState, Image, StyleSheet, View } from 'react-nati
 import { GestureDetector, usePanGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import { WebGLRenderer } from 'three';
 import { createGlobeScene, type GlobeScene } from '../globe/scene';
-import { Globe } from '../ui/icons';
+import { Globe } from '../ui/glyphs';
 
 const poster = require('../globe/globe-poster.webp');
 
@@ -147,7 +147,7 @@ export function ConnectionGlobe({ count, size, height = size, animate = false, p
   return <GestureDetector gesture={gesture}><View collapsable={false} aria-hidden style={{ width: size, height, alignItems: 'center', justifyContent: 'center' }}>
     {(!rendered || failed) && (count === undefined
       ? <Image source={poster} resizeMode="contain" style={styles.poster} />
-      : <Globe aria-hidden size={Math.min(size, height) * 0.56} color="#8d93d6" strokeWidth={0.55} />)}
+      : <Globe aria-hidden size={Math.min(size, height) * 0.56} color="#8d93d6" />)}
     {!failed && <GLView key={`${size}x${height}`} collapsable={false} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />}
   </View></GestureDetector>;
 }

@@ -8,7 +8,7 @@ import type { Me } from '../../web/lib/contracts/member';
 import { instagramHandleInput, type PlacementStatus } from '../../web/lib/contracts/placement';
 import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
-import { Check, Plus, Search, X } from '../ui/icons';
+import { Check, Plus, Search, X } from '../ui/glyphs';
 import { Button, Link, Loading, ReadError } from '../ui/Kit';
 import { buttonFeedback } from '../ui/nativeMotion';
 import { useErrorToast } from '../ui/toast';

@@ -7,7 +7,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CreatorPost } from '../../web/lib/contracts/feed';
 import { Copy } from '../ui/Content';
-import { ArrowUpRight, Play, X } from '../ui/icons';
+import { ArrowUpRight, Play, X } from '../ui/glyphs';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
 const inlineSupported = Platform.OS === 'web' || Boolean(requireOptionalNativeModule('ExpoVideo'));
@@ -76,7 +76,7 @@ export function InstagramVideo({ post, poster, hue = stan.accent, title, playing
         {pressed && <View style={[videoFrame.shade, videoFrame.shadePressed]} />}
         <View style={videoFrame.play}>
           <BlurView intensity={24} tint="light" style={StyleSheet.absoluteFill} />
-          <Play size={26} color="#fff" fill="#fff" aria-hidden style={styles.playIcon} />
+          <Play size={26} color="#fff" weight="fill" aria-hidden style={styles.playIcon} />
         </View>
         {!!title && <View style={styles.caption} pointerEvents="none">
           <Text style={styles.title} numberOfLines={3}>{title}</Text>
