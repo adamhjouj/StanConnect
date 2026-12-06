@@ -1,0 +1,24 @@
+# Swipes left on two spots, then hearts Stan HQ. The thumbs-down button stands in if a swipe doesn't register.
+appId: store.stan.connect.local
+---
+- scrollUntilVisible:
+    element: "Thumbs down on Lazy Barista"
+- swipe:
+    from:
+      text: "Lazy Barista.*"
+    direction: LEFT
+- runFlow:
+    when:
+      visible: "Thumbs down on Lazy Barista"
+    commands:
+      - tapOn: "Thumbs down on Lazy Barista"
+- swipe:
+    from:
+      text: "Balzac.s Distillery District.*"
+    direction: LEFT
+- runFlow:
+    when:
+      visible: "Thumbs down on Balzac.s Distillery District"
+    commands:
+      - tapOn: "Thumbs down on Balzac.s Distillery District"
+- tapOn: "Heart Stan HQ"

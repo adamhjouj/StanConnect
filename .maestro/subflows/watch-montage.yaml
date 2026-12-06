@@ -1,0 +1,11 @@
+# Plays the Montage Pitch for a few seconds. Skipped when the build has no montage URL (EXPO_PUBLIC_DEMO_MONTAGE_*).
+appId: store.stan.connect.local
+---
+- runFlow:
+    when:
+      visible: "Play Montage Pitch"
+    commands:
+      - tapOn: "Play Montage Pitch"
+      # The video keeps the screen changing, so this waits the whole six seconds.
+      - waitForAnimationToEnd:
+          timeout: 6000

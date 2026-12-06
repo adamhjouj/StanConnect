@@ -5,6 +5,7 @@ import { ApiError } from '../api/errors';
 import { supabaseUrl as url } from '../endpoints';
 import { secureSessionStorage } from './storage';
 import { onboardingSchema, type OnboardingProgress } from '../../web/lib/contracts/onboarding';
+import { demoEnabled, demoOnboarding, saveDemoOnboarding } from '../demoFlow';
 
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const authConfigured = Boolean(url && key);
@@ -75,6 +76,7 @@ export async function sendAccountEmailOtp(email: string): Promise<void> {
 
 /** Saves which Beeper channel Stanley uses for this member. The API reads it from the auth user. */
 export async function setStanleyChannel(channel: 'telegram' | 'whatsapp'): Promise<void> {
+  if (demoEnabled) return;
   const { error } = await auth().updateUser({ data: { stanleyChannel: channel } });
   if (error) throw authFailure(error, 'Stanley’s channel could not be saved. Try again.');
 }
@@ -82,6 +84,7 @@ export async function setStanleyChannel(channel: 'telegram' | 'whatsapp'): Promi
 let onboardingWrites = Promise.resolve();
 
 export async function readOnboarding(userId: string) {
+  if (demoEnabled) return demoOnboarding(userId);
   await onboardingWrites;
   const { data, error } = await auth().getUser();
   if (error) throw authFailure(error, 'Onboarding progress couldn’t be loaded. Try again.');
@@ -90,6 +93,7 @@ export async function readOnboarding(userId: string) {
 }
 
 export function saveOnboarding(userId: string, onboarding: OnboardingProgress, stanleyChannel?: 'telegram' | 'whatsapp') {
+  if (demoEnabled) return Promise.resolve(saveDemoOnboarding(userId, onboarding));
   const write = onboardingWrites.then(async () => {
     if ((await getSession())?.user.id !== userId) throw new ApiError(401, 'unauthenticated', 'Sign in again to save onboarding.');
     const { error } = await auth().updateUser({ data: { onboarding, ...(stanleyChannel && { stanleyChannel }) } });

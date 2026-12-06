@@ -1,4 +1,5 @@
 import { contactBatches, researchLimit, type LinkContact } from '../../web/lib/contracts/contacts';
+import { demoContacts, demoEnabled } from '../demoFlow';
 import { readAllContacts } from './allContacts';
 
 type Request = (path: string, method: string, body: unknown) => Promise<unknown>;
@@ -23,6 +24,7 @@ export async function linkAddressBook(request: Request) {
 /** The contacts onboarding offers: the top of the address book by name. */
 // ponytail: Stanley takes one prompt at a time, so only these few are offered. Page through the rest once he has a queue of his own.
 export async function topContacts() {
+  if (demoEnabled) return demoContacts();
   const contacts = (await addressBook()).sort((a, b) => a.name.localeCompare(b.name)).slice(0, researchLimit);
   if (!contacts.length) throw new Error('Your address book has no named contacts.');
   return contacts;

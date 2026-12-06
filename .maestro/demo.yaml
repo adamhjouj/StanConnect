@@ -1,0 +1,79 @@
+# The two-minute demo, on one simulator, with Leon and Parth taking turns on the same phone.
+# Needs a build made with EXPO_PUBLIC_DEMO=1 (see README, "Demo script"). Run: maestro test .maestro/demo.yaml
+# Record it: maestro record .maestro/demo.yaml
+appId: store.stan.connect.local
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+
+# 1. Leon signs in, connects his contacts and picks who inspires him.
+- tapOn: "Continue with Instagram"
+- tapOn: "Choose contacts"
+- assertVisible: "Maya Chen"
+- tapOn: "Add 6 contacts"
+- tapOn: "Marques Brownlee.*"
+- tapOn: "Arun Maini.*"
+- tapOn: "Peter McKinnon.*"
+- tapOn: "Continue"
+
+# Meanwhile Stanley has been looking his contacts up. The globe shows them, and Connectly lists what he found.
+- assertVisible: "Your network"
+- tapOn: "Connectly"
+- extendedWaitUntil:
+    visible: "He found all 6."
+    timeout: 30000
+- assertVisible: "Sofia Alvarez. Found. Instagram and TikTok · Mexico City"
+- tapOn: "Close Connectly"
+
+# 2. Parth signs in and is told Leon joined an Inspo Group he's in. He watches Leon's montage and wants to meet.
+- openLink: stanconnect://demo/parth
+- tapOn: "Continue with Instagram"
+- tapOn:
+    id: "demo-notification"
+- assertVisible: "Connectly thinks you.d click with Leon"
+- runFlow: subflows/watch-montage.yaml
+- scrollUntilVisible:
+    element: "Want to Meet"
+- tapOn: "Want to Meet"
+- assertVisible: "Requested"
+
+# 3. Leon hears Parth wants to meet, watches his anime montage and says yes. He connects his calendar.
+- openLink: stanconnect://demo/leon
+- tapOn:
+    id: "demo-notification"
+- assertVisible: "Parth wants to meet you"
+- runFlow: subflows/watch-montage.yaml
+- scrollUntilVisible:
+    element: "Want to Meet"
+- tapOn: "Want to Meet"
+- scrollUntilVisible:
+    element: "Connect Google Calendar"
+- tapOn: "Connect Google Calendar"
+- assertVisible: ".*Waiting for Parth to connect their calendar."
+
+# 4. Parth connects his calendar, passes on two spots, hearts Stan HQ and confirms the suggested time.
+- openLink: stanconnect://demo/parth
+- tapOn:
+    id: "demo-notification"
+- scrollUntilVisible:
+    element: "Connect Google Calendar"
+- tapOn: "Connect Google Calendar"
+- runFlow: subflows/pick-stan-hq.yaml
+- scrollUntilVisible:
+    element: "Confirm this time"
+- tapOn: "Confirm this time"
+- assertVisible: ".*Waiting for Leon to confirm theirs."
+
+# 5. Leon swipes to Stan HQ too. It's set, and he confirms the same time.
+- openLink: stanconnect://demo/leon
+- tapOn:
+    id: "demo-notification"
+- runFlow: subflows/pick-stan-hq.yaml
+- assertVisible: "It.s set."
+- assertVisible: "Stan HQ"
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Confirm this time"
+- tapOn: "Confirm this time"
+- assertVisible: "You.re meeting Parth"

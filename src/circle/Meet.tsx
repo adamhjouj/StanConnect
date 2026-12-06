@@ -13,7 +13,7 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, TextInput, V
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { montageStyles, tieLabel, tieScore, type Meet, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
+import { montageStyles, tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Loading, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
@@ -95,6 +95,21 @@ function Person({ name, handle, note, children }: { name: string; handle: string
   </View>;
 }
 
+/** The montage Connectly cut of someone, and how they could fit in your videos. */
+function Pitch({ name, pitch }: { name: string; pitch: MeetPitch }) {
+  return <>
+    {pitch.video === 'ready' && pitch.videoUrl ? <PitchVideo url={pitch.videoUrl} />
+      : pitch.video === 'pending' && <Typography color="muted">Connectly is cutting {name}’s Montage Pitch…</Typography>}
+    {pitch.ideas ? <View className="gap-2">
+      <Typography weight="semibold">How {name} could fit in your videos</Typography>
+      {pitch.ideas.map(idea => <View key={idea.title} className="flex-row gap-2">
+        <Sparkles size={16} color="#5141ca" aria-hidden />
+        <Typography className="min-w-0 flex-1"><Typography weight="semibold">{idea.title}. </Typography>{idea.detail}</Typography>
+      </View>)}
+    </View> : <Typography color="muted">Connectly is writing collab ideas…</Typography>}
+  </>;
+}
+
 export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const read = useRead<Meet>(active ? '/meet' : null);
   const circle = useRead<CircleDirectory>(active ? '/circle' : null);
@@ -134,17 +149,21 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const connectCalendar = () => action.run(async () => {
     const verifier = `${requestUuid()}${requestUuid()}`;
     const challenge = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier);
-    const { url } = await request<{ url: string }>('/meet/calendar', 'POST', { challenge });
-    const result = await openAuthSessionAsync(url, 'stanconnect://meet');
-    const ticket = result.type === 'success' ? /[?&]calendar=([0-9a-f-]{36})(?:&|$)/i.exec(result.url)?.[1] : undefined;
-    if (!ticket) throw new Error('Google Calendar wasn’t connected. Try again.');
-    await request<Meet>('/meet/settings', 'PUT', { calendar: { ticket, verifier } });
+    const { url } = await request<{ url: string | null }>('/meet/calendar', 'POST', { challenge });
+    // Demo mode answers with no URL: it has no Google to open and connects the calendar itself.
+    if (url) {
+      const result = await openAuthSessionAsync(url, 'stanconnect://meet');
+      const ticket = result.type === 'success' ? /[?&]calendar=([0-9a-f-]{36})(?:&|$)/i.exec(result.url)?.[1] : undefined;
+      if (!ticket) throw new Error('Google Calendar wasn’t connected. Try again.');
+      await request<Meet>('/meet/settings', 'PUT', { calendar: { ticket, verifier } });
+    }
     refresh();
   }, 'Google Calendar connected.');
 
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
   if (!data) return <Loading />;
-  const busy = new Set([...data.matches, ...data.received].map(item => item.userId));
+  const suggested = data.suggested ?? [];
+  const busy = new Set([...data.matches, ...data.received, ...suggested].map(item => item.userId));
   const ties = new Map(data.ties.map(tie => [tie.userId, tie]));
   // People you're tied to through contacts or shared inspiration come first.
   const people = (circle.data?.members ?? []).filter(member => member.userId !== me.userId && !busy.has(member.userId))
@@ -154,22 +173,13 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
 
   return <>
     <PageHeading title="Meet" description="Creators who want to meet you, and the ones you’d like to meet." />
-    <ConnectlySays active={active} message={data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
+    <ConnectlySays active={active} message={suggested[0] ? `${suggested[0].name} just joined @${suggested[0].group}’s Inspo Group. I cut a montage so you can see their work.`
+      : data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
       : data.received[0] ? `${data.received[0].name} wants to meet you. I cut their intro video for you.`
       : planning ? `You and ${planning.name} both want to meet! Let’s find a time and a spot.`
       : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to Meet and I’ll send them your intro.'
       : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.'} />
     <Feedback {...action} />
-
-    <Panel title="Your Montage Pitch" description="Pick the look Connectly cuts your intro video in. It applies to pitches you send from now on.">
-      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-        {montageStyles.map(style => <Button key={style} tone={style === data.montageStyle ? 'primary' : 'secondary'}
-          disabled={action.busy} aria-checked={style === data.montageStyle} role="radio"
-          onClick={() => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })}>
-          {style[0].toUpperCase() + style.slice(1)}
-        </Button>)}
-      </View>
-    </Panel>
 
     {data.matches.length > 0 && !ready && <Panel title="Plan your meetups"
       description="Connectly finds hours you’re both free and spots between you. Then you both swipe and rank.">
@@ -188,27 +198,40 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     </Panel>}
 
     {data.matches.map(match => <Panel key={match.userId}>
-      <Person name={match.name} handle={match.handle} />
+      <Person name={match.name} handle={match.handle} note={`Private · only you and ${match.name} see this plan`} />
       <MatchPlan match={match} ready={Boolean(ready)} />
+    </Panel>)}
+
+    {suggested.map(item => <Panel key={item.userId}>
+      <Person name={item.name} handle={item.handle} note={`New in @${item.group}’s Inspo Group, which you’re in too`} />
+      <Typography weight="semibold">Connectly thinks you’d click with {item.name}</Typography>
+      <Pitch name={item.name} pitch={item.pitch} />
+      <View className="gap-2">
+        <Button disabled={action.busy} onClick={() => void want(item.userId, true, `Connectly is sending ${item.name} your Montage Pitch.`)}>Want to Meet</Button>
+        <Button tone="ghost" disabled={action.busy} onClick={() => void want(item.userId, false)}>Not now</Button>
+      </View>
     </Panel>)}
 
     {data.received.map(item => <Panel key={item.userId}>
       <Person name={item.name} handle={item.handle} />
       <Typography weight="semibold">{item.name} wants to meet you</Typography>
-      {item.pitch.video === 'ready' && item.pitch.videoUrl ? <PitchVideo url={item.pitch.videoUrl} />
-        : item.pitch.video === 'pending' && <Typography color="muted">Connectly is cutting {item.name}’s Montage Pitch…</Typography>}
-      {item.pitch.ideas ? <View className="gap-2">
-        <Typography weight="semibold">How {item.name} could fit in your videos</Typography>
-        {item.pitch.ideas.map(idea => <View key={idea.title} className="flex-row gap-2">
-          <Sparkles size={16} color="#5141ca" aria-hidden />
-          <Typography className="min-w-0 flex-1"><Typography weight="semibold">{idea.title}. </Typography>{idea.detail}</Typography>
-        </View>)}
-      </View> : <Typography color="muted">Connectly is writing collab ideas…</Typography>}
+      <Pitch name={item.name} pitch={item.pitch} />
       <View className="gap-2">
         <Button disabled={action.busy} onClick={() => void want(item.userId, true, `You and ${item.name} both want to meet.`)}>Want to Meet</Button>
         <Button tone="ghost" disabled={action.busy} onClick={() => void want(item.userId, false)}>Not now</Button>
       </View>
     </Panel>)}
+
+    {/* Below everything waiting on an answer, so a new pitch is the first thing on the page. */}
+    <Panel title="Your Montage Pitch" description="Pick the look Connectly cuts your intro video in. It applies to pitches you send from now on.">
+      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+        {montageStyles.map(style => <Button key={style} tone={style === data.montageStyle ? 'primary' : 'secondary'}
+          disabled={action.busy} aria-checked={style === data.montageStyle} role="radio"
+          onClick={() => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })}>
+          {style[0].toUpperCase() + style.slice(1)}
+        </Button>)}
+      </View>
+    </Panel>
 
     {people.length > 0 ? <Panel title="Creators in your circle">
       {people.map(member => {
@@ -220,7 +243,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
           </Button>
         </Person>;
       })}
-    </Panel> : data.matches.length + data.received.length === 0 && (circle.error
+    </Panel> : data.matches.length + data.received.length + suggested.length === 0 && (circle.error
       ? <ReadError error={circle.error} retry={circle.refresh} />
       : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
       : <Loading />)}
@@ -299,7 +322,7 @@ function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetP
       <SuggestBar partner={match.name} onSuggest={suggest} />
     </>}
     {(plan.place || !top) && (plan.ranking
-      ? <Typography color="muted">{plan.partner.ranked ? 'You both ranked your times.' : `Your times are in. Waiting for ${match.name} to rank theirs.`}</Typography>
+      ? <Typography color="muted">{plan.partner.ranked ? 'You both picked your times.' : `Your time is in. Waiting for ${match.name} to confirm theirs.`}</Typography>
       : <TimeRanker times={plan.times} busy={times.busy}
         onSubmit={ranking => void times.mutate<Meet>(`/meet/${match.userId}/times`, 'PUT', { ranking })} />)}
     <Feedback error={error || times.error} />
@@ -443,6 +466,14 @@ function SuggestBar({ partner, onSuggest }: { partner: string; onSuggest: (name:
 
 function TimeRanker({ times, busy, onSubmit }: { times: string[]; busy: boolean; onSubmit: (ranking: number[]) => void }) {
   const [order, setOrder] = useState<number[]>([]);
+  const [ranking, setRanking] = useState(false);
+  // Confirming takes the times in the order they came, earliest first, so two people who both confirm meet at the first one.
+  if (!ranking) return <View className="gap-2">
+    <Typography weight="semibold">Connectly suggests {dateTime(times[0], TORONTO)}</Typography>
+    <Typography type="body-sm" color="muted">It’s the first hour your calendars both have free.</Typography>
+    <Button disabled={busy} onClick={() => onSubmit(times.map((_, index) => index))}>Confirm this time</Button>
+    {times.length > 1 && <Button tone="ghost" disabled={busy} onClick={() => setRanking(true)}>Rank other times</Button>}
+  </View>;
   return <View className="gap-2">
     <Typography weight="semibold">Rank the times that suit you</Typography>
     <Typography type="body-sm" color="muted">You’re both free at all of these. Tap them from most to least convenient.</Typography>
