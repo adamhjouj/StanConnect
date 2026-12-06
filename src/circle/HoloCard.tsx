@@ -1,4 +1,4 @@
-import { font, stan } from '../ui/theme';
+import { font, shadow, stan } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
@@ -239,8 +239,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   // A bank card's proportions.
   bank: { aspectRatio: 1.586 },
-  card: { borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.35)',
-    boxShadow: '0 10px 24px rgba(20, 38, 88, 0.28)' },
+  // Stan's big radius and the deep violet shadow they lift cards off colour with.
+  card: { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.35)',
+    boxShadow: shadow.onBrand },
   face: { flex: 1, padding: 18, justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   mark: { width: 34, height: 34 },
@@ -248,9 +249,9 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   photo: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: 'rgba(255, 255, 255, 0.85)', backgroundColor: 'rgba(255, 255, 255, 0.15)' },
   identity: { flex: 1, minWidth: 0, gap: 3 },
-  name: { ...brandTypeface, color: '#fff', fontSize: 28, letterSpacing: -0.7 },
+  name: { ...brandTypeface, color: stan.onBrand, fontSize: 28, letterSpacing: -0.7 },
   detail: { color: 'rgba(255, 255, 255, 0.85)', fontSize: 14, fontFamily: font.semibold },
-  niches: { color: 'rgba(255, 255, 255, 0.65)', fontFamily: font.regular, fontSize: 12, textTransform: 'capitalize' },
+  niches: { color: 'rgba(255, 255, 255, 0.82)', fontFamily: font.regular, fontSize: 12, textTransform: 'capitalize' },
   // Three times the card each way, so it can slide without showing an edge. Screen lets the foil light the stock without dimming the type.
   foil: { position: 'absolute', top: '-100%', left: '-100%', width: '300%', height: '300%', mixBlendMode: 'screen' },
   glare: { position: 'absolute', top: 0, left: 0 },
@@ -258,18 +259,18 @@ const styles = StyleSheet.create({
   player: { alignItems: 'center', gap: 6 },
   portrait: { aspectRatio: 1, borderRadius: 999, overflow: 'hidden', marginBottom: 14, alignItems: 'center', justifyContent: 'center',
     borderWidth: 3, borderColor: 'rgba(255, 255, 255, 0.85)', backgroundColor: 'rgba(255, 255, 255, 0.15)' },
-  initials: { ...brandTypeface, color: 'rgba(255, 255, 255, 0.9)', fontSize: 56 },
+  initials: { ...brandTypeface, color: stan.onBrand, fontSize: 56 },
   fullName: { fontSize: 40, letterSpacing: -1.2, textAlign: 'center', alignSelf: 'stretch' },
   centred: { textAlign: 'center' },
   stats: { flexDirection: 'row', minHeight: 48, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255, 255, 255, 0.3)', paddingTop: 14 },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statValue: { ...brandTypeface, color: '#fff', fontSize: 22, fontVariant: ['tabular-nums'] },
+  statValue: { ...brandTypeface, color: stan.onBrand, fontSize: 22, fontVariant: ['tabular-nums'] },
   statLabel: { color: 'rgba(255, 255, 255, 0.65)', fontSize: 10, fontFamily: font.bold, letterSpacing: 1.2 },
   pressed: { opacity: 0.6 },
   options: { gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowLabel: { width: 52, color: stan.muted, fontSize: 14, fontFamily: font.semibold },
-  swatch: { width: 44, height: 44, borderRadius: 22, padding: 3, borderWidth: 2, borderColor: 'transparent' },
+  swatch: { width: 44, height: 44, borderRadius: 22, padding: 3, borderWidth: 3, borderColor: 'transparent' },
   swatchSelected: { borderColor: stan.accent },
   swatchFill: { flex: 1, borderRadius: 19 },
 });

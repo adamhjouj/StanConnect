@@ -21,7 +21,7 @@ type Seen = { resetsAt: string; ranks: Record<string, number> };
 // The podium's medals, from Stan's palette: gold, silver and the orange of a bronze.
 const medals = [
   { ring: palette.gold, top: palette.goldSoft, bottom: palette.goldLight, height: 96 },
-  { ring: palette.silver, top: palette.silverLight, bottom: '#f8f9fb', height: 72 },
+  { ring: palette.silver, top: palette.silverLight, bottom: stan.page, height: 72 },
   { ring: palette.flame, top: palette.flameSoft, bottom: palette.flameLight, height: 56 },
 ] as const;
 
@@ -214,7 +214,7 @@ function YouCard({ board, sinceLook, climbedHere }: { board: GroupLeaderboard; s
       <View style={styles.youTop}>
         <View style={styles.youRank}>
           {entry ? <Text style={styles.youRankText}><Text style={styles.youHash}>#</Text>{index + 1}</Text>
-            : <PenLine size={22} color="#ffffff" aria-hidden />}
+            : <PenLine size={22} color={palette.navy} weight="bold" aria-hidden />}
         </View>
         <View style={styles.youText}>
           <Text style={styles.youHeadline}>{headline}</Text>
@@ -222,7 +222,7 @@ function YouCard({ board, sinceLook, climbedHere }: { board: GroupLeaderboard; s
         </View>
       </View>
       {entry && above && <GrowBar id={`you:${board.resetsAt}:${board.me}`} fraction={entry.xp / above.xp} height={6}
-        color="#ffffff" track="rgba(255, 255, 255, 0.25)" />}
+        color={stan.cta} track="rgba(255, 255, 255, 0.25)" />}
       <View style={styles.youFoot}>
         <Text style={styles.youMeta}>{entry ? `${entry.xp} XP this week · ` : ''}{resetsIn(board.resetsAt)}</Text>
         {climbed > 0 && <View style={styles.climbed}>
@@ -309,12 +309,13 @@ const styles = StyleSheet.create({
   standings: { gap: 16 },
   you: { padding: 16, gap: 14, borderRadius: 20, borderCurve: 'continuous', boxShadow: shadow.brand },
   youTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  youRank: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.18)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.35)' },
-  youRankText: { ...type.figure, fontSize: 24, lineHeight: 29, color: '#ffffff' },
-  youHash: { fontFamily: font.regular, fontSize: 15, color: 'rgba(255, 255, 255, 0.75)' },
+  // Your place in Stan's yellow bubble badge, ringed and turned a little, like the badges on their hero.
+  youRank: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.gold,
+    borderWidth: 3, borderColor: palette.goldSoft, boxShadow: shadow.onBrand, transform: [{ rotate: '-6deg' }] },
+  youRankText: { ...type.figure, fontSize: 24, lineHeight: 29, color: palette.navy },
+  youHash: { fontFamily: font.bold, fontSize: 15, color: palette.navy },
   youText: { flex: 1, gap: 3 },
-  youHeadline: { ...type.figure, fontSize: 19, lineHeight: 24, color: '#ffffff' },
+  youHeadline: { ...type.figure, fontSize: 21, lineHeight: 26, color: stan.onBrand },
   youDetail: { fontFamily: font.regular, fontSize: 15, lineHeight: 20, color: 'rgba(255, 255, 255, 0.88)' },
   youFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 22 },
   youMeta: { fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: 'rgba(255, 255, 255, 0.8)', fontVariant: ['tabular-nums'] },

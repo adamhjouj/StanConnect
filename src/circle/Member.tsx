@@ -1,5 +1,5 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
-import { font, stan, type } from '../ui/theme';
+import { brand, font, stan, type } from '../ui/theme';
 import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -48,7 +48,7 @@ function SummaryText({ value }: { value: Summary }) {
 }
 
 /**
- * The Profile tab: your player card on a dark stage, lit from behind in Stan's indigo so its foil catches the eye as the phone tilts.
+ * The Profile tab: your player card on Stan's deepest purple, lit from behind in their purple so its foil catches the eye as the phone tilts.
  * Edit, top right, opens the profile itself.
  */
 export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
@@ -65,7 +65,7 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
       <Defs>
         <RadialGradient id="glow" cx="50%" cy="46%" rx="70%" ry="48%">
           <Stop offset="0" stopColor={stan.accent} stopOpacity={0.55} />
-          <Stop offset="0.55" stopColor="#2b2a7a" stopOpacity={0.25} />
+          <Stop offset="0.55" stopColor={brand[700]} stopOpacity={0.3} />
           <Stop offset="1" stopColor={stage} stopOpacity={0} />
         </RadialGradient>
       </Defs>
@@ -126,7 +126,8 @@ function ProfileEditSheet({ me, open, onClose, cardLook }: {
   </BottomSheet>;
 }
 
-const stage = '#0e0c1d';
+// Stan's purple scale at its darkest, so the stage is still Stan's colour.
+const stage = brand[950];
 const cardPage = StyleSheet.create({
   page: { flex: 1, backgroundColor: stage },
   grow: { flex: 1 },

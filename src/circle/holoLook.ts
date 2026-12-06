@@ -1,21 +1,26 @@
-/** The foil that shimmers across the profile card as it tilts. */
+import { brand, palette } from '../ui/theme';
+
+/** The foil that shimmers across the profile card as it tilts, in Stan's own colours. */
 export const foils = {
-  prism: { label: 'Prism', colors: ['#ff5f9e', '#ffd166', '#5eead4', '#60a5fa', '#c084fc'] },
-  aurora: { label: 'Aurora', colors: ['#34d399', '#22d3ee', '#818cf8', '#e879f9'] },
-  sunset: { label: 'Sunset', colors: ['#fb7185', '#fb923c', '#fde047', '#f472b6'] },
-  gold: { label: 'Gold', colors: ['#fff7d6', '#f5c451', '#b7791f', '#fde68a'] },
+  prism: { label: 'Prism', colors: [palette.coral, palette.gold, palette.mint, palette.sky, brand[300]] },
+  aurora: { label: 'Aurora', colors: [palette.mint, palette.mintSoft, palette.sky, palette.iris300] },
+  sunset: { label: 'Sunset', colors: [palette.coral, palette.flame, palette.gold, palette.orchidLight] },
+  gold: { label: 'Gold', colors: [palette.goldLight, palette.gold, palette.flame, palette.goldSoft] },
 } as const;
 
-/** The card stock under the foil. All dark, so the white type and the foil both read. */
+/**
+ * The card stock under the foil, from Stan's purple scale and navy. All dark, so the white type and the foil both read.
+ * The keys are kept from earlier finishes so a saved choice still loads.
+ */
 export const finishes = {
-  midnight: { label: 'Midnight', colors: ['#1b2f6b', '#0b1433'] },
-  violet: { label: 'Violet', colors: ['#6a58e6', '#2d2380'] },
-  ink: { label: 'Ink', colors: ['#2a2a31', '#0c0c0f'] },
-  forest: { label: 'Forest', colors: ['#1f6b54', '#0a2a22'] },
+  violet: { label: 'Stan', colors: [brand[500], brand[800]] },
+  midnight: { label: 'Navy', colors: [palette.navy, brand[950]] },
+  ink: { label: 'Deep', colors: [brand[900], brand[950]] },
+  forest: { label: 'Orchid', colors: [palette.orchid, brand[950]] },
 } as const;
 
 export type HoloLook = { foil: keyof typeof foils; finish: keyof typeof finishes };
-export const defaultLook: HoloLook = { foil: 'prism', finish: 'midnight' };
+export const defaultLook: HoloLook = { foil: 'prism', finish: 'violet' };
 
 /** A follower count short enough for a stat: 950, 12.4K, 1.2M. */
 export function compactCount(count: number) {

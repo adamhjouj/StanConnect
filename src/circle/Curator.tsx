@@ -230,7 +230,7 @@ function CreateRound({ circle, zone }: { circle: CuratorOverview['circle']; zone
       <Field label="Response window, in minutes"><Input name="response" type="number" min={1} max={10080} defaultValue={720} required /></Field>
       <Field label="Planning window, in minutes"><Input name="planning" type="number" min={2} max={10080} defaultValue={1440} required /></Field>
     </Block></Disclosure>
-    <Button type="submit" disabled={action.busy}><CalendarDays size={16} color="#fff" aria-hidden /> Create round</Button>
+    <Button type="submit" disabled={action.busy}><CalendarDays size={16} aria-hidden /> Create round</Button>
     <Feedback busy={action.busy} success={action.success} error={validation || action.error} />
   </Form>;
 }

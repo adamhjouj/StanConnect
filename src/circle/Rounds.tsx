@@ -473,7 +473,7 @@ function Messages({ matchId, me, partnerName, canMessage, zone }: {
     }}>
       <Field label="Message"><Input name="message" rows={2} value={draft} maxLength={1000}
         placeholder="Say hello or share a detail about the plan" onValueChange={value => setDraft(value)} /></Field>
-      <Button type="submit" disabled={action.busy || !draft.trim()}><Send size={16} color="#fff" aria-hidden />Send</Button>
+      <Button type="submit" disabled={action.busy || !draft.trim()}><Send size={16} aria-hidden />Send</Button>
     </Form></MessageComposer> : <Copy className="muted">Sending messages is unavailable for this introduction.</Copy>}
     <Feedback {...action} />
   </Panel>;
