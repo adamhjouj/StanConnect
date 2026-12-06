@@ -2,7 +2,7 @@ import { ArrowRight, CalendarDays, Coffee, ShieldCheck } from '../ui/glyphs';
 import { useState } from 'react';
 import type { CuratorOverview, Me, Membership } from '../../web/lib/contracts/member';
 import type { CuratorRoundDetail, MatchDetail, RoundPreview, RunKind, Venue } from '../../web/lib/contracts/round';
-import { Avatar, Button, Chip, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, Panel, ReadError, SourceLink } from '../ui/Kit';
+import { Avatar, Button, Chip, Empty, Feedback, Link, LinkButton, NotFound, PageHeading, Panel, PanelsPending, ReadError, SourceLink } from '../ui/Kit';
 import { InviteRow } from './Member';
 import { matchLabels, waitlistReasons } from './Rounds';
 import { dateInputToInstant, dateOnly, dateTime, errorMessage, localDateInput, titleCase, useAction, useClock, useRead, useRuntime, stringValue } from './runtime';
@@ -18,7 +18,7 @@ export function CuratorPage({ route, me }: { route: string; me: Me }) {
   const detail = area === 'applications' && id && !extra && uuid.test(id);
   const read = useRead<CuratorOverview>(detail ? `/curator/overview?applicationId=${id}` : '/curator/overview');
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <PanelsPending panels={3} />;
   const data = read.data;
   const zone = me.profile?.timezone ?? data.circle.timezone;
   let content;
@@ -242,7 +242,7 @@ function CuratorRound({ roundId, zone }: { roundId: string; zone: string }) {
   const action = useAction();
   const [preview, setPreview] = useState<RoundPreview>();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <PanelsPending />;
   const { round, snapshotHash, entries, matches, runs } = read.data;
   const defaultInitial = (round.status === 'open' || round.status === 'locked') && !runs.some(run => run.kind === 'initial');
   const anyRoundAction = round.status !== 'closed';
@@ -313,7 +313,7 @@ function CuratorMatch({ matchId, zone }: { matchId: string; zone: string }) {
   const action = useAction();
   const now = useClock();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <PanelsPending panels={1} lead={false} />;
   const match = read.data;
   const eligible = ['scheduled', 'completion_pending', 'completion_disputed'].includes(match.status) && match.proposal &&
     now >= Date.parse(match.proposal.endAt) + 48 * 60 * 60000;

@@ -2,7 +2,7 @@ import { ArrowRight, Award, CalendarDays, Clock3, Coffee, GitBranch, MapPin, Mes
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import type { CreatorStage, MatchDetail, MatchState, MessagePage, RoundDetail, RoundIntent, RoundMessage, WaitlistReason } from '../../web/lib/contracts/round';
-import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
+import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, PageHeading, Panel, PanelsPending, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { ReportForm } from './Member';
 import { memberProfile, useProfile } from './Profile';
 import { Press } from '../ui/StanKit';
@@ -32,7 +32,7 @@ export function RoundPage({ roundId, me }: { roundId: string; me: Me }) {
   const action = useAction();
   const now = useClock();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <PanelsPending />;
   const { round, entry, activeMatchId, matches } = read.data;
   const zone = me.profile?.timezone ?? round.timezone;
   const joined = entry?.optState === 'joined';
@@ -243,7 +243,7 @@ export function MatchPage({ matchId, me }: { matchId: string; me: Me }) {
   }, [status, refreshMatch]);
   const openProfile = useProfile();
   if (error) return <ReadError error={error} retry={refreshMatch} publicMissing />;
-  if (!detail) return <Loading />;
+  if (!detail) return <PanelsPending lead={false} bare face />;
   const partner = detail.partner;
   const zone = me.profile?.timezone ?? detail.timezone;
   const terminal = detail.status.startsWith('closed_') || detail.status === 'completed' || detail.status === 'completion_disputed';

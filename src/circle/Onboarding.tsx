@@ -14,7 +14,7 @@ import { topContacts } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
-import { Button, Feedback, Loading, Panel, ReadError } from '../ui/Kit';
+import { Button, Feedback, Panel, ReadError, Waiting } from '../ui/Kit';
 import { Mail, type Glyph } from '../ui/glyphs';
 import { StanArt, type ArtName } from '../ui/StanArt';
 import { BubbleBadge, emphasise, type BubbleTone } from '../ui/StanKit';
@@ -39,7 +39,7 @@ export function OnboardingPage({ me }: { me: Me }) {
   }, [attempt, userId]);
 
   if (read.error) return <ReadError error={read.error} retry={() => { setRead({}); setAttempt(value => value + 1); }} />;
-  return read.loaded ? <OnboardingFlow me={me} initial={onboardingProgress({ ...me, onboarding: read.progress })} /> : <Loading />;
+  return read.loaded ? <OnboardingFlow me={me} initial={onboardingProgress({ ...me, onboarding: read.progress })} /> : <Waiting />;
 }
 
 function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }) {
@@ -104,7 +104,7 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   }, [connected, refresh, userId]);
 
   if (step === 'instagram') {
-    if (connected && !draftError && connect?.phase !== 'complete') return <Loading />;
+    if (connected && !draftError && connect?.phase !== 'complete') return <Waiting />;
     const returning = connect?.phase === 'returning' || (connected && !draftError);
     const retry = connect?.phase === 'error' && connect.retry;
     return <ConnectInstagram title={returning ? 'Connecting Instagram…' : 'Connect your Instagram.'}
@@ -114,14 +114,14 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
       onContinue={returning ? undefined : retry ? () => void resumeInstagram() : () => startInstagramFor('/onboarding', 'connect')}
       onSkip={returning ? undefined : () => void action.run(() => advance(afterInstagram(Boolean(me.instagramHandle))))}
       onLogOut={() => void logOut()}>
-      {returning && <Loading />}
+      {returning && <Waiting inline />}
     </ConnectInstagram>;
   }
 
   let content;
   // What Skip in the menu does: the same as the step's own way past it. Unset on a step that has to be finished.
   let skip: (() => void) | undefined;
-  if (step === 'complete') content = <Loading />;
+  if (step === 'complete') content = <Waiting />;
   else if (step === 'inspirations' || step === 'placement') {
     if ((me.destination === '/placement' && !invite) || (step === 'placement' && member)) {
       skip = () => finish(inspirations.current, member ? '/profile' : '/web');

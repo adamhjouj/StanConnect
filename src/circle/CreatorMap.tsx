@@ -11,7 +11,7 @@ import { researchActivity } from '../creator-map/researchUpdates';
 import { canPickContacts } from '../creator-map/pickContact';
 import { CreatorMapScreen } from '../creator-map/Screen';
 import { pageVisible } from '../ui/environment';
-import { Loading } from '../ui/Kit';
+import { Waiting } from '../ui/Kit';
 import { NetworkFeed } from './MemberTabs';
 import { errorMessage, RequestError, useRead, useRuntime } from './runtime';
 
@@ -237,7 +237,7 @@ export function CreatorMapPage({ me, active, onboarding = false }: { me: Me; act
     }
   }
 
-  if (onboarding && !handle) return <Loading />;
+  if (onboarding && !handle) return <Waiting />;
   return <CreatorMapScreen people={people} active={active} onboarding={onboarding} status={handle ? status : undefined}
     feed={onboarding ? undefined : ({ focus, fly, view, scroll }) => <NetworkFeed me={me} active={active} people={people}
       onFocus={focus} onFly={fly} view={view} scroll={scroll} />}

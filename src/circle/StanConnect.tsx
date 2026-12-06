@@ -13,7 +13,7 @@ import { demoEnabled } from '../demoFlow';
 import { DemoContext } from '../ui/BrandLockup';
 import { DemoBanner } from '../ui/DemoBanner';
 import { Landing, Shell } from '../ui/Shell';
-import { Button, Empty, Link, Loading, NotFound, ReadError } from '../ui/Kit';
+import { Button, Empty, Link, NotFound, ReadError, Waiting } from '../ui/Kit';
 import { HomePage, HomeScreen, InboxPage, InspoPage } from './MemberTabs';
 import { MeetPage } from './Meet';
 import { MeetChatPage } from './MeetChat';
@@ -258,20 +258,20 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
 
   let screen: ReactNode;
   let fullScreen = false;
-  if (path === '/') screen = !holdWelcome ? <Landing /> : read.error ? <ReadError error={read.error} retry={read.refresh} /> : <Loading />;
+  if (path === '/') screen = !holdWelcome ? <Landing /> : read.error ? <ReadError error={read.error} retry={read.refresh} /> : <Waiting />;
   else if (path === instagramReturnPath) {
     fullScreen = true;
     screen = <InstagramReturn me={me} />;
   }
   else if (path === facebookReturnPath) {
     fullScreen = true;
-    screen = <Loading />;
+    screen = <Waiting />;
   }
   else if (path === '/sign-in') screen = <SignIn configured={configured} compact />;
-  else if (invite) screen = awaitingSession ? <Loading /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} />;
+  else if (invite) screen = awaitingSession ? <Waiting /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} />;
   else if (!configured) screen = <Empty title="The circle is getting ready"
     description="Supabase Auth and the API must be configured before applications or member pages can open."><Link to="/">Back to Stan CONNECT</Link></Empty>;
-  else if (awaitingSession || anon) screen = <Loading />;
+  else if (awaitingSession || anon) screen = <Waiting />;
   else if (read.error) screen = <ReadError error={read.error} retry={read.refresh} />;
   else if (!me) screen = <NotFound />;
   else if (blocked) screen = showTabs && first !== 'curator' ? <Empty title="Available to circle members"

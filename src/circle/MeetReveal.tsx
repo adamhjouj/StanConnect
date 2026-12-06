@@ -10,7 +10,7 @@ import Svg, { Circle, Defs, Line, RadialGradient, Stop } from 'react-native-svg'
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
 import { CalendarDays, MapPin } from '../ui/glyphs';
-import { Button, Loading, NotFound, ReadError } from '../ui/Kit';
+import { Button, NotFound, ReadError, Waiting } from '../ui/Kit';
 import { easeOut } from '../ui/nativeMotion';
 import { PersonAvatar, StanButton } from '../ui/StanKit';
 import { firstName } from './Leaderboard';
@@ -45,7 +45,7 @@ export function MeetRevealPage({ me, userId, onClose, onChat }: { me: Me; userId
     when={match.plan?.startAt ?? null} calendars={Boolean(data?.calendar)} onClose={onClose} onChat={onChat} />
     : <SafeAreaView className="flex-1 gap-4 px-5 py-4">
       <Button tone="secondary" onClick={onClose}>Back to Meet</Button>
-      {error ? <ReadError error={error} retry={refresh} /> : data ? <NotFound /> : <Loading />}
+      {error ? <ReadError error={error} retry={refresh} /> : data ? <NotFound /> : <Waiting />}
     </SafeAreaView>;
 }
 

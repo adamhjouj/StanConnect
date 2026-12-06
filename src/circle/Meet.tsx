@@ -14,7 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { montageStyles, tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
-import { Button, Empty, Feedback, Loading, ReadError } from '../ui/Kit';
+import { Bone, Button, Empty, Feedback, Pending, ReadError } from '../ui/Kit';
 import { ArrowUp, CalendarDays, Check, Handshake, Heart, Lock, MapPin, Play, Sparkle, ThumbsDown, ThumbsUp } from '../ui/glyphs';
 import { easeOut, landIn, settleIn } from '../ui/nativeMotion';
 import { StanArt } from '../ui/StanArt';
@@ -173,6 +173,48 @@ function PitchCard({ who, eyebrow, headline, note, pitch, busy, onYes, onNo }: {
   </Animated.View>;
 }
 
+/** Meet while it loads: Connectly's bubble on the purple, the look picker, then the creators in your circle. */
+function MeetPending() {
+  return <TabPage title="Meet" hero={<Pending style={styles.hero}>
+    <View style={styles.pendingSays}>
+      <Bone size={40} onBrand />
+      <Bone height={104} radius={20} onBrand style={styles.pendingBubble} />
+    </View>
+  </Pending>}>
+    <View style={styles.page}>
+      <Pending style={styles.section}>
+        <View style={styles.pendingHeading}><Bone width={132} height={11} line={18} /><Bone width={150} height={16} line={25} /></View>
+        <View><Bone width="92%" height={12} line={21} /><Bone width="56%" height={12} line={21} /></View>
+        <Bone height={40} radius={20} />
+      </Pending>
+      <PeoplePending />
+    </View>
+  </TabPage>;
+}
+
+const pendingPeople = [[52, 70], [40, 0], [60, 44]] as const;
+
+/** The creators in your circle while they load: the section's heading over a card of faces, names and the ask. */
+function PeoplePending() {
+  return <Pending style={styles.section}>
+    <View style={styles.pendingHeading}><Bone width={156} height={11} line={18} /><Bone width={210} height={16} line={25} /></View>
+    <StanCard style={styles.people}>
+      {pendingPeople.map(([name, note], index) => <View key={name} style={index > 0 && styles.peopleRule}>
+        <View style={styles.person}>
+          <View style={styles.personWho}>
+            <Bone size={48} />
+            <View style={styles.personText}>
+              <Bone width={`${name}%`} height={12} line={21} />
+              {note > 0 && <Bone width={`${note}%`} height={11} line={19} />}
+            </View>
+          </View>
+          <Bone width={112} height={36} radius={18} />
+        </View>
+      </View>)}
+    </StanCard>
+  </Pending>;
+}
+
 /** A part of the page: Stan's heavy heading with a short line over it, and room to breathe. */
 function Section({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
   return <View style={styles.section}>
@@ -243,7 +285,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const connectCalendar = useConnectCalendar(action);
 
   if (read.error) return <TabPage title="Meet"><View style={styles.pad}><ReadError error={read.error} retry={read.refresh} /></View></TabPage>;
-  if (!data) return <TabPage title="Meet"><View style={styles.pad}><Loading /></View></TabPage>;
+  if (!data) return <MeetPending />;
   const suggested = data.suggested ?? [];
   const busy = new Set([...data.matches, ...data.received, ...suggested].map(item => item.userId));
   const ties = new Map(data.ties.map(tie => [tie.userId, tie]));
@@ -351,7 +393,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
       </Section> : data.matches.length + data.received.length + suggested.length === 0 && (circle.error
         ? <ReadError error={circle.error} retry={circle.refresh} />
         : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
-        : <Loading />)}
+        : <PeoplePending />)}
     </View>
   </TabPage>;
 }
@@ -761,4 +803,8 @@ const styles = StyleSheet.create({
   rank: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: stan.fieldLine },
   timeText: { flex: 1, fontFamily: font.semibold, fontSize: 15, color: stan.ink },
   timeTextOn: { color: stan.accentInk },
+  // Connectly's face and bubble, laid out as `ConnectlySays` lays them.
+  pendingSays: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  pendingBubble: { flex: 1, borderBottomLeftRadius: 6 },
+  pendingHeading: { gap: 2 },
 });

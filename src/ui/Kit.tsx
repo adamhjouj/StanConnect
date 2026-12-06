@@ -1,11 +1,11 @@
 import { font, stan, type } from './theme';
 import { Card } from 'heroui-native/card';
-import { Skeleton } from 'heroui-native/skeleton';
 import { Spinner } from 'heroui-native/spinner';
 import { Typography } from 'heroui-native/text';
 import { Children, createContext, isValidElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
+  type SharedValue } from 'react-native-reanimated';
 import { errorMessage, RequestError, useRuntime } from '../circle/runtime';
 import { brandTypeface } from './BrandLockup';
 import { Copy, Disclosure, textChildren } from './Content';
@@ -133,16 +133,67 @@ export function Empty({ title, description, icon: Icon, art, tone = 'brand', moo
   </View>;
 }
 
-export function Loading() {
-  // The shape of what is coming, so the page doesn't jump when it lands. It pulses; a spinner would blink between every state.
-  return <View className="gap-5 py-2" accessible accessibilityRole="progressbar" accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
-    {[0.72, 0.56, 0.64].map(width => <View key={width} className="flex-row items-center gap-3">
-      <Skeleton variant="pulse" className="size-12 rounded-full" />
-      <View className="flex-1 gap-2">
-        <Skeleton variant="pulse" className="rounded-md" style={{ height: 14, width: `${width * 100}%` }} />
-        <Skeleton variant="pulse" className="h-3 rounded-md" style={{ width: `${width * 62}%` }} />
-      </View>
+const Pulse = createContext<SharedValue<number> | null>(null);
+
+/**
+ * Holds the place of what is loading, in that content's own shape, so the page doesn't jump when it lands. Build it from
+ * the screen's own styles with a `Bone` for each line, face and picture. The bones pulse together; a spinner would blink
+ * between every state. VoiceOver hears one "Loading", and Reduce Motion stills it.
+ */
+export function Pending({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const still = useReducedMotion();
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (still) return;
+    pulse.value = withRepeat(withTiming(0.45, { duration: 800, easing: Easing.inOut(Easing.ease) }), -1, true);
+    return () => cancelAnimation(pulse);
+  }, [pulse, still]);
+  return <Pulse value={pulse}>
+    <View style={style} accessible accessibilityRole="progressbar" accessibilityLabel="Loading" accessibilityState={{ busy: true }}>{children}</View>
+  </Pulse>;
+}
+
+/**
+ * One bone of a `Pending` skeleton. `size` is a circle, for a face. `line` is the line height of the text it stands for:
+ * the bone sits in the middle of that line's box, so the skeleton is exactly as tall as the text will be. `onBrand` is
+ * for the purple band.
+ */
+export function Bone({ width, height = 14, size, radius, line, onBrand = false, style }: {
+  width?: DimensionValue; height?: number | 'auto'; size?: number; radius?: number; line?: number; onBrand?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const pulse = useContext(Pulse);
+  const beat = useAnimatedStyle(() => ({ opacity: pulse ? pulse.value : 1 }));
+  return <Animated.View style={[styles.bone, onBrand && styles.boneOnBrand,
+    { width: size ?? width, height: size ?? height, borderRadius: radius ?? (size ? size / 2 : 6) },
+    line && typeof height === 'number' ? { marginVertical: (line - height) / 2 } : null, style, beat]} />;
+}
+
+/** A page of panels that is loading: its opening line, then each section's title over a card, as `Panel` lays them out. */
+export function PanelsPending({ panels = 2, lead = true, bare = false, face = false }: {
+  panels?: number; lead?: boolean;
+  /** The first panel has no title. */
+  bare?: boolean;
+  /** The first panel opens with someone's face. */
+  face?: boolean;
+}) {
+  return <Pending style={styles.pendingPage}>
+    {lead && <View><Bone width="92%" height={12} line={24} /><Bone width="58%" height={12} line={24} /></View>}
+    {Array.from({ length: panels }, (_, index) => <View key={index} style={styles.panelSection}>
+      {!(bare && index === 0) && <View style={styles.panelHeading}><Bone width={[168, 132, 190][index % 3]} height={16} line={25} /></View>}
+      <StanCard style={styles.panel}>
+        {face && index === 0 && <Bone size={64} />}
+        <View><Bone width="88%" height={12} line={24} /><Bone width="64%" height={12} line={24} /></View>
+        <Bone width={156} height={48} radius={24} />
+      </StanCard>
     </View>)}
+  </Pending>;
+}
+
+/** Between screens, when what comes next isn't this page's data: signing in, connecting, being sent on. No shape to hold, so no bones. */
+export function Waiting({ inline = false }: { /** Under a title that already says what is happening. */ inline?: boolean }) {
+  return <View style={inline ? styles.waitingInline : styles.waiting} accessible accessibilityRole="progressbar" accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
+    <Spinner />
   </View>;
 }
 
@@ -227,4 +278,12 @@ const styles = StyleSheet.create({
   emptyBody: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted, textAlign: 'center', maxWidth: 300 },
   source: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   sourceText: { fontFamily: font.semibold, fontSize: 15, color: stan.accent },
+  // The hairline colour: it shows on white cards and on the grey page alike.
+  bone: { backgroundColor: stan.line, borderCurve: 'continuous' },
+  boneOnBrand: { backgroundColor: 'rgba(255, 255, 255, 0.24)' },
+  // A page's parts sit 18 apart, as the shell sets them.
+  pendingPage: { gap: 18 },
+  // Fills a full screen and sits in its middle; on a scrolling page it keeps some room of its own.
+  waiting: { flexGrow: 1, minHeight: 160, alignItems: 'center', justifyContent: 'center' },
+  waitingInline: { paddingVertical: 12, alignItems: 'center' },
 });
