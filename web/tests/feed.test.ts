@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createCreatorFeed } from '../../server/feed';
+import { CACHED_MS, createStanleyCache } from '../../server/stanleyCache';
 
 test('feed keeps each creator’s latest Reel, recent videos and Stanley’s description and group type', async () => {
   let fetchCount = 0;
@@ -116,4 +117,49 @@ test('network activity loads more than one batch without unbounded Instagram req
   expect(lookedUp).toHaveLength(8);
   expect(await activity(handles, null)).toEqual({ status: 'ready', videos: [] });
   expect(lookedUp).toEqual(handles);
+});
+
+test('after a restart, Stanley’s descriptions come back from the Stanley cache in half a second, except Anthony Sistilli’s', async () => {
+  const kept = new Map<string, string>();
+  const worker = (async (input: URL, init?: RequestInit) => {
+    const key = decodeURIComponent(input.pathname.slice('/kv/'.length));
+    if (init?.method === 'PUT') { kept.set(key, init.body as string); return new Response(null, { status: 204 }); }
+    return kept.has(key) ? new Response(kept.get(key)) : new Response(null, { status: 404 });
+  }) as typeof fetch;
+  const fetchMedia = Object.assign(async (input: RequestInfo | URL) => {
+    const account = String(input).includes('asistilli') ? 'asistilli' : 'nicktarmo';
+    return Response.json({ business_discovery: { username: account, media: { data: [{
+      id: `${account}-reel`, media_type: 'VIDEO', media_product_type: 'REELS', permalink: `https://www.instagram.com/reel/${account}/`,
+      timestamp: '2026-12-05T21:00:00Z', caption: `${account} builds in public`,
+    }] } } });
+  }, { preconnect: fetch.preconnect });
+  const groups = { homeGroup: 'nicktarmo', followed: ['nicktarmo', 'asistilli'], discover: [] };
+  const answer = JSON.stringify({
+    videos: [{ id: 'nicktarmo-reel', source: 'caption', text: 'Nick builds Stan.' }, { id: 'asistilli-reel', source: 'caption', text: 'Anthony codes.' }],
+    creators: [{ handle: 'nicktarmo', knownFor: 'Day 1 of building' }, { handle: 'asistilli', knownFor: 'Coding interviews' }],
+  });
+  const discovery = { version: 'v27.0', accountId: '123', accessToken: 'fixture' };
+
+  const prompts: string[] = [];
+  const before = createCreatorFeed(discovery, { apiKey: 'fixture' }, fetchMedia, async prompt => { prompts.push(prompt); return answer; },
+    createStanleyCache('http://stanley-cache.internal', worker));
+  await before.feed(groups);
+  await Bun.sleep(10);
+  expect([...kept.keys()].sort()).toEqual(['known-for:nicktarmo', 'video:nicktarmo:nicktarmo-reel:' + Bun.hash('nicktarmo builds in public')]);
+
+  // A new process: nothing in memory. Nick's video is described from the cache; Anthony's goes to Stanley again.
+  const asked: string[] = [];
+  const after = createCreatorFeed(discovery, { apiKey: 'fixture' }, fetchMedia, async prompt => { asked.push(prompt); return new Promise<string>(() => {}); },
+    createStanleyCache('http://stanley-cache.internal', worker));
+  const started = performance.now();
+  const shown = await after.feed(groups);
+  expect(performance.now() - started).toBeGreaterThanOrEqual(CACHED_MS - 5);
+  const nick = shown.followed.find(group => group.handle === 'nicktarmo')!;
+  const anthony = shown.followed.find(group => group.handle === 'asistilli')!;
+  expect(nick.latestReel?.preview).toEqual({ status: 'ready', source: 'caption', text: 'Nick builds Stan.' });
+  expect(nick.knownFor).toBe('Day 1 of building');
+  expect(anthony.latestReel?.preview).toEqual({ status: 'pending' });
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain('asistilli builds in public');
+  expect(asked[0]).not.toContain('nicktarmo builds in public');
 });

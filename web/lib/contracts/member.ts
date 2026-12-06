@@ -112,6 +112,8 @@ export const meSchema = z.object({
   circle: circleSchema.nullable(),
   curator: z.boolean(),
   onboarding: onboardingSchema.optional(),
+  /** This API lets the member start their account over, to run through onboarding again. */
+  demoReset: z.boolean().optional(),
   destination: z.enum(["/onboarding", "/placement", "/apply", "/application", "/circle"]),
   evidence: z.array(evidenceSchema),
   summary: ownerSummarySchema.nullable(),
@@ -285,6 +287,28 @@ export type Me = z.infer<typeof meSchema>;
 export type Membership = z.infer<typeof membershipSchema>;
 export type MemberProfile = z.infer<typeof profileSchema>;
 export type ProfileInput = z.infer<typeof profileInputSchema>;
+
+export function profileInput({ profile, settings }: Me): ProfileInput {
+  return {
+    expectedVersion: profile?.version ?? 0,
+    displayName: profile?.displayName ?? '',
+    bio: profile?.bio ?? '',
+    city: profile?.city ?? '',
+    timezone: profile?.timezone ?? 'America/Toronto',
+    links: profile?.links ?? [],
+    nicheTags: profile?.nicheTags ?? [],
+    formatTags: profile?.formatTags ?? [],
+    stage: profile?.stage ?? null,
+    strengthTags: profile?.strengthTags ?? [],
+    needTags: profile?.needTags ?? [],
+    cardShare: profile?.cardShare ?? false,
+    aiConsent: settings?.aiConsent ?? false,
+    pairEvidenceConsent: settings?.pairEvidenceConsent ?? false,
+    followerCount: settings?.followerCount ?? null,
+    followerReportedAt: settings?.followerReportedAt ?? null,
+    travelNote: settings?.travelNote ?? null,
+  };
+}
 export type Evidence = z.infer<typeof evidenceSchema>;
 export type CircleDirectory = z.infer<typeof circleDirectorySchema>;
 export type MemberDetail = z.infer<typeof memberDetailSchema>;

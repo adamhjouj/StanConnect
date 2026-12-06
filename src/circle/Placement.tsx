@@ -2,13 +2,13 @@ import { font, shadow, stan } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { CreatorMatch, InspoSuggestions } from '../../web/lib/contracts/creator-map';
+import type { CreatorMatch, CreatorProfileStatus, InspoSuggestions } from '../../web/lib/contracts/creator-map';
 import type { Me } from '../../web/lib/contracts/member';
 import { instagramHandleInput, type PlacementStatus } from '../../web/lib/contracts/placement';
 import { brandTypeface } from '../ui/BrandLockup';
 import { pageVisible } from '../ui/environment';
 import { Check, Plus, Search, X } from '../ui/glyphs';
-import { Button, Link, Loading, ReadError } from '../ui/Kit';
+import { Button, Link, ReadError, Waiting } from '../ui/Kit';
 import { emphasise, PersonAvatar, StanButton } from '../ui/StanKit';
 import { useErrorToast } from '../ui/toast';
 import { StanleyFace, StanleyThinking } from './Stanley';
@@ -44,7 +44,6 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
     if (onboarding) return;
     if (joined) {
       refresh();
-      // New members land on their profile, where Stanley fills it in and asks for location.
       navigate('/profile', true);
     } else if (!eligible) {
       navigate(invite ?? accountPath(me.destination), true);
@@ -54,19 +53,19 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
   // The web app has no safe-area provider; its page header already sits above this screen.
   const Frame = Platform.OS === 'web' || onboarding ? View : SafeAreaView;
   if (onboarding && joined) return <Frame style={[styles.page, styles.content]}>
-    <Heading title="You’re in your Inspo Groups" description="Open your profile to finish onboarding." />
+    <Heading title="You’re in your Inspo Groups" description="You can edit your profile and choose what to share at any time." />
     <Button disabled={busy} onClick={onboarding.onJoined}>Open Profile</Button>
   </Frame>;
-  if (!eligible || joined) return <Loading />;
+  if (!eligible || joined) return <Waiting />;
   if (!state && read.error) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!state) return <Loading />;
+  if (!state) return <Waiting />;
   if (state.status !== 'ready') {
     return onboarding ? <InspoPicker initial={onboarding.initial} busy={busy} error={action.error}
       notice="Group placement is unavailable right now. You can still save your picks."
       onPicksChange={onboarding.onPicksChange} onSkip={onboarding.onSkip} onContinue={onboarding.onSkip} />
       : <Frame style={styles.page}><View style={styles.content}>
         <Heading title="Who inspires your videos?" description="Group placement is unavailable right now." />
-        <Link to="/apply">Apply to the circle instead</Link>
+        <Link to="/inspo">Join an Inspo Group by its handle</Link>
       </View></Frame>;
   }
 
@@ -94,6 +93,8 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
   const [suggestions, setSuggestions] = useState<CreatorMatch[]>([]);
   const [page, setPage] = useState<{ id: string; exclude: string[] } | null>(() => ({ id: requestUuid(), exclude: [] }));
   const [end, setEnd] = useState<'failed' | 'unavailable' | 'exhausted' | null>(null);
+  // Creators the member typed in themselves. Stanley has not suggested them, so he looks each one up.
+  const [typedIn, setTypedIn] = useState<string[]>([]);
   const shown = useRef(new Set<string>());
   const viewport = useRef({ height: 0, offset: 0, content: 0 });
   const inlineError = useErrorToast(error);
@@ -111,7 +112,7 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
           if (result.status !== 'pending') {
             const added = result.status === 'ready' ? result.suggestions.filter(item => !shown.current.has(item.handle)) : [];
             added.forEach(item => shown.current.add(item.handle));
-            setSuggestions(list => [...list, ...added]);
+            setSuggestions(list => [...list, ...added].sort(byName));
             setEnd(result.status === 'ready' ? added.length ? null : 'exhausted' : result.status);
             setPage(null);
             return;
@@ -160,6 +161,7 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
   function submitQuery() {
     if (!typed.length || busy) return;
     add(typed.map(handle => ({ handle, avatar: avatarFor(handle) })));
+    setTypedIn(list => [...new Set([...list, ...typed.filter(handle => !suggestions.some(item => item.handle === handle))])]);
     setQuery('');
     if (onPicksChange) Keyboard.dismiss();
   }
@@ -194,6 +196,8 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
       {picks.length > 0 && <View style={styles.chips} accessibilityLabel="Selected creators">
         {picks.map(pick => <Chip key={pick.handle} pick={pick} onRemove={busy ? undefined : () => remove(pick.handle)} />)}
       </View>}
+
+      {typedIn.filter(handle => picks.some(pick => pick.handle === handle)).map(handle => <CreatorLookup key={handle} handle={handle} />)}
 
       {typedNew && <Pressable accessibilityRole="button" disabled={busy || full} onPress={submitQuery}
         style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed, full && styles.disabled]}>
@@ -241,7 +245,6 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
 
       {placement && !onSkip && <View style={styles.links}>
         <Link to="/profile">Edit your profile</Link>
-        <Link to="/apply">Apply to the circle instead</Link>
       </View>}
     </ScrollView>
 
@@ -259,6 +262,50 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
       </Pressable>}
     </View>
   </KeyboardAvoidingView>;
+}
+
+/**
+ * A creator the member added by handle, as Stanley finds them: he is asked the moment they are added, and their name,
+ * city and what they make land here when he answers. Nothing shows if he cannot be asked or finds nothing.
+ */
+function CreatorLookup({ handle }: { handle: string }) {
+  const { request } = useRuntime();
+  const [found, setFound] = useState<CreatorProfileStatus>({ status: 'pending' });
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const result = await request<CreatorProfileStatus>('/me/creator-profile', 'POST', { handle });
+        if (!active) return;
+        setFound(result);
+        if (result.status !== 'pending') return;
+      } catch {
+        if (!active) return;
+      }
+      timer = setTimeout(poll, 3000);
+    }
+    void poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [handle, request]);
+  if (found.status === 'unavailable' || found.status === 'failed') return null;
+  const profile = found.status === 'ready' ? found.profile : null;
+  return <View style={[styles.card, styles.row, styles.lookup]} accessible
+    accessibilityLabel={profile ? [profile.name, `@${handle}`, profile.place?.name, profile.about].filter(Boolean).join('. ') : `Stanley is looking up @${handle}`}>
+    <Photo handle={handle} uri={profile?.avatar} size={48} />
+    <View style={styles.grow}>
+      <Text style={styles.name} numberOfLines={1}>{profile?.name || `@${handle}`}</Text>
+      {profile ? <>
+        <Text style={styles.handle} numberOfLines={1}>{[`@${handle}`, profile.place?.name].filter(Boolean).join(' · ')}</Text>
+        {profile.about ? <Text style={styles.reason}>{profile.about}</Text> : null}
+      </> : <StanleyThinking compact label="Looking them up" />}
+    </View>
+  </View>;
+}
+
+/** Stanley's suggestions in alphabetical order, by the name each row shows (its handle when it has no name). */
+function byName(a: CreatorMatch, b: CreatorMatch) {
+  return (a.name || a.handle).localeCompare(b.name || b.handle, undefined, { sensitivity: 'base' });
 }
 
 /** Handles typed or pasted into search, separated by commas or spaces. */
@@ -316,6 +363,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 24, borderCurve: 'continuous', backgroundColor: stan.surface, boxShadow: shadow.card },
   row: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  lookup: { alignItems: 'flex-start' },
   pressed: { backgroundColor: colors.soft },
   disabled: { opacity: 0.5 },
   dim: { opacity: 0.5 },
@@ -331,7 +379,9 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: stan.cta },
   endRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   links: { gap: 4, marginTop: 8 },
-  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, backgroundColor: colors.page },
+  // A hairline over the bar, as an iOS toolbar has, so the list scrolling under it reads as going on rather than cut off.
+  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, backgroundColor: colors.page,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   barRow: { width: '100%', maxWidth: 632, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
   primary: { width: '100%', maxWidth: 632, alignSelf: 'center' },
   fine: { width: '100%', maxWidth: 632, alignSelf: 'center', color: colors.muted, fontFamily: font.regular, fontSize: 12, lineHeight: 16 },

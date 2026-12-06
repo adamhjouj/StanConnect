@@ -10,7 +10,7 @@ Run commands from the repository root with Node 24.22.2 LTS and Bun 1.4.5. The v
 2. Run `supabase --workdir web start` to start the project's local database, Auth, PostgREST and mail capture. A first start applies the migrations. On a running local project, apply new migrations with `supabase --workdir web migration up --local`. Use `supabase --workdir web status` to inspect connection information on your terminal. Keep secret keys private.
 3. Copy `.env.example` to `.env.local`. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the local API URL and publishable key (the local CLI may label it “anon”). Set `EXPO_PUBLIC_STANCONNECT_API_URL=http://127.0.0.1:4318`, `STANCONNECT_API_PORT=4318`, `APP_BASE_URL=http://localhost:8081`, and `APP_ENV=local`. Use the Expo origin that your terminal prints if the port changes. The API accepts that browser origin. Set `STANCONNECT_ALLOWED_ORIGINS` for additional development browser origins.
 4. Run `vpx _dev` or `bun run dev` to start Metro and the Bun API in mprocs. Use `--force` to restart a running session or `--metro-only` to run just Metro in the terminal. Press **Ctrl+A** to focus the Metro pane, then **w** to open the web client. This workspace uses Stim for emulator runs (`stim start`, then `stim ios` or `stim android`). An Android emulator typically reaches the host loopback via `10.0.2.2`. Set the two Expo public URLs for the emulator and restart Metro after changing them.
-5. Configure Instagram Login as described below. For hosted Supabase, enable anonymous sign-ins and manual linking. Configure Auth site URLs, enable email confirmations, and include `{{ .Token }}` in the Magic Link and Change Email Address templates. In local development, read the numeric code in the inbox listed by Supabase.
+5. Configure Instagram Login as described below. For hosted Supabase, enable anonymous sign-ins and manual linking. Configure Auth site URLs, add `stanconnect://auth/callback` and the web app's `/auth/callback` page to the redirect URLs, and enable email confirmations. Email sign-in sends a magic link: use `supabase/templates/sign-in-link.html` for the Magic Link and Confirm Signup templates. It opens the app with the link's token hash rather than Supabase's `/verify` page. The Change Email Address template keeps `{{ .Token }}`, the code for adding a recovery email. In local development, the email lands in the inbox listed by Supabase (Mailpit, port 58324): open it on the phone, for example at `http://<laptop>:58324`, and tap the link.
 
 When serving an Expo web export, route application paths such as `/invite/<token>` back to the exported `index.html`. Set the `Referrer-Policy: no-referrer` response header and configure access logs to omit invitation paths. Recipients can continue in a mobile browser or open the same invitation in the installed app using its `stanconnect://invite/<token>` scheme.
 
@@ -18,9 +18,10 @@ To apply migrations to a **designated development** Supabase project, link its r
 
 ### Develop on a phone
 
-1. Install the StanConnect development build once. For iPhone, enable Developer Mode, connect by USB, and run `vpx _ios` from the repo root on a Mac with Xcode and an Apple Development signing team. This command syncs Expo’s native iOS configuration, including location permission text, before rebuilding. The development build uses `store.stan.connect.local` and appears as **(L) StanConnect**. For Android, enable USB debugging and run `bun run android --device --no-bundler`. If the generated Android project predates `expo-dev-client`, run `bun expo prebuild --platform android` first. [Expo development build setup](https://docs.expo.dev/develop/development-builds/introduction/)
+1. Install the StanConnect development build once. For iPhone, enable Developer Mode, connect by USB, and run `vpx _ios` from the repo root on a Mac with Xcode and an Apple Development signing team. This command syncs Expo’s native iOS configuration, including location permission text, before rebuilding. The development build uses `store.stan.connect.local` and appears as **(L) Stan Connect**. For Android, enable USB debugging and run `bun run android --device --no-bundler`. If the generated Android project predates `expo-dev-client`, run `bun expo prebuild --platform android` first. [Expo development build setup](https://docs.expo.dev/develop/development-builds/introduction/)
 2. Run `vpx _dev` and scan the QR code on the same Wi-Fi. Use `vpx _dev --port 8082` to choose another Metro port or `vpx _dev --tunnel` when the phone cannot reach Metro over Wi-Fi. The development build keeps loading JavaScript and TypeScript changes through Fast Refresh. Rebuild when native dependencies or native configuration change. [Using Expo development builds](https://docs.expo.dev/develop/development-builds/use-development-builds/)
 3. For local backend testing, keep `EXPO_PUBLIC_STANCONNECT_API_URL` and `EXPO_PUBLIC_SUPABASE_URL` on `127.0.0.1` or `localhost`. On a phone that address is the phone itself, so the development build sends those URLs to the computer it loads Metro from, keeping each port. Set `STANCONNECT_API_HOST=0.0.0.0` so the API accepts connections from the phone, then restart `vpx _dev`. Over Tailscale, load Metro by machine name, for example `http://laptopsilicon:8081`: iOS blocks plain HTTP to `100.x` addresses. You can also use reachable hosted HTTPS development URLs with `vpx _dev --metro-only`. The Expo tunnel forwards only Metro traffic, so it rewrites nothing, and each backend still needs a URL the phone can reach.
+4. To try changes against the hosted backend and its data, the same ones TestFlight uses, run `vpx _dev --hosted --force`. It starts only Metro and points the app at `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `EXPO_PUBLIC_STANCONNECT_API_URL` from `.env.hosted.local`, which overrides `.env.local` for that Metro only. Use the hosted project's public URL and publishable key, never its secret key. Fast Refresh still applies your changes in place. They reach TestFlight only once they ship.
 
 ### Open Expo Web on iPhone
 
@@ -28,16 +29,31 @@ Connect both devices to the same Tailscale network and run `vpx _iweb`. Scan the
 
 Instagram uses the existing registered Meta callback. For a custom HTTPS preview, set `EXPO_PUBLIC_STANCONNECT_DEV_WEB_ORIGIN` to the proxy origin when starting Metro and include the same origin in `STANCONNECT_ALLOWED_ORIGINS` on the API handling that callback. Keep `APP_BASE_URL` as the default web origin.
 
-## Connect Instagram
+## Sign in with Facebook and connect Instagram
 
 The shared welcome screen draws the same Three.js scene in Expo GL on mobile and WebGL2 in browsers. The globe shows illustrative routes from Toronto and has a still-image fallback.
 
-Stan Connect uses two Meta logins. **Continue with Instagram** on the welcome screen signs in, and on a phone, onboarding then opens **Connect your Instagram**, which links the account through Meta’s business login. Members can skip that step.
+**Continue with Instagram** on the welcome screen and on invitations keeps Instagram’s look, but signs in through Supabase Auth’s Facebook provider. It asks only for the person’s name, picture and email, so it takes one tap, and it signs a returning member back in. Onboarding then opens **Connect your Instagram**, which links the member’s Creator or Business account through Meta’s business login below. Members can skip that step.
+
+Meta offers plain Facebook Login only to an app whose use case is **Authenticate and request data from users with Facebook Login**, and that use case can’t share an app with the Instagram one, so sign-in uses its own Meta app.
+
+1. Create that app, add the `email` permission, and under **Facebook Login → Settings** add Supabase’s callback, `https://<project>.supabase.co/auth/v1/callback`, to **Valid OAuth Redirect URIs**. Turn on the Facebook provider in the Supabase dashboard (**Authentication → Sign In / Providers**) with the app’s ID and secret, and add `stanconnect://auth/callback` and the web app’s `/auth/callback` page, such as `https://<web origin>/auth/callback`, to **URL Configuration → Redirect URLs**. While the app is in development mode, only people with a role on it can sign in. Publish it for everyone else.
+   Turn on the provider’s **Allow users without an email** too. Facebook shares no email for some accounts, such as those made with a phone number, even when the person grants it. Those members sign in anyway, and onboarding asks them for a recovery email, which they can skip. Without the setting they’re told to sign in with email instead.
+2. For the local stack, put the same values in `web/.env.local`, which the Supabase CLI reads, and restart it with `supabase --workdir web stop` and `start`. Facebook won’t send a browser to `127.0.0.1`, so use an HTTPS address that proxies to the local Auth server, such as a Tailscale Serve route for `/auth/v1`:
+   ```
+   SUPABASE_AUTH_EXTERNAL_FACEBOOK_ENABLED=true
+   SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID=<app ID>
+   SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET=<app secret>
+   SUPABASE_AUTH_EXTERNAL_FACEBOOK_REDIRECT_URI=https://<host>/auth/v1/callback
+   ```
+   Without them the provider stays off, and **Continue with Instagram** says sign-in isn’t set up yet. `config.toml` already allows users without an email, which needs Supabase CLI 2.50 or later. Use a 2.x release, such as 2.98.0, which the migrations workflow uses: 3.x no longer reads this config’s `[inbucket]` section.
+
+Connecting Instagram uses Meta’s business login:
 
 1. For **Connect your Instagram**, open **Manage messaging & content on Instagram** in the Meta App Dashboard, choose **API setup with Unified login**, link the app to its business portfolio and identify the Facebook Login for Business configuration ID. Save the exact public HTTPS callback ending in `/api/instagram/callback` on that configuration and set it in `INSTAGRAM_REDIRECT_URI`. Set `META_APP_ID` and `META_APP_SECRET` to the Meta app’s ID and secret from **App settings → Basic**, and `INSTAGRAM_CONFIG_ID` to the configuration ID. Public onboarding requires the access level and review Meta specifies. [Meta’s Unified Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
-2. For a sign-in that asks only for Instagram, never Facebook, set `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` to the **Instagram app ID** and **Instagram app secret** under **Instagram → API setup with Instagram login → Set up Instagram business login → Business login settings**, and add the same callback to **OAuth redirect URIs** there. It requests `instagram_business_basic`, so it accepts Creator and Business accounts, and it signs returning members in through their linked Instagram identity. Meta no longer offers this setup to new apps, so it needs an older app that has it. Without it, **Continue with Instagram** signs in through Meta’s business login, and onboarding skips **Connect your Instagram**. [Meta’s Instagram Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login)
+2. The server can also run Instagram’s own login, from an older app with **API setup with Instagram login** (`INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`, with the same callback in its **OAuth redirect URIs**). Meta no longer offers that setup to new apps, and the app no longer starts it: it signs in with Facebook. [Meta’s Instagram Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login)
 3. Set the Supabase service key in `SUPABASE_SECRET_KEY` on the server. Set `APP_BASE_URL` to the Expo web origin and serve the app shell at `/instagram/return`. The native build registers the `stanconnect` scheme.
-4. Tap **Continue with Instagram** and sign in to a Creator or Business account. Stan Connect saves the session on this device. To connect through Meta, select the business portfolio that manages your Instagram account and share exactly one Creator or Business account. Members can add a recovery email in their profile to sign in on other devices. Personal invitations still verify the address they were sent to.
+4. After signing in with **Continue with Instagram** on the welcome screen, tap **Continue with Instagram** again on **Connect your Instagram**, select the business portfolio that manages your Instagram account and share exactly one Creator or Business account. Personal invitations still verify the address they were sent to.
 
 An older deployment that sets `INSTAGRAM_CONFIG_ID` without `META_APP_ID` keeps working: its `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` are read as the Meta app’s.
 
@@ -62,6 +78,45 @@ Once a circle is active, a new member with a linked Instagram account can finish
 ## Native creator feed
 
 Apply the creator feed migration before running the updated Bun API. Feed uses Instagram Business Discovery for recent public posts from eligible professional accounts. Set `INSTAGRAM_DISCOVERY_ACCOUNT_ID` and `INSTAGRAM_DISCOVERY_ACCESS_TOKEN` on the API server with the Instagram professional account ID and its Meta Graph credentials. Set `STANLEY_API_KEY` on the same server for video previews. Stanley can use the linked video or summarize its public caption when video access is unavailable. The creator detail sheet plays video URLs supplied by Meta inline. Posts without a video URL open Instagram’s player in an in-app browser sheet, subject to the post’s embed settings.
+
+## Meet, from a new group member to a meetup photo
+
+When a member joins an Inspo Group, the members already in it get a push, and Meet suggests the newcomer to them with a Montage Pitch. If both tap **Want to meet**, they see the match and get a private chat. Stanley speaks in it: when both are free, then the spot and time once both heart the same place. **Choose a location** above the composer opens the spots to swipe across the whole screen. Once a spot is set, **We met up** opens a page on the API that takes the photo with the phone's own camera. The photo becomes a post in the Inspo Group both are in, and both earn XP on its leaderboard. Apply the migrations through `20261206000660_contact_memory_again.sql` before running the updated API.
+
+What each part needs on the API:
+
+- **Spots** need `BRAVE_SEARCH_API_KEY`: every spot must have a photo, so without it the deck is empty.
+- **Times** come from Google Calendar when `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALENDAR_REDIRECT_URI` are set, and each person connects theirs from the chat. Without them nobody can connect a calendar, and Stanley offers the next free hours in the day instead.
+- **Montage Pitches** need `MONTAGE_API_KEY` and the Instagram Discovery credentials, because a pitch is cut from the creator's latest reels. A pitch is cut once for a pair in a look and kept, by Instagram handle.
+- **Collab ideas** are written by OpenAI when `OPENAI_API_KEY` and `OPENAI_MODEL` are set and both people allow AI. Otherwise they come from a template.
+- **Pushes** need a build with an Expo push token. Without one, Meet's badge and the chat still update by polling.
+
+A creator typed into the inspiration picker by handle is looked up by Stanley straight away: one short question for their name, city and what they make. The answer shows in the picker and on the group's sheet, and is kept for every member who adds that creator.
+
+### Rehearse it with real accounts
+
+`bun run demo` prepares a run-through and takes it back. Run it on the machine the API runs on, so it reads the same `.env.local`. It makes nothing up: it clears what a member did, or has Stanley and Studio do their real work ahead of time.
+
+```sh
+bun run demo status --handle <instagram handle>
+bun run demo enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City https://instagram.com/theirs"
+bun run demo precut --from <handle> --to <handle> [--style anime] [--shared <inspo handle>] --wait
+bun run demo reset  --handle <instagram handle> [--live "<contact name>" | --live -]
+bun run demo export --handle <instagram handle> > prepared.json
+bun run demo import --handle <instagram handle> < prepared.json
+```
+
+- `enrich` has Stanley research those people as the member's contacts, the way linking them in the app does. He remembers what he finds under each name and the links saved on the card, so when the member links the same people from their phone they come back at once. Use the names as the address book has them. A city after ` @ ` and a profile link add what the member knows beyond the name: Stanley starts from the link as he does from one saved on the card, and what he finds is kept under the name alone, as the phone's card has it. Onboarding offers remembered contacts first.
+- `precut` cuts the pitch one creator would send another before either asks. Either can be an account that has not signed in yet, as long as `provision:members` has a setup waiting for it. `--shared` names the Inspo Group both will be in.
+- `reset` takes a member back to the contacts step of onboarding. Their contacts, Inspo Groups, membership, wants, plans, chats and XP are cleared, on both sides of every pair they were in. What Stanley found, his inspiration suggestions and every Montage Pitch are kept. One remembered contact is marked for Stanley to research again, so linking the same contacts has him research exactly that one live. It is the same contact every time: the one `--live` last named, or else the one he researched last. `--live -` marks none. If he does not answer, what he found for them before stands. Creators the member sent Stanley to look up are forgotten, so adding them again has him look again.
+
+- `export` and `import` carry what was prepared for a member to another backend, such as from a local Supabase to the hosted one: Stanley's research for their contacts, and the pitches to and from them. Stanley's research belongs to an account, which is a different one on each backend, so the member has to have signed in and connected Instagram there first.
+
+The tool acts on whichever backend its environment names: `EXPO_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Run it with the hosted project's values to prepare or reset the hosted backend.
+
+Set `STANCONNECT_DEMO_RESET=1` on the API to offer the same reset in the app, as **Start over** in the Profile menu. Leave it unset where members are real.
+
+`bun run test:meet-flow` runs the whole flow against a local Supabase, from joining a group to the leaderboard and the reset.
 
 ## Start the circle
 

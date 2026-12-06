@@ -25,8 +25,8 @@ jobs:
           persist-credentials: false
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          # The local Supabase config uses the v2 mail-capture section.
-          version: 2.20.12
+          # The local Supabase config uses the v2 mail-capture section, and 2.50 or later for Facebook's email_optional.
+          version: 2.98.0
       - name: Apply pending migrations
         env:
           DB_URL: ${{ secrets.STANCONNECT_SUPABASE_DB_URL }}

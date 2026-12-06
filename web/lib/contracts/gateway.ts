@@ -4,11 +4,11 @@ import { roundSchemas } from './round';
 import { ApiError } from '../../../src/api/errors';
 import { followInput, groupCheckinInput, groupInput, groupPostInput } from './feed';
 import { placementInput } from './placement';
-import { askCreatorsInput, askPlaceInput, creatorMapInput, creatorPlacesInput, inspoSuggestionsInput } from './creator-map';
+import { askCreatorsInput, askPlaceInput, creatorMapInput, creatorPlacesInput, creatorProfileInput, inspoSuggestionsInput } from './creator-map';
 import { contactSearchInput } from './contact-socials';
 import { contactsLinkInput, contactsUnlinkInput } from './contacts';
 import { stanleyInput } from './stanley';
-import { meetCalendarInput, meetPlaceInput, meetSettingsInput, meetSuggestInput, meetTimesInput, meetWantInput } from './meet';
+import { meetCalendarInput, meetMessageInput, meetPlaceInput, meetSettingsInput, meetSuggestInput, meetTimesInput, meetWantInput } from './meet';
 
 type Route = { method: string; path: string; input?: z.ZodType | null; readOnly?: boolean };
 const noFields = z.strictObject({});
@@ -38,6 +38,7 @@ const routes: Route[] = [
   { method: 'POST', path: 'me/creator-map', input: creatorMapInput },
   { method: 'POST', path: 'me/inspo-suggestions', input: inspoSuggestionsInput },
   { method: 'POST', path: 'me/creator-places', input: creatorPlacesInput, readOnly: true },
+  { method: 'POST', path: 'me/creator-profile', input: creatorProfileInput, readOnly: true },
   { method: 'POST', path: 'me/stanley', input: stanleyInput },
   { method: 'POST', path: 'me/contact-socials', input: contactSearchInput, readOnly: true },
   { method: 'GET', path: 'me/avatar' },
@@ -63,6 +64,10 @@ const routes: Route[] = [
   { method: 'PUT', path: 'meet/:id/place', input: meetPlaceInput },
   { method: 'POST', path: 'meet/:id/suggest', input: meetSuggestInput },
   { method: 'PUT', path: 'meet/:id/times', input: meetTimesInput },
+  { method: 'GET', path: 'meet/:id/messages' },
+  { method: 'POST', path: 'meet/:id/messages', input: meetMessageInput },
+  { method: 'POST', path: 'meet/:id/selfie' },
+  { method: 'POST', path: 'me/reset' },
   { method: 'GET', path: 'rounds/:id' },
   { method: 'GET', path: 'matches' },
   { method: 'GET', path: 'matches/:id' },

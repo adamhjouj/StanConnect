@@ -42,7 +42,7 @@ function InspireUnderline({ width }: { width: number }) {
 
 // Only people who are signed out see Welcome. CircleScreen sends everyone else to their account.
 export function Welcome() {
-  const { instagram, startInstagramFor, startDemo, navigate } = useRuntime();
+  const { callback, instagram, startFacebookFor, startDemo, navigate } = useRuntime();
   const { width } = useWindowDimensions();
   // The globe takes whatever height is left so the page never needs to scroll.
   const [globeSpace, setGlobeSpace] = useState(0);
@@ -54,8 +54,9 @@ export function Welcome() {
   const titleSize = Math.min(53, contentWidth / 6.6);
   const tagSize = Math.min(17, contentWidth / 20);
   const line = { fontSize: tagSize, lineHeight: Math.round(tagSize * 1.6) };
-  const busy = instagram.phase === 'starting';
-  useErrorToast(instagram.phase === 'error' ? instagram.message : null);
+  const busy = (callback.phase === 'starting' || callback.phase === 'complete') && callback.via === 'facebook';
+  // An emailed link that fails while Welcome is up, such as one that opened the app, reports here too.
+  useErrorToast(callback.phase === 'error' ? callback.message : instagram.phase === 'error' ? instagram.message : null);
 
   return <View style={styles.page}>
     <View style={styles.header}>
@@ -92,7 +93,8 @@ export function Welcome() {
     </View>
 
     <View style={styles.actions}>
-      <InstagramButton shimmer busy={busy} onPress={() => startInstagramFor()} />
+      {/* It keeps Instagram's look, but signs in with Facebook: Meta's one-tap login. Instagram is connected in onboarding. */}
+      <InstagramButton shimmer busy={busy} onPress={() => startFacebookFor()} />
       <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}
         onLongPress={startDemo} delayLongPress={2000}>
         <Button.Label className="shrink text-center text-accent">Sign in with email</Button.Label>

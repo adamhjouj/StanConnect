@@ -13,17 +13,20 @@ import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
 import { askConnectPaths, createAskConnect } from './askConnect';
 import { creatorMap, inspoSuggestions } from './creatorMap';
+import { creatorProfile, creatorProfiles } from './creatorProfile';
+import { createStanleyCache } from './stanleyCache';
 import { createContactSearch, defaultContactSearchModel } from './contactSocials';
 import { createConnections } from './connections';
 import type { LinkContact } from '../web/lib/contracts/contacts';
 import { onboardingSchema } from '../web/lib/contracts/onboarding';
-import { memberStanley, type StanleyChannel, type StanleyChannels, type StanleyConnection } from './stanley/ask';
+import type { StanleyConnection } from './stanley/ask';
 import { openAiNarrator } from './stanley/narrator';
 import { stanleyReply } from './stanleyChat';
 import type { StanleyInput } from '../web/lib/contracts/stanley';
 import type { MessagePartner } from '../web/lib/contracts/round';
 import { readMatchIntro, startMatchIntro, type IntroInput, type StudioDeps } from './studio/intro';
 import { createMeet, meetCallbackPath } from './meet';
+import { resetDemo } from './demoReset';
 import { startPushQueue } from './pushes';
 
 type Json = Record<string, unknown>;
@@ -42,12 +45,19 @@ type Config = {
   braveKey?: string;
   instagram: ReturnType<typeof instagramConfig>;
   stanley?: StanleyConnection;
-  stanleyChannels: StanleyChannels;
   discovery?: DiscoveryConfig;
   studio?: { token: string; baseUrl: string };
   montage?: { url: string; key: string };
   google?: { clientId: string; clientSecret: string; redirectUri: string };
+  /** Where Stanley's finished answers are kept in Cloudflare KV. The hosted Worker sets it; a laptop has none. */
+  stanleyCacheUrl?: string;
+  /** Lets a member take their own account back to before onboarding, to run through it again. Off unless asked for. */
+  demoReset: boolean;
 };
+
+/** `/photos/<id>`: a meetup photo. `/api/meet/selfie/<ticket>`: the page it is taken on, and where that page sends it. */
+const photoPath = /^\/photos\/([0-9a-f-]{36})$/;
+const selfiePath = /^\/api\/meet\/selfie\/([0-9a-f-]{36})$/;
 
 function origin(value: string | undefined, name: string) {
   if (!value) throw new Error(`${name} is required.`);
@@ -85,25 +95,15 @@ export function apiConfig(env: Environment): Config {
     braveKey: env.BRAVE_SEARCH_API_KEY?.trim() || undefined,
     instagram,
     discovery: accountId && accessToken ? { accountId, accessToken, version } : undefined,
+    // Every member asks the same Stanley. Nothing assumes whose account is signed in to it.
     stanley: env.STANLEY_API_KEY ? { apiKey: env.STANLEY_API_KEY, baseUrl: env.STANLEY_API_URL } : undefined,
-    // The member picks a channel after connecting Instagram. Only the owners' handles default to these workers.
-    stanleyChannels: {
-      telegram: stanleyChannel(env, 'TELEGRAM', 'https://stanleyapi.leonsilicon.com', 'leonsilicon'),
-      whatsapp: stanleyChannel(env, 'WHATSAPP', undefined, 'parth_jairam.exe'),
-    },
     studio: studioConfig(env),
     montage: env.MONTAGE_API_KEY
       ? { key: env.MONTAGE_API_KEY, url: origin(env.MONTAGE_API_URL || 'https://montage.typefloat.com', 'MONTAGE_API_URL') } : undefined,
     google: googleConfig(env),
+    stanleyCacheUrl: env.STANLEY_CACHE_URL?.trim() || undefined,
+    demoReset: env.STANCONNECT_DEMO_RESET === '1',
   };
-}
-
-function stanleyChannel(env: Environment, name: string, url: string | undefined, owner: string): StanleyChannel | undefined {
-  const apiKey = env[`STANLEY_${name}_API_KEY`];
-  const baseUrl = env[`STANLEY_${name}_API_URL`] || url;
-  if (!apiKey || !baseUrl) return undefined;
-  const owners = (env[`STANLEY_${name}_HANDLES`] || owner).toLowerCase().split(',').map(handle => handle.trim()).filter(Boolean);
-  return { apiKey, baseUrl: origin(baseUrl, `STANLEY_${name}_API_URL`), owners };
 }
 
 function googleConfig(env: Environment) {
@@ -146,10 +146,14 @@ async function userClient(request: Request, config: Config) {
   const { data, error } = await db.auth.getUser(token);
   if (error && (error.status === undefined || error.status >= 500)) throw gatewayFailure({ code: 'unavailable' });
   const user = data.user;
-  if (error || !user || (!user.is_anonymous && (!user.email_confirmed_at || !user.email))) {
+  const verifiedEmail = Boolean(user?.email_confirmed_at && user.email);
+  // Facebook shares no email for some accounts, and signing in with it is enough on its own.
+  const facebook = user?.identities?.some(identity => identity.provider === 'facebook') === true;
+  if (error || !user || (!user.is_anonymous && !verifiedEmail && !facebook)) {
     throw gatewayFailure({ code: 'unauthenticated' });
   }
-  return { db, actor: user.id, deviceSession: user.is_anonymous === true, stanleyChannel: user.user_metadata?.stanleyChannel as unknown,
+  // Without a verified email, only the database knows whether the account may open the app.
+  return { db, actor: user.id, unverified: !verifiedEmail,
     onboarding: onboardingSchema.safeParse(user.user_metadata?.onboarding).data };
 }
 
@@ -215,10 +219,12 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
   const provider = config.openAiKey && config.model && admin ? openAiProvider(config.openAiKey, config.model) : null;
   const searchContacts = config.openAiKey && config.contactSearchModel
     ? createContactSearch(config.openAiKey, config.contactSearchModel) : null;
-  const { feed, activity } = createCreatorFeed(config.discovery, config.stanley);
+  const { stanley } = config;
+  const cache = createStanleyCache(config.stanleyCacheUrl);
+  const { feed, activity } = createCreatorFeed(config.discovery, stanley, fetch, undefined, cache);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
   const avatarImages = createAvatarImages(avatarLookup);
-  const creatorPlaces = createCreatorPlaces();
+  const creatorPlaces = createCreatorPlaces(undefined, cache);
   const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
     avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
   const instagram = config.instagram && config.secretKey ? createInstagram(config.instagram,
@@ -227,7 +233,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         ...init, signal: AbortSignal.any([AbortSignal.timeout(8_000), ...(init?.signal ? [init.signal] : [])]),
       }), { preconnect: fetch.preconnect }) },
     }), instagramDependencies) : null;
-  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey,
+  const connections = admin ? createConnections({ admin, lookup: avatarLookup, braveKey: config.braveKey, cache,
     narrate: openAiNarrator(config.openAiKey, config.contactSearchModel, config.contactSearchModel === defaultContactSearchModel) }) : null;
   const meet = admin ? createMeet({ admin, openAiKey: config.openAiKey, model: config.model,
     discovery: config.discovery, montage: config.montage, google: config.google, braveKey: config.braveKey }) : null;
@@ -238,8 +244,17 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
     const requestedOrigin = request.headers.get('Origin');
     try {
       // A creator's photo is public and an image request names no origin, so it is answered before the origin check.
-      const avatar = request.method === 'GET' ? avatarPath.exec(new URL(request.url).pathname) : null;
+      const { pathname } = new URL(request.url);
+      const avatar = request.method === 'GET' ? avatarPath.exec(pathname) : null;
       if (avatar) return await avatarImages(avatar[1]!);
+      // A meetup photo is shown by its unguessable address. The page it is taken on opens in the phone's browser, which
+      // sends no session, so its one-time ticket stands in for one.
+      const photo = request.method === 'GET' ? photoPath.exec(pathname) : null;
+      const selfie = request.method === 'GET' || request.method === 'POST' ? selfiePath.exec(pathname) : null;
+      if (photo || selfie) {
+        if (!meet) throw gatewayFailure({ code: 'setup_required' });
+        return photo ? await meet.photo(photo[1]!) : await meet.selfieRoute(request, selfie![1]!);
+      }
       if (requestedOrigin !== null) {
         if (!config.allowedOrigins.has(requestedOrigin)) throw gatewayFailure({ code: 'forbidden' });
         headers.set('Access-Control-Allow-Origin', requestedOrigin);
@@ -283,7 +298,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const route = gatewayRoute(request.method, url);
-      const { db, actor, deviceSession, stanleyChannel, onboarding } = await userClient(request, config);
+      const { db, actor, unverified, onboarding } = await userClient(request, config);
       const requestKey = route.readOnly ? undefined : idempotencyKey(request.headers.get('Idempotency-Key'));
       const body = route.validate(request.method === 'GET' ? null : await boundedJson(request));
       const path = route.path;
@@ -291,13 +306,14 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       const isContactSearch = path[0] === 'me' && path[1] === 'contact-socials';
       const isSuggestions = path[0] === 'me' && path[1] === 'inspo-suggestions';
       const isPlaces = path[0] === 'me' && path[1] === 'creator-places';
+      const isProfile = path[0] === 'me' && path[1] === 'creator-profile';
       const isStanley = path[0] === 'me' && path[1] === 'stanley';
       const isAsk = path[0] === 'me' && path[1] === 'ask';
       const isContacts = path[0] === 'me' && path[1] === 'contacts';
       const isAvatar = path[0] === 'me' && path[1] === 'avatar';
       const isNetworkActivity = path[0] === 'me' && path[1] === 'network-activity';
       if (path[0] === 'feed' || path[0] === 'inbox' || path[0] === 'meet' || isCreatorMap || isContactSearch
-        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isPlaces || isAsk || isStanley) {
+        || isContacts || isAvatar || isNetworkActivity || isSuggestions || isPlaces || isProfile || isAsk || isStanley) {
         const me = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
         if (me.error || me.data?.error) throw gatewayFailure(me.error ?? me.data.error);
         const account = me.data?.data;
@@ -305,7 +321,6 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         // Your Instagram profile photo. Its own read, so a slow lookup never holds up /me.
         if (isAvatar) return Response.json({ data: {
           avatar: account.instagramHandle ? await avatarLookup(account.instagramHandle.toLowerCase()) : null } }, { headers });
-        const stanley = memberStanley(config.stanleyChannels, stanleyChannel, account.instagramHandle) ?? config.stanley;
         if (isContactSearch) {
           if (!searchContacts) throw gatewayFailure({ code: 'setup_required' });
           const data = await searchContacts(actor, body.name as string, request.signal);
@@ -345,29 +360,38 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
         if (isPlaces) {
           return Response.json({ data: await creatorPlaces(stanley, body.handles as string[]) }, { headers });
         }
+        if (isProfile) {
+          if (!admin) throw gatewayFailure({ code: 'setup_required' });
+          const data = await creatorProfile(admin, stanley, actor, body.handle as string, avatarLookup, undefined, cache);
+          return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
+        }
         if (isSuggestions) {
           const data = account.instagramHandle
             ? await inspoSuggestions(admin, stanley, actor, account.instagramHandle.toLowerCase(), requestKey!,
-              body.exclude as string[], avatarLookup)
+              body.exclude as string[], avatarLookup, cache)
             : { status: 'unavailable' };
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (isCreatorMap) {
           const data = account.instagramHandle
-            ? await creatorMap(admin, stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup)
+            ? await creatorMap(admin, stanley, actor, account.instagramHandle, body.retryOf as string | undefined, avatarLookup, cache)
             : { status: 'unavailable' };
           // Each creator Stanley matched becomes an Inspo Edge, so Meet can match on shared inspiration.
           if ('result' in data) void connections?.inspire(actor, data.result.matches).then(null, () => {});
           return Response.json({ data }, { status: data.status === 'pending' ? 202 : 200, headers });
         }
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
-        if (account.membership?.status !== 'admitted' && !account.curator) throw gatewayFailure({ code: 'forbidden' });
+        // Anyone signed in reads the feed and joins an Inspo Group by its handle. Meet and the inbox need a group to be in.
+        if (path[0] !== 'feed' && account.membership?.status !== 'admitted' && !account.curator) throw gatewayFailure({ code: 'forbidden' });
         if (path[0] === 'meet') {
           if (!meet || !account.circle?.id || account.membership?.status !== 'admitted') throw gatewayFailure({ code: 'forbidden' });
           const ctx = { actor, circle: account.circle.id, name: account.profile?.displayName || 'A creator',
             handle: account.instagramHandle ?? null };
           const data = path[1] === 'montage' ? path[2] ? await meet.debugMontageStatus(ctx, path[2])
             : await meet.debugMontage(ctx, { niches: account.profile?.nicheTags ?? [], formats: account.profile?.formatTags ?? [] })
+            : path[2] === 'messages' ? request.method === 'GET' ? await meet.chat(ctx, path[1])
+              : await meet.send(ctx, path[1], body.text as string, requestKey!)
+            : path[2] === 'selfie' ? await meet.selfie(ctx, path[1])
             : request.method === 'GET' ? await meet.read(ctx)
             : path[1] === 'settings' ? await meet.settings(ctx, body as Parameters<typeof meet.settings>[1])
             : path[1] === 'calendar' ? meet.calendarUrl(ctx, body.challenge as string)
@@ -399,18 +423,28 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
             : await board.checkin(ctx, handle, { lat: body.lat as number, lng: body.lng as number });
           return Response.json({ data }, { headers });
         }
-        return Response.json({ data: await feed(groups.data) }, { headers });
+        // Each group also says who its creator is, where Stanley has looked them up.
+        const [shown, profiles] = await Promise.all([feed(groups.data), creatorProfiles(admin, groups.data.followed as string[]).catch(() => new Map())]);
+        const data = { ...shown, followed: shown.followed.map(group => {
+          const profile = profiles.get(group.handle);
+          return profile ? { ...group, name: profile.name, about: profile.about, place: profile.place?.name ?? null } : group;
+        }) };
+        return Response.json({ data }, { headers });
       }
       if (path.length === 2 && path[0] === 'me' && path[1] === 'placement') {
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
-        // Placement uses a service client, so first check the caller's bound device session.
-        if (deviceSession) {
+        // Placement uses a service client, so first check that the database lets an account without an email in.
+        if (unverified) {
           const { data, error } = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
           if (error || data?.error) throw gatewayFailure(error ?? data.error);
           if (data?.data?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });
         }
         const data = await creatorPlacement(admin, actor, body.inspirations as string[] | undefined);
         return Response.json({ data }, { headers });
+      }
+      if (path.length === 2 && path[0] === 'me' && path[1] === 'reset') {
+        if (!admin || !config.demoReset) throw gatewayFailure({ code: 'forbidden' });
+        return Response.json({ data: await resetDemo(admin, actor) }, { headers });
       }
       if (path[0] === 'matches' && path[2] === 'partner') {
         const { data: partner, error } = await db.rpc('sc_message_partner', { p_match: path[1] });
@@ -458,8 +492,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const object = asObject(data);
-      if (object && onboarding && request.method === 'GET' && path.length === 1 && path[0] === 'me') {
-        data = { ...object, onboarding };
+      if (object && request.method === 'GET' && path.length === 1 && path[0] === 'me') {
+        data = { ...object, ...(onboarding && { onboarding }), ...(config.demoReset && { demoReset: true }) };
       }
       if (isBrief) data = pairProjection(data);
       else if (object && request.method === 'GET' && ((path[0] === 'matches' && path.length === 2)
@@ -477,10 +511,12 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
 }
 
 if (import.meta.main) {
-  if (Bun.env.APP_ENV === 'local' && existsSync('.env.stanley.local')) loadEnvFile('.env.stanley.local');
+  // Local keys for Stanley and for the montage Worker live in files of their own.
+  for (const file of ['.env.stanley.local', '.env.montage.local']) if (Bun.env.APP_ENV === 'local' && existsSync(file)) loadEnvFile(file);
   const config = apiConfig(Bun.env);
   const handle = createApi(config);
-  Bun.serve({ hostname: config.hostname, port: config.port, maxRequestBodySize: 16_384, fetch(request, server) {
+  // JSON bodies stop at 16 KB in `boundedJson`. The server's own limit is higher only to let a meetup photo through.
+  Bun.serve({ hostname: config.hostname, port: config.port, maxRequestBodySize: 1_000_000, fetch(request, server) {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/me/contact-socials') server.timeout(request, 35);
     if (askConnectPaths.includes(pathname)) server.timeout(request, 60);

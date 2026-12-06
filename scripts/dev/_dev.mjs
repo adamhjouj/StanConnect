@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFile, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,11 +16,28 @@ const controlPort = 4319;
 const controlAddress = `127.0.0.1:${controlPort}`;
 const args = process.argv.slice(2);
 const force = args.includes('--force');
-const metroOnly = args.includes('--metro-only');
+// --hosted runs only Metro, with the app pointed at the hosted backend: the development build then uses the same
+// Supabase, API and data as TestFlight while JavaScript changes still reload in place.
+const hosted = args.includes('--hosted');
+const metroOnly = hosted || args.includes('--metro-only');
 const help = args.includes('--help') || args.includes('-h');
 const interactive = process.stdin.isTTY && process.stdout.isTTY;
-const expoArgs = args.filter(arg => !['--force', '--metro-only', '--with-api'].includes(arg));
+const expoArgs = args.filter(arg => !['--force', '--metro-only', '--with-api', '--hosted'].includes(arg));
 const metroArgs = [expoCli, 'start', ...expoArgs];
+const hostedKeys = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_STANCONNECT_API_URL'];
+
+// The hosted backend's public settings, from .env.hosted.local. They override .env.local for this Metro only.
+function hostedEnv() {
+  const file = join(root, '.env.hosted.local');
+  if (!existsSync(file)) throw new Error(`--hosted reads ${hostedKeys.join(', ')} from .env.hosted.local. Create it first.`);
+  const { parseEnv } = createRequire(expoCli)('@expo/env');
+  const env = parseEnv(readFileSync(file, 'utf8'));
+  for (const key of hostedKeys) {
+    if (!env[key]) throw new Error(`Set ${key} in .env.hosted.local.`);
+    if (key.endsWith('_URL') && !env[key].startsWith('https://')) throw new Error(`${key} in .env.hosted.local must be an HTTPS URL.`);
+  }
+  return Object.fromEntries(hostedKeys.map(key => [key, env[key]]));
+}
 
 async function listenerPids(port) {
   // An empty TCP probe can crash the mprocs 0.9.6 control server.
@@ -80,9 +97,9 @@ async function stopServers(services) {
   await Promise.all(services.map(waitForRelease));
 }
 
-function run(command, commandArgs) {
+function run(command, commandArgs, env = process.env) {
   return new Promise(resolve => {
-    const child = spawn(command, commandArgs, { cwd: root, stdio: 'inherit' });
+    const child = spawn(command, commandArgs, { cwd: root, stdio: 'inherit', env });
     const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     const handlers = signals.map(signal => () => child.kill(signal));
     signals.forEach((signal, index) => process.on(signal, handlers[index]));
@@ -116,9 +133,10 @@ function resolveMetroPort() {
 
 async function main() {
   if (help) {
-    console.log('Usage: vpx _dev [--force] [--metro-only] [Expo start options]\n');
+    console.log('Usage: vpx _dev [--force] [--metro-only | --hosted] [Expo start options]\n');
     console.log('  --force       Restart running StanConnect dev processes on the chosen ports.');
     console.log('  --metro-only  Start Metro in the current terminal.');
+    console.log('  --hosted      Start only Metro, with the app using the hosted backend in .env.hosted.local.');
     console.log('  --clear       Clear the Metro cache.\n');
     return run(process.execPath, metroArgs);
   }
@@ -133,8 +151,13 @@ async function main() {
     matchesCommand: command => /(?:^|[\s/])expo(?:\/bin\/cli)?\s+start(?:\s|$)/.test(command),
   }] : [];
   if (metroOnly || !interactive) {
+    const env = hosted ? { ...process.env, ...hostedEnv() } : process.env;
     await stopServers(services);
-    return run(process.execPath, metroArgs);
+    if (hosted) {
+      console.log(`[dev] Hosted backend: ${env.EXPO_PUBLIC_STANCONNECT_API_URL} and ${env.EXPO_PUBLIC_SUPABASE_URL}.`);
+      console.log(`[dev] In the development build, enter http://<this Mac's name>:${metroPort} as the server URL.`);
+    }
+    return run(process.execPath, metroArgs, env);
   }
 
   const mprocs = require('mprocs');

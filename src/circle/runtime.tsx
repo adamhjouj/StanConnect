@@ -5,7 +5,14 @@ import type { InstagramPurpose, InstagramStatus } from '../auth/instagramFlow';
 
 export type Reply = { data: unknown } | { error: { code: string; message: string; status?: number } };
 export type Gateway = (path: string, method: string, body?: unknown, requestId?: string) => Promise<Reply>;
-export type AuthGateway = (action: 'send' | 'verify' | 'send-account-email' | 'verify-account-email' | 'sign-out', email?: string, code?: string) => Promise<Reply>;
+/** send emails a sign-in link. The account-email actions add a recovery email with a code. */
+export type AuthGateway = (action: 'send' | 'send-account-email' | 'verify-account-email' | 'sign-out', email?: string, code?: string) => Promise<Reply>;
+/**
+ * A sign-in that finishes at the auth callback: Facebook's, which Welcome and invitations label Continue with Instagram,
+ * from the moment it opens, or an emailed link's, once it is opened. complete means a session exists and the app still
+ * has to move on to the account.
+ */
+export type CallbackStatus = { phase: 'idle' } | { phase: 'starting' | 'complete'; via: 'facebook' | 'email' } | { phase: 'error'; message: string };
 
 export class RequestError extends Error {
   readonly code: string;
@@ -33,6 +40,9 @@ type Runtime = {
   refresh: () => void;
   revision: number;
   signInFor: (path: string) => void;
+  callback: CallbackStatus;
+  /** Signs in with Facebook, then goes on to path, or the account. */
+  startFacebookFor: (path?: string | null) => void;
   instagram: InstagramStatus;
   /** Opens Instagram's login, or Meta's business login for connect, and comes back to path. */
   startInstagramFor: (path?: string | null, purpose?: InstagramPurpose) => void;

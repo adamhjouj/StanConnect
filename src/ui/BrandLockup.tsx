@@ -2,10 +2,10 @@ import { font, stan } from './theme';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-/** True while the signed-in person's circle holds synthetic data. */
+/** True in test mode, where every answer is a fixture. A real sign-in is never test mode, whatever its circle is flagged as. */
 export const DemoContext = createContext(false);
 
-/** "Test mode", when the circle is synthetic. Tabs with a large title show it under the title. */
+/** "Test mode", while the data is made up. Tabs with a large title show it under the title. */
 export function DemoBadge({ above = false, onBrand = false }: { above?: boolean; onBrand?: boolean }) {
   if (!useContext(DemoContext)) return null;
   // On Stan's purple it is a white tag, as their chips sit on colour.

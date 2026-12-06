@@ -84,41 +84,32 @@
           </div>
           <aside class="services" aria-labelledby="services-title">
             <h2 id="services-title" class="services-title">Stanley activity</h2>
-            <section class="service" data-feed="stanley" data-frame-title="Stanley chat" aria-labelledby="stanley-name">
+            <section class="service" aria-labelledby="stanley-name">
               <header class="service-header">
                 <img class="avatar" src="/stanley.png" width="36" height="36" alt="">
                 <div>
                   <h3 id="stanley-name">Stanley AI</h3>
                   <p>Creator research via API</p>
                 </div>
-                <p class="feed-status" data-state="empty" role="status">No feed</p>
+                <p class="chat-readonly">Read-only</p>
               </header>
-              <div class="desktop-screen">
-                <div class="placeholder"><span data-placeholder>Waiting for setup</span></div>
-                <div class="video"></div>
+              <div class="beeper-panel">
+                <div class="chat-empty" id="beeper-empty">
+                  <p id="beeper-status" role="status">Sign in to see the Stanley chat here.</p>
+                  <button type="button" id="beeper-connect" class="button button-light">Connect Beeper</button>
+                  <button type="button" id="beeper-verify-live" class="button button-primary" hidden>Verify viewer</button>
+                </div>
+                <div id="beeper-chat" class="beeper-chat" aria-label="Stanley chat" tabindex="0" hidden>
+                  <ol id="beeper-messages" class="beeper-messages"></ol>
+                </div>
+              </div>
+              <div id="beeper-controls" class="chat-controls" hidden>
+                <output id="beeper-thread"></output>
+                <button type="button" id="beeper-settings" class="button button-dark">Chat settings</button>
               </div>
               <div class="request-activity">
                 <code>POST /v1/requests</code>
-                <p data-activity="stanley" role="status">Activity relay off</p>
-              </div>
-            </section>
-
-            <section class="service" data-feed="studio" data-frame-title="Stanley Studio editor" aria-labelledby="studio-name">
-              <header class="service-header">
-                <img class="avatar" src="/stanley.png" width="36" height="36" alt="">
-                <div>
-                  <h3 id="studio-name">Stanley Studio</h3>
-                  <p>Video editing and montage export</p>
-                </div>
-                <p class="feed-status" data-state="empty" role="status">No feed</p>
-              </header>
-              <div class="desktop-screen">
-                <div class="placeholder"><span data-placeholder>Waiting for setup</span></div>
-                <div class="video"></div>
-              </div>
-              <div class="request-activity">
-                <code>POST /v1/montages</code>
-                <p data-activity="studio" role="status">Activity relay off</p>
+                <p id="stanley-activity" role="status">Activity relay off</p>
               </div>
             </section>
           </aside>
@@ -144,11 +135,6 @@
         <input id="parth-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
         <fieldset class="service-setup">
           <legend>Stanley activity <span class="input-model">Optional</span></legend>
-          <p><a href="https://vdo.ninja/?push&amp;screenshare" target="_blank" rel="noreferrer">Share a desktop window</a> for the Stanley chat and another for the Studio editor.</p>
-          <label for="stanley-link">Stanley chat viewer link</label>
-          <input id="stanley-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
-          <label for="studio-link">Studio editor viewer link</label>
-          <input id="studio-link" type="url" inputmode="url" placeholder="https://vdo.ninja/?view=…" autocomplete="off" spellcheck="false">
           <label for="activity-key">API activity key</label>
           <input id="activity-key" type="text" placeholder="Key from the activity relay" autocomplete="off" spellcheck="false">
         </fieldset>
@@ -159,6 +145,48 @@
           <button type="button" id="clear-feeds" class="button button-light" hidden>Clear feeds</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="beeper-dialog" aria-labelledby="beeper-title">
+      <header class="dialog-header">
+        <h2 id="beeper-title">Stanley chat</h2>
+        <button type="button" id="beeper-close" class="button button-light">Close</button>
+      </header>
+      <form id="beeper-sign-in" method="dialog">
+        <p>Sign in to Beeper with your Matrix password. Your chat is visible in this browser tab.</p>
+        <label for="beeper-user">Beeper email or Matrix username</label>
+        <input id="beeper-user" autocomplete="username" required>
+        <label for="beeper-password">Matrix password</label>
+        <input id="beeper-password" type="password" autocomplete="current-password" required>
+        <div class="dialog-actions"><button type="submit" class="button button-primary">Sign in</button></div>
+      </form>
+      <form id="beeper-choose" method="dialog" hidden>
+        <label for="beeper-room">Stanley conversation</label>
+        <select id="beeper-room" required></select>
+        <div class="dialog-actions"><button type="submit" class="button button-primary">Show chat</button></div>
+      </form>
+      <form id="beeper-verify" method="dialog" hidden>
+        <p id="beeper-verify-prompt" role="status">Verify this viewer with a signed-in Beeper app to receive new messages.</p>
+        <output id="beeper-verify-code" class="verification-code" hidden></output>
+        <div class="dialog-actions">
+          <button type="submit" class="button button-primary">Verify with Beeper</button>
+          <button type="button" id="beeper-verify-match" class="button button-primary" hidden>They match</button>
+          <button type="button" id="beeper-verify-cancel" class="button button-dark" hidden>Cancel verification</button>
+        </div>
+      </form>
+      <details id="beeper-unlock" hidden>
+        <summary>Use recovery key</summary>
+        <form method="dialog">
+          <label for="beeper-recovery">Beeper recovery key</label>
+          <input id="beeper-recovery" type="password" autocomplete="off" required>
+          <div class="dialog-actions"><button type="submit" class="button button-dark">Verify viewer</button></div>
+        </form>
+      </details>
+      <p id="beeper-notice" class="form-error" role="status"></p>
+      <div id="beeper-account-actions" class="dialog-actions" hidden>
+        <button type="button" id="beeper-reload" class="button button-dark">Refresh chats</button>
+        <button type="button" id="beeper-disconnect" class="button button-light">Disconnect Beeper</button>
+      </div>
     </dialog>
   </body>
 </html>

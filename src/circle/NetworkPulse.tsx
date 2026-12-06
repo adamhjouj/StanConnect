@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MapAvatar } from '../creator-map/Globe';
 import { clusterPeople, placeName, type LngLat, type WebPerson } from '../creator-map/people';
 import { Activity, Globe, MapPin, UsersRound, type Glyph } from '../ui/glyphs';
+import { Bone, Pending } from '../ui/Kit';
 import { CountUp } from '../ui/StanKit';
 import { font, palette, stan } from '../ui/theme';
 
@@ -51,6 +52,16 @@ export function NetworkPulse({ people, fresh, view, onFly }: {
   </View>;
 }
 
+/** The pulse while the network loads: its three tiles and the row of places. */
+export function NetworkPulsePending() {
+  return <Pending style={styles.pulse}>
+    <View style={styles.tiles}>{[0, 1, 2].map(index => <Bone key={index} height={93} style={styles.tile} />)}</View>
+    <View style={[styles.places, styles.placesPending]}>
+      {[136, 118, 104].map(width => <Bone key={width} width={width} height={40} radius={20} />)}
+    </View>
+  </Pending>;
+}
+
 function Tile({ id, icon: Icon, value, label, tint, mark }: {
   id: string; icon: Glyph; value: number; label: string; tint: string; mark: string;
 }) {
@@ -81,6 +92,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'], marginTop: 4 },
   label: { fontSize: 13, lineHeight: 17, fontFamily: font.semibold, color: stan.muted },
   places: { gap: 8, paddingHorizontal: 16 },
+  placesPending: { flexDirection: 'row', overflow: 'hidden' },
   chip: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 6, paddingRight: 12, borderRadius: 20,
     borderCurve: 'continuous', backgroundColor: stan.page, borderWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   chipOn: { backgroundColor: stan.accent, borderColor: stan.accent },

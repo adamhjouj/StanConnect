@@ -1,25 +1,29 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { brand, font, stan, type } from '../ui/theme';
-import { ArrowRight, Award, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/glyphs';
+import { ArrowRight, Award, Bell, CalendarDays, Copy as CopyIcon, Link2, MapPin, Pencil, ShieldCheck, UsersRound, X } from '../ui/glyphs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { ContactEdges } from '../../web/lib/contracts/contacts';
+import { montageStyles, type Meet } from '../../web/lib/contracts/meet';
 import { saveOnboarding } from '../auth';
 import { linkAddressBook, linkContactsConsent } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
-import { profileCityLimit, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
-import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
+import { profileCityLimit, profileInput, type CircleDirectory, type Connections, type Evidence, type Me, type MemberDetail, type ProfileInput } from '../../web/lib/contracts/member';
+import { Avatar, Bone, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, PageHeading, Panel, PanelsPending, Pending, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { AccountEmailForm, SignOut } from './Admission';
 import { HoloCard, HoloLookPicker, useHoloLook } from './HoloCard';
 import { RoundButton } from './MemberTabs';
 import { memberProfile, platformOf, useProfile } from './Profile';
 import { ConnectTitle } from '../ui/BrandLockup';
 import { ProfileMenu } from './ProfileMenu';
+import { NotificationBadge, NotificationsSheet } from '../notifications/Banner';
+import { useNotifications } from '../notifications/store';
 import { initialOnboarding, onboardingProgress } from './onboardingProgress';
 import { StanleyCard } from './StanleyChat';
+import { Segments } from './TabPage';
 import { dateTime, titleCase, TORONTO, useAction, useRead, useRuntime, inputList, stringValue } from './runtime';
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, FieldGroup, Form, Input, Option, Select, Toggle } from '../ui/Form';
@@ -52,10 +56,12 @@ function SummaryText({ value }: { value: Summary }) {
  * Edit, top right, opens the profile itself.
  */
 export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
-  const { navigate, refresh } = useRuntime();
+  const { navigate, refresh, request } = useRuntime();
   const cardLook = useHoloLook(me.userId, active);
   const [look] = cardLook;
   const [editing, setEditing] = useState(false);
+  const [notifications, setNotifications] = useState(false);
+  const { unread } = useNotifications();
   const reset = useAction();
   if (!active && editing) setEditing(false);
   return <View style={cardPage.page}>
@@ -75,20 +81,30 @@ export function ProfileCardPage({ me, active }: { me: Me; active: boolean }) {
       <View style={cardPage.bar}>
         <View style={cardPage.side}>
           <ProfileMenu me={me} onReset={() => void reset.run(async () => {
-            if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
-            await saveOnboarding(me.userId, initialOnboarding(me));
+            if (me.demoReset) {
+              // Where the API offers it, starting over is done there: it leaves your Inspo Groups and clears Meet too.
+              if (!await confirmAction('Start over? You leave your Inspo Groups, and your contacts, chats, meetups and XP are cleared. What Stanley found is kept.')) return;
+              await request('/me/reset', 'POST', {});
+            } else {
+              if (!await confirmAction('Restart onboarding? Your profile, linked contacts and groups will be kept.')) return;
+              await saveOnboarding(me.userId, initialOnboarding(me));
+            }
             refresh();
             navigate('/onboarding', true);
           })} />
         </View>
         <ConnectTitle light />
         <View style={[cardPage.side, cardPage.end]}>
+          <RoundButton label={unread ? `Notifications, ${unread} new` : 'Notifications'} icon={Bell} onPress={() => setNotifications(true)}>
+            <NotificationBadge count={unread} />
+          </RoundButton>
           <RoundButton label="Edit profile" icon={Pencil} onPress={() => setEditing(true)} />
         </View>
       </View>
       <Feedback error={reset.error} />
       <View style={cardPage.card}><View style={cardPage.halo}><HoloCard me={me} look={look} active={active && !editing} full /></View></View>
       <ProfileEditSheet me={me} open={active && editing} onClose={() => setEditing(false)} cardLook={cardLook} />
+      <NotificationsSheet open={active && notifications} onClose={() => setNotifications(false)} />
     </SafeAreaView>
   </View>;
 }
@@ -133,7 +149,7 @@ const cardPage = StyleSheet.create({
   grow: { flex: 1 },
   // Feed's top bar: the same height and edges, with the title centred between two equal sides.
   bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  side: { flex: 1, flexDirection: 'row' },
+  side: { flex: 1, flexDirection: 'row', gap: 8 },
   end: { justifyContent: 'flex-end' },
   card: { flex: 1, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
   // The card glows off the stage in its own indigo.
@@ -141,53 +157,62 @@ const cardPage = StyleSheet.create({
   halo: { flex: 1, borderRadius: 20, borderCurve: 'continuous', boxShadow: '0 10px 60px 0 rgba(79, 86, 246, 0.5)' },
 });
 
-export function ProfilePage({ me, onboarding = false, active = true, onComplete, cardLook }: {
-  me: Me; onboarding?: boolean; active?: boolean; onComplete?: (saved: Me) => void;
+export function ProfilePage({ me, active = true, cardLook }: {
+  me: Me; active?: boolean;
   cardLook?: ReturnType<typeof useHoloLook>;
 }) {
+  const { invitation } = useRuntime();
   const [savedNotice, setSavedNotice] = useState('');
-  const savedLook = useHoloLook(me.userId, !onboarding && !cardLook);
+  const savedLook = useHoloLook(me.userId, !cardLook);
   const [look, chooseLook] = cardLook ?? savedLook;
-  const accountActions = !onboarding;
-  const resume = accountActions && onboardingProgress(me).step !== 'complete';
-  const canJoin = accountActions && me.membership?.status !== 'admitted' && !me.curator;
+  const resume = onboardingProgress(me).step !== 'complete';
+  const canJoin = me.membership?.status !== 'admitted' && !me.curator;
+  const invite = invitation();
   return <Block className="narrow">
-    <PageHeading eyebrow={onboarding ? 'Creator profile' : undefined}
-      title={onboarding ? 'Tell us what you make.' : 'Profile'}
-      description={onboarding ? 'A few details help your circle find a good reason to meet you.' : 'Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation.'} />
-    {!onboarding && <Panel title="Player card" description="Pick the foil and finish of the card on your Profile tab.">
+    <PageHeading title="Profile"
+      description="Ordinary profile edits apply to future rounds. Changing sharing permissions can affect current participation." />
+    <Panel title="Player card" description="Pick the foil and finish of the card on your Profile tab.">
       <HoloCard me={me} look={look} active={active} />
       <HoloLookPicker look={look} onChange={chooseLook} />
-    </Panel>}
+    </Panel>
+    {me.membership?.status === 'admitted' && <MontagePitchPanel />}
     {me.instagramHandle && <Copy className="badge-row"><ShieldCheck size={17} aria-hidden /> Instagram connected · @{me.instagramHandle}</Copy>}
-    {!onboarding && <StanleyCard me={me} />}
-    {!onboarding && <ContactsPanel />}
-    {!onComplete && <Link to="/web">Open your web</Link>}
+    <StanleyCard me={me} />
+    <ContactsPanel />
+    <Link to="/web">Open your web</Link>
+    {invite && <Link to={invite}>Return to your invitation</Link>}
     {resume ? <Link to="/onboarding">Resume onboarding</Link>
-      : canJoin && <Link to={me.destination}>Join the circle</Link>}
-    {onboarding && <Panel className="info-panel" description={<><ShieldCheck size={17} aria-hidden /> Your sharing choices</>}>
-      <Copy>Circle members can see the card you share. Pair-only excerpts stay with your match. Curators can review material for moderation and audited troubleshooting.</Copy>
-      <Copy>Pilot retention is 30 days for raw messages and evidence snapshots and 90 days for minimal match and safety records.</Copy>
-    </Panel>}
+      : canJoin && <Link to="/inspo">Join an Inspo Group</Link>}
     <Feedback success={savedNotice} />
-    <ProfileForm key={me.profile?.version ?? 0} me={me} onboarding={onboarding} onSaved={setSavedNotice} onComplete={onComplete} />
+    <ProfileForm key={me.userId} me={me} onSaved={setSavedNotice} />
     <Panel title="Supplied excerpts" description="Optional. Add up to three captions, transcript excerpts or notes you wrote. These are the sources that can support introductions.">
       {me.evidence.map(evidence => <EvidenceEditor key={`${evidence.id}:${evidence.revision}`} evidence={evidence} />)}
       {me.evidence.length < 3 && <EvidenceEditor key={me.evidence.map(evidence => evidence.id).join(':')} />}
     </Panel>
-    {!onboarding && <>
-      <CreatorSummary value={me.summary as Summary | null} />
-      <Panel title="Account and privacy">
-        <Disclosure className="disclosure" title="Your account ID"><Copy>Share this ID privately with a curator for a founding admission.</Copy>
-          <Copy as="code">{me.userId}</Copy></Disclosure>
-        {me.circle && <ReportForm circleId={me.circle.id} category="deletion" label="Request account deletion" />}
-        {me.hasVerifiedEmail === false ? <Disclosure className="disclosure" title="Add a recovery email">
-          <Copy>Add an email to sign in again after signing out or switching devices.</Copy>
-          <AccountEmailForm />
-        </Disclosure> : <SignOut />}
-      </Panel>
-    </>}
+    <CreatorSummary value={me.summary as Summary | null} />
+    <Panel title="Account and privacy">
+      <Disclosure className="disclosure" title="Your account ID"><Copy>Share this ID privately with a curator for a founding admission.</Copy>
+        <Copy as="code">{me.userId}</Copy></Disclosure>
+      {me.circle && <ReportForm circleId={me.circle.id} category="deletion" label="Request account deletion" />}
+      {me.hasVerifiedEmail === false ? <Disclosure className="disclosure" title="Add a recovery email">
+        <Copy>Add an email to sign in again after signing out or switching devices.</Copy>
+        <AccountEmailForm />
+      </Disclosure> : <SignOut />}
+    </Panel>
   </Block>;
+}
+
+/** The look of the Montage Pitch Connectly sends for you when you want to meet someone. Meet keeps it with your settings. */
+function MontagePitchPanel() {
+  const { data, error } = useRead<Meet>('/meet');
+  const action = useAction();
+  if (error) return null;
+  return <Panel title="Montage Pitch" description="Pick your look. Connectly cuts the intro video you send in this style, from your next pitch on.">
+    {data ? <Segments radio value={data.montageStyle} disabled={action.busy}
+      options={montageStyles.map(style => ({ value: style, label: style[0].toUpperCase() + style.slice(1) }))}
+      onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} /> : <Bone height={40} />}
+    <Feedback error={action.error} />
+  </Panel>;
 }
 
 /** Links the whole address book as Contact Edges and shows how far the background lookup has got. */
@@ -225,17 +250,14 @@ function ContactsPanel() {
   </Panel>;
 }
 
-function ProfileForm({ me, onboarding, onSaved, onComplete }: {
-  me: Me; onboarding: boolean; onSaved: (notice: string) => void; onComplete?: (saved: Me) => void;
-}) {
-  const { invitation, navigate, accountPath } = useRuntime();
+function ProfileForm({ me, onSaved }: { me: Me; onSaved: (notice: string) => void }) {
   const action = useAction();
   const [notice, setNotice] = useState('');
-  const { profile, settings } = me;
-  const currentZone = profile?.timezone ?? TORONTO;
+  const [original, setOriginal] = useState(() => profileInput(me));
+  const { timezone: currentZone } = original;
   const zones = [TORONTO, 'America/Halifax', 'America/Winnipeg', 'America/Edmonton', 'America/Vancouver', 'UTC'];
   if (!zones.includes(currentZone)) zones.push(currentZone);
-  async function submit(data: FormValues, next: string | null) {
+  async function submit(data: FormValues) {
     setNotice('');
     onSaved('');
     const stages = ['emerging', 'building', 'established'];
@@ -244,7 +266,7 @@ function ProfileForm({ me, onboarding, onSaved, onComplete }: {
     const field = (key: string) => stringValue(data, key);
     const followerCount = field('followerCount') ? Number(field('followerCount')) : null;
     const body: ProfileInput = {
-      expectedVersion: profile?.version ?? 0,
+      expectedVersion: original.expectedVersion,
       displayName: field('displayName'), bio: field('bio'), city: field('city'),
       timezone: field('timezone'), links: inputList(data.get('links'), '\n'),
       nicheTags: tags('nicheTags'), formatTags: tags('formatTags'),
@@ -252,13 +274,9 @@ function ProfileForm({ me, onboarding, onSaved, onComplete }: {
       strengthTags: tags('strengthTags'), needTags: tags('needTags'),
       cardShare: data.has('cardShare'), aiConsent: data.has('aiConsent'), pairEvidenceConsent: data.has('pairEvidenceConsent'),
       followerCount, followerReportedAt: followerCount === null ? null :
-        followerCount === settings?.followerCount && settings?.followerReportedAt ? settings.followerReportedAt : new Date().toISOString(),
+        followerCount === original.followerCount ? original.followerReportedAt : new Date().toISOString(),
       travelNote: field('travelNote') || null,
     };
-    if (!body.city && (!onboarding || next !== 'draft')) {
-      setNotice('Enter the city where you’re based.');
-      return;
-    }
     const tagLists = [body.nicheTags, body.formatTags, body.strengthTags, body.needTags];
     if (tagLists.some(items => items.length > 5 || items.some(item => item.length > 40))) {
       setNotice('Enter at most five tags per field, up to 40 characters each.');
@@ -268,61 +286,57 @@ function ProfileForm({ me, onboarding, onSaved, onComplete }: {
       setNotice('Enter up to three complete HTTP or HTTPS links.');
       return;
     }
-    if (onboarding && next === 'complete' && (!body.displayName || !body.bio || !body.stage ||
-      !(body.nicheTags.length || body.formatTags.length) || !body.strengthTags.length || !body.needTags.length || !body.cardShare)) {
-      setNotice('Add your name, bio, stage, at least one niche or format, a strength and a need. Choose to share your card with the circle.');
-      return;
-    }
-    const saved = await action.mutate<Me>('/me/profile', 'PUT', body);
-    if (saved) onSaved(onboarding && next === 'draft' ? 'Draft saved.' : 'Profile saved.');
-    if (saved && onboarding && next === 'complete') {
-      if (saved.settings?.profileComplete) {
-        if (onComplete) onComplete(saved);
-        else navigate(invitation() ?? accountPath(saved.destination));
-      }
-      else setNotice('Your draft is saved. Complete the profile fields and circle sharing to continue.');
+    // A Stanley draft can land while this form is open. Keep the member's edits and any new values they didn't edit.
+    const edits = Object.fromEntries(Object.entries(body).filter(([key, value]) =>
+      JSON.stringify(original[key as keyof ProfileInput]) !== JSON.stringify(value)));
+    const latest = profileInput(me);
+    const saved = await action.mutate<Me>('/me/profile', 'PUT', {
+      ...(latest.expectedVersion < original.expectedVersion ? original : latest), ...edits,
+    });
+    if (saved) {
+      setOriginal(profileInput(saved));
+      onSaved('Profile saved.');
     }
   }
-  return <Panel title="Profile essentials" description="Your bio and tags help people decide what to talk about.">
-    <Form className="form" onSubmit={submit}>
+  return <Panel title="Creator details" description="Your bio and tags help people decide what to talk about.">
+    <Form key={original.expectedVersion} className="form" onSubmit={submit}>
       <Block className="grid two">
-        <Field label="Display name"><Input name="displayName" autoComplete="name" placeholder="Your name" maxLength={80} defaultValue={profile?.displayName} /></Field>
-        <Field label="Creator stage"><Select name="stage" defaultValue={profile?.stage ?? ''}><Option value="">Choose your stage</Option>
+        <Field label="Display name"><Input name="displayName" autoComplete="name" placeholder="Your name" maxLength={80} defaultValue={original.displayName} /></Field>
+        <Field label="Creator stage"><Select name="stage" defaultValue={original.stage ?? ''}><Option value="">Choose your stage</Option>
           {['emerging', 'building', 'established'].map(stage => <Option key={stage} value={stage}>{titleCase(stage)}</Option>)}
         </Select></Field>
       </Block>
-      <Field label="Short bio"><Input name="bio" placeholder="What do you make, and what do you care about?" rows={4} maxLength={500} defaultValue={profile?.bio} /></Field>
+      <Field label="Short bio"><Input name="bio" placeholder="What do you make, and what do you care about?" rows={4} maxLength={500} defaultValue={original.bio} /></Field>
       <Field label="Social and portfolio links (optional)" hint="Add up to three links, one per line.">
-        <Input name="links" rows={3} maxLength={6200} defaultValue={profile?.links.join('\n')} placeholder="https://" />
+        <Input name="links" rows={3} maxLength={6200} defaultValue={original.links.join('\n')} placeholder="https://" />
       </Field>
       <Block className="grid two">
         <Field label="City" hint="Weekly matches are for Toronto-based creators.">
-          <Input name="city" maxLength={profileCityLimit} defaultValue={profile?.city} />
+          <Input name="city" maxLength={profileCityLimit} defaultValue={original.city} />
         </Field>
         <Field label="Timezone"><Select name="timezone" defaultValue={currentZone}>{zones.map(zone => <Option key={zone}>{zone}</Option>)}</Select></Field>
       </Block>
       <Block className="grid two">
-        <Field label="Niches" hint="Comma-separated, up to five"><Input name="nicheTags" placeholder="Design, food" defaultValue={profile?.nicheTags.join(', ')} /></Field>
-        <Field label="Formats" hint="Comma-separated, up to five"><Input name="formatTags" placeholder="Short video, newsletter" defaultValue={profile?.formatTags.join(', ')} /></Field>
-        <Field label="Strengths" hint="What could you share with someone?"><Input name="strengthTags" placeholder="Editing, lighting" defaultValue={profile?.strengthTags.join(', ')} /></Field>
-        <Field label="Needs and interests" hint="What would you like help with or make next?"><Input name="needTags" placeholder="Storytelling, interviewing" defaultValue={profile?.needTags.join(', ')} /></Field>
+        <Field label="Niches" hint="Comma-separated, up to five"><Input name="nicheTags" placeholder="Design, food" defaultValue={original.nicheTags.join(', ')} /></Field>
+        <Field label="Formats" hint="Comma-separated, up to five"><Input name="formatTags" placeholder="Short video, newsletter" defaultValue={original.formatTags.join(', ')} /></Field>
+        <Field label="Strengths" hint="What could you share with someone?"><Input name="strengthTags" placeholder="Editing, lighting" defaultValue={original.strengthTags.join(', ')} /></Field>
+        <Field label="Needs and interests" hint="What would you like help with or make next?"><Input name="needTags" placeholder="Storytelling, interviewing" defaultValue={original.needTags.join(', ')} /></Field>
       </Block>
       <Disclosure className="disclosure" title="Optional private details">
         <Block className="form">
           <Field label="Self-reported follower count"><Input name="followerCount" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1"
-            defaultValue={settings?.followerCount ?? ''} /></Field>
-          <Field label="Travel note"><Input name="travelNote" maxLength={500} rows={2} defaultValue={settings?.travelNote ?? ''} /></Field>
+            defaultValue={original.followerCount ?? ''} /></Field>
+          <Field label="Travel note"><Input name="travelNote" maxLength={500} rows={2} defaultValue={original.travelNote ?? ''} /></Field>
         </Block>
       </Disclosure>
       <FieldGroup className="consent-stack" title="Sharing choices">
-        <Toggle name="cardShare" defaultChecked={profile?.cardShare}>Share my profile card with admitted members of the circle.</Toggle>
-        <Toggle name="pairEvidenceConsent" defaultChecked={settings?.pairEvidenceConsent}>Allow selected work excerpts to be shared with my match.</Toggle>
-        <Toggle name="aiConsent" defaultChecked={settings?.aiConsent}>Allow AI to use my shared text for summaries and introduction reasons.</Toggle>
+        <Toggle name="cardShare" defaultChecked={original.cardShare}>Share my profile card with other Stan Connect members.</Toggle>
+        <Toggle name="pairEvidenceConsent" defaultChecked={original.pairEvidenceConsent}>Allow selected work excerpts to be shared with my match.</Toggle>
+        <Toggle name="aiConsent" defaultChecked={original.aiConsent}>Allow AI to use my shared text for summaries and introduction reasons.</Toggle>
         <Copy as="small">Withdrawing a sharing permission can end current participation. AI is optional.</Copy>
       </FieldGroup>
       <Block className="actions">
-        <Button type="submit" value="complete" disabled={action.busy}>{onboarding ? 'Complete profile' : 'Save profile'} <ArrowRight size={16} color="#fff" aria-hidden /></Button>
-        {onboarding && <Button type="submit" value="draft" tone="secondary" disabled={action.busy}>Save draft</Button>}
+        <Button type="submit" disabled={action.busy}>Save profile <ArrowRight size={16} color="#fff" aria-hidden /></Button>
       </Block>
       <Feedback busy={action.busy} success={action.success} error={notice || action.error} />
     </Form>
@@ -346,7 +360,7 @@ function EvidenceEditor({ evidence }: { evidence?: Evidence }) {
       <Field label="Excerpt"><Input name="text" rows={4} maxLength={2000} defaultValue={evidence?.text} required /></Field>
       <Field label="Source link (optional)"><Input name="sourceUrl" type="url" maxLength={2048} defaultValue={evidence?.sourceUrl ?? ''} /></Field>
       <Toggle name="pairShare" defaultChecked={evidence?.pairShare ?? true}>Share with a matched creator when pair sharing is enabled.</Toggle>
-      <Toggle name="circleShare" defaultChecked={evidence?.circleShare}>Also display this excerpt on my circle profile.</Toggle>
+      <Toggle name="circleShare" defaultChecked={evidence?.circleShare}>Also display this excerpt on my profile for other members.</Toggle>
       <Block className="actions"><Button type="submit" disabled={action.busy}>Save excerpt</Button>
         {evidence && <Button tone="danger" disabled={action.busy} onClick={async () => {
           if (await confirmAction('Remove this excerpt and withdraw its sharing permissions?')) {
@@ -367,9 +381,9 @@ function CreatorSummary({ value }: { value: Summary | null }) {
     const timer = setInterval(() => { if (pageVisible()) refresh(); }, 5000);
     return () => clearInterval(timer);
   }, [generating, refresh]);
-  return <Panel title="Profile summary" description="Review your summary before sharing it on your circle card.">
+  return <Panel title="Profile summary" description="Review your summary before sharing it on your profile card.">
     {value && <SummaryText value={value} />}
-    {value?.approvedAt && <Copy className="muted">Approved for your circle card.</Copy>}
+    {value?.approvedAt && <Copy className="muted">Approved for your profile card.</Copy>}
     {generating && <Copy role="status" className="muted">Preparing your summary.</Copy>}
     <Block className="actions">
       {!generating && !value?.approvedAt && value?.inputHash && value.version && <Button disabled={action.busy}
@@ -386,22 +400,22 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
   const read = useRead<CircleDirectory>('/circle');
   const openProfile = useProfile();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <CirclePending roundOnly={roundOnly} />;
   const { circle, currentRound, members } = read.data;
   const zone = me.profile?.timezone ?? circle.timezone;
   const group = me.membership?.inspirationHandle;
   const visibleMembers = group ? members.filter(member => read.data?.groupMemberIds?.includes(member.userId)) : members;
   const showPeople = visibleMembers.some(member => member.userId !== me.userId);
   return <>
-    <PageHeading eyebrow={roundOnly ? 'Creator circle' : `Creator circle · ${circle.city}`}
-      title={roundOnly ? 'This round.' : group ? `@${group} Inspo Group` : circle.name}
+    <PageHeading eyebrow={roundOnly ? 'Stan Connect' : `Stan Connect · ${circle.city}`}
+      title={roundOnly ? 'This round.' : group ? `@${group} Inspo Group` : `${circle.city} creators`}
       description={roundOnly ? 'Make time for a new introduction when it works for you.'
-        : group ? `Meet Toronto creators in ${circle.name} who share this inspiration.`
-        : `A private circle for Toronto creators with ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
+        : group ? 'Meet Toronto creators who share this inspiration.'
+        : `Toronto creators meeting over coffee in ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
     {/* The round as one grouped row: what's open, when it closes, and the way in. On its own page with nothing open,
         the page says so in the middle, as iOS does when there's nothing to show. */}
     {roundOnly && !currentRound ? <Empty icon={CalendarDays} title="No round is open"
-      description="Curators open each round when the circle is ready." /> : <View style={circleStyles.group}>
+      description="Curators open each round." /> : <View style={circleStyles.group}>
       <View style={circleStyles.round}>
         <View style={[circleStyles.roundMark, currentRound && circleStyles.roundMarkOn]}>
           <CalendarDays size={22} color={currentRound ? '#ffffff' : stan.accent} aria-hidden />
@@ -409,7 +423,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
         <View style={circleStyles.grow}>
           <Text style={circleStyles.name} accessibilityRole="header">{currentRound ? 'Current round' : 'No round is open'}</Text>
           <Text style={circleStyles.detail}>{currentRound ? `Opt-in cutoff ${dateTime(currentRound.optInCutoff, zone)}`
-            : 'Curators open each round when the circle is ready.'}</Text>
+            : 'Curators open each round.'}</Text>
         </View>
       </View>
       {currentRound && <View style={circleStyles.roundAction}>
@@ -418,7 +432,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
     </View>}
     {!roundOnly && (showPeople ? <View style={circleStyles.section}>
       <View style={circleStyles.sectionHead}>
-        <Text style={type.section} accessibilityRole="header">{group ? 'Creators in your group' : 'Creators in your circle'}</Text>
+        <Text style={type.section} accessibilityRole="header">{group ? 'Creators in your group' : 'Creators on Stan Connect'}</Text>
         <Text style={[circleStyles.detail, circleStyles.figures]}>{visibleMembers.length}</Text>
       </View>
       <View style={circleStyles.group} accessibilityRole="list">
@@ -443,21 +457,70 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
           </Pressable>;
         })}
       </View>
-    </View> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'Your founding circle is being formed'}
+    </View> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'No creators to show yet'}
       description="Member profiles will appear here when they join and choose to share their card.">
       {me.membership?.status === 'admitted' && <LinkButton to="/connections" secondary>View connections & invites</LinkButton>}
     </Empty>)}
   </>;
 }
 
+const pendingMembers = [[46, 70, 58], [58, 54, 40], [40, 64, 66], [52, 48, 50]] as const;
+
+/** The circle while it loads: its opening line, the round's row, then the group of creators. */
+function CirclePending({ roundOnly }: { roundOnly: boolean }) {
+  return <Pending style={circleStyles.pending}>
+    <View><Bone width="90%" height={12} line={24} /><Bone width="52%" height={12} line={24} /></View>
+    <View style={circleStyles.group}>
+      <View style={circleStyles.round}>
+        <Bone size={44} radius={14} />
+        <View style={circleStyles.grow}><Bone width="48%" height={13} line={22} /><Bone width="76%" height={11} line={19} /></View>
+      </View>
+    </View>
+    {!roundOnly && <View style={circleStyles.section}>
+      <View style={circleStyles.sectionHead}><Bone width={190} height={16} line={25} /></View>
+      <View style={circleStyles.group}>
+        {pendingMembers.map(([name, detail, tags], index) => <View key={name} style={circleStyles.member}>
+          <Bone size={50} />
+          <View style={[circleStyles.grow, circleStyles.memberText, index > 0 && circleStyles.divider]}>
+            <Bone width={`${name}%`} height={13} line={22} />
+            <Bone width={`${detail}%`} height={11} line={19} />
+            <Bone width={`${tags}%`} height={10} line={18} />
+          </View>
+        </View>)}
+      </View>
+    </View>}
+  </Pending>;
+}
+
+/** A creator's page while it loads: their face, name and where they are, their bio, and what they can share. */
+function MemberPending() {
+  return <Pending style={circleStyles.pending}>
+    <View style={circleStyles.hero}>
+      <Bone size={96} />
+      <View style={circleStyles.heroText}>
+        <Bone width={180} height={20} line={31} />
+        <Bone width={140} height={11} line={19} />
+        <Bone width={170} height={11} line={19} />
+      </View>
+    </View>
+    <View><Bone width="94%" height={13} line={25} /><Bone width="88%" height={13} line={25} /><Bone width="56%" height={13} line={25} /></View>
+    <View style={circleStyles.group}>
+      {[72, 58].map((width, index) => <View key={width} style={[circleStyles.fact, index > 0 && circleStyles.factDivider]}>
+        <Bone width={84} height={9} line={14} />
+        <Bone width={`${width}%`} height={12} line={22} />
+      </View>)}
+    </View>
+  </Pending>;
+}
+
 export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
   const read = useRead<MemberDetail>(`/circle/members/${memberId}`);
   const data = read.data;
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!data) return <Loading />;
+  if (!data) return <MemberPending />;
   const facts = [data.city, data.stage && titleCase(data.stage)].filter(Boolean).join(' · ');
   return <Block className="narrow">
-    <PageHeading back="/circle" eyebrow="Creator circle" title={data.displayName} />
+    <PageHeading back="/circle" eyebrow="Creator profile" title={data.displayName} />
     {/* Who they are first, the way a contact card opens: face, name, where and how far along. */}
     <View style={circleStyles.hero}>
       <Avatar name={data.displayName} size={96} />
@@ -487,7 +550,7 @@ export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
     </View>}
     {data.links.length > 0 && <Panel title="Creator references"><Block className="tags">{data.links.map(url => <SourceLink key={url} url={url} />)}</Block></Panel>}
     {data.summary !== null && <Panel title="Approved summary"><SummaryText value={data.summary as Summary} /></Panel>}
-    {data.evidence.length > 0 && <Panel title="Circle-shared excerpts">
+    {data.evidence.length > 0 && <Panel title="Shared excerpts">
       {data.evidence.map(excerpt => <Block key={excerpt.id}><Copy as="h3">{titleCase(excerpt.kind)}</Copy><Copy as="blockquote">{excerpt.text}</Copy>
         <SourceLink url={excerpt.sourceUrl}>Source reference</SourceLink></Block>)}
     </Panel>}
@@ -551,7 +614,7 @@ export function ConnectionsPage({ me }: { me: Me }) {
   const [linkError, setLinkError] = useState(false);
   const data = read.data;
   if (read.error) return <ReadError error={read.error} retry={read.refresh} />;
-  if (!data) return <Loading />;
+  if (!data) return <PanelsPending panels={3} />;
   const { allowance } = data;
   const circleId = me.membership?.circleId ?? me.circle?.id;
   function issued(result?: IssuedInvite) {
@@ -561,7 +624,7 @@ export function ConnectionsPage({ me }: { me: Me }) {
     setLinkError(result.linkReissueRequired && !result.link);
   }
   return <>
-    <PageHeading eyebrow="Your circle" title="Connections & invites." description="Record people you already know or invite a creator you know personally." />
+    <PageHeading eyebrow="Your network" title="Connections & invites." description="Record people you already know or invite a creator you know personally." />
     <Block className="columns">
       <Block className="stack">
         <Panel title="Personal invitations" description={me.membership?.inspirationHandle
@@ -718,4 +781,6 @@ const circleStyles = StyleSheet.create({
   allowanceFigure: { ...type.largeTitle, color: stan.accent, fontVariant: ['tabular-nums'], minWidth: 34 },
   meter: { height: 6, flexDirection: 'row', gap: 2, overflow: 'hidden', borderRadius: 3, backgroundColor: stan.soft },
   meterPart: { borderRadius: 3 },
+  // A page's parts sit 16 apart.
+  pending: { gap: 16 },
 });

@@ -1,0 +1,13 @@
+{{/*
+  The magic link for email sign-in, and for the first sign-in, which Supabase sends as a confirmation.
+  It goes straight to the app with the token hash, which the app verifies (verifyOtp, type email) on whatever device
+  opens it. Supabase's own link would go to its /verify endpoint, which a phone can't reach on a local stack.
+  The app's address is written out because html/template blanks a stanconnect:// URL that comes from a variable.
+*/}}
+{{ if eq .RedirectTo "stanconnect://auth/callback" }}
+<p><a href="stanconnect://auth/callback?token_hash={{ .TokenHash }}">Sign in to Stan Connect</a></p>
+{{ else }}
+<p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}">Sign in to Stan Connect</a></p>
+{{ end }}
+<p>Open it on the device you want to sign in on. It works once, for 10 minutes.</p>
+<p>If you didn’t ask to sign in, you can ignore this email.</p>

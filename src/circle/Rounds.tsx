@@ -2,7 +2,7 @@ import { ArrowRight, Award, CalendarDays, Clock3, Coffee, GitBranch, MapPin, Mes
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import type { CreatorStage, MatchDetail, MatchState, MessagePage, RoundDetail, RoundIntent, RoundMessage, WaitlistReason } from '../../web/lib/contracts/round';
-import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, Loading, PageHeading, Panel, ReadError, SourceLink, Tags } from '../ui/Kit';
+import { Avatar, Button, Chip, Empty, EvidenceChips, Feedback, Link, LinkButton, PageHeading, Panel, PanelsPending, ReadError, SourceLink, Tags } from '../ui/Kit';
 import { ReportForm } from './Member';
 import { memberProfile, useProfile } from './Profile';
 import { Press } from '../ui/StanKit';
@@ -32,7 +32,7 @@ export function RoundPage({ roundId, me }: { roundId: string; me: Me }) {
   const action = useAction();
   const now = useClock();
   if (read.error) return <ReadError error={read.error} retry={read.refresh} publicMissing />;
-  if (!read.data) return <Loading />;
+  if (!read.data) return <PanelsPending />;
   const { round, entry, activeMatchId, matches } = read.data;
   const zone = me.profile?.timezone ?? round.timezone;
   const joined = entry?.optState === 'joined';
@@ -60,7 +60,7 @@ export function RoundPage({ roundId, me }: { roundId: string; me: Me }) {
     {canEnter && (!activeMatchId && entry?.poolState !== 'paused') &&
       <EntryForm key={entry?.version ?? 0} detail={read.data} zone={zone} allowSharing={me.settings?.pairEvidenceConsent === true} />}
     {(!canEnter || activeMatchId) && !joined && !activeMatchId && <Empty title={round.status === 'closed' ? 'This round is closed' : 'Opt-in is closed'}
-      description="Check the circle when you’re ready for a future round." />}
+      description="Check back when you’re ready for a future round." />}
     {joined && !activeMatchId && !entry?.waitlistReason && !canEnter && entry.poolState === 'eligible' &&
       <Panel title="You opted in" description="Come back here after curators run matching to see your status." />}
     {joined && entry.poolState !== 'finished' && round.status !== 'closed' && <Disclosure className="disclosure panel" title="Withdraw from this round"><Copy>Withdrawing will cancel any active match or plan for this round.</Copy>
@@ -108,7 +108,7 @@ function EntryForm({ detail, allowSharing, zone }: { detail: RoundDetail; allowS
       stagePreference: stringValue(form, 'stagePreference') || null, shareConsent: true,
     }, 'Your round choices were saved.');
   }
-  if (!venues.length) return <Empty title="Cafés are being checked" description="Opt-in opens when curators have listed at least one café for the circle." />;
+  if (!venues.length) return <Empty title="Cafés are being checked" description="Opt-in opens when curators have listed at least one café." />;
   return <Panel title={entry?.optState === 'joined' ? 'Update your choices' : 'Opt into this round'}
     description="Choose what you’re open to and where you can realistically meet.">
     {entry?.optState === 'joined' && <Chip>Opted in</Chip>}
@@ -243,7 +243,7 @@ export function MatchPage({ matchId, me }: { matchId: string; me: Me }) {
   }, [status, refreshMatch]);
   const openProfile = useProfile();
   if (error) return <ReadError error={error} retry={refreshMatch} publicMissing />;
-  if (!detail) return <Loading />;
+  if (!detail) return <PanelsPending lead={false} bare face />;
   const partner = detail.partner;
   const zone = me.profile?.timezone ?? detail.timezone;
   const terminal = detail.status.startsWith('closed_') || detail.status === 'completed' || detail.status === 'completion_disputed';

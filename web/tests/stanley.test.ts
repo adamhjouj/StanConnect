@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { creatorMap, inspoSuggestions, parseCreatorMatches } from '../../server/creatorMap';
 import { createInstagramAvatarLookup } from '../../server/instagramAvatar';
+import { createStanleyCache } from '../../server/stanleyCache';
 import { creatorPlacement } from '../../server/placement';
 import { placementInput } from '../lib/contracts/placement';
 import { profileInputSchema } from '../lib/contracts/member';
 import { enrichProfile } from '../lib/contracts/stanley';
 import { parseProfileDraft } from '../../server/stanleyChat';
-import { memberStanley } from '../../server/stanley/ask';
 
 test('placement accepts Instagram handles and profile links and normalizes duplicates', () => {
   expect(placementInput.parse({ inspirations: ['@Tech.Creator', 'https://www.instagram.com/tech.creator/', 'maker'] }))
@@ -122,6 +122,51 @@ test('inspo suggestions start from the creator map, then ask Stanley for new cre
   }
 });
 
+test('suggestions Stanley found once come back from the Stanley cache on every run-through, whatever was picked', async () => {
+  const actor = crypto.randomUUID();
+  const lookup = async (username: string) => `https://scontent.cdninstagram.com/${username}.jpg`;
+  const creator = (handle: string) => ({ handle, name: null, reason: 'Builds apps on camera.', topics: [] });
+  const shown = (...handles: string[]) => ({ status: 'ready' as const, suggestions: handles.map(handle => ({ ...creator(handle), avatar: `https://scontent.cdninstagram.com/${handle}.jpg` })) });
+  const map = { lane: null, avatar: null, matches: [creator('first.page')] };
+  const admin = { rpc: async () => ({ data: { status: 'ready', handle: 'student.builds', result: map } }) } as unknown as SupabaseClient;
+  const prompts: string[] = [];
+  const answers = [[creator('second.page'), creator('also.second')], [creator('third.page')]];
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(request) {
+    if (request.method === 'GET') return Response.json({ error: 'not_found' }, { status: 404 });
+    prompts.push((await request.json()).prompt);
+    return Response.json({ id: request.headers.get('Idempotency-Key'), status: 'completed',
+      answer: JSON.stringify({ lane: null, matches: answers.shift() }) });
+  } });
+  const kept = new Map<string, string>();
+  const cache = createStanleyCache('http://stanley-cache.internal', (async (input: URL, init?: RequestInit) => {
+    const key = decodeURIComponent(input.pathname.slice('/kv/'.length));
+    if (init?.method === 'PUT') { kept.set(key, init.body as string); return new Response(null, { status: 204 }); }
+    return kept.has(key) ? new Response(kept.get(key)) : new Response(null, { status: 404 });
+  }) as typeof fetch);
+  const page = (exclude: string[]) => inspoSuggestions(admin, { apiKey: 'test', baseUrl: server.url.origin }, actor,
+    'student.builds', crypto.randomUUID(), exclude, lookup, cache);
+  try {
+    expect(await page(['first.page'])).toEqual(shown('second.page', 'also.second'));
+    expect(prompts).toHaveLength(1);
+    expect([...kept.keys()]).toEqual(['suggestions:student.builds']);
+
+    // A second run-through, with a creator typed in this time: the same page, from the cache, in half a second.
+    const started = Date.now();
+    expect(await page(['first.page', 'typed.in'])).toEqual(shown('second.page', 'also.second'));
+    expect(Date.now() - started).toBeGreaterThanOrEqual(490);
+    expect(prompts).toHaveLength(1);
+
+    // Once the pool has nothing new, Stanley is asked, and what he finds joins it.
+    expect(await page(['first.page', 'second.page', 'also.second'])).toEqual(shown('third.page'));
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('Do not suggest any of these accounts: @first.page, @second.page, @also.second.');
+    expect(await page(['first.page', 'second.page'])).toEqual(shown('also.second', 'third.page'));
+    expect(prompts).toHaveLength(2);
+  } finally {
+    server.stop();
+  }
+});
+
 test('the connected profile keeps its avatar when Stanley is unavailable', async () => {
   const avatar = 'https://scontent.cdninstagram.com/profile.jpg';
   expect(await creatorMap(null, undefined, crypto.randomUUID(), 'Maker', undefined, async handle => {
@@ -164,27 +209,21 @@ test('the avatar lookup accepts canonical profile pages and rejects inconsistent
 
 test('Stanley profile drafts fill only empty profile fields', () => {
   const draft = parseProfileDraft('```json\n' + JSON.stringify({
-    displayName: 'Parth', bio: 'I make tech explainers.', stage: 'rocket', nicheTags: ['Tech', 'tech', 'x'.repeat(41), 7],
+    displayName: 'Parth', bio: 'I make tech explainers.', city: ' Montreal ', stage: 'rocket', nicheTags: ['Tech', 'tech', 'x'.repeat(41), 7],
     formatTags: ['Short video'], strengthTags: 'editing',
   }) + '\n```');
-  expect(draft).toEqual({ displayName: 'Parth', bio: 'I make tech explainers.', stage: null, nicheTags: ['tech'],
+  expect(draft).toEqual({ displayName: 'Parth', bio: 'I make tech explainers.', city: 'Montreal', stage: null, nicheTags: ['tech'],
     formatTags: ['short video'], strengthTags: [], needTags: [] });
   expect(parseProfileDraft('not json')).toBeNull();
-  const me = { userId: crypto.randomUUID(), profile: { version: 3, displayName: 'Parth J', bio: '', city: '', timezone: 'America/Toronto',
-    links: [], nicheTags: [], formatTags: ['reels'], stage: null, strengthTags: [], needTags: [], cardShare: true }, settings: null } as never;
-  const result = enrichProfile(me, draft!, 'Montreal');
+  const links = ['https://parth.example'];
+  const me = { userId: crypto.randomUUID(), instagramHandle: 'parth', profile: { version: 3, displayName: 'Parth J', bio: '', city: '', timezone: 'America/Toronto',
+    links, nicheTags: [], formatTags: ['reels'], stage: null, strengthTags: [], needTags: [], cardShare: true }, settings: null } as const;
+  const result = enrichProfile(me as never, draft!);
   expect(result?.filled).toEqual(['bio', 'city', 'niches']);
   expect(result?.input).toMatchObject({ expectedVersion: 3, displayName: 'Parth J', bio: 'I make tech explainers.', city: 'Montreal',
-    nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: false });
+    links, nicheTags: ['tech'], formatTags: ['reels'], cardShare: true, aiConsent: false });
   expect(profileInputSchema.safeParse(result?.input).success).toBe(true);
-  expect(enrichProfile(me, { ...draft!, bio: null, nicheTags: [] }, null)).toBeNull();
-});
-
-test('a chosen Stanley channel is used only by the Instagram handles that own it', () => {
-  const channels = { telegram: { apiKey: 'tg', baseUrl: 'https://tg.example', owners: ['leonsilicon'] } };
-  expect(memberStanley(channels, 'telegram', 'LeonSilicon')).toEqual({ apiKey: 'tg', baseUrl: 'https://tg.example' });
-  expect(memberStanley(channels, 'telegram', 'someone.else')).toBeUndefined();
-  expect(memberStanley(channels, 'telegram', null)).toBeUndefined();
-  expect(memberStanley(channels, 'whatsapp', 'leonsilicon')).toBeUndefined();
-  expect(memberStanley(channels, 'owners', 'leonsilicon')).toBeUndefined();
+  expect(enrichProfile(me as never, { ...draft!, bio: null, city: null, nicheTags: [] })).toBeNull();
+  expect(enrichProfile({ ...me, profile: null } as never, draft!)?.input).toMatchObject({
+    links: ['https://www.instagram.com/parth/'], cardShare: false, aiConsent: false, pairEvidenceConsent: false });
 });

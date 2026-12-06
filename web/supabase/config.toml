@@ -32,27 +32,43 @@ enabled = false
 [auth]
 enabled = true
 site_url = "http://localhost:8081"
-additional_redirect_urls = ["http://127.0.0.1:8081"]
+# stanconnect://auth/callback is where Continue with Facebook and emailed sign-in links return to the native app, and
+# /auth/callback is where they return on the web. Pages on site_url's host need no entry.
+additional_redirect_urls = ["http://127.0.0.1:8081", "http://127.0.0.1:8081/auth/callback", "stanconnect://auth/callback"]
 jwt_expiry = 3600
 enable_signup = true
 enable_anonymous_sign_ins = true
 enable_manual_linking = true
+
+# Continue with Facebook. It stays off unless web/.env.local sets SUPABASE_AUTH_EXTERNAL_FACEBOOK_ENABLED=true and
+# the other three values, so CI and checkouts without a Facebook app still start. See web/README.md.
+[auth.external.facebook]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET)"
+redirect_uri = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_REDIRECT_URI)"
+# Facebook shares no email for some accounts, such as those made with a phone number. They sign in anyway and add a
+# recovery email in onboarding. Supabase CLI 2.50 and later read this.
+email_optional = true
 
 [auth.email]
 enable_signup = true
 enable_confirmations = true
 max_frequency = "1m"
 otp_length = 6
+# sc_instagram_private.released (migration 20261206000680) assumes this when a recovery email was never confirmed.
 otp_expiry = 600
 
+# Email sign-in sends a link, and so does the first one, which creates the account and goes out as a confirmation.
 [auth.email.template.magic_link]
-subject = "Your Stan Connect sign-in code"
-content_path = "./supabase/templates/otp.html"
+subject = "Sign in to Stan Connect"
+content_path = "./supabase/templates/sign-in-link.html"
 
 [auth.email.template.confirmation]
-subject = "Your Stan Connect verification code"
-content_path = "./supabase/templates/otp.html"
+subject = "Sign in to Stan Connect"
+content_path = "./supabase/templates/sign-in-link.html"
 
+# Adding a recovery email to an account keeps the six-digit code.
 [auth.email.template.email_change]
 subject = "Your Stan Connect verification code"
 content_path = "./supabase/templates/otp.html"

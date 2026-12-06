@@ -4,16 +4,20 @@ import { placeSchema, type CreatorMapResult, type CreatorMapStatus, type InspoSu
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
 import { stanleyRequest, stanleyRequestId, type StanleyConnection } from './stanley/ask';
+import type { StanleyCache } from './stanleyCache';
 
 export const text = (max: number) => z.string().trim().min(1).max(max);
 export const handle = z.string().trim().toLowerCase().transform(value => value.replace(/^@/, ''))
   .pipe(z.string().regex(/^[a-z0-9._]{1,30}$/));
-const answerSchema = z.object({
-  lane: text(140).nullable(),
-  matches: z.array(z.object({ handle, name: text(65).nullish(), reason: text(300), topics: z.array(text(32)).max(3),
-    // A bad place only takes the creator off the globe.
-    place: placeSchema.nullish().catch(null) })).max(5),
-});
+const matchSchema = z.object({ handle, name: text(65).nullish(), reason: text(300), topics: z.array(text(32)).max(3),
+  // A bad place only takes the creator off the globe.
+  place: placeSchema.nullish().catch(null) });
+type Match = z.infer<typeof matchSchema>;
+const answerSchema = z.object({ lane: text(140).nullable(), matches: z.array(matchSchema).max(5) });
+/** How many creators Stanley names per page of suggestions, and how many of them the Stanley cache keeps per member. */
+const PAGE = 5;
+const POOL = 100;
+const poolSchema = z.array(matchSchema).max(POOL);
 
 type Job =
   | { status: 'unavailable' }
@@ -55,8 +59,14 @@ export function creatorMapPrompt(subject: string) {
   ].join('\n');
 }
 
+/**
+ * Stanley's read of a member's videos: their lane and the creators who make the most similar content. He reads each
+ * creator once: his answer is kept in the Stanley cache by their handle, and a member with that handle later gets it
+ * back in `CACHED_MS`.
+ */
 export async function creatorMap(admin: SupabaseClient | null, connection: StanleyConnection | undefined, actor: string,
-  accountHandle: string, retryOf: string | undefined, lookup: InstagramAvatarLookup): Promise<CreatorMapStatus> {
+  accountHandle: string, retryOf: string | undefined, lookup: InstagramAvatarLookup, cache?: StanleyCache): Promise<CreatorMapStatus> {
+  const asked = Date.now();
   const avatar = lookup(accountHandle.toLowerCase());
   if (!admin || !connection) return { status: 'unavailable', avatar: await avatar };
   const { data, error } = await admin.rpc('sc_creator_map_job', { p_user: actor, ...(retryOf ? { p_retry: retryOf } : {}) });
@@ -65,8 +75,11 @@ export async function creatorMap(admin: SupabaseClient | null, connection: Stanl
   if (current.status !== 'pending') return projection(current, avatar, lookup);
 
   const { handle: subject, requestId } = current;
+  const key = `creator-map:${subject}`;
   let result: CreatorMapResult | null = null;
-  try {
+  const cached = await cache?.get(key, answerSchema, asked);
+  if (cached) result = { ...cached, avatar: null };
+  else try {
     let response = await stanleyRequest(connection, requestId, undefined, 4_000);
     if (response.httpStatus === 404 && response.job.error === 'not_found') {
       response = await stanleyRequest(connection, requestId, creatorMapPrompt(subject), 4_000);
@@ -77,7 +90,10 @@ export async function creatorMap(admin: SupabaseClient | null, connection: Stanl
     }
     if (ok && job.id === requestId && job.status === 'completed' && typeof job.answer === 'string') {
       const parsed = parseCreatorMatches(job.answer, subject);
-      if (parsed) result = { ...parsed, avatar: null };
+      if (parsed) {
+        result = { ...parsed, avatar: null };
+        await cache?.put(key, parsed);
+      }
     }
   } catch {
     return { status: 'pending', avatar: await avatar };
@@ -99,15 +115,28 @@ export function inspoSuggestionsPrompt(subject: string, exclude: string[]) {
   ].join('\n');
 }
 
-/** One page of inspiration suggestions from Stanley. The first page reuses the member's creator map when it has matches. */
+/**
+ * One page of inspiration suggestions from Stanley. The first page reuses the member's creator map when it has matches.
+ * Every creator he suggests after that joins the member's pool in the Stanley cache, kept by their handle. A page comes
+ * from the pool in `CACHED_MS`, as the next creators in it the app hasn't shown or had picked, so a run-through gets the
+ * same suggestions whatever was picked. He is asked for more only once the pool has none left.
+ */
 export async function inspoSuggestions(admin: SupabaseClient | null, connection: StanleyConnection | undefined, actor: string,
-  subject: string, page: string, exclude: string[], lookup: InstagramAvatarLookup): Promise<InspoSuggestions> {
+  subject: string, page: string, exclude: string[], lookup: InstagramAvatarLookup, cache?: StanleyCache): Promise<InspoSuggestions> {
+  const asked = Date.now();
   if (!connection) return { status: 'unavailable' };
   if (!exclude.length) {
-    const map = await creatorMap(admin, connection, actor, subject, undefined, lookup);
+    const map = await creatorMap(admin, connection, actor, subject, undefined, lookup, cache);
     if (map.status === 'pending') return { status: 'pending' };
     if (map.status === 'ready' && map.result.matches.length) return { status: 'ready', suggestions: map.result.matches };
   }
+  const skip = new Set(exclude);
+  const unseen = (matches: Match[]) => matches.filter(match => !skip.has(match.handle)).slice(0, PAGE);
+  const suggest = async (matches: Match[]): Promise<InspoSuggestions> => ({ status: 'ready',
+    suggestions: await Promise.all(unseen(matches).map(async match => ({ ...match, avatar: await lookup(match.handle) }))) });
+  const key = `suggestions:${subject}`;
+  const pool = await cache?.get(key, poolSchema, asked) ?? [];
+  if (unseen(pool).length) return suggest(pool);
   const id = stanleyRequestId(connection.apiKey, `inspo-suggestions:${actor}:${page}`);
   try {
     let response = await stanleyRequest(connection, id, undefined, 4_000);
@@ -121,9 +150,9 @@ export async function inspoSuggestions(admin: SupabaseClient | null, connection:
     const parsed = ok && job.id === id && job.status === 'completed' && typeof job.answer === 'string'
       ? parseCreatorMatches(job.answer, subject) : null;
     if (!parsed) return { status: 'failed' };
-    const skip = new Set(exclude);
-    return { status: 'ready', suggestions: await Promise.all(parsed.matches.filter(match => !skip.has(match.handle))
-      .map(async match => ({ ...match, avatar: await lookup(match.handle) }))) };
+    const added = parsed.matches.filter(match => !pool.some(kept => kept.handle === match.handle));
+    if (added.length && pool.length < POOL) await cache?.put(key, [...pool, ...added].slice(0, POOL));
+    return suggest(parsed.matches);
   } catch {
     return { status: 'pending' };
   }

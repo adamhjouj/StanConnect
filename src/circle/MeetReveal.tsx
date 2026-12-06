@@ -9,11 +9,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, RadialGradient, Stop } from 'react-native-svg';
 import type { Meet, MeetPlace } from '../../web/lib/contracts/meet';
 import type { Me } from '../../web/lib/contracts/member';
-import { MapPin } from '../ui/glyphs';
-import { Button, Loading, NotFound, ReadError } from '../ui/Kit';
+import { CalendarDays, MapPin } from '../ui/glyphs';
+import { Button, NotFound, ReadError, Waiting } from '../ui/Kit';
 import { easeOut } from '../ui/nativeMotion';
 import { PersonAvatar, StanButton } from '../ui/StanKit';
-import { useRead } from './runtime';
+import { firstName } from './Leaderboard';
+import { dateTime, TORONTO, useRead } from './runtime';
 
 const motion = { reduceMotion: ReduceMotion.System };
 // The moment happens on Stan's purple, the colour their pages are, with their mint, yellow and white for the burst.
@@ -31,29 +32,36 @@ const sparks = Array.from({ length: 18 }, (_, index) => ({
   color: colors[index % colors.length],
 }));
 
-export function MeetRevealPage({ me, userId, onClose }: { me: Me; userId: string; onClose: () => void }) {
+/**
+ * The two moments of a match, on one screen: both of you want to meet, and later, the spot you both picked. Which one
+ * shows depends on whether the pair has a spot yet.
+ */
+export function MeetRevealPage({ me, userId, onClose, onChat }: { me: Me; userId: string; onClose: () => void; onChat: () => void }) {
   const { data, error, refresh } = useRead<Meet>('/meet');
   const own = useRead<{ avatar: string | null }>(me.instagramHandle ? '/me/avatar' : null).data?.avatar;
   const match = data?.matches.find(item => item.userId === userId);
   const you = me.profile?.displayName || me.instagramHandle || 'You';
-  return match?.plan?.place ? <Reveal you={{ name: you, uri: own }} partner={match.name} place={match.plan.place} onClose={onClose} />
+  return match ? <Reveal you={{ name: you, uri: own }} partner={{ name: match.name, handle: match.handle }} place={match.plan?.place ?? null}
+    when={match.plan?.startAt ?? null} calendars={Boolean(data?.calendar)} onClose={onClose} onChat={onChat} />
     : <SafeAreaView className="flex-1 gap-4 px-5 py-4">
       <Button tone="secondary" onClick={onClose}>Back to Meet</Button>
-      {error ? <ReadError error={error} retry={refresh} /> : data ? <NotFound /> : <Loading />}
+      {error ? <ReadError error={error} retry={refresh} /> : data ? <NotFound /> : <Waiting />}
     </SafeAreaView>;
 }
 
 /**
- * The moment a meetup is agreed: your face and theirs speed in from either side and meet, the meeting lights up,
- * and the spot lands under them as a ticket.
+ * Your face and theirs speed in from either side and meet, and the meeting lights up. With a spot, it lands under them
+ * as a ticket: the meetup is agreed. Without one, you have only just both said yes, and the way on is your chat.
  */
-function Reveal({ you, partner, place, onClose }: {
-  you: { name: string; uri?: string | null }; partner: string; place: MeetPlace; onClose: () => void;
+function Reveal({ you, partner: other, place, when, calendars, onClose, onChat }: {
+  you: { name: string; uri?: string | null }; partner: { name: string; handle: string | null }; place: MeetPlace | null;
+  when: string | null; /** Both calendars were checked for the time. */ calendars: boolean; onClose: () => void; onChat: () => void;
 }) {
   const { width, height } = useWindowDimensions();
   const [failed, setFailed] = useState(false);
+  const partner = firstName(other.name);
   // Every spot has a photo; the name alone stands in only if it fails to load.
-  const photo = !!place.imageUrl && !failed;
+  const photo = !!place?.imageUrl && !failed;
   const ticketWidth = Math.min(width - 40, 360);
   const photoHeight = Math.min(ticketWidth * 0.62, height * 0.25);
   const fade = useSharedValue(0);
@@ -105,7 +113,7 @@ function Reveal({ you, partner, place, onClose }: {
     </Animated.View>
     <SafeAreaView style={styles.content} edges={['top', 'bottom']} pointerEvents="box-none">
       {/* Where the two faces meet, and the light that meeting gives off. */}
-      <View style={styles.pair} pointerEvents="none" accessible accessibilityLabel={`${you.name} and ${partner}`}>
+      <View style={styles.pair} pointerEvents="none" accessible accessibilityLabel={`${you.name} and ${other.name}`}>
         <View style={styles.anchor}>
           <Animated.View style={[styles.point, centered(GLOW), glow]}>
             <Svg width={GLOW} height={GLOW}>
@@ -122,14 +130,34 @@ function Reveal({ you, partner, place, onClose }: {
           <Animated.View style={[styles.ring, centered(FACE), ring]} />
           {sparks.map(spark => <Spark key={spark.angle} burst={burst} {...spark} />)}
           <Animated.View style={[styles.point, centered(FACE), left]}><Face name={you.name} uri={you.uri} /></Animated.View>
-          <Animated.View style={[styles.point, centered(FACE), right]}><Face name={partner} /></Animated.View>
+          <Animated.View style={[styles.point, centered(FACE), right]}><Face name={other.name} handle={other.handle} /></Animated.View>
           <Animated.View style={[styles.core, centered(36), core]} />
         </View>
       </View>
-      <Rise progress={text} at={0.1}><Text style={styles.set} accessibilityRole="header">It’s set.</Text></Rise>
+      <Rise progress={text} at={0.1}>
+        <Text style={styles.set} accessibilityRole="header">{place ? 'It’s set.' : 'It’s a match!'}</Text>
+      </Rise>
+
+      {!place && <>
+        <Rise progress={text} at={0.18} grow>
+          <View style={[styles.ticket, { width: ticketWidth }]}>
+            <View style={styles.ticketBody}>
+              <Text style={type.eyebrow}>You both said yes</Text>
+              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.title}>You and {partner} want to meet</Text>
+            </View>
+            <Text style={styles.picked}>Stanley opened a private chat for the two of you. He’s finding a time you’re both free and spots to meet at.</Text>
+          </View>
+        </Rise>
+        <Rise progress={text} at={0.45}>
+          <View style={[styles.actions, { width: ticketWidth }]}>
+            <StanButton label={`Chat with ${partner}`} tone="cta" size="lg" wide onPress={onChat} />
+            <StanButton label="Later" tone="onBrand" arrow={false} wide onPress={onClose} />
+          </View>
+        </Rise>
+      </>}
 
       {/* The spot as a ticket: its photo, then where and why, torn along a perforation from who picked it. */}
-      <Rise progress={text} at={0.18} grow>
+      {place && <><Rise progress={text} at={0.18} grow>
         <View style={[styles.ticket, { width: ticketWidth }]}>
           {photo && <Image source={{ uri: place.imageUrl }} onError={() => setFailed(true)} resizeMode="cover"
             accessibilityLabel={`Photo of ${place.name}`} style={[styles.photo, { height: photoHeight }]} />}
@@ -140,6 +168,10 @@ function Reveal({ you, partner, place, onClose }: {
               <MapPin size={16} color={stan.accent} weight="fill" aria-hidden />
               <Text style={styles.address}>{place.address}</Text>
             </View> : null}
+            {when ? <View style={styles.addressRow}>
+              <CalendarDays size={16} color={stan.accent} weight="fill" aria-hidden />
+              <Text style={styles.address}>{dateTime(when, TORONTO)}</Text>
+            </View> : null}
           </View>
           <View style={styles.perforation}>
             <View style={[styles.notch, styles.notchLeft]} />
@@ -149,22 +181,22 @@ function Reveal({ you, partner, place, onClose }: {
             </Svg>
             <View style={[styles.notch, styles.notchRight]} />
           </View>
-          <Text style={styles.picked}>You and {partner} both picked it.</Text>
+          <Text style={styles.picked}>You and {partner} both picked it{when && calendars ? ', and your calendars are both free then' : ''}.</Text>
         </View>
       </Rise>
 
       <Rise progress={text} at={0.45}>
         <View style={[styles.actions, { width: ticketWidth }]}>
-          <StanButton label="Open in Maps" tone="cta" size="lg" wide onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />
-          <StanButton label="Done" tone="onBrand" arrow={false} wide onPress={onClose} />
+          <StanButton label={`Back to your chat with ${partner}`} tone="cta" size="lg" wide onPress={onChat} />
+          <StanButton label="Open in Maps" tone="onBrand" arrow={false} wide onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />
         </View>
-      </Rise>
+      </Rise></>}
     </SafeAreaView>
   </View>;
 }
 
-function Face({ name, uri }: { name: string; uri?: string | null }) {
-  return <View style={styles.face}><PersonAvatar name={name} uri={uri} size={FACE - 6} /></View>;
+function Face({ name, uri, handle }: { name: string; uri?: string | null; handle?: string | null }) {
+  return <View style={styles.face}><PersonAvatar name={name} uri={uri} handle={handle} size={FACE - 6} /></View>;
 }
 
 /** Fades and lifts its child in once `progress` passes `at`; `grow` lands it from slightly larger, out of the flash. */

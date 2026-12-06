@@ -14,6 +14,8 @@ import { Button, Feedback } from '../ui/Kit';
 import { useLogOut } from './Admission';
 import { MontageService } from './MontageService';
 import { useAction, useRuntime } from './runtime';
+import { ownMontage, savedMontages } from './savedMontages';
+import { Segments } from './TabPage';
 
 type Job = { id: string; prompt: string } & Pick<MeetPitch, 'video' | 'videoUrl'>;
 
@@ -23,7 +25,7 @@ export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   const { action, logOut } = useLogOut(me);
 
   const actions: MenuAction[] = [
-    { label: 'Reset onboarding', symbol: 'arrow.counterclockwise', onPress: onReset },
+    { label: me.demoReset ? 'Start over' : 'Reset onboarding', symbol: 'arrow.counterclockwise', onPress: onReset },
     { label: 'Montage', symbol: 'film.stack', onPress: () => setMontage(true) },
   ];
   if (me.membership?.status === 'admitted') actions.push({ label: 'Advanced', symbol: 'gearshape', onPress: () => setAdvanced(true) });
@@ -31,7 +33,7 @@ export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   return <View className="flex-row">
     <ActionMenu label="More" icon={Ellipsis} symbol="ellipsis" actions={actions} />
     <Feedback busy={action.busy} error={action.error} />
-    <MontageSheet open={montage} onClose={() => setMontage(false)} />
+    <MontageSheet open={montage} onClose={() => setMontage(false)} handle={me.instagramHandle} />
     {/* Like the Montage sheet: content inside an RNHostView, which also holds it to the sheet's width. */}
     <BottomSheet isPresented={advanced} onDismiss={() => setAdvanced(false)} snapPoints={['full']}>
       <RNHostView><ScrollView contentContainerClassName="gap-3 pb-6" keyboardShouldPersistTaps="handled">
@@ -42,12 +44,19 @@ export function ProfileMenu({ me, onReset }: { me: Me; onReset: () => void }) {
   </View>;
 }
 
-/** Debug: cuts your own Montage Pitch with Meet's brief and your inspo theme, without anyone on the other end. */
-function MontageSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Plays the montages Studio already cut for Leon and Parth, your own first. Debug: also cuts your own Montage Pitch with
+ * Meet's brief and your inspo theme, without anyone on the other end.
+ */
+function MontageSheet({ open, onClose, handle }: { open: boolean; onClose: () => void; handle?: string | null }) {
   const { request } = useRuntime();
   const action = useAction();
   const [job, setJob] = useState<Job | null>(null);
+  const [shown, setShown] = useState<string>(() => (ownMontage(handle) ?? savedMontages[0]).key);
   const pending = job?.video === 'pending';
+  const saved = savedMontages.find(item => item.key === shown);
+  const options = [...savedMontages.map(item => ({ value: item.key as string, label: item.name })),
+    ...(job ? [{ value: 'new', label: 'New cut' }] : [])];
 
   useEffect(() => {
     if (!open || !pending || !job) return;
@@ -60,21 +69,25 @@ function MontageSheet({ open, onClose }: { open: boolean; onClose: () => void })
   return <BottomSheet isPresented={open} onDismiss={onClose} snapPoints={['full']}>
     <RNHostView><ScrollView contentContainerClassName="gap-3 pb-6" keyboardShouldPersistTaps="handled">
       <Typography type="h3" accessibilityRole="header">Montage</Typography>
-      <Copy className="muted">Cuts your latest reels with the Meet pitch brief, themed on your inspo groups and niches. Only you see it.</Copy>
-      {job?.video === 'ready' && job.videoUrl ? <MontageVideo url={job.videoUrl} />
+      <Copy className="muted">The Montage Pitches Studio cut for Leon and Parth. Generate montage cuts a new one from your latest reels with the Meet pitch brief, themed on your inspo groups and niches. Only you see it.</Copy>
+      <Segments value={shown} options={options} onChange={setShown} />
+      {/* Mounted only while the sheet is open, so a closed sheet never plays. A new key starts a fresh player. */}
+      {!open ? null : saved ? <MontageVideo key={saved.url} url={saved.url} label={`${saved.name}’s montage`} />
+        : job?.video === 'ready' && job.videoUrl ? <MontageVideo key={job.videoUrl} url={job.videoUrl} label="Your new montage" />
         : pending ? <View className="flex-row items-center gap-2"><Spinner size="sm" /><Copy role="status">Studio is cutting it. This takes a few minutes.</Copy></View>
         : job?.video === 'unavailable' && <Copy role="alert">Studio couldn’t cut this one.</Copy>}
       <Button disabled={action.busy || pending} onClick={() => void action.run(async () => {
         setJob(await request<Job>('/meet/montage', 'POST', {}));
+        setShown('new');
       })}>{job ? 'Cut another' : 'Generate montage'}</Button>
       <Feedback {...action} />
-      {job && <Typography type="body-sm" color="muted" selectable>{job.prompt}</Typography>}
+      {job && shown === 'new' && <Typography type="body-sm" color="muted" selectable>{job.prompt}</Typography>}
     </ScrollView></RNHostView>
   </BottomSheet>;
 }
 
-function MontageVideo({ url }: { url: string }) {
+function MontageVideo({ url, label }: { url: string; label: string }) {
   const player = useVideoPlayer(url, instance => { instance.loop = true; instance.play(); });
   return <VideoView player={player} nativeControls contentFit="contain" fullscreenOptions={{ enable: true }}
-    accessibilityLabel="Montage" style={{ height: 480, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, borderCurve: 'continuous', backgroundColor: stan.night }} />;
+    accessibilityLabel={label} style={{ height: 480, aspectRatio: 9 / 16, alignSelf: 'center', borderRadius: 16, borderCurve: 'continuous', backgroundColor: stan.night }} />;
 }

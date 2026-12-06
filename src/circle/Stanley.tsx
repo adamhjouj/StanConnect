@@ -23,8 +23,11 @@ function Dot({ clock, index }: { clock: SharedValue<number>; index: number }) {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-/** Stanley at work: he scrolls his phone while the dots count. */
-export function StanleyThinking({ label }: { label: string }) {
+/**
+ * Stanley at work: he scrolls his phone while the dots count. `compact` is one line, his face and the label, for a row
+ * that already has a photo and a name in it.
+ */
+export function StanleyThinking({ label, compact = false }: { label: string; compact?: boolean }) {
   const reduceMotion = useReducedMotion();
   const clock = useSharedValue(0);
   useEffect(() => {
@@ -33,15 +36,22 @@ export function StanleyThinking({ label }: { label: string }) {
     return () => cancelAnimation(clock);
   }, [clock, reduceMotion]);
 
-  return <View style={styles.row} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite"
+  const dots = reduceMotion ? <Text style={compact ? styles.compactLabel : styles.label}>…</Text>
+    : <View style={styles.dots}>{[0, 1, 2].map(index => <Dot key={index} clock={clock} index={index} />)}</View>;
+  return <View style={compact ? styles.compact : styles.row} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite"
     accessibilityLabel={`Stanley is ${label.charAt(0).toLowerCase()}${label.slice(1)}`} accessibilityState={{ busy: true }}>
-    {/* Stanley on his phone, looking it up. Reduce Motion stills him. */}
-    <StanleyMood mood="scrolling" size={50} />
-    <View style={styles.bubble}>
-      <Text style={styles.label}>{label}</Text>
-      {reduceMotion ? <Text style={styles.label}>…</Text>
-        : <View style={styles.dots}>{[0, 1, 2].map(index => <Dot key={index} clock={clock} index={index} />)}</View>}
-    </View>
+    {compact ? <>
+      <StanleyFace size={20} />
+      <Text style={styles.compactLabel} numberOfLines={1}>{label}</Text>
+      {dots}
+    </> : <>
+      {/* Stanley on his phone, looking it up. Reduce Motion stills him. */}
+      <StanleyMood mood="scrolling" size={50} />
+      <View style={styles.bubble}>
+        <Text style={styles.label}>{label}</Text>
+        {dots}
+      </View>
+    </>}
   </View>;
 }
 
@@ -50,7 +60,10 @@ const styles = StyleSheet.create({
   face: { overflow: 'hidden', backgroundColor: stan.tint },
   bubble: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10,
     borderRadius: 18, borderBottomLeftRadius: 6, borderCurve: 'continuous', backgroundColor: stan.tint },
-  label: { color: stan.ink, fontSize: 15, fontFamily: font.semibold },
+  // It shrinks, so a long label wraps inside the bubble and the dots stay beside it.
+  label: { flexShrink: 1, color: stan.ink, fontSize: 15, fontFamily: font.semibold },
+  compact: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  compactLabel: { flexShrink: 1, color: stan.muted, fontSize: 14, fontFamily: font.medium },
   dots: { flexDirection: 'row', gap: 3, paddingTop: 4 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: stan.accent },
 });

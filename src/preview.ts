@@ -26,7 +26,7 @@ const members = [
   card(4, 'Alex Lin', 'Independent music and moving images are my favourite pairing.', ['Music', 'Film'], ['Music video']),
   card(5, 'Sam Rivera', 'I write about food and the people who make it.', ['Writing', 'Food'], ['Newsletter']),
 ];
-const circle = { id: circleId, name: 'Toronto Circle', city: 'Toronto' as const, timezone: 'America/Toronto', cadenceDays: 14 as const,
+const circle = { id: circleId, name: 'Toronto', city: 'Toronto' as const, timezone: 'America/Toronto', cadenceDays: 14 as const,
   active: true, isDemo: true, version: 1 };
 const { provenance: _provenance, completedMeeting: _met, ...profile } = members[0];
 

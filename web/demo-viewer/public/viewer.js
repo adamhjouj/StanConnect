@@ -9,7 +9,7 @@ const formError = document.querySelector('#form-error');
 const clearFeeds = document.querySelector('#clear-feeds');
 const notice = document.querySelector('#notice');
 const activityInput = document.querySelector('#activity-key');
-const activityRows = Array.from(document.querySelectorAll('[data-activity]'));
+const activityRow = document.querySelector('#stanley-activity');
 const activityKeyPattern = /^[a-f0-9]{64}$/;
 const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 let activityKey = '';
@@ -22,7 +22,6 @@ const feeds = Array.from(document.querySelectorAll('[data-feed]'), (section) => 
   return {
     key,
     name,
-    frameTitle: section.dataset.frameTitle ?? `${name}’s phone screen`,
     status: section.querySelector('.feed-status'),
     placeholder: section.querySelector('[data-placeholder]'),
     video: section.querySelector('.video'),
@@ -76,7 +75,7 @@ function showFeeds(values) {
     for (const option of ['cleanoutput', 'transparent', 'noaudio']) source.searchParams.set(option, '1');
 
     const frame = document.createElement('iframe');
-    frame.title = feed.frameTitle;
+    frame.title = `${feed.name}’s phone screen`;
     frame.allow = 'autoplay';
     frame.tabIndex = -1;
     frame.referrerPolicy = 'no-referrer';
@@ -93,13 +92,10 @@ function refreshControls() {
   setup.textContent = configured ? 'Edit feeds' : 'Set up feeds';
 }
 
-function showActivity(message, calls = {}) {
-  for (const row of activityRows) {
-    const call = calls[row.dataset.activity];
-    row.parentElement.toggleAttribute('data-recent', Boolean(call && Date.now() - call.at < 12_000));
-    const text = call ? `${call.count} ${call.count === 1 ? 'API call' : 'API calls'} · HTTP ${call.status} · ${clock.format(call.at)}` : message;
-    if (row.textContent !== text) row.textContent = text;
-  }
+function showActivity(message, call) {
+  activityRow.parentElement.toggleAttribute('data-recent', Boolean(call && Date.now() - call.at < 12_000));
+  const text = call ? `${call.count} ${call.count === 1 ? 'API call' : 'API calls'} · HTTP ${call.status} · ${clock.format(call.at)}` : message;
+  if (activityRow.textContent !== text) activityRow.textContent = text;
 }
 
 function watchActivity(key) {
@@ -117,8 +113,8 @@ function watchActivity(key) {
         signal: AbortSignal.timeout(4000),
       });
       if (!response.ok) throw new Error('Activity unavailable');
-      const calls = await response.json();
-      if (activityVersion === version) showActivity('Waiting for API calls', calls);
+      const { stanley } = await response.json();
+      if (activityVersion === version) showActivity('Waiting for API calls', stanley);
     } catch {
       if (activityVersion === version) showActivity('Activity unavailable');
     } finally {
@@ -217,7 +213,7 @@ form.addEventListener('submit', (event) => {
   }
   const active = links.filter(Boolean);
   if (new Set(active.map(link => link.href)).size !== active.length) {
-    formError.textContent = 'Use a different viewer link for each screen.';
+    formError.textContent = 'Use a different viewer link for each phone.';
     formError.hidden = false;
     return;
   }
@@ -252,3 +248,16 @@ document.addEventListener('fullscreenchange', () => {
 
 window.addEventListener('hashchange', readSharedLink);
 readSharedLink();
+
+const connectBeeper = document.querySelector('#beeper-connect');
+connectBeeper.addEventListener('click', async () => {
+  connectBeeper.disabled = true;
+  try {
+    const { openChatSettings } = await import('/beeper/beeper.js');
+    openChatSettings();
+  } catch {
+    document.querySelector('#beeper-status').textContent = 'Could not load the Beeper connection. Try again.';
+  } finally {
+    connectBeeper.disabled = false;
+  }
+});

@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { groupXp, type GroupLeaderboard } from '../../web/lib/contracts/feed';
 import { ArrowDown, ArrowUp, ChevronRight, Coffee, Crown, PenLine, Trophy } from '../ui/glyphs';
+import { Bone, Pending } from '../ui/Kit';
 import { BubbleBadge, Coin, CountUp, PersonAvatar, Press, useFirstSight } from '../ui/StanKit';
 import { StanArt } from '../ui/StanArt';
 import { easeOut } from '../ui/nativeMotion';
@@ -75,7 +76,7 @@ export function StandingCard({ handle, board, onOpen }: { handle: string; board:
     <View style={styles.standingFaces}>
       {board.entries.length ? board.entries.slice(0, 3).map((person, place) => <View key={person.userId}
         style={[styles.standingFace, { borderColor: medals[place]!.ring, zIndex: 3 - place }, place > 0 && styles.standingStacked]}>
-        <PersonAvatar name={person.name} size={30} />
+        <PersonAvatar name={person.name} handle={person.handle} size={30} />
       </View>) : <View style={styles.standingTrophy}><Trophy size={20} color={palette.flame} weight="fill" aria-hidden /></View>}
     </View>
     <View style={styles.standingText}>
@@ -179,7 +180,7 @@ export function Standings({ handle, board, climbedHere = 0 }: {
           label={`${ordinal(index + 1)}, ${entry.name}${you ? ', you' : ''}, ${entry.xp} XP${moveLabel(moves?.[entry.userId])}`}
           onPress={event => show(index, event)} style={[styles.row, you && styles.rowYou]}>
           <Text style={styles.rowPlace}>{index + 1}</Text>
-          <PersonAvatar name={entry.name} size={40} />
+          <PersonAvatar name={entry.name} handle={entry.handle} size={40} />
           <View style={styles.rowMain}>
             <View style={styles.rowTop}>
               <Text numberOfLines={1} style={styles.rowName}>{entry.name}{you ? ' (you)' : ''}</Text>
@@ -192,6 +193,35 @@ export function Standings({ handle, board, climbedHere = 0 }: {
         </Press>;
       })}
     </View>}
+    <Earn />
+  </View>;
+}
+
+/** The board while it loads: your card, the podium's three places and the rows under it. How XP is earned is already known. */
+export function StandingsPending() {
+  return <View style={styles.standings}>
+    <Pending style={styles.standings}>
+      <Bone height={148} radius={20} />
+      <View style={styles.podium}>
+        {[1, 0, 2].map(place => <View key={place} style={styles.step}>
+          <View style={styles.stepHead}>
+            <View style={styles.crownSpace} />
+            <Bone size={place === 0 ? 74 : 62} />
+            <Bone width={52} height={12} line={20} style={styles.pendingName} />
+            <Bone width={40} height={13} line={22} />
+          </View>
+          <Bone height={medals[place]!.height} radius={0} style={styles.block} />
+        </View>)}
+      </View>
+      <View style={styles.rows}>
+        {[62, 48].map(width => <View key={width} style={styles.row}>
+          <Bone width={20} height={13} />
+          <Bone size={40} />
+          <View style={styles.rowMain}><Bone width={`${width}%`} height={12} line={21} /><Bone height={6} radius={3} /></View>
+          <Bone width={44} height={13} />
+        </View>)}
+      </View>
+    </Pending>
     <Earn />
   </View>;
 }
@@ -253,7 +283,7 @@ function Step({ handle, entry, place, you, move, onPress }: {
     hint="Opens their profile" onPress={onPress} style={styles.step}>
     <View style={styles.stepHead}>
       {place === 0 ? <Crown size={24} color={palette.gold} weight="fill" aria-hidden /> : <View style={styles.crownSpace} />}
-      <PersonAvatar name={entry.name} size={size + 10} ring={medal.ring} ringWidth={3} />
+      <PersonAvatar name={entry.name} handle={entry.handle} size={size + 10} ring={medal.ring} ringWidth={3} />
       <Text numberOfLines={1} style={[styles.stepName, you && styles.stepYou]}>{you ? 'You' : firstName(entry.name)}</Text>
       <View style={styles.stepXp}>
         <CountUp id={`podium-xp:${handle}:${entry.userId}`} value={entry.xp} style={styles.stepFigure} />
@@ -328,6 +358,8 @@ const styles = StyleSheet.create({
   crownSpace: { height: 24 },
   stepName: { marginTop: 4, maxWidth: '100%', fontFamily: font.bold, fontSize: 15, lineHeight: 20, color: stan.ink },
   stepYou: { color: stan.accent },
+  // A name sits 4 lower than its line's box.
+  pendingName: { marginTop: 8 },
   stepXp: { flexDirection: 'row', alignItems: 'baseline' },
   stepFigure: { ...type.figure, fontSize: 18, lineHeight: 22, color: palette.navy, fontVariant: ['tabular-nums'] },
   unit: { fontFamily: font.semibold, fontSize: 12, color: stan.muted },

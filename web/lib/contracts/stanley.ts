@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Me, ProfileInput } from './member';
+import { profileInput, type Me, type ProfileInput } from './member';
 
 const place = z.string().trim().min(1).max(80);
 // History stays short so the whole Stanley prompt fits its 6,000-character limit.
@@ -15,7 +15,7 @@ export const stanleyInput = z.discriminatedUnion('kind', [
 export type StanleyInput = z.infer<typeof stanleyInput>;
 
 export type ProfileDraft = Pick<ProfileInput, 'nicheTags' | 'formatTags' | 'strengthTags' | 'needTags'> & {
-  displayName: string | null; bio: string | null; stage: ProfileInput['stage'];
+  displayName: string | null; bio: string | null; city: string | null; stage: ProfileInput['stage'];
 };
 
 export type StanleyReply =
@@ -23,34 +23,28 @@ export type StanleyReply =
   | { status: 'ready'; answer: string; draft?: ProfileDraft };
 
 /** Fills only the empty profile fields from Stanley's draft. Returns null when nothing would change. */
-export function enrichProfile(me: Me, draft: ProfileDraft, city: string | null): { input: ProfileInput; filled: string[] } | null {
-  const { profile, settings } = me;
+export function enrichProfile(me: Me, draft: ProfileDraft): { input: ProfileInput; filled: string[] } | null {
+  const current = profileInput(me);
   const filled: string[] = [];
-  function pick<T>(label: string, current: T, next: T, empty: boolean) {
-    if (!empty) return current;
+  function pick<T extends string | string[]>(label: string, value: T, next: T | null) {
+    if (value.length || !next?.length) return value;
     filled.push(label);
     return next;
   }
-  const tags = (label: string, current: string[] | undefined, next: string[]) =>
-    pick(label, current ?? [], next, !current?.length && next.length > 0);
+  const instagram = me.instagramHandle ? [`https://www.instagram.com/${me.instagramHandle}/`] : [];
+  const stage = current.stage ?? draft.stage;
+  if (stage && !current.stage) filled.push('creator stage');
   const input: ProfileInput = {
-    expectedVersion: profile?.version ?? 0,
-    displayName: pick('name', profile?.displayName ?? '', draft.displayName ?? '', !profile?.displayName && !!draft.displayName),
-    bio: pick('bio', profile?.bio ?? '', draft.bio ?? '', !profile?.bio && !!draft.bio),
-    city: pick('city', profile?.city ?? '', city?.slice(0, 64) ?? '', !profile?.city && !!city),
-    timezone: profile?.timezone ?? 'America/Toronto',
-    links: profile?.links ?? [],
-    nicheTags: tags('niches', profile?.nicheTags, draft.nicheTags),
-    formatTags: tags('formats', profile?.formatTags, draft.formatTags),
-    stage: pick('stage', profile?.stage ?? null, draft.stage, !profile?.stage && !!draft.stage),
-    strengthTags: tags('strengths', profile?.strengthTags, draft.strengthTags),
-    needTags: tags('interests', profile?.needTags, draft.needTags),
-    cardShare: profile?.cardShare ?? false,
-    aiConsent: settings?.aiConsent ?? false,
-    pairEvidenceConsent: settings?.pairEvidenceConsent ?? false,
-    followerCount: settings?.followerCount ?? null,
-    followerReportedAt: settings?.followerReportedAt ?? null,
-    travelNote: settings?.travelNote ?? null,
+    ...current,
+    displayName: pick('name', current.displayName, draft.displayName),
+    bio: pick('bio', current.bio, draft.bio),
+    city: pick('city', current.city, draft.city),
+    links: pick('Instagram link', current.links, instagram),
+    nicheTags: pick('niches', current.nicheTags, draft.nicheTags),
+    formatTags: pick('formats', current.formatTags, draft.formatTags),
+    stage,
+    strengthTags: pick('strengths', current.strengthTags, draft.strengthTags),
+    needTags: pick('interests', current.needTags, draft.needTags),
   };
   return filled.length ? { input, filled } : null;
 }

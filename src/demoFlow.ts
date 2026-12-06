@@ -134,8 +134,8 @@ export const demoUserId = () => state.active && people[state.active].id;
 export const demoNote = () => state.active && state.notes[state.active];
 export const demoHome = () => state.active && state.onboarding[state.active].step !== 'complete' ? '/onboarding' : '/web';
 
-function notify(persona: Persona, title: string, body: string) {
-  state.notes[persona] = { title, body, path: '/meet' };
+function notify(persona: Persona, title: string, body: string, path = '/meet') {
+  state.notes[persona] = { title, body, path };
 }
 
 export function clearDemoNote() {
@@ -209,7 +209,8 @@ export function saveDemoOnboarding(userId: string, progress: OnboardingProgress)
   state.onboarding[persona] = progress;
   save();
   if (joined && persona === 'leon') {
-    notify('parth', `Leon just joined @${sharedGroup()}’s Inspo Group`, 'You’re in it too. Connectly cut a montage of Leon so you can see if you’d click.');
+    notify('parth', `Leon just joined @${sharedGroup()}’s Inspo Group`, 'You’re in it too. Connectly cut a montage of Leon so you can see if you’d click.',
+      `/meet/newcomer/${people.leon.id}`);
   }
 }
 

@@ -11,10 +11,10 @@ import { ActivityIndicator, Image, Linking, Platform, StyleSheet, Text, TextInpu
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { montageStyles, tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
+import { tieLabel, tieScore, type Meet, type MeetPitch, type MeetPlace, type MeetPlan } from '../../web/lib/contracts/meet';
 import type { CircleDirectory, Me } from '../../web/lib/contracts/member';
 import { Field, Form, Input } from '../ui/Form';
-import { Button, Empty, Feedback, Loading, ReadError } from '../ui/Kit';
+import { Bone, Button, Empty, Feedback, Pending, ReadError } from '../ui/Kit';
 import { ArrowUp, CalendarDays, Check, Handshake, Heart, Lock, MapPin, Play, Sparkle, ThumbsDown, ThumbsUp } from '../ui/glyphs';
 import { easeOut, landIn, settleIn } from '../ui/nativeMotion';
 import { StanArt } from '../ui/StanArt';
@@ -23,15 +23,17 @@ import { ConnectlySays } from './Connectly';
 import { videoFrame } from './InstagramVideo';
 import { firstName } from './Leaderboard';
 import { memberProfile, useProfile } from './Profile';
-import { Segments, TabPage, usePullRefresh } from './TabPage';
+import { TabPage, usePullRefresh } from './TabPage';
+import { demoEnabled } from '../demoFlow';
 import { dateTime, errorMessage, requestUuid, stringValue, TORONTO, useAction, useRead, useRuntime } from './runtime';
 
 const InlineVideo = lazy(() => import('./InstagramInlinePlayer'));
 const pushes = Platform.OS !== 'web';
 const useLastResponse = pushes ? Notifications.useLastNotificationResponse : () => undefined;
 
+// While the app is open, a push shows as the app's own banner (src/notifications), so the system's stays away.
 if (pushes) Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
 /** Registers this device for Meet pushes, opens Meet from a tapped push, and returns the tab badge. */
@@ -52,7 +54,8 @@ export function useMeetTab(enabled: boolean) {
   useEffect(() => {
     const id = last?.notification.request.identifier;
     const path = last?.notification.request.content.data?.path;
-    if (!enabled || !id || opened.current === id || (path !== '/meet' && path !== '/feed/stanley')) return;
+    if (!enabled || !id || opened.current === id || typeof path !== 'string'
+      || !(path === '/meet' || path === '/feed/stanley' || /^\/meet\/(chat|newcomer)\/[0-9a-f-]{36}$/.test(path))) return;
     opened.current = id;
     navigate(path);
   }, [enabled, last, navigate]);
@@ -77,15 +80,33 @@ export function useMeetTab(enabled: boolean) {
 
 type Who = { userId: string; name: string; handle: string | null };
 
+/** Connects Google Calendar: opens Google, then claims the connection with the secret only this app holds. */
+export function useConnectCalendar(action: ReturnType<typeof useAction>) {
+  const { request, refresh } = useRuntime();
+  return () => action.run(async () => {
+    const verifier = `${requestUuid()}${requestUuid()}`;
+    const challenge = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier);
+    const { url } = await request<{ url: string | null }>('/meet/calendar', 'POST', { challenge });
+    // Demo mode answers with no URL: it has no Google to open and connects the calendar itself.
+    if (url) {
+      const result = await openAuthSessionAsync(url, 'stanconnect://meet');
+      const ticket = result.type === 'success' ? /[?&]calendar=([0-9a-f-]{36})(?:&|$)/i.exec(result.url)?.[1] : undefined;
+      if (!ticket) throw new Error('Google Calendar wasn’t connected. Try again.');
+      await request<Meet>('/meet/settings', 'PUT', { calendar: { ticket, verifier } });
+    }
+    refresh();
+  }, 'Google Calendar connected.');
+}
+
 /** A Montage Pitch before it plays: Stan's purple gloss with the person's face and name, and a white play button. */
-function PitchVideo({ url, name }: { url: string; name: string }) {
+export function PitchVideo({ url, name, handle }: { url: string; name: string; handle?: string | null }) {
   const [playing, setPlaying] = useState(false);
   if (playing) return <Suspense fallback={<View style={videoFrame.frame}><ActivityIndicator color={stan.onBrand} /></View>}>
     <InlineVideo url={url} />
   </Suspense>;
   return <Press label={`Play ${name}’s Montage Pitch`} onPress={() => setPlaying(true)} sink={0.98} style={[videoFrame.frame, styles.pitchFrame]}>
     <LinearGradient colors={gloss} locations={glossLocations} style={StyleSheet.absoluteFill} />
-    <View style={styles.pitchFace}><PersonAvatar name={name} size={92} ring={stan.onBrand} ringWidth={3} /></View>
+    <View style={styles.pitchFace}><PersonAvatar name={name} handle={handle} size={92} ring={stan.onBrand} ringWidth={3} /></View>
     <View style={styles.playButton}><Play size={26} color={stan.accent} weight="fill" aria-hidden style={styles.playGlyph} /></View>
     <View style={styles.pitchCaption} pointerEvents="none">
       <Chip label="Montage Pitch" icon={Sparkle} tone="white" small />
@@ -100,7 +121,7 @@ function Person({ who, note, children }: { who: Who; note?: string | null; child
   return <View style={styles.person}>
     <Press label={`${who.name}’s profile`} hint="Opens their profile" sink={0.96} style={styles.personWho}
       onPress={event => openProfile(memberProfile(who, null, note ? { tie: note } : undefined), event.nativeEvent)}>
-      <PersonAvatar name={who.name} size={48} />
+      <PersonAvatar name={who.name} handle={who.handle} size={48} />
       <View style={styles.personText}>
         <Text style={type.name} numberOfLines={1}>{who.name}</Text>
         {(who.handle || note) && <Text style={styles.personNote} numberOfLines={2}>
@@ -113,7 +134,7 @@ function Person({ who, note, children }: { who: Who; note?: string | null; child
 }
 
 /** How someone could fit in your videos: Connectly's ideas, each on a cream tile with Stan's yellow coin. */
-function Ideas({ name, pitch }: { name: string; pitch: MeetPitch }) {
+export function Ideas({ name, pitch }: { name: string; pitch: MeetPitch }) {
   if (!pitch.ideas) return <Text style={styles.muted}>Connectly is writing collab ideas…</Text>;
   return <View style={styles.ideas}>
     <Text style={type.eyebrow}>How {firstName(name)} could fit in your videos</Text>
@@ -139,7 +160,7 @@ function PitchCard({ who, eyebrow, headline, note, pitch, busy, onYes, onNo }: {
         <Text style={type.title}>{headline}</Text>
       </View>
       <Person who={who} note={note} />
-      {pitch.video === 'ready' && pitch.videoUrl ? <PitchVideo url={pitch.videoUrl} name={who.name} />
+      {pitch.video === 'ready' && pitch.videoUrl ? <PitchVideo url={pitch.videoUrl} name={who.name} handle={who.handle} />
         : pitch.video === 'pending' && <View style={styles.cutting}>
           <ActivityIndicator color={stan.accent} />
           <Text style={styles.cuttingText}>Connectly is cutting {firstName(who.name)}’s Montage Pitch…</Text>
@@ -151,6 +172,48 @@ function PitchCard({ who, eyebrow, headline, note, pitch, busy, onYes, onNo }: {
       </View>
     </StanCard>
   </Animated.View>;
+}
+
+/** Meet while it loads: Connectly's bubble on the purple, the look picker, then the creators in your circle. */
+function MeetPending() {
+  return <TabPage title="Meet" hero={<Pending style={styles.hero}>
+    <View style={styles.pendingSays}>
+      <Bone size={40} onBrand />
+      <Bone height={104} radius={20} onBrand style={styles.pendingBubble} />
+    </View>
+  </Pending>}>
+    <View style={styles.page}>
+      <Pending style={styles.section}>
+        <View style={styles.pendingHeading}><Bone width={132} height={11} line={18} /><Bone width={150} height={16} line={25} /></View>
+        <View><Bone width="92%" height={12} line={21} /><Bone width="56%" height={12} line={21} /></View>
+        <Bone height={40} radius={20} />
+      </Pending>
+      <PeoplePending />
+    </View>
+  </TabPage>;
+}
+
+const pendingPeople = [[52, 70], [40, 0], [60, 44]] as const;
+
+/** The creators in your circle while they load: the section's heading over a card of faces, names and the ask. */
+function PeoplePending() {
+  return <Pending style={styles.section}>
+    <View style={styles.pendingHeading}><Bone width={156} height={11} line={18} /><Bone width={210} height={16} line={25} /></View>
+    <StanCard style={styles.people}>
+      {pendingPeople.map(([name, note], index) => <View key={name} style={index > 0 && styles.peopleRule}>
+        <View style={styles.person}>
+          <View style={styles.personWho}>
+            <Bone size={48} />
+            <View style={styles.personText}>
+              <Bone width={`${name}%`} height={12} line={21} />
+              {note > 0 && <Bone width={`${note}%`} height={11} line={19} />}
+            </View>
+          </View>
+          <Bone width={112} height={36} radius={18} />
+        </View>
+      </View>)}
+    </StanCard>
+  </Pending>;
 }
 
 /** A part of the page: Stan's heavy heading with a short line over it, and room to breathe. */
@@ -182,10 +245,11 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
   const read = useRead<Meet>(active ? '/meet' : null);
   const circle = useRead<CircleDirectory>(active ? '/circle' : null);
   const action = useAction();
-  const { request, refresh, navigate } = useRuntime();
+  const { navigate } = useRuntime();
   const data = read.data;
   const pull = usePullRefresh(data ?? read.error, () => { read.refresh(); circle.refresh(); });
   const working = data?.received.some(item => item.pitch.video === 'pending' || !item.pitch.ideas)
+    || data?.suggested?.some(item => item.pitch.video === 'pending')
     || data?.matches.some(match => match.plan?.status === 'scheduling' || match.plan?.status === 'choosing');
 
   useEffect(() => {
@@ -199,13 +263,17 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     let focused = true;
     async function revealNewPlace(matches: Meet['matches']) {
       for (const match of matches) {
-        if (!match.plan?.place) continue;
-        const key = `meet-reveal:${match.userId}:${match.plan.place.name}`;
+        // Two moments get the reveal, once each on this phone: you both want to meet, and the spot you both picked.
+        // The scripted demo keeps to its own steps.
+        const key = match.plan?.place ? revealKey(match.userId, match.plan.place.name) : demoEnabled ? null : matchKey(match.userId);
+        if (!key) continue;
         const seen = await AsyncStorage.getItem(key);
         if (!focused) return;
         if (seen) continue;
         navigate(`/meet/reveal/${match.userId}`);
         await AsyncStorage.setItem(key, '1');
+        // A spot means the match itself is old news.
+        if (match.plan?.place) await AsyncStorage.setItem(matchKey(match.userId), '1');
         return;
       }
     }
@@ -215,29 +283,18 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
 
   const want = (userId: string, value: boolean, message?: string) =>
     action.mutate<Meet>(`/meet/${userId}`, 'PUT', { want: value }, message);
-  const connectCalendar = () => action.run(async () => {
-    const verifier = `${requestUuid()}${requestUuid()}`;
-    const challenge = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier);
-    const { url } = await request<{ url: string | null }>('/meet/calendar', 'POST', { challenge });
-    // Demo mode answers with no URL: it has no Google to open and connects the calendar itself.
-    if (url) {
-      const result = await openAuthSessionAsync(url, 'stanconnect://meet');
-      const ticket = result.type === 'success' ? /[?&]calendar=([0-9a-f-]{36})(?:&|$)/i.exec(result.url)?.[1] : undefined;
-      if (!ticket) throw new Error('Google Calendar wasn’t connected. Try again.');
-      await request<Meet>('/meet/settings', 'PUT', { calendar: { ticket, verifier } });
-    }
-    refresh();
-  }, 'Google Calendar connected.');
+  const connectCalendar = useConnectCalendar(action);
 
   if (read.error) return <TabPage title="Meet"><View style={styles.pad}><ReadError error={read.error} retry={read.refresh} /></View></TabPage>;
-  if (!data) return <TabPage title="Meet"><View style={styles.pad}><Loading /></View></TabPage>;
+  if (!data) return <MeetPending />;
   const suggested = data.suggested ?? [];
   const busy = new Set([...data.matches, ...data.received, ...suggested].map(item => item.userId));
   const ties = new Map(data.ties.map(tie => [tie.userId, tie]));
   // People you're tied to through contacts or shared inspiration come first.
   const people = (circle.data?.members ?? []).filter(member => member.userId !== me.userId && !busy.has(member.userId))
     .sort((a, b) => tieScore(ties.get(b.userId)) - tieScore(ties.get(a.userId)));
-  const ready = data.calendar && data.origin;
+  // A calendar is all planning needs, and only where this API can connect one.
+  const ready = data.calendar || !data.calendarAvailable;
   const planning = data.matches.find(match => match.plan?.status !== 'planned');
   const planned = data.matches.filter(match => match.plan?.status === 'planned' && match.plan.startAt);
   const open = data.matches.filter(match => !planned.includes(match));
@@ -245,7 +302,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     : data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
     : data.received[0] ? `${firstName(data.received[0].name)} wants to meet you! I cut their intro for you.`
     : planning ? `You and ${firstName(planning.name)} both want to meet! Let’s find a time and a spot.`
-    : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to meet and I’ll send them your intro.'
+    : people.length ? 'I’m watching your Inspo Groups for creators you’d click with. Tap Want to meet and I’ll send them your intro.'
     : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.';
 
   return <TabPage title="Meet" refreshControl={pull} hero={<MeetHero message={message} under={planned.length > 0} counts={[
@@ -274,6 +331,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
         <Person who={match}>
           <Chip label="Private" icon={Lock} tone="tint" small />
         </Person>
+        {!demoEnabled && <StanButton label={`Chat with ${firstName(match.name)}`} tone="brand" wide onPress={() => navigate(`/meet/chat/${match.userId}`)} />}
         <MatchPlan match={match} ready={Boolean(ready)} />
       </Section>)}
 
@@ -307,15 +365,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
         </StanCard>
       </Section>}
 
-      {/* Below everything waiting on an answer, so a new pitch is the first thing on the page. */}
-      <Section eyebrow="Your Montage Pitch" title="Pick your look">
-        <Text style={styles.muted}>Connectly cuts the intro video you send in this style, from your next pitch on.</Text>
-        <Segments radio value={data.montageStyle} disabled={action.busy}
-          options={montageStyles.map(style => ({ value: style, label: style[0].toUpperCase() + style.slice(1) }))}
-          onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} />
-      </Section>
-
-      {people.length > 0 ? <Section eyebrow="Want to meet someone?" title="Creators in your circle">
+      {people.length > 0 ? <Section eyebrow="Want to meet someone?" title="Creators on Stan Connect">
         <StanCard style={styles.people}>
           <View role="list">
             {people.map((member, index) => {
@@ -335,8 +385,8 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
         </StanCard>
       </Section> : data.matches.length + data.received.length + suggested.length === 0 && (circle.error
         ? <ReadError error={circle.error} retry={circle.refresh} />
-        : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join your circle." />
-        : <Loading />)}
+        : circle.data ? <Empty icon={Handshake} title="No one to meet yet" description="Creators appear here when they join one of your Inspo Groups." />
+        : <PeoplePending />)}
     </View>
   </TabPage>;
 }
@@ -361,6 +411,7 @@ function countdown(startAt: string) {
  */
 function Meetup({ match, tilt = 0 }: { match: Meet['matches'][number]; tilt?: number }) {
   const plan = match.plan;
+  const { navigate } = useRuntime();
   const [failed, setFailed] = useState(false);
   if (!plan?.startAt) return null;
   const place = plan.place;
@@ -392,8 +443,10 @@ function Meetup({ match, tilt = 0 }: { match: Meet['matches'][number]; tilt?: nu
     </View>
     <View style={styles.ticketFoot}>
       <Person who={match}>
-        {place && /^https?:\/\//i.test(place.mapsUrl) && <StanButton label="Maps" tone="cta" size="sm" inline
-          accessibilityLabel={`Open ${place.name} in Maps`} onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />}
+        {demoEnabled ? place && /^https?:\/\//i.test(place.mapsUrl) && <StanButton label="Maps" tone="cta" size="sm" inline
+          accessibilityLabel={`Open ${place.name} in Maps`} onPress={() => void Linking.openURL(place.mapsUrl).catch(() => {})} />
+          : <StanButton label="Chat" tone="cta" size="sm" inline accessibilityLabel={`Chat with ${firstName(match.name)}`}
+            onPress={() => navigate(`/meet/chat/${match.userId}`)} />}
       </Person>
     </View>
   </Animated.View>;
@@ -411,33 +464,43 @@ function MatchPlan({ match, ready }: { match: Meet['matches'][number]; ready: bo
   return <StanCard tone="tint" flat><Text style={styles.planLine}>{line}</Text></StanCard>;
 }
 
-type Vote = 'heart' | 'like' | 'pass';
+export type Vote = 'heart' | 'like' | 'pass';
+/** Where this phone remembers it has shown a reveal: the match itself, and each spot agreed. */
+export const matchKey = (userId: string) => `meet-match:${userId}`;
+export const revealKey = (userId: string, place: string) => `meet-reveal:${userId}:${place}`;
 
-/** Swipe spots; the first one you both heart is where you're meeting. Then rank the times. */
-function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetPlan }) {
+/**
+ * Swiping a pair's deck. A swiped card leaves at once and its vote is sent after it, one request at a time, because
+ * the server rewrites this person's whole list of votes.
+ */
+export function useSpotVotes(userId: string, plan: MeetPlan) {
   const { request, refresh } = useRuntime();
-  const times = useAction();
   const [gone, setGone] = useState<string[]>([]);
   const [error, setError] = useState('');
   const queue = useRef(Promise.resolve());
   const deck = plan.deck.filter(spot => !gone.includes(spot.name));
-  const top = deck[0];
-  const name = firstName(match.name);
-
-  // One request at a time: the server rewrites this person's whole list of votes.
   const send = (task: () => Promise<unknown>, undo: () => void) => {
     setError('');
     queue.current = queue.current.then(task).then(() => {}, cause => { undo(); setError(errorMessage(cause)); }).finally(refresh);
   };
   const vote = (spot: string, choice: Vote) => {
     setGone(list => [...list, spot]);
-    send(() => request<Meet>(`/meet/${match.userId}/place`, 'PUT', { name: spot, vote: choice }),
+    send(() => request<Meet>(`/meet/${userId}/place`, 'PUT', { name: spot, vote: choice }),
       () => setGone(list => list.filter(item => item !== spot)));
   };
   const suggest = (spot: string) => new Promise<boolean>(resolve => send(async () => {
-    await request<Meet>(`/meet/${match.userId}/suggest`, 'POST', { name: spot });
+    await request<Meet>(`/meet/${userId}/suggest`, 'POST', { name: spot });
     resolve(true);
   }, () => resolve(false)));
+  return { deck, vote, suggest, error };
+}
+
+/** Swipe spots; the first one you both heart is where you're meeting. Then rank the times. */
+function Choosing({ match, plan }: { match: Meet['matches'][number]; plan: MeetPlan }) {
+  const times = useAction();
+  const { deck, vote, suggest, error } = useSpotVotes(match.userId, plan);
+  const top = deck[0];
+  const name = firstName(match.name);
 
   return <View style={styles.choosing}>
     {plan.place ? <Animated.View entering={settleIn}>
@@ -475,7 +538,10 @@ const tones = [[brand[400], brand[900]], [palette.flame, brand[950]], [palette.s
   [palette.mintDark, brand[950]]] as const;
 const toneOf = (name: string) => tones[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % tones.length];
 
-function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: string; more: boolean; onVote: (vote: Vote) => void }) {
+/** One spot to swipe. `tall` fills the height it is given, for the full-screen deck. */
+export function SpotCard({ spot, label, more, onVote, tall = false }: {
+  spot: MeetPlace; label: string; more: boolean; onVote: (vote: Vote) => void; tall?: boolean;
+}) {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const pop = useSharedValue(0);
@@ -517,13 +583,13 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
   }));
   const [from, to] = toneOf(spot.name);
 
-  return <View style={styles.spot}>
-    <Text style={styles.muted}>{label}</Text>
-    <View>
+  return <View style={[styles.spot, tall && styles.flex]}>
+    <Text style={[styles.muted, tall && styles.onBrand]}>{label}</Text>
+    <View style={tall && styles.flex}>
       {/* The next spot waits underneath, turned a little, as Stan stacks its cards. */}
       {more && <View style={[styles.card, styles.under]} />}
       <GestureDetector gesture={gesture}>
-        <Animated.View style={[styles.card, card]} accessible accessibilityHint="Double-tap to heart" onAccessibilityTap={() => fling('heart')}
+        <Animated.View style={[styles.card, tall && styles.cardTall, card]} accessible accessibilityHint="Double-tap to heart" onAccessibilityTap={() => fling('heart')}
           accessibilityLabel={[spot.name, spot.address, spot.why].filter(Boolean).join('. ')}>
           <LinearGradient colors={[from, to]} style={StyleSheet.absoluteFill} />
           {!!spot.imageUrl && <>
@@ -558,9 +624,10 @@ function SpotCard({ spot, label, more, onVote }: { spot: MeetPlace; label: strin
       <Press label={`Thumbs down on ${spot.name}`} onPress={() => fling('pass')} sink={0.9} style={styles.round}>
         <ThumbsDown size={26} color={palette.coral} weight="fill" aria-hidden />
       </Press>
-      <Press label={`Heart ${spot.name}`} onPress={() => fling('heart')} sink={0.9} style={[styles.round, styles.big]}>
-        <LinearGradient colors={gloss} locations={glossLocations} style={[StyleSheet.absoluteFill, styles.bigFill]} />
-        <Heart size={32} color={stan.onBrand} weight="fill" aria-hidden />
+      {/* On the purple of the full-screen deck the heart is Stan's mint, so the one button that decides still stands out. */}
+      <Press label={`Heart ${spot.name}`} onPress={() => fling('heart')} sink={0.9} style={[styles.round, styles.big, tall && styles.bigOnBrand]}>
+        {!tall && <LinearGradient colors={gloss} locations={glossLocations} style={[StyleSheet.absoluteFill, styles.bigFill]} />}
+        <Heart size={32} color={tall ? stan.ctaInk : stan.onBrand} weight="fill" aria-hidden />
       </Press>
       <Press label={`Thumbs up on ${spot.name}`} onPress={() => fling('like')} sink={0.9} style={styles.round}>
         <ThumbsUp size={26} color={palette.mintDark} weight="fill" aria-hidden />
@@ -637,6 +704,8 @@ const styles = StyleSheet.create({
   tickets: { paddingHorizontal: 16, marginTop: -54, marginBottom: 8, gap: 18 },
   muted: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: stan.muted },
   white: { color: stan.onBrand },
+  onBrand: { color: stan.onBrandSoft, textAlign: 'center' },
+  cardTall: { height: undefined, flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   center: { alignItems: 'center' },
   section: { gap: 14 },
@@ -711,6 +780,7 @@ const styles = StyleSheet.create({
     boxShadow: shadow.card },
   big: { width: 76, height: 76, borderRadius: 38, boxShadow: shadow.brand },
   bigFill: { borderRadius: 38 },
+  bigOnBrand: { backgroundColor: stan.cta, boxShadow: shadow.onBrand },
   suggest: { minHeight: 54, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 7,
     backgroundColor: stan.surface, borderWidth: 1.5, borderColor: stan.fieldLine },
   suggestInput: { flex: 1, minHeight: 44, color: stan.ink, fontSize: 16, fontFamily: font.medium, borderWidth: 0, outlineWidth: 0 },
@@ -726,4 +796,8 @@ const styles = StyleSheet.create({
   rank: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: stan.fieldLine },
   timeText: { flex: 1, fontFamily: font.semibold, fontSize: 15, color: stan.ink },
   timeTextOn: { color: stan.accentInk },
+  // Connectly's face and bubble, laid out as `ConnectlySays` lays them.
+  pendingSays: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  pendingBubble: { flex: 1, borderBottomLeftRadius: 6 },
+  pendingHeading: { gap: 2 },
 });
