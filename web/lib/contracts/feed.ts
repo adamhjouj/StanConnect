@@ -29,9 +29,11 @@ export type GroupLeaderboard = {
   /** The reader's own user ID. */
   me: string;
   resetsAt: string;
-  entries: { userId: string; name: string; xp: number; posts: number; meetups: number }[];
+  /** `handle` is the member's Instagram handle, where they have one: their photo loads by it. */
+  entries: { userId: string; name: string; xp: number; posts: number; meetups: number; handle?: string | null }[];
   /** `xp` is 0 once the author is past the day's XP-earning posts. `photo` is a meetup photo's path on the API. */
-  posts: { id: string; userId: string; name: string; text: string; xp: number; createdAt: string; photo?: string | null }[];
+  posts: { id: string; userId: string; name: string; text: string; xp: number; createdAt: string; photo?: string | null;
+    authorHandle?: string | null }[];
 };
 
 /** `met` names the members this check-in just earned meetup XP with; `nearby` counts everyone checked in beside you. */

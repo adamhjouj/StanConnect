@@ -75,7 +75,7 @@ export function StandingCard({ handle, board, onOpen }: { handle: string; board:
     <View style={styles.standingFaces}>
       {board.entries.length ? board.entries.slice(0, 3).map((person, place) => <View key={person.userId}
         style={[styles.standingFace, { borderColor: medals[place]!.ring, zIndex: 3 - place }, place > 0 && styles.standingStacked]}>
-        <PersonAvatar name={person.name} size={30} />
+        <PersonAvatar name={person.name} handle={person.handle} size={30} />
       </View>) : <View style={styles.standingTrophy}><Trophy size={20} color={palette.flame} weight="fill" aria-hidden /></View>}
     </View>
     <View style={styles.standingText}>
@@ -179,7 +179,7 @@ export function Standings({ handle, board, climbedHere = 0 }: {
           label={`${ordinal(index + 1)}, ${entry.name}${you ? ', you' : ''}, ${entry.xp} XP${moveLabel(moves?.[entry.userId])}`}
           onPress={event => show(index, event)} style={[styles.row, you && styles.rowYou]}>
           <Text style={styles.rowPlace}>{index + 1}</Text>
-          <PersonAvatar name={entry.name} size={40} />
+          <PersonAvatar name={entry.name} handle={entry.handle} size={40} />
           <View style={styles.rowMain}>
             <View style={styles.rowTop}>
               <Text numberOfLines={1} style={styles.rowName}>{entry.name}{you ? ' (you)' : ''}</Text>
@@ -253,7 +253,7 @@ function Step({ handle, entry, place, you, move, onPress }: {
     hint="Opens their profile" onPress={onPress} style={styles.step}>
     <View style={styles.stepHead}>
       {place === 0 ? <Crown size={24} color={palette.gold} weight="fill" aria-hidden /> : <View style={styles.crownSpace} />}
-      <PersonAvatar name={entry.name} size={size + 10} ring={medal.ring} ringWidth={3} />
+      <PersonAvatar name={entry.name} handle={entry.handle} size={size + 10} ring={medal.ring} ringWidth={3} />
       <Text numberOfLines={1} style={[styles.stepName, you && styles.stepYou]}>{you ? 'You' : firstName(entry.name)}</Text>
       <View style={styles.stepXp}>
         <CountUp id={`podium-xp:${handle}:${entry.userId}`} value={entry.xp} style={styles.stepFigure} />

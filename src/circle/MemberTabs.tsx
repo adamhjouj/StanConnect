@@ -564,7 +564,7 @@ export function HomePage({ me, active }: { me: Me; active: boolean }) {
         : <Animated.View key={`post:${item.post.id}`} entering={index < LANDING ? landInAfter(index * 70) : undefined}
           style={[styles.post, index > 0 && styles.postDivided]}>
           <PostCard name={item.post.name} handle={item.post.handle} text={item.post.text} xp={item.post.xp} when={ago(item.post.createdAt)}
-            photo={photoAddress(item.post.photo)}
+            photo={photoAddress(item.post.photo)} authorHandle={item.post.authorHandle}
             onOpen={() => inspo.open(item.post.handle, true)}
             onPerson={event => openProfile(memberProfile(item.post, me.userId), event?.nativeEvent)} />
         </Animated.View>)}
@@ -1296,7 +1296,7 @@ function GroupBoard({ handle, onClimb }: { handle: string; onClimb: (from: numbe
     {board?.posts.map((item, index) => <View key={item.id}>
       {index > 0 && <View style={[styles.rowDivider, styles.postDividerInset]} />}
       <View style={styles.groupPost}>
-        <Avatar name={item.name} size={36} />
+        <PersonAvatar name={item.name} handle={item.authorHandle} size={36} />
         <View style={styles.rowText}>
           <Text numberOfLines={1} style={styles.rowTitle}><Text style={styles.rowStrong}>{item.name}</Text>
             <Text style={styles.rowWhen}>  {item.xp ? `+${item.xp} XP · ` : ''}{ago(item.createdAt)}</Text></Text>

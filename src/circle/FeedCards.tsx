@@ -8,8 +8,10 @@ import { StanleyMood } from '../ui/StanleyMood';
  * A member's post in one of your Inspo Groups, between the videos: who, where and when, what they said in their own
  * colour, the XP it earned, and the way to answer. Opens the group's posts.
  */
-export function PostCard({ name, handle, text, xp, when, photo, onOpen, onPerson }: {
+export function PostCard({ name, handle, text, xp, when, photo, authorHandle, onOpen, onPerson }: {
   name: string; handle: string; text: string; xp: number; when: string; onOpen: () => void;
+  /** The author's Instagram handle, for their photo. `handle` is the group's. */
+  authorHandle?: string | null;
   /** A meetup photo, shown under the words. */
   photo?: string | null;
   /** Opens the author's profile card from their face or name. */
@@ -22,7 +24,7 @@ export function PostCard({ name, handle, text, xp, when, photo, onOpen, onPerson
     onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'profile') onPerson?.(); }}>
     <View style={styles.head}>
       <Press onPress={onPerson} disabled={!onPerson} label={`${name}’s profile`} sink={0.95} style={styles.author}>
-        <PersonAvatar name={name} size={40} />
+        <PersonAvatar name={name} handle={authorHandle} size={40} />
         <View style={styles.headText}>
           <Text numberOfLines={1} style={styles.who}>{name}<Text style={styles.when}>  {when}</Text></Text>
           <Text numberOfLines={1} style={styles.where}>posted in @{handle}</Text>

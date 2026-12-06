@@ -158,6 +158,7 @@ try {
   const board = await parth.call<GroupLeaderboard>(`/feed/leaderboard?handle=${group}`);
   check(board.entries[0]?.userId === leon.id && board.entries[0].xp === 60 && board.entries[1]?.userId === parth.id && board.entries[1].xp === 50,
     'Leon and Parth top the group’s leaderboard');
+  check(board.entries[0].handle === leon.handle && board.posts[0]?.authorHandle === leon.handle, 'the board knows whose Instagram photo to show');
   const photo = board.posts[0]?.photo;
   check(Boolean(photo) && board.posts[0].text === 'Met up with Parth at Stan HQ.', 'the post names the meetup and carries the photo');
   const shown = await api(new Request(`http://api.test${photo}`));

@@ -65,7 +65,7 @@ Apply the creator feed migration before running the updated Bun API. Feed uses I
 
 ## Meet, from a new group member to a meetup photo
 
-When a member joins an Inspo Group, the members already in it get a push, and Meet suggests the newcomer to them with a Montage Pitch. If both tap **Want to meet**, they see the match and get a private chat. Stanley speaks in it: when both are free, then the spot and time once both heart the same place. **Choose a location** above the composer opens the spots to swipe across the whole screen. Once a spot is set, **We met up** opens a page on the API that takes the photo with the phone's own camera. The photo becomes a post in the Inspo Group both are in, and both earn XP on its leaderboard. Apply the migrations through `20261206000640_creator_profiles.sql` before running the updated API.
+When a member joins an Inspo Group, the members already in it get a push, and Meet suggests the newcomer to them with a Montage Pitch. If both tap **Want to meet**, they see the match and get a private chat. Stanley speaks in it: when both are free, then the spot and time once both heart the same place. **Choose a location** above the composer opens the spots to swipe across the whole screen. Once a spot is set, **We met up** opens a page on the API that takes the photo with the phone's own camera. The photo becomes a post in the Inspo Group both are in, and both earn XP on its leaderboard. Apply the migrations through `20261206000650_member_handles.sql` before running the updated API.
 
 What each part needs on the API:
 
