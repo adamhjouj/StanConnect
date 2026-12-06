@@ -38,10 +38,12 @@ const TOO_SHORT = 'The name on the card is a first name or cut to an initial, wh
  * and every member's requests share his one chat. Such a card needs a saved link.
  */
 export function tooShort(name: string) {
-  const words = name.trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
+  // A note after the name, like "(school run)" or "- gym", says nothing about who they are.
+  const words = name.replace(/\(.*?\)/g, ' ').split(/\s[-–—]\s/)[0].trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
   // Chinese, Japanese and Korean names are written whole, without a space.
-  if (words.length === 1) return !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(words[0]);
-  return words.length === 0 || /^[A-Za-z]\.?$/.test(words.at(-1)!);
+  const whole = (word: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word);
+  if (words.length === 1) return !whole(words[0]);
+  return words.length === 0 || (/^\p{L}\.?$/u.test(words.at(-1)!) && !whole(words.at(-1)!));
 }
 
 /** What a retry adds, by what went wrong last time. Only a search that found nobody is worth widening. */

@@ -148,8 +148,9 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   expect(found.e).toMatchObject({ status: 'failed', profiles: [], handle: null });
   expect(found.f).toMatchObject({ status: 'failed', profiles: [], handle: null });
   expect(asked).toEqual(['Ada Found', 'Bo Nobody', 'Bo Nobody', 'Cy Partial', 'Cy Partial', 'Cy Partial', 'Di Card', 'Di Card']);
-  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷'].every(tooShort)).toBe(true);
-  expect(['Keesha Chung', 'Karen X Cheng', 'Henry’s Camera', '李子柒', 'ヒカキン', '李 明', 'Jen Bernard 📷 Ottawa', 'Peter Sarellas (video)'].some(tooShort)).toBe(false);
+  expect(['Keesha C.', 'Jemilla M', 'Dr. Ada L.', 'Segen', 'Mom ❤️', 'Zoë', '📷', 'Kate S (school run)', 'Анна С.', 'Sarkis - gym', 'Mike (work)'].every(tooShort)).toBe(true);
+  expect(['Keesha Chung', 'Karen X Cheng', 'Henry’s Camera', '李子柒', 'ヒカキン', '李 明', 'Jen Bernard 📷 Ottawa', 'Peter Sarellas (video)',
+    'Dave MacLeod - climbing', 'Mark Watson (comedian)', 'Tatiyanna Williams-Britton', 'Анна Сарвіра'].some(tooShort)).toBe(false);
   expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
 });
 
