@@ -22,7 +22,7 @@ type ShellProps = {
 export { Welcome as Landing };
 
 const memberNav = [
-  { label: 'Circle', path: '/circle' },
+  { label: 'Creators', path: '/circle' },
   { label: 'This round', path: '/rounds' },
   { label: 'Connections', path: '/connections' },
   { label: 'Profile', path: '/profile' },
@@ -30,7 +30,7 @@ const memberNav = [
 ];
 
 // What a pushed page is called until its own heading names it.
-const pushedTitles: Record<string, string> = { circle: 'Circle', rounds: 'This round', matches: 'Introduction', connections: 'Connections',
+const pushedTitles: Record<string, string> = { circle: 'Creators', rounds: 'This round', matches: 'Introduction', connections: 'Connections',
   profile: 'Profile', curator: 'Curator', inbox: 'Inbox' };
 
 export function Shell({ path, me, publicPage, invite, tab, showHeader, back, fullScreen, children }: ShellProps) {

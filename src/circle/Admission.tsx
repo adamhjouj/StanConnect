@@ -124,7 +124,7 @@ function EmailLinkForm() {
 export function SignIn({ configured, compact = false }: { configured: boolean; compact?: boolean }) {
   const Container = compact ? Block : Panel;
   return <Block className="auth-layout">
-    <PageHeading title="Welcome to the circle." description="Sign in with the email your invite went to, if you have one." />
+    <PageHeading title="Welcome to Stan Connect." description="Sign in with the email your invite went to, if you have one." />
     <Container className="auth-panel">
       {!configured ? <Block role="alert" className="feedback danger"><KeyRound size={19} aria-hidden /> Email sign-in is unavailable until Supabase Auth and the API are configured.</Block> :
         <EmailLinkForm />}
@@ -304,8 +304,8 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
   return <Block className="auth-layout">
     <PageHeading eyebrow="Personal invitation" title="There’s room at the table."
       description={inspection ? `${inviterName ? `${inviterName} invited you` : 'You’re invited'} to ${inspection.inspirationHandle
-        ? `the @${inspection.inspirationHandle} Inspo Group` : inspection.circle.name}.`
-        : me ? undefined : 'Connect your Instagram to view your invitation to a private Toronto creator circle.'} />
+        ? `the @${inspection.inspirationHandle} Inspo Group` : 'Stan Connect'}.`
+        : me ? undefined : 'Connect your Instagram to view your invitation to Stan Connect.'} />
     {!me && <Panel className="auth-panel">
       <Block className="actions">
         <Button disabled={opening} onClick={() => startFacebookFor(path)}>
@@ -346,7 +346,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
             refresh();
             navigate(accountPath('/circle'), true);
           });
-        }}>{inspection.profileComplete ? inspection.inspirationHandle ? 'Join group' : 'Join circle' : 'Complete your profile'} <ArrowRight size={17} aria-hidden /></Button>
+        }}>{inspection.profileComplete ? inspection.inspirationHandle ? 'Join group' : 'Join Stan Connect' : 'Complete your profile'} <ArrowRight size={17} aria-hidden /></Button>
         {!inspection.profileComplete && <Copy as="small">Save your profile and choose to share your card before returning here to join.</Copy>}
         <Feedback {...action} />
       </Block>
@@ -360,10 +360,10 @@ const statuses = {
   profile_pending: ['Profile pending', 'Complete your profile before you submit an application.'],
   waitlisted: ['On the waitlist', 'Your application is private. You can come back here for an update from the curators.'],
   under_review: ['Under review', 'The curators are reviewing the work and goals you shared.'],
-  admitted: ['You’re in the circle', 'You can explore the member circle and join an open round.'],
+  admitted: ['You’re in', 'You can join Inspo Groups and an open round.'],
   rejected: ['Application declined', 'You can update what you shared and submit a new application.'],
   withdrawn: ['Membership withdrawn', 'Your participation and any unused invitations have been closed.'],
-  suspended: ['Membership suspended', 'Circle participation has been paused by a curator.'],
+  suspended: ['Membership suspended', 'Your participation has been paused by a curator.'],
 } as const;
 
 export function ApplicationPage({ me, statusOnly }: { me: Me; statusOnly: boolean }) {
@@ -377,12 +377,12 @@ export function ApplicationPage({ me, statusOnly }: { me: Me; statusOnly: boolea
   const needsProfile = !me.settings?.profileComplete && (!status || status === 'profile_pending');
   const form = !needsProfile && (!status || status === 'profile_pending' || status === 'rejected' || status === 'withdrawn');
   return <Block className="narrow">
-    <PageHeading eyebrow="Private application" title={statusOnly ? 'Your application.' : 'Apply to the circle.'}
+    <PageHeading eyebrow="Private application" title={statusOnly ? 'Your application.' : 'Apply to join.'}
       description="Tell the Toronto curators a little about your work. Creators at every stage are welcome, with no follower minimum." />
     {status && <Panel title={statuses[status][0]} description={statuses[status][1]}>
       {membership?.publicReason && <Copy>{membership.publicReason}</Copy>}
       {application && !form && <Copy className="muted">Submitted {dateTime(application.submittedAt, me.profile?.timezone)}.</Copy>}
-      {status === 'admitted' && <LinkButton to="/circle">Open the circle <ArrowRight size={17} aria-hidden /></LinkButton>}
+      {status === 'admitted' && <LinkButton to="/circle">See who’s here <ArrowRight size={17} aria-hidden /></LinkButton>}
     </Panel>}
     {needsProfile && <Panel title="Start with your profile"><Copy>Tell us what you make and what you’d like to meet people for.</Copy>
       <LinkButton to="/profile/edit">Complete your profile <ArrowRight size={17} aria-hidden /></LinkButton></Panel>}
@@ -395,7 +395,7 @@ export function ApplicationPage({ me, statusOnly }: { me: Me; statusOnly: boolea
 function ApplicationForm({ application, circleId, onDone }: { application?: Application | null; circleId?: string; onDone: () => void }) {
   const action = useAction();
   const [validation, setValidation] = useState('');
-  if (!circleId) return <Empty title="Applications aren’t open yet" description="The founding curators are setting up their Toronto circle." />;
+  if (!circleId) return <Empty title="Applications aren’t open yet" description="The curators are still setting things up." />;
   return <Panel title={application ? 'Update your application' : 'Tell us what you’re working on'}>
     <Form className="form" onSubmit={form => {
       const effortStatement = stringValue(form, 'effortStatement');
@@ -409,7 +409,7 @@ function ApplicationForm({ application, circleId, onDone }: { application?: Appl
         application ? { expectedVersion: application.version, effortStatement, sourceLinks } : { circleId, effortStatement, sourceLinks },
         'Application submitted to the curators.').then(result => { if (result) onDone(); });
     }}>
-      <Field label="Effort statement" hint="What have you made or tried, and what are you looking for from the circle?">
+      <Field label="Effort statement" hint="What have you made or tried, and what are you looking for from Stan Connect?">
         <Input name="effortStatement" required maxLength={2000} rows={5} defaultValue={application?.effortStatement} />
       </Field>
       <Field label="Source links (optional)" hint="Up to three links, one per line. The curators can open them as references.">

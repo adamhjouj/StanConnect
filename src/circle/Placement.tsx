@@ -65,7 +65,7 @@ export function PlacementPage({ me, onboarding }: { me: Me; onboarding?: Placeme
       onPicksChange={onboarding.onPicksChange} onSkip={onboarding.onSkip} onContinue={onboarding.onSkip} />
       : <Frame style={styles.page}><View style={styles.content}>
         <Heading title="Who inspires your videos?" description="Group placement is unavailable right now." />
-        <Link to="/apply">Apply to the circle instead</Link>
+        <Link to="/inspo">Join an Inspo Group by its handle</Link>
       </View></Frame>;
   }
 
@@ -245,7 +245,6 @@ export function InspoPicker({ initial, busy, error, notice, onContinue, onPicksC
 
       {placement && !onSkip && <View style={styles.links}>
         <Link to="/profile">Edit your profile</Link>
-        <Link to="/apply">Apply to the circle instead</Link>
       </View>}
     </ScrollView>
 

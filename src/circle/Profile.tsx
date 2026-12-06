@@ -125,7 +125,7 @@ function useFilledIn(person: ProfilePerson): ProfilePerson {
     tie: person.tie ?? (tie?.contact ? 'In your contacts'
       : tie?.mutualContacts ? `${tie.mutualContacts} mutual contact${tie.mutualContacts > 1 ? 's' : ''}`
         : person.kind === 'creator' && handle && inspirations.includes(handle) ? 'One of your inspirations'
-          : card?.completedMeeting ? 'Has met someone in the circle' : null),
+          : card?.completedMeeting ? 'Has met someone through Stan Connect' : null),
   };
   // The one thing to do next with them, if the screen didn't name one.
   filled.action = person.action !== undefined ? person.action
@@ -141,7 +141,7 @@ function useFilledIn(person: ProfilePerson): ProfilePerson {
 }
 
 const kindLabels: Record<ProfilePerson['kind'], { emoji: string; label: string }> = {
-  member: { emoji: '👋', label: 'In your circle' },
+  member: { emoji: '👋', label: 'On Stan Connect' },
   creator: { emoji: '✨', label: 'Inspiration' },
   contact: { emoji: '📇', label: 'Contact' },
   you: { emoji: '⭐️', label: 'You' },

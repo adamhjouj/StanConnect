@@ -274,7 +274,7 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   }
   else if (path === '/sign-in') screen = <SignIn configured={configured} compact />;
   else if (invite) screen = awaitingSession ? <Waiting /> : <Invitation key={`${path}:${me?.userId ?? 'guest'}`} path={path} me={me} />;
-  else if (!configured) screen = <Empty title="The circle is getting ready"
+  else if (!configured) screen = <Empty title="Stan Connect is getting ready"
     description="Supabase Auth and the API must be configured before applications or member pages can open."><Link to="/">Back to Stan CONNECT</Link></Empty>;
   else if (awaitingSession || anon) screen = <Waiting />;
   else if (read.error) screen = <ReadError error={read.error} retry={read.refresh} />;

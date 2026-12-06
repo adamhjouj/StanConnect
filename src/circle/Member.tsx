@@ -171,7 +171,7 @@ export function ProfilePage({ me, active = true, cardLook }: {
     <Link to="/web">Open your web</Link>
     {invite && <Link to={invite}>Return to your invitation</Link>}
     {resume ? <Link to="/onboarding">Resume onboarding</Link>
-      : canJoin && <Link to={me.destination === '/onboarding' ? '/apply' : me.destination}>Join the circle</Link>}
+      : canJoin && <Link to="/inspo">Join an Inspo Group</Link>}
     <Feedback success={savedNotice} />
     <ProfileForm key={me.userId} me={me} onSaved={setSavedNotice} />
     <Panel title="Supplied excerpts" description="Optional. Add up to three captions, transcript excerpts or notes you wrote. These are the sources that can support introductions.">
@@ -306,7 +306,7 @@ function ProfileForm({ me, onSaved }: { me: Me; onSaved: (notice: string) => voi
         </Block>
       </Disclosure>
       <FieldGroup className="consent-stack" title="Sharing choices">
-        <Toggle name="cardShare" defaultChecked={original.cardShare}>Share my profile card with admitted members of the circle.</Toggle>
+        <Toggle name="cardShare" defaultChecked={original.cardShare}>Share my profile card with other Stan Connect members.</Toggle>
         <Toggle name="pairEvidenceConsent" defaultChecked={original.pairEvidenceConsent}>Allow selected work excerpts to be shared with my match.</Toggle>
         <Toggle name="aiConsent" defaultChecked={original.aiConsent}>Allow AI to use my shared text for summaries and introduction reasons.</Toggle>
         <Copy as="small">Withdrawing a sharing permission can end current participation. AI is optional.</Copy>
@@ -336,7 +336,7 @@ function EvidenceEditor({ evidence }: { evidence?: Evidence }) {
       <Field label="Excerpt"><Input name="text" rows={4} maxLength={2000} defaultValue={evidence?.text} required /></Field>
       <Field label="Source link (optional)"><Input name="sourceUrl" type="url" maxLength={2048} defaultValue={evidence?.sourceUrl ?? ''} /></Field>
       <Toggle name="pairShare" defaultChecked={evidence?.pairShare ?? true}>Share with a matched creator when pair sharing is enabled.</Toggle>
-      <Toggle name="circleShare" defaultChecked={evidence?.circleShare}>Also display this excerpt on my circle profile.</Toggle>
+      <Toggle name="circleShare" defaultChecked={evidence?.circleShare}>Also display this excerpt on my profile for other members.</Toggle>
       <Block className="actions"><Button type="submit" disabled={action.busy}>Save excerpt</Button>
         {evidence && <Button tone="danger" disabled={action.busy} onClick={async () => {
           if (await confirmAction('Remove this excerpt and withdraw its sharing permissions?')) {
@@ -357,9 +357,9 @@ function CreatorSummary({ value }: { value: Summary | null }) {
     const timer = setInterval(() => { if (pageVisible()) refresh(); }, 5000);
     return () => clearInterval(timer);
   }, [generating, refresh]);
-  return <Panel title="Profile summary" description="Review your summary before sharing it on your circle card.">
+  return <Panel title="Profile summary" description="Review your summary before sharing it on your profile card.">
     {value && <SummaryText value={value} />}
-    {value?.approvedAt && <Copy className="muted">Approved for your circle card.</Copy>}
+    {value?.approvedAt && <Copy className="muted">Approved for your profile card.</Copy>}
     {generating && <Copy role="status" className="muted">Preparing your summary.</Copy>}
     <Block className="actions">
       {!generating && !value?.approvedAt && value?.inputHash && value.version && <Button disabled={action.busy}
@@ -383,15 +383,15 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
   const visibleMembers = group ? members.filter(member => read.data?.groupMemberIds?.includes(member.userId)) : members;
   const showPeople = visibleMembers.some(member => member.userId !== me.userId);
   return <>
-    <PageHeading eyebrow={roundOnly ? 'Creator circle' : `Creator circle · ${circle.city}`}
-      title={roundOnly ? 'This round.' : group ? `@${group} Inspo Group` : circle.name}
+    <PageHeading eyebrow={roundOnly ? 'Stan Connect' : `Stan Connect · ${circle.city}`}
+      title={roundOnly ? 'This round.' : group ? `@${group} Inspo Group` : `${circle.city} creators`}
       description={roundOnly ? 'Make time for a new introduction when it works for you.'
-        : group ? `Meet Toronto creators in ${circle.name} who share this inspiration.`
-        : `A private circle for Toronto creators with ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
+        : group ? 'Meet Toronto creators who share this inspiration.'
+        : `Toronto creators meeting over coffee in ${circle.cadenceDays === 14 ? 'biweekly' : 'weekly'} rounds.`} />
     {/* The round as one grouped row: what's open, when it closes, and the way in. On its own page with nothing open,
         the page says so in the middle, as iOS does when there's nothing to show. */}
     {roundOnly && !currentRound ? <Empty icon={CalendarDays} title="No round is open"
-      description="Curators open each round when the circle is ready." /> : <View style={circleStyles.group}>
+      description="Curators open each round." /> : <View style={circleStyles.group}>
       <View style={circleStyles.round}>
         <View style={[circleStyles.roundMark, currentRound && circleStyles.roundMarkOn]}>
           <CalendarDays size={22} color={currentRound ? '#ffffff' : stan.accent} aria-hidden />
@@ -399,7 +399,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
         <View style={circleStyles.grow}>
           <Text style={circleStyles.name} accessibilityRole="header">{currentRound ? 'Current round' : 'No round is open'}</Text>
           <Text style={circleStyles.detail}>{currentRound ? `Opt-in cutoff ${dateTime(currentRound.optInCutoff, zone)}`
-            : 'Curators open each round when the circle is ready.'}</Text>
+            : 'Curators open each round.'}</Text>
         </View>
       </View>
       {currentRound && <View style={circleStyles.roundAction}>
@@ -408,7 +408,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
     </View>}
     {!roundOnly && (showPeople ? <View style={circleStyles.section}>
       <View style={circleStyles.sectionHead}>
-        <Text style={type.section} accessibilityRole="header">{group ? 'Creators in your group' : 'Creators in your circle'}</Text>
+        <Text style={type.section} accessibilityRole="header">{group ? 'Creators in your group' : 'Creators on Stan Connect'}</Text>
         <Text style={[circleStyles.detail, circleStyles.figures]}>{visibleMembers.length}</Text>
       </View>
       <View style={circleStyles.group} accessibilityRole="list">
@@ -433,7 +433,7 @@ export function CirclePage({ me, roundOnly = false }: { me: Me; roundOnly?: bool
           </Pressable>;
         })}
       </View>
-    </View> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'Your founding circle is being formed'}
+    </View> : <Empty icon={UsersRound} title={group ? 'You’re the first visible member of this group' : 'No creators to show yet'}
       description="Member profiles will appear here when they join and choose to share their card.">
       {me.membership?.status === 'admitted' && <LinkButton to="/connections" secondary>View connections & invites</LinkButton>}
     </Empty>)}
@@ -496,7 +496,7 @@ export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
   if (!data) return <MemberPending />;
   const facts = [data.city, data.stage && titleCase(data.stage)].filter(Boolean).join(' · ');
   return <Block className="narrow">
-    <PageHeading back="/circle" eyebrow="Creator circle" title={data.displayName} />
+    <PageHeading back="/circle" eyebrow="Creator profile" title={data.displayName} />
     {/* Who they are first, the way a contact card opens: face, name, where and how far along. */}
     <View style={circleStyles.hero}>
       <Avatar name={data.displayName} size={96} />
@@ -526,7 +526,7 @@ export function MemberPage({ me, memberId }: { me: Me; memberId: string }) {
     </View>}
     {data.links.length > 0 && <Panel title="Creator references"><Block className="tags">{data.links.map(url => <SourceLink key={url} url={url} />)}</Block></Panel>}
     {data.summary !== null && <Panel title="Approved summary"><SummaryText value={data.summary as Summary} /></Panel>}
-    {data.evidence.length > 0 && <Panel title="Circle-shared excerpts">
+    {data.evidence.length > 0 && <Panel title="Shared excerpts">
       {data.evidence.map(excerpt => <Block key={excerpt.id}><Copy as="h3">{titleCase(excerpt.kind)}</Copy><Copy as="blockquote">{excerpt.text}</Copy>
         <SourceLink url={excerpt.sourceUrl}>Source reference</SourceLink></Block>)}
     </Panel>}
@@ -600,7 +600,7 @@ export function ConnectionsPage({ me }: { me: Me }) {
     setLinkError(result.linkReissueRequired && !result.link);
   }
   return <>
-    <PageHeading eyebrow="Your circle" title="Connections & invites." description="Record people you already know or invite a creator you know personally." />
+    <PageHeading eyebrow="Your network" title="Connections & invites." description="Record people you already know or invite a creator you know personally." />
     <Block className="columns">
       <Block className="stack">
         <Panel title="Personal invitations" description={me.membership?.inspirationHandle

@@ -301,7 +301,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
     : data.received.length > 1 ? `${data.received.length} creators want to meet you. Watch their intros below.`
     : data.received[0] ? `${firstName(data.received[0].name)} wants to meet you! I cut their intro for you.`
     : planning ? `You and ${firstName(planning.name)} both want to meet! Let’s find a time and a spot.`
-    : people.length ? 'I’m watching your circle for creators you’d click with. Tap Want to meet and I’ll send them your intro.'
+    : people.length ? 'I’m watching your Inspo Groups for creators you’d click with. Tap Want to meet and I’ll send them your intro.'
     : 'I’m keeping watch for creators you’d click with. I’ll ping you when I spot one.';
 
   return <TabPage title="Meet" refreshControl={pull} hero={<MeetHero message={message} under={planned.length > 0} counts={[
@@ -372,7 +372,7 @@ export function MeetPage({ me, active }: { me: Me; active: boolean }) {
           onChange={style => void action.mutate<Meet>('/meet/settings', 'PUT', { montageStyle: style })} />
       </Section>
 
-      {people.length > 0 ? <Section eyebrow="Want to meet someone?" title="Creators in your circle">
+      {people.length > 0 ? <Section eyebrow="Want to meet someone?" title="Creators on Stan Connect">
         <StanCard style={styles.people}>
           <View role="list">
             {people.map((member, index) => {

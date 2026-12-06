@@ -60,7 +60,7 @@ export function RoundPage({ roundId, me }: { roundId: string; me: Me }) {
     {canEnter && (!activeMatchId && entry?.poolState !== 'paused') &&
       <EntryForm key={entry?.version ?? 0} detail={read.data} zone={zone} allowSharing={me.settings?.pairEvidenceConsent === true} />}
     {(!canEnter || activeMatchId) && !joined && !activeMatchId && <Empty title={round.status === 'closed' ? 'This round is closed' : 'Opt-in is closed'}
-      description="Check the circle when you’re ready for a future round." />}
+      description="Check back when you’re ready for a future round." />}
     {joined && !activeMatchId && !entry?.waitlistReason && !canEnter && entry.poolState === 'eligible' &&
       <Panel title="You opted in" description="Come back here after curators run matching to see your status." />}
     {joined && entry.poolState !== 'finished' && round.status !== 'closed' && <Disclosure className="disclosure panel" title="Withdraw from this round"><Copy>Withdrawing will cancel any active match or plan for this round.</Copy>
@@ -108,7 +108,7 @@ function EntryForm({ detail, allowSharing, zone }: { detail: RoundDetail; allowS
       stagePreference: stringValue(form, 'stagePreference') || null, shareConsent: true,
     }, 'Your round choices were saved.');
   }
-  if (!venues.length) return <Empty title="Cafés are being checked" description="Opt-in opens when curators have listed at least one café for the circle." />;
+  if (!venues.length) return <Empty title="Cafés are being checked" description="Opt-in opens when curators have listed at least one café." />;
   return <Panel title={entry?.optState === 'joined' ? 'Update your choices' : 'Opt into this round'}
     description="Choose what you’re open to and where you can realistically meet.">
     {entry?.optState === 'joined' && <Chip>Opted in</Chip>}
