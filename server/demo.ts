@@ -19,7 +19,9 @@ const usage = `Usage:
   bun server/demo.ts reset  --handle <instagram handle> [--live <contact name> | --live -]
   bun server/demo.ts enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City https://instagram.com/theirs"
                             (names as saved in their address book; a city or profile link is what the member knows beyond the card)
-  bun server/demo.ts precut --from <handle> --to <handle> [--style ${montageStyles.join('|')}] [--shared <inspo handle>] [--wait]`;
+  bun server/demo.ts precut --from <handle> --to <handle> [--style ${montageStyles.join('|')}] [--shared <inspo handle>] [--wait]
+  bun server/demo.ts export --handle <instagram handle> > prepared.json     (what Stanley and Studio made for them, to carry to another backend)
+  bun server/demo.ts import --handle <instagram handle> < prepared.json`;
 
 type Person = PrecutPerson & { style: MontageStyle | null; circle: string | null };
 
@@ -40,7 +42,41 @@ async function main() {
     return data as Person;
   };
 
-  if (command === 'status') {
+  /** The account an Instagram handle is linked to, whether or not its profile is filled in yet. */
+  // ponytail: reads every account to find one. Give the database a lookup by handle if there are ever thousands.
+  const accountOf = async (handle: string | undefined) => {
+    if (!handle) throw new Error(usage);
+    const wanted = handle.toLowerCase().replace(/^@/, '');
+    const listed = await admin.auth.admin.listUsers({ perPage: 1000 });
+    if (listed.error) throw new Error(`Could not list accounts: ${listed.error.message}`);
+    const { data, error } = await admin.rpc('sc_member_handles', { p_users: listed.data.users.map(user => user.id) });
+    if (error) throw new Error(`Could not read handles: ${error.message}`);
+    const found = Object.entries((data ?? {}) as Record<string, string>).find(([, value]) => value === wanted)?.[0];
+    if (!found) throw new Error(`No account here has @${wanted} linked. They sign in and connect Instagram first.`);
+    return { user: found, handle: wanted };
+  };
+
+  if (command === 'export') {
+    const { user, handle } = await accountOf(values.handle);
+    const [memory, pitches] = await Promise.all([
+      admin.from('contact_memory').select('key,name,result,again,researched_at').eq('user_id', user).order('name'),
+      admin.from('meet_montages').select('from_handle,to_handle,style,pitch,updated_at').or(`from_handle.eq."${handle}",to_handle.eq."${handle}"`),
+    ]);
+    if (memory.error || pitches.error) throw new Error(`Could not read what was prepared: ${(memory.error ?? pitches.error)!.message}`);
+    console.log(JSON.stringify({ handle, memory: memory.data, pitches: pitches.data }));
+  } else if (command === 'import') {
+    // Stanley's research belongs to an account, and an account is a different one on every backend. The pitches are
+    // kept by handle, so they carry over as they are.
+    const { user, handle } = await accountOf(values.handle);
+    const prepared = JSON.parse(await Bun.stdin.text()) as { handle: string; memory: Record<string, unknown>[]; pitches: Record<string, unknown>[] };
+    if (prepared.handle !== handle) throw new Error(`That file was prepared for @${prepared.handle}, not @${handle}.`);
+    const memory = prepared.memory.length ? await admin.from('contact_memory')
+      .upsert(prepared.memory.map(row => ({ ...row, user_id: user })), { onConflict: 'user_id,key' }) : { error: null };
+    const pitches = prepared.pitches.length ? await admin.from('meet_montages')
+      .upsert(prepared.pitches, { onConflict: 'from_handle,to_handle,style' }) : { error: null };
+    if (memory.error || pitches.error) throw new Error(`Could not save what was prepared: ${(memory.error ?? pitches.error)!.message}`);
+    console.log(JSON.stringify({ handle, contacts: prepared.memory.length, pitches: prepared.pitches.length }));
+  } else if (command === 'status') {
     const who = await person(values.handle);
     const [memory, pitches] = await Promise.all([
       who.userId ? admin.from('contact_memory').select('name,result,again').eq('user_id', who.userId).order('name') : { data: [] },
@@ -51,9 +87,7 @@ async function main() {
       pitches: (pitches.data ?? []).map(row => ({ from: row.from_handle, to: row.to_handle, style: row.style, video: row.pitch.video, url: row.pitch.videoUrl, at: row.updated_at })),
     }, null, 2));
   } else if (command === 'reset') {
-    const who = await person(values.handle);
-    if (!who.userId) throw new Error(`@${who.handle} has not signed in yet, so there is nothing to reset.`);
-    console.log(JSON.stringify(await resetDemo(admin, who.userId, values.live), null, 2));
+    console.log(JSON.stringify(await resetDemo(admin, (await accountOf(values.handle)).user, values.live), null, 2));
   } else if (command === 'enrich') {
     // Stanley researches these people as this member's contacts, the way linking them in the app does, and remembers
     // what he finds under each name. When the member links them from their phone, they come back at once.
