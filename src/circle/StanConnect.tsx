@@ -43,6 +43,8 @@ function subscribeToLocation(listener: () => void) {
 
 function webLocation() {
   if (typeof window === 'undefined' || !window.location) return '/';
+  // Hand-over links show the landing page until the user explicitly enters test mode.
+  if (/^\/demo\/(leon|parth|reset)\/?$/.test(window.location.pathname)) return '/';
   return safePath(window.location.pathname) ?? '/not-found';
 }
 

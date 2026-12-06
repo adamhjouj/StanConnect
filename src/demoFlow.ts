@@ -1,4 +1,4 @@
-// Demo mode: EXPO_PUBLIC_DEMO=1 runs the two-minute demo script (.maestro/demo.yaml) on one phone with no backend.
+// Test mode starts only after holding Sign in with email for two seconds. No backend is needed.
 // Leon and Parth both live here. Continue with Instagram signs in whoever is next, and the link
 // stanconnect://demo/parth (or /leon) hands the phone to the other one.
 // In a browser the same build runs the script too: /demo/parth is the link there, and state is kept in localStorage so it
@@ -15,9 +15,8 @@ import type { OnboardingProgress } from '../web/lib/contracts/onboarding';
 import type { Gateway } from './circle/runtime';
 import { previewReads, previewRequest } from './preview';
 
-export const developmentBuild = typeof __DEV__ !== 'undefined' && __DEV__;
-const scriptedDemo = !developmentBuild && process.env.EXPO_PUBLIC_DEMO === '1';
-export let demoEnabled = scriptedDemo;
+const scriptedDemo = process.env.EXPO_PUBLIC_DEMO === '1';
+export let demoEnabled = false;
 export type Persona = 'leon' | 'parth';
 export type DemoNote = { title: string; body: string; path: string };
 
@@ -106,8 +105,7 @@ const fresh = () => ({
 });
 const storageKey = 'stan-connect:demo';
 const storage = scriptedDemo && typeof window !== 'undefined' ? window.localStorage : undefined;
-const saved = storage?.getItem(storageKey);
-let state: ReturnType<typeof fresh> = saved ? JSON.parse(saved) : fresh();
+let state: ReturnType<typeof fresh> = fresh();
 const save = () => storage?.setItem(storageKey, JSON.stringify(state));
 const listeners = new Set<() => void>();
 const emit = () => { save(); listeners.forEach(listener => listener()); };
@@ -139,16 +137,20 @@ export function demoSignIn() {
   emit();
 }
 
-export function enterDevelopmentDemo() {
-  if (!developmentBuild || demoEnabled) return;
-  state = fresh();
+/** Called only by the landing page's two-second hold, in every build. */
+export function enterDemo() {
+  if (demoEnabled) return;
+  const saved = storage?.getItem(storageKey);
+  state = saved ? JSON.parse(saved) : fresh();
   demoEnabled = true;
-  void forgetReveals().catch(() => {});
-  demoSignIn();
+  if (!storage) void forgetReveals().catch(() => {});
+  if (storage && demoLink(window.location.pathname)) window.history.replaceState(null, '', '/');
+  if (!state.active) demoSignIn();
+  else emit();
 }
 
 export function demoSignOut() {
-  demoEnabled = scriptedDemo;
+  demoEnabled = false;
   if (state.active) state.next = other(state.active);
   state.active = null;
   emit();
@@ -166,7 +168,7 @@ export function demoLink(url: string) {
   const target = /^(?:stanconnect:\/)?\/demo\/(leon|parth|reset)\/?$/.exec(url)?.[1];
   if (target === 'reset') {
     state = fresh();
-    void forgetReveals();
+    void forgetReveals().catch(() => {});
     emit();
   } else if (target) demoSwitch(target as Persona);
   return Boolean(target);
@@ -180,10 +182,6 @@ async function forgetReveals() {
   const keys = (await AsyncStorage.getAllKeys()).filter(key => prefixes.some(prefix => key.startsWith(prefix)));
   if (keys.length) await AsyncStorage.multiRemove(keys);
 }
-// A phone forgets them at launch, since its script starts over then. A browser keeps the script across page loads.
-if (demoEnabled && !storage) void forgetReveals().catch(() => {});
-// In a browser the hand-over link is a page: apply it, then show the app from its home page.
-if (storage && demoLink(window.location.pathname)) window.history.replaceState(null, '', '/');
 
 export const demoOnboarding = (userId: string) => state.onboarding[personaOf(userId) ?? 'leon'];
 

@@ -5,9 +5,9 @@ appId: com.apple.mobilesafari
 ---
 - launchApp
 - openLink: http://localhost:8090/demo/reset
+- longPressOn: "Sign in with email"
 
 # 1. Leon signs in, connects his contacts and picks who inspires him.
-- tapOn: "Continue with Instagram"
 - tapOn: "Choose contacts"
 - assertVisible: "Maya Chen"
 - runFlow:
@@ -36,7 +36,7 @@ appId: com.apple.mobilesafari
 
 # 2. Parth signs in and is told Leon joined an Inspo Group he's in. He watches Leon's montage and wants to meet.
 - openLink: http://localhost:8090/demo/parth
-- tapOn: "Continue with Instagram"
+- longPressOn: "Sign in with email"
 - tapOn: "Notification. Leon just joined.*"
 - assertVisible: "Connectly thinks you.d click with Leon"
 - runFlow: subflows/watch-montage.yaml
@@ -48,6 +48,7 @@ appId: com.apple.mobilesafari
 
 # 3. Leon hears Parth wants to meet, watches his anime montage and says yes. He connects his calendar.
 - openLink: http://localhost:8090/demo/leon
+- longPressOn: "Sign in with email"
 - tapOn: "Notification. Parth wants to meet you.*"
 - assertVisible: "Parth wants to meet you"
 - runFlow: subflows/watch-montage.yaml
@@ -63,6 +64,7 @@ appId: com.apple.mobilesafari
 
 # 4. Parth connects his calendar, passes on two spots, hearts Stan HQ and confirms the suggested time.
 - openLink: http://localhost:8090/demo/parth
+- longPressOn: "Sign in with email"
 - tapOn: "Notification. Leon wants to meet you too.*"
 - runFlow:
     file: subflows/tap.yaml
@@ -77,6 +79,7 @@ appId: com.apple.mobilesafari
 
 # 5. Leon swipes to Stan HQ too. It's set, and he confirms the same time.
 - openLink: http://localhost:8090/demo/leon
+- longPressOn: "Sign in with email"
 - tapOn: "Notification. Plan your meetup with Parth.*"
 - runFlow: subflows/pick-stan-hq.yaml
 - assertVisible: "It.s set."

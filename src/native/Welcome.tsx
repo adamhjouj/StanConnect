@@ -96,7 +96,7 @@ export function Welcome() {
     <View style={styles.actions}>
       <InstagramButton shimmer busy={busy} onPress={() => startInstagramFor()} />
       <Button variant="ghost" className="h-auto min-h-11 py-2" animation={buttonFeedback} onPress={() => navigate('/sign-in')}
-        onLongPress={startDemo} delayLongPress={3000}>
+        onLongPress={startDemo} delayLongPress={2000}>
         <Button.Label className="shrink text-center text-accent">Sign in with email</Button.Label>
       </Button>
     </View>

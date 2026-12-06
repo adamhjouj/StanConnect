@@ -1,4 +1,4 @@
-// Preview mode: EXPO_PUBLIC_PREVIEW=1 opens the app as an admitted member on made-up data, with no sign-in and no backend.
+// Synthetic fixtures used by the explicitly activated test mode.
 // ponytail: fixtures are static, so writes answer but nothing changes. Keep state here if a screen needs to see its own edits.
 import type { ContactEdges } from '../web/lib/contracts/contacts';
 import type { CreatorMapStatus, CreatorMatch } from '../web/lib/contracts/creator-map';
@@ -6,8 +6,6 @@ import type { CreatorFeed, CreatorGroup, GroupLeaderboard, Inbox, NetworkActivit
 import type { Meet, MeetPlace } from '../web/lib/contracts/meet';
 import type { CircleDirectory, Connections, Me, MemberDetail } from '../web/lib/contracts/member';
 import type { Gateway } from './circle/runtime';
-
-export const previewEnabled = process.env.EXPO_PUBLIC_PREVIEW === '1';
 
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const days = (n: number) => new Date(Date.now() + n * 864e5).toISOString();

@@ -8,13 +8,11 @@ import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/i
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
-import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, developmentBuild, enterDevelopmentDemo, subscribeDemo } from './src/demoFlow';
-import { previewEnabled as previewBuild, previewRequest } from './src/preview';
+import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, enterDemo, subscribeDemo } from './src/demoFlow';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
 const backend = authConfigured && Boolean(apiUrl);
-const previewEnabled = !developmentBuild && previewBuild;
 
 function failure(error: unknown): Reply {
   return { error: error instanceof ApiError
@@ -32,7 +30,6 @@ const authenticate: AuthGateway = async (action, email = '', otp = '') => {
     if (action === 'sign-out') demoSignOut();
     return { data: null };
   }
-  if (previewEnabled) return { data: null };
   try {
     if (action === 'send') await sendOtp(email);
     else if (action === 'verify') await verifyOtp(email, otp);
@@ -48,9 +45,9 @@ async function openExternal(url: string) {
 }
 
 export default function App({ children, navigation: router }: { children?: ReactNode; navigation?: NativeNavigation }) {
-  const [nativeSignedIn, setNativeSignedIn] = useState<boolean | undefined>(previewEnabled || undefined);
+  const [nativeSignedIn, setNativeSignedIn] = useState<boolean | undefined>();
   useEffect(() => {
-    if (native && authConfigured && !previewEnabled && !demoEnabled) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
+    if (native && authConfigured) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
   }, []);
   const demoSignedIn = Boolean(useSyncExternalStore(subscribeDemo, demoPersona, demoPersona));
 
@@ -60,7 +57,7 @@ export default function App({ children, navigation: router }: { children?: React
   const startDemo = useCallback(() => {
     if (openingInstagram.current) return;
     setInstagram({ phase: 'idle' });
-    enterDevelopmentDemo();
+    enterDemo();
   }, []);
   const nativeInviteWrites = useRef(Promise.resolve());
   const saveNativeInvite = useCallback((path: string | null) => {
@@ -150,18 +147,19 @@ export default function App({ children, navigation: router }: { children?: React
   return (
     <AppFrame>
       {navigation.ready && <StanConnect
+        key={demoEnabled ? 'test' : 'live'}
         navigation={router}
         native={native}
-        configured={demoEnabled || previewEnabled || backend}
+        configured={demoEnabled || backend}
         nativeSignedIn={demoEnabled ? demoSignedIn : nativeSignedIn}
         nativePath={navigation.uri}
         linkRevision={navigation.revision}
-        request={demoEnabled ? demoRequest : previewEnabled ? previewRequest : request}
+        request={demoEnabled ? demoRequest : request}
         authenticate={authenticate}
         openExternal={openExternal}
         instagram={instagram}
         startInstagram={startInstagram}
-        startDemo={native && developmentBuild && !demoEnabled ? startDemo : undefined}
+        startDemo={!demoEnabled ? startDemo : undefined}
         resumeInstagram={resumeInstagram}
         saveNativeInvite={saveNativeInvite}
       >{children}</StanConnect>}

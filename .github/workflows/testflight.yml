@@ -73,7 +73,6 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           # Set this repository variable to 1 for a build that opens on made-up data with no sign-in.
-          EXPO_PUBLIC_PREVIEW: ${{ vars.EXPO_PUBLIC_PREVIEW }}
         run: |
           bash scripts/build-testflight-ios.sh "$RUNNER_TEMP/stanconnect.mobileprovision" \
             "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/stanconnect-build"

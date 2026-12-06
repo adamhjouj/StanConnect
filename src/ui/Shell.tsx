@@ -1,7 +1,7 @@
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { Asset } from 'expo-asset';
 import { ArrowRight, CalendarDays, CircleDot, Network, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
 import { useRuntime } from '../circle/runtime';
 import { InstagramWelcome } from '../web/InstagramWelcome';
@@ -38,9 +38,48 @@ export function Landing({ me }: { me?: Me }) {
     <InstagramWelcome onContinue={() => me?.instagramHandle ? navigate(accountPath(me.destination)) : startInstagramFor()} busy={instagram.phase === 'starting'}
       error={instagram.phase === 'error' ? instagram.message : ''} memberDestination={me?.destination} />
     {!me && <footer className="site-footer"><div className="header-inner">
-      <Link to="/sign-in" className="header-sign-in">Sign in with email <ArrowRight size={15} aria-hidden /></Link>
+      <EmailSignInButton />
     </div></footer>}
   </>;
+}
+
+function EmailSignInButton() {
+  const { navigate, startDemo } = useRuntime();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  const cancel = () => { clearTimeout(timer.current); timer.current = undefined; };
+  const begin = () => {
+    cancel();
+    held.current = false;
+    if (startDemo) timer.current = setTimeout(() => {
+      held.current = true;
+      startDemo();
+    }, 2000);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  return <button type="button" className="header-sign-in email-sign-in"
+    onPointerDown={event => { if (event.button === 0) begin(); }}
+    onPointerMove={event => {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) cancel();
+    }}
+    onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel} onBlur={cancel}
+    onContextMenu={event => event.preventDefault()}
+    onKeyDown={event => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      if (!event.repeat) begin();
+    }}
+    onKeyUp={event => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      cancel();
+      if (!held.current) navigate('/sign-in');
+    }}
+    onClick={() => { if (!held.current) navigate('/sign-in'); }}>
+    Sign in with email <ArrowRight size={15} aria-hidden />
+  </button>;
 }
 
 const nav = [

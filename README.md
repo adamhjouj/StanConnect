@@ -37,11 +37,11 @@ The existing TestFlight app record and App Store Connect provisioning profile us
 | `STANCONNECT_ASC_ISSUER_ID` | Issuer ID for the upload key's team |
 | `STANCONNECT_ASC_PRIVATE_KEY` | Contents of the App Store Connect `.p8` upload key |
 
-For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. With all three omitted, the build opens the welcome screen in preview mode. Set the variable `EXPO_PUBLIC_PREVIEW` to `1` for a build that skips sign-in and opens as a member on made-up data, for UI work; delete it and push again to go back. The upload workflow uses the GitHub run number and attempt as the iOS build number.
+For Instagram sign-in and membership testing, set the GitHub Actions variables `EXPO_PUBLIC_STANCONNECT_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the hosted test backend. Test mode never opens automatically, including when the backend is missing or a build flag is set. Hold **Sign in with email** on the landing page for two seconds to enter test mode with made-up data; a normal tap opens email sign-in. Signing out or restarting the app leaves test mode. The upload workflow uses the GitHub run number and attempt as the iOS build number.
 
 ### Demo script
 
-`EXPO_PUBLIC_DEMO=1` builds the app in demo mode: no backend and no sign-in, with Leon and Parth both simulated on one phone ([src/demoFlow.ts](src/demoFlow.ts)). Continue with Instagram signs in whoever is next. Notifications show as an in-app banner.
+Test mode simulates Leon and Parth on one phone, without a backend ([src/demoFlow.ts](src/demoFlow.ts)). Holding **Sign in with email** for two seconds activates it and signs in whoever is next. Notifications show as an in-app banner. `EXPO_PUBLIC_DEMO=1` enables saving the browser demo script's progress across page loads; it does not activate test mode.
 
 [.maestro/demo.yaml](.maestro/demo.yaml) drives the whole two-minute demo with [Maestro](https://maestro.mobile.dev), in Safari on an iOS Simulator against the web build:
 
@@ -49,7 +49,7 @@ For Instagram sign-in and membership testing, set the GitHub Actions variables `
 2. `bun scripts/serve-demo.ts` serves it on port 8090.
 3. Boot a simulator, then `maestro test .maestro/demo.yaml`, or `maestro record .maestro/demo.yaml` for a video.
 
-The pages `/demo/leon` and `/demo/parth` hand the phone to the other one, and `/demo/reset` starts over. In the browser the script's state is kept in localStorage, so it survives each page load. A native build made with `EXPO_PUBLIC_DEMO=1` runs the same script, with the links `stanconnect://demo/leon`, `/parth` and `/reset`, but no Maestro flow drives it yet.
+The pages `/demo/leon` and `/demo/parth` hand the phone to the other one, and `/demo/reset` starts over. After each page load, hold **Sign in with email** for two seconds to explicitly resume test mode. In the browser the script's data is kept in localStorage. Native test mode supports the links `stanconnect://demo/leon`, `/parth` and `/reset` after activation, but no Maestro flow drives it yet.
 
 The same build is live at [stan.typefloat.com](https://stan.typefloat.com). After exporting, deploy it with `npx wrangler deploy --config web/app/wrangler.jsonc`, using the Cloudflare account that manages `typefloat.com`.
 
