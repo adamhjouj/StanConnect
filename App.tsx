@@ -8,10 +8,12 @@ import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/i
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type NativeNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
+import { previewEnabled, previewRequest } from './src/preview';
 import type { AuthGateway, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
-const configured = authConfigured && Boolean(apiUrl);
+const backend = authConfigured && Boolean(apiUrl);
+const configured = previewEnabled || backend;
 
 function failure(error: unknown): Reply {
   return { error: error instanceof ApiError
@@ -19,12 +21,13 @@ function failure(error: unknown): Reply {
     : { code: 'unavailable', message: 'Stan CONNECT could not be reached. Try again.', status: 503 } };
 }
 
-const request: Gateway = async (path, method, body, requestId) => {
+const request: Gateway = previewEnabled ? previewRequest : async (path, method, body, requestId) => {
   try { return { data: await api<unknown>(path, method, body, requestId) }; }
   catch (error) { return failure(error); }
 };
 
 const authenticate: AuthGateway = async (action, email = '', otp = '') => {
+  if (previewEnabled) return { data: null };
   try {
     if (action === 'send') await sendOtp(email);
     else if (action === 'verify') await verifyOtp(email, otp);
@@ -40,13 +43,13 @@ async function openExternal(url: string) {
 }
 
 export default function App({ children, navigation: router }: { children?: ReactNode; navigation?: NativeNavigation }) {
-  const [nativeSignedIn, setNativeSignedIn] = useState<boolean>();
+  const [nativeSignedIn, setNativeSignedIn] = useState<boolean | undefined>(previewEnabled || undefined);
   useEffect(() => {
-    if (native && authConfigured) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
+    if (native && authConfigured && !previewEnabled) return subscribeAuth(session => setNativeSignedIn(Boolean(session)));
   }, []);
 
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
-  const [flow] = useState(() => instagramFlow(configured, setInstagram));
+  const [flow] = useState(() => instagramFlow(backend, setInstagram));
   const openingInstagram = useRef(false);
   const nativeInviteWrites = useRef(Promise.resolve());
   const saveNativeInvite = useCallback((path: string | null) => {
