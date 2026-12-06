@@ -3,19 +3,19 @@ import { router } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { riseIn } from '../ui/nativeMotion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { LinkContact } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
 import type { OnboardingProgress } from '../../web/lib/contracts/onboarding';
 import { readOnboarding, saveOnboarding } from '../auth';
 import { researchContacts } from '../creator-map/contactResearch';
-import { topContacts } from '../creator-map/linkAddressBook';
+import { contactsToOffer } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
 import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
 import { Button, Feedback, Panel, ReadError, Waiting } from '../ui/Kit';
-import { Mail, type Glyph } from '../ui/glyphs';
+import { Mail, Plus, Search, type Glyph } from '../ui/glyphs';
 import { StanArt, type ArtName } from '../ui/StanArt';
 import { BubbleBadge, emphasise, type BubbleTone } from '../ui/StanKit';
 import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
@@ -51,6 +51,13 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
   // The contacts step: the contacts offered to Stanley, all selected until the member unticks some.
   const [offered, setOffered] = useState<LinkContact[]>();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // The rest of the address book, which the member searches to add someone the list didn't offer.
+  const [others, setOthers] = useState<LinkContact[]>([]);
+  const [pickLimit, setPickLimit] = useState(0);
+  const [search, setSearch] = useState('');
+  const wanted = search.trim().toLowerCase();
+  const matches = wanted ? others.filter(contact => contact.name.toLowerCase().includes(wanted)).slice(0, 6) : [];
+  const full = picked.size >= pickLimit;
   const inspirations = useRef(progress.inspirations);
   const admitted = me.membership?.status === 'admitted';
   const member = admitted || me.curator;
@@ -163,13 +170,33 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
           <Button tone="ghost" disabled={action.busy} onClick={() => next(afterLinking)}>Skip for now</Button>
         </>}>
         <Panel>
-          {offered.map(contact => <Toggle key={contact.id} checked={picked.has(contact.id)} disabled={action.busy}
+          {offered.map(contact => <Toggle key={contact.id} checked={picked.has(contact.id)} disabled={action.busy || (full && !picked.has(contact.id))}
             onValueChange={on => setPicked(current => new Set(on ? [...current, contact.id] : [...current].filter(id => id !== contact.id)))}>
             {contact.name}
           </Toggle>)}
         </Panel>
+        {/* Anyone else in the address book: search by name and add them to the list. */}
+        {others.length > 0 && <View style={styles.find}>
+          <View style={styles.search}>
+            <Search size={18} color={stan.muted} aria-hidden />
+            <TextInput value={search} onChangeText={setSearch} placeholder="Search your contacts to add someone" placeholderTextColor={stan.faint}
+              accessibilityLabel="Search your contacts" editable={!action.busy} autoCorrect={false} returnKeyType="search" style={styles.searchInput} />
+          </View>
+          {matches.map(contact => <Pressable key={contact.id} accessibilityRole="button" accessibilityLabel={`Add ${contact.name}`} disabled={action.busy || full}
+            onPress={() => {
+              setOffered(list => [...list ?? [], contact]);
+              setOthers(list => list.filter(item => item.id !== contact.id));
+              setPicked(current => new Set([...current, contact.id]));
+              setSearch('');
+            }} style={({ pressed }) => [styles.match, (pressed || full) && styles.dim]}>
+            <Text style={styles.matchName} numberOfLines={1}>{contact.name}</Text>
+            <Plus size={18} color={stan.accent} aria-hidden />
+          </Pressable>)}
+          {!!wanted && !matches.length && <Text style={styles.fine}>Nobody in your contacts matches “{search.trim()}”.</Text>}
+          {full && <Text style={styles.fine}>That’s as many as Stanley takes at once. Untick someone to add another.</Text>}
+        </View>}
         <Text style={styles.fine}>
-          For now Stanley takes {offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t
+          For now Stanley takes a few of your contacts at a time. He can take a few minutes on each, and tells you if he can’t
           find someone. Their names, saved links and cities are sent to Stan CONNECT and to Stanley, and what he finds goes to OpenAI to
           write your progress updates.
         </Text>
@@ -177,9 +204,11 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
         description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet."
         footer={<>
           {(canPickContacts || demoEnabled) && <Button disabled={action.busy} onClick={() => void action.run(async () => {
-            const contacts = await topContacts(request);
-            setOffered(contacts);
-            setPicked(new Set(contacts.map(contact => contact.id)));
+            const book = await contactsToOffer(request);
+            setOffered(book.offered);
+            setOthers(book.others);
+            setPickLimit(book.limit);
+            setPicked(new Set(book.offered.map(contact => contact.id)));
           })}>Choose contacts</Button>}
           <Button tone="ghost" disabled={action.busy} onClick={() => next(afterLinking)}>Skip for now</Button>
         </>} />)}
@@ -256,6 +285,15 @@ const styles = StyleSheet.create({
   title: { ...type.title, fontSize: 32, lineHeight: 37, letterSpacing: -1 },
   lead: { fontFamily: font.regular, fontSize: 17, lineHeight: 24, color: stan.muted },
   fine: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: stan.faint },
+  find: { gap: 8 },
+  // Stan's field: white, a soft outline, their input radius, as the inspiration picker's search has.
+  search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
+    backgroundColor: stan.surface, borderWidth: 1.5, borderColor: stan.fieldLine },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: stan.ink, fontFamily: font.regular, fontSize: 17 },
+  match: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
+    backgroundColor: stan.tint },
+  matchName: { flex: 1, minWidth: 0, fontFamily: font.semibold, fontSize: 16, color: stan.ink },
+  dim: { opacity: 0.5 },
   mark: { alignSelf: 'flex-start' },
   footer: { gap: 6, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
 });

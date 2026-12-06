@@ -24,10 +24,15 @@ export async function linkAddressBook(request: Request) {
 /**
  * The contacts onboarding offers: every one Stanley has researched for this member before, since linking them again
  * costs him nothing, and, when those are few, the top of the address book by name to make up his usual handful.
+ * `others` is the rest of the address book, for the member to search and add from. `limit` is how many they can send:
+ * Stanley takes a handful of new people at a time, and anyone he already researched comes on top of that.
  */
-// ponytail: Stanley takes one prompt at a time, so only a few new ones are offered. Page through the rest once he has a queue of his own.
-export async function topContacts(request: Request) {
-  if (demoEnabled) return demoContacts();
+// ponytail: Stanley takes one prompt at a time, so only a few new ones go to him at once. Raise the limit once he has a queue of his own.
+export async function contactsToOffer(request: Request): Promise<{ offered: LinkContact[]; others: LinkContact[]; limit: number }> {
+  if (demoEnabled) {
+    const offered = demoContacts();
+    return { offered, others: [], limit: offered.length };
+  }
   const [book, linked] = await Promise.all([addressBook(), (request('/me/contacts', 'GET', undefined) as Promise<ContactEdges>).catch(() => null)]);
   const known = new Set(linked?.remembered);
   const byName = book.sort((a, b) => a.name.localeCompare(b.name));
@@ -38,7 +43,8 @@ export async function topContacts(request: Request) {
     const key = contactMemoryKey(contact);
     return known.has(key) && !offered.has(key) && Boolean(offered.add(key));
   });
-  const contacts = [...remembered, ...byName.filter(contact => !kept(contact)).slice(0, Math.max(researchLimit - remembered.length, 0))];
-  if (!contacts.length) throw new Error('Your address book has no named contacts.');
-  return contacts;
+  const fresh = byName.filter(contact => !kept(contact));
+  const top = fresh.slice(0, Math.max(researchLimit - remembered.length, 0));
+  if (!remembered.length && !top.length) throw new Error('Your address book has no named contacts.');
+  return { offered: [...remembered, ...top], others: fresh.slice(top.length), limit: remembered.length + researchLimit };
 }
