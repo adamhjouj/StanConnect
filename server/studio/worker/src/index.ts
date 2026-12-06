@@ -28,6 +28,20 @@ function authorized(request: Request, secret: string | undefined) {
   return timingSafeEqual(given, expected);
 }
 
+/**
+ * The bytes a `Range: bytes=start-end` header asks for, or null for the whole file. iOS plays the pitch with AVPlayer,
+ * which asks for ranges first and gives up on a server that only sends the file whole. Several ranges at once get the
+ * whole file, which the standard allows.
+ */
+function byteRange(header: string | null, size: number): { offset: number; length: number } | null | 'unsatisfiable' {
+  const match = header?.trim().match(/^bytes=(\d*)-(\d*)$/);
+  if (!match || (!match[1] && !match[2])) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (start >= size || end < start) return 'unsatisfiable';
+  return { offset: start, length: end - start + 1 };
+}
+
 async function readJson(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0]?.trim() !== 'application/json') return;
   const reader = request.body?.getReader();
@@ -108,22 +122,33 @@ export default {
       }
     }
 
-    if (video && request.method === 'GET') {
+    if (video && (request.method === 'GET' || request.method === 'HEAD')) {
       const id = video[1].toLowerCase();
       if (!validId(id)) return json({ error: 'not_found' }, 404);
       const result = await env.JOBS.getByName(id).video(url.searchParams.get('download'), authorized(request, env.MONTAGE_API_KEY));
       if (result.state === 'missing') return json({ error: 'not_found' }, 404);
       if (result.state === 'unauthorized') return json({ error: 'unauthorized' }, 401);
       if (result.state === 'not_ready') return json({ error: 'not_ready' }, 409, { 'Retry-After': '5' });
-      const object = await env.MEDIA.get(result.key);
-      if (!object?.body) return json({ error: 'not_found' }, 404);
+      const stored = await env.MEDIA.head(result.key);
+      if (!stored) return json({ error: 'not_found' }, 404);
       const headers = new Headers({
         'content-type': 'video/mp4',
         'content-disposition': 'attachment; filename="montage.mp4"',
         'cache-control': 'private, no-store',
+        'accept-ranges': 'bytes',
       });
-      if (object.size) headers.set('content-length', String(object.size));
-      return new Response(object.body, { headers });
+      const range = byteRange(request.headers.get('Range'), stored.size);
+      if (range === 'unsatisfiable') {
+        headers.set('content-range', `bytes */${stored.size}`);
+        return new Response(null, { status: 416, headers });
+      }
+      const status = range ? 206 : 200;
+      headers.set('content-length', String(range ? range.length : stored.size));
+      if (range) headers.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${stored.size}`);
+      if (request.method === 'HEAD') return new Response(null, { status, headers });
+      const object = await env.MEDIA.get(result.key, range ? { range } : undefined);
+      if (!object?.body) return json({ error: 'not_found' }, 404);
+      return new Response(object.body, { status, headers });
     }
 
     if (!authorized(request, env.MONTAGE_API_KEY)) return json({ error: 'unauthorized' }, 401);
