@@ -1,8 +1,8 @@
-import { stan } from '../ui/theme';
+import { stan, type } from '../ui/theme';
 import Animated from 'react-native-reanimated';
 import { riseIn } from '../ui/nativeMotion';
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { LinkContact } from '../../web/lib/contracts/contacts';
 import type { Me } from '../../web/lib/contracts/member';
@@ -11,10 +11,10 @@ import { readOnboarding, saveOnboarding } from '../auth';
 import { researchContacts } from '../creator-map/contactResearch';
 import { topContacts } from '../creator-map/linkAddressBook';
 import { canPickContacts } from '../creator-map/pickContact';
-import { TitleBar } from '../ui/BrandLockup';
 import { Block } from '../ui/Content';
 import { Toggle } from '../ui/Form';
-import { Button, Feedback, Loading, PageHeading, Panel, ReadError } from '../ui/Kit';
+import { Button, Feedback, Loading, Panel, ReadError } from '../ui/Kit';
+import { BadgeCheck, BookUser, Mail, type LucideIcon } from '../ui/icons';
 import { AccountEmailForm, StanleyCharacter, useLogOut } from './Admission';
 import { ConnectInstagram } from './ConnectInstagram';
 import { ProfilePage } from './Member';
@@ -142,59 +142,118 @@ function OnboardingFlow({ me, initial }: { me: Me; initial: OnboardingProgress }
     else if (step === 'email') skip = () => next('inspirations');
     else if (me.settings?.profileComplete) skip = () => next(afterProfile);
     // Keyed by step so each one opens at its top, as a pushed screen would.
-    content = <ScrollView key={step} contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
-      {step === 'stanley' && <>
-        <PageHeading eyebrow="Onboarding" title="Connect Stanley"
-          description="Choose where Stanley can message you." />
-        <StanleyCharacter />
-        <Button disabled={action.busy} onClick={() => next('contacts', 'whatsapp')}>Continue with WhatsApp</Button>
-        <Button tone="secondary" disabled={action.busy} onClick={() => next('contacts', 'telegram')}>Continue with Telegram</Button>
-        <Button tone="ghost" disabled={action.busy} onClick={() => next('contacts')}>Skip for now</Button>
-      </>}
-      {step === 'contacts' && (offered ? <>
-        <PageHeading eyebrow="Onboarding" title="Choose who Stanley looks up"
-          description="Stanley researches each contact you keep selected and adds the ones he finds to your Network. Their names, saved links and cities are sent to Stan CONNECT and to Stanley, and what he finds goes to OpenAI to write your progress updates." />
-        <Panel description={`For now Stanley takes the first ${offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t find someone.`}>
+    content = <View key={step} style={styles.grow}>
+      {step === 'stanley' && <Step mark={<StanleyCharacter />} title="Connect Stanley" description="Choose where Stanley can message you."
+        footer={<>
+          <Button disabled={action.busy} onClick={() => next('contacts', 'whatsapp')}>Continue with WhatsApp</Button>
+          <Button tone="secondary" disabled={action.busy} onClick={() => next('contacts', 'telegram')}>Continue with Telegram</Button>
+          <Button tone="ghost" disabled={action.busy} onClick={() => next('contacts')}>Skip for now</Button>
+        </>} />}
+      {step === 'contacts' && (offered ? <Step title="Choose who Stanley looks up"
+        description="Stanley researches each contact you keep selected and adds the ones he finds to your Network."
+        footer={<>
+          <Button disabled={action.busy || !picked.size} onClick={() => void action.run(async () => {
+            await researchContacts(request, offered.filter(contact => picked.has(contact.id)));
+            await advance(afterContacts);
+          })}>{`Add ${picked.size} contact${picked.size === 1 ? '' : 's'}`}</Button>
+          <Button tone="ghost" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
+        </>}>
+        <Panel>
           {offered.map(contact => <Toggle key={contact.id} checked={picked.has(contact.id)} disabled={action.busy}
             onValueChange={on => setPicked(current => new Set(on ? [...current, contact.id] : [...current].filter(id => id !== contact.id)))}>
             {contact.name}
           </Toggle>)}
         </Panel>
-        <Button disabled={action.busy || !picked.size} onClick={() => void action.run(async () => {
-          await researchContacts(request, offered.filter(contact => picked.has(contact.id)));
-          await advance(afterContacts);
-        })}>{`Add ${picked.size} contact${picked.size === 1 ? '' : 's'}`}</Button>
-        <Button tone="secondary" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
-      </> : <>
-        <PageHeading eyebrow="Onboarding" title="Connect your contacts"
-          description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet." />
-        {canPickContacts && <Button disabled={action.busy} onClick={() => void action.run(async () => {
-          const contacts = await topContacts();
-          setOffered(contacts);
-          setPicked(new Set(contacts.map(contact => contact.id)));
-        })}>Choose contacts</Button>}
-        <Button tone="secondary" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
-      </>)}
-      {step === 'profile' && (me.settings?.profileComplete ? <>
-        <PageHeading eyebrow="Onboarding" title="Your profile is ready" />
-        <Button disabled={action.busy} onClick={() => next(afterProfile)}>Continue</Button>
-      </> : <ProfilePage me={me} onboarding onComplete={saved => next(saved.hasVerifiedEmail ? 'inspirations' : 'email')} />)}
-      {step === 'email' && <>
-        <PageHeading eyebrow="Onboarding" title="Add a recovery email"
-          description="Verify your email to recover your account and let Stanley place you in a creator group." />
+        <Text style={styles.fine}>
+          For now Stanley takes the first {offered.length} of your contacts. He can take a few minutes on each, and tells you if he can’t
+          find someone. Their names, saved links and cities are sent to Stan CONNECT and to Stanley, and what he finds goes to OpenAI to
+          write your progress updates.
+        </Text>
+      </Step> : <Step mark={<Mark icon={BookUser} />} title="Connect your contacts"
+        description="Add people you know to your Network. Your contacts help Stan Connect suggest who to meet."
+        footer={<>
+          {canPickContacts && <Button disabled={action.busy} onClick={() => void action.run(async () => {
+            const contacts = await topContacts();
+            setOffered(contacts);
+            setPicked(new Set(contacts.map(contact => contact.id)));
+          })}>Choose contacts</Button>}
+          <Button tone="ghost" disabled={action.busy} onClick={() => next(afterContacts)}>Skip for now</Button>
+        </>} />)}
+      {step === 'profile' && (me.settings?.profileComplete
+        ? <Step mark={<Mark icon={BadgeCheck} />} title="Your profile is ready"
+          footer={<Button disabled={action.busy} onClick={() => next(afterProfile)}>Continue</Button>} />
+        : <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-5" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <ProfilePage me={me} onboarding onComplete={saved => next(saved.hasVerifiedEmail ? 'inspirations' : 'email')} />
+        </ScrollView>)}
+      {step === 'email' && <Step mark={<Mark icon={Mail} />} title="Add a recovery email"
+        description="Verify your email to recover your account and let Stanley place you in a creator group."
+        footer={<Button tone={me.hasVerifiedEmail ? 'primary' : 'ghost'} disabled={action.busy}
+          onClick={() => next('inspirations')}>{me.hasVerifiedEmail ? 'Continue' : 'Skip for now'}</Button>}>
         {!me.hasVerifiedEmail && <Panel><AccountEmailForm /></Panel>}
-        <Button tone={me.hasVerifiedEmail ? 'primary' : 'ghost'} disabled={action.busy}
-          onClick={() => next('inspirations')}>{me.hasVerifiedEmail ? 'Continue' : 'Skip for now'}</Button>
-      </>}
-    </ScrollView>;
+      </Step>}
+    </View>;
   }
 
-  return <SafeAreaView style={{ flex: 1, backgroundColor: stan.page }}>
-    <TitleBar left={<StepMenu onSkip={skip} onLogOut={() => void logOut()} />} />
+  return <SafeAreaView style={styles.page}>
+    {/* The menu, then how far along you are, where the other screens have their title. */}
+    <View style={styles.bar}>
+      <View style={styles.side}><StepMenu onSkip={skip} onLogOut={() => void logOut()} /></View>
+      <Progress step={step} />
+      <View style={styles.side} />
+    </View>
     {/* Each step rises into place, so moving on reads as progress and not a page swap. */}
-    <Animated.View key={step} entering={riseIn} style={{ flex: 1 }}>{content}</Animated.View>
+    <Animated.View key={step} entering={riseIn} style={styles.grow}>{content}</Animated.View>
     {(draftError || action.error || leaving.error) &&
       <Block className="px-5"><Feedback error={action.error || leaving.error || draftError} /></Block>}
   </SafeAreaView>;
 }
+
+// The steps in the order they come. Placement stands in the inspirations step's place.
+const order: OnboardingProgress['step'][] = ['instagram', 'stanley', 'contacts', 'profile', 'email', 'inspirations'];
+
+/** How far along onboarding is, as a row of short bars that fill in indigo. */
+function Progress({ step }: { step: OnboardingProgress['step'] }) {
+  const at = Math.max(0, order.indexOf(step === 'placement' ? 'inspirations' : step));
+  return <View style={styles.progress} accessible accessibilityRole="progressbar"
+    accessibilityLabel={`Step ${at + 1} of ${order.length}`} accessibilityValue={{ min: 1, max: order.length, now: at + 1 }}>
+    {order.map((item, index) => <View key={item} style={[styles.tick, index <= at && styles.tickOn]} />)}
+  </View>;
+}
+
+function Mark({ icon: Icon }: { icon: LucideIcon }) {
+  return <View style={styles.mark}><Icon size={34} color={stan.accent} strokeWidth={1.75} aria-hidden /></View>;
+}
+
+/** One step: its mark and title at the top, what it asks in the middle, and its buttons held at the bottom within reach. */
+function Step({ mark, title, description, footer, children }: {
+  mark?: ReactNode; title: string; description?: string; footer: ReactNode; children?: ReactNode;
+}) {
+  return <View style={styles.grow}>
+    <ScrollView style={styles.grow} contentContainerStyle={styles.stepBody} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      {mark}
+      <View style={styles.stepHead}>
+        <Text style={styles.title} accessibilityRole="header">{title}</Text>
+        {description && <Text style={styles.lead}>{description}</Text>}
+      </View>
+      {children}
+    </ScrollView>
+    <View style={styles.footer}>{footer}</View>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: stan.page },
+  grow: { flex: 1 },
+  bar: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  side: { width: 48, flexDirection: 'row' },
+  progress: { flex: 1, flexDirection: 'row', gap: 5 },
+  tick: { flex: 1, height: 4, borderRadius: 2, backgroundColor: stan.fieldLine },
+  tickOn: { backgroundColor: stan.accent },
+  stepBody: { gap: 20, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24 },
+  stepHead: { gap: 10 },
+  title: { ...type.title, fontSize: 32, lineHeight: 37, letterSpacing: -1 },
+  lead: { fontSize: 17, lineHeight: 24, color: stan.muted },
+  fine: { fontSize: 13, lineHeight: 18, color: stan.faint },
+  mark: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
+  footer: { gap: 6, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
+});

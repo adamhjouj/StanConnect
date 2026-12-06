@@ -210,7 +210,8 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
           content: nativeEvent.contentSize.height };
         checkEnd();
       }}>
-      <Heading eyebrow={onPicksChange ? 'Onboarding' : 'Inspo Groups'} title="Who inspires your videos?"
+      {/* In onboarding the progress bar says where you are, so the heading needs no label above it. */}
+      <Heading eyebrow={onPicksChange ? undefined : 'Inspo Groups'} title="Who inspires your videos?"
         description={`Pick up to ${maxPicks} creators you learn from. ${placement ? 'Each one becomes an Inspo Group with their latest videos.' : 'Your picks are saved as you go.'}`} />
       {notice && <Text style={styles.muted}>{notice}</Text>}
       {failedNotice && <Text role="alert" style={[styles.notice, styles.error]}>{failedNotice}</Text>}
@@ -285,18 +286,16 @@ export function InspoPicker({ initial, failed, busy, error, notice, onContinue, 
 
     <View style={styles.bar}>
       {inlineError ? <Text role="alert" style={styles.error}>{inlineError}</Text> : null}
-      <View style={styles.barRow}>
-        <Text style={[styles.muted, styles.grow, styles.figures]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
-        <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}
-          isDisabled={!picks.length || busy} onPress={() => onContinue(picks.map(pick => pick.handle))}
-          style={[styles.primary, (!picks.length || busy) && styles.disabled]}>
-          <Text style={styles.primaryText}>{busy ? 'Creating…' : 'Continue'}</Text>
-        </PressableFeedback>
-      </View>
+      <Text style={[styles.muted, styles.count, styles.figures]}>{picks.length ? `${picks.length} of ${maxPicks} selected` : 'Pick at least one creator'}</Text>
+      <PressableFeedback animation={buttonFeedback} accessibilityRole="button" accessibilityState={{ disabled: !picks.length || busy, busy }}
+        isDisabled={!picks.length || busy} onPress={() => onContinue(picks.map(pick => pick.handle))}
+        style={[styles.primary, (!picks.length || busy) && styles.disabled]}>
+        <Text style={styles.primaryText}>{busy ? 'Creating…' : 'Continue'}</Text>
+      </PressableFeedback>
       {placement && <Text style={styles.fine}>Members of your group can see the creator Stanley places you with.</Text>}
       {onSkip && <Pressable disabled={busy} accessibilityRole="button" onPress={() => onSkip(picks.map(pick => pick.handle))}
         style={({ pressed }) => [styles.skip, (pressed || busy) && styles.dim]}>
-        <Text style={styles.secondaryText}>Skip for now</Text>
+        <Text style={styles.skipText}>Skip for now</Text>
       </Pressable>}
     </View>
   </KeyboardAvoidingView>;
@@ -344,43 +343,46 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   heading: { gap: 6 },
   eyebrow: { color: colors.accent, fontSize: 14, fontWeight: '600' },
-  title: { ...brandTypeface, color: stan.ink, fontSize: 30, lineHeight: 36, letterSpacing: -0.9 },
-  description: { color: colors.muted, fontSize: 16, lineHeight: 23 },
+  title: { ...brandTypeface, color: stan.ink, fontSize: 32, lineHeight: 37, letterSpacing: -1 },
+  description: { color: colors.muted, fontSize: 17, lineHeight: 24 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   error: { color: stan.danger, fontSize: 14, lineHeight: 20 },
   notice: { padding: 12, borderRadius: 12, borderCurve: 'continuous', backgroundColor: stan.dangerTint },
-  search: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 14, borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: '#ffffff' },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.ink, fontSize: 16 },
+  // The search field iOS draws: filled, no outline.
+  search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, borderCurve: 'continuous',
+    backgroundColor: '#e9e9ee' },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: colors.ink, fontSize: 17 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4,
-    borderRadius: 999, backgroundColor: colors.soft },
+    borderRadius: 999, backgroundColor: stan.tint },
   chipText: { flexShrink: 1, color: colors.accent, fontSize: 14, fontWeight: '600' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  section: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  card: { overflow: 'hidden', borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: '#ffffff' },
-  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  section: { ...brandTypeface, color: colors.ink, fontSize: 19, letterSpacing: -0.4 },
+  card: { overflow: 'hidden', borderRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff' },
+  row: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   pressed: { backgroundColor: colors.soft },
   disabled: { opacity: 0.5 },
   dim: { opacity: 0.5 },
-  skip: { minHeight: 44, justifyContent: 'center' },
+  skip: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  skipText: { color: colors.ink, fontSize: 16, fontWeight: '500' },
+  count: { textAlign: 'center' },
   figures: { fontVariant: ['tabular-nums'] },
-  photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.soft },
-  initial: { color: colors.accent, fontWeight: '700' },
+  photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: stan.tint },
+  initial: { ...brandTypeface, color: colors.accent },
   name: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   handle: { color: colors.muted, fontSize: 13 },
   reason: { color: colors.muted, fontSize: 14, lineHeight: 19, marginTop: 2 },
-  toggle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.accent },
+  toggle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
   toggleOn: { backgroundColor: colors.accent },
   endRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   secondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.soft },
   secondaryText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   links: { gap: 4, marginTop: 8 },
-  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: '#ffffff' },
+  bar: { gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, backgroundColor: colors.page },
   barRow: { width: '100%', maxWidth: 632, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
-  primary: { minHeight: 50, minWidth: 140, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, borderRadius: 999,
-    backgroundColor: colors.accent },
+  primary: { width: '100%', maxWidth: 632, alignSelf: 'center', minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
+    borderRadius: 999, backgroundColor: colors.accent },
   primaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
   fine: { width: '100%', maxWidth: 632, alignSelf: 'center', color: colors.muted, fontSize: 12, lineHeight: 16 },
 });

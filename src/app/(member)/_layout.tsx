@@ -28,7 +28,8 @@ export default function MemberLayout() {
     <NativeTabs.Trigger name="meet">
       <NativeTabs.Trigger.Label>Meet</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'hand.wave', selected: 'hand.wave.fill' }} md="handshake" />
-      <NativeTabs.Trigger.Badge hidden={!meetBadge}>{String(meetBadge)}</NativeTabs.Trigger.Badge>
+      {/* Left out at zero: a hidden badge still drew its 0. */}
+      {meetBadge > 0 && <NativeTabs.Trigger.Badge>{String(meetBadge)}</NativeTabs.Trigger.Badge>}
     </NativeTabs.Trigger>
     <NativeTabs.Trigger name="(profile)">
       <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
