@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { Linking, Platform } from 'react-native';
 import AppFrame from './src/ui/AppFrame';
 import { api, ApiError } from './src/api';
-import { authConfigured, facebookAuthorizeUrl, facebookReturn, facebookReturnPath, finishFacebook, inviteTokenFromUrl, sendAccountEmailOtp, sendOtp, signOut, subscribeAuth, verifyOtp } from './src/auth';
+import { authCallback, authCallbackPath, authConfigured, facebookAuthorizeUrl, finishAuthCallback, inviteTokenFromUrl, isSignInLink, sendAccountEmailOtp, sendSignInLink, signOut, subscribeAuth, verifyAccountEmail } from './src/auth';
 import { instagramFlow, readNativeInvite, writeNativeInvite } from './src/auth/instagram';
 import { instagramCallback, instagramReturnPath, nativeInstagramReturn, type InstagramPurpose, type InstagramStatus } from './src/auth/instagramFlow';
 import StanConnect, { type AppNavigation } from './src/circle/StanConnect';
 import { apiUrl } from './src/endpoints';
 import { demoEnabled, demoLink, demoPersona, demoRequest, demoSignIn, demoSignOut, enterDemo, subscribeDemo } from './src/demoFlow';
-import type { AuthGateway, FacebookStatus, Gateway, Reply } from './src/circle/runtime';
+import type { AuthGateway, CallbackStatus, Gateway, Reply } from './src/circle/runtime';
 
 const native = Platform.OS !== 'web';
 const backend = authConfigured && Boolean(apiUrl);
@@ -31,23 +31,25 @@ const authenticate: AuthGateway = async (action, email = '', otp = '') => {
     return { data: null };
   }
   try {
-    if (action === 'send') await sendOtp(email);
-    else if (action === 'verify') await verifyOtp(email, otp);
+    // The link opens the app on a phone, and this site's callback page on the web.
+    if (action === 'send') await sendSignInLink(email, native ? authCallback : window.location.origin + authCallbackPath);
     else if (action === 'send-account-email') await sendAccountEmailOtp(email);
-    else if (action === 'verify-account-email') await verifyOtp(email, otp, 'email_change');
+    else if (action === 'verify-account-email') await verifyAccountEmail(email, otp);
     else await signOut();
     return { data: null };
   } catch (error) { return failure(error); }
 };
 
-const facebookMessage = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Facebook sign-in could not be completed. Try again.';
+const callbackMessage = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Sign-in could not be completed. Try again.';
 
-// On the web, Supabase sends Facebook sign-in back to its return page with a code, or with what went wrong.
-function facebookCallback() {
+// On the web, Supabase sends Facebook sign-in back to the callback page with a code, or with what went wrong. An emailed
+// sign-in link opens it with a token hash.
+function webCallback() {
   if (native || typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
-  return url.pathname === facebookReturnPath && (url.searchParams.has('code') || url.searchParams.has('error'));
+  return url.pathname === authCallbackPath &&
+    (url.searchParams.has('code') || url.searchParams.has('error') || url.searchParams.has('token_hash'));
 }
 
 async function openExternal(url: string) {
@@ -61,40 +63,42 @@ export default function App({ children, navigation: router }: { children: ReactN
   }, []);
   const demoSignedIn = Boolean(useSyncExternalStore(subscribeDemo, demoPersona, demoPersona));
 
-  // A page that opens on Facebook's return is already finishing, so it doesn't leave before the code is read.
-  const [facebook, setFacebook] = useState<FacebookStatus>(() => facebookCallback() ? { phase: 'starting' } : { phase: 'idle' });
+  // A page that opens on the callback is already finishing, so it doesn't leave before the code or token is read.
+  const [callback, setCallback] = useState<CallbackStatus>(() => webCallback()
+    ? { phase: 'starting', via: isSignInLink(window.location.href) ? 'email' : 'facebook' } : { phase: 'idle' });
   const openingFacebook = useRef(false);
-  // A return can arrive twice on Android, from the auth session and as a link. Its code can be exchanged only once.
-  const receivedFacebook = useRef<string | null>(null);
-  const receiveFacebook = useCallback(async (url: string) => {
-    if (receivedFacebook.current === url) return;
-    receivedFacebook.current = url;
-    setFacebook({ phase: 'starting' });
-    try { setFacebook(await finishFacebook(url) ? { phase: 'complete' } : { phase: 'idle' }); }
-    catch (error) { setFacebook({ phase: 'error', message: facebookMessage(error) }); }
+  // A return can arrive twice on Android, from the auth session and as a link. Its code or token works only once.
+  const receivedAuthUrl = useRef<string | null>(null);
+  const receiveCallback = useCallback(async (url: string) => {
+    if (receivedAuthUrl.current === url) return;
+    receivedAuthUrl.current = url;
+    const via = isSignInLink(url) ? 'email' : 'facebook';
+    setCallback({ phase: 'starting', via });
+    try { setCallback(await finishAuthCallback(url) ? { phase: 'complete', via } : { phase: 'idle' }); }
+    catch (error) { setCallback({ phase: 'error', message: callbackMessage(error) }); }
   }, []);
-  const settleFacebook = useCallback((message?: string) => setFacebook(message ? { phase: 'error', message } : { phase: 'idle' }), []);
+  const settleCallback = useCallback((message?: string) => setCallback(message ? { phase: 'error', message } : { phase: 'idle' }), []);
   const startFacebook = useCallback(async () => {
     // The demo has no Facebook to open: Continue with Instagram signs in whoever the script is waiting for.
     if (demoEnabled) return demoSignIn();
     if (openingFacebook.current) return;
     openingFacebook.current = true;
-    setFacebook({ phase: 'starting' });
+    setCallback({ phase: 'starting', via: 'facebook' });
     try {
       if (!native) {
-        window.location.assign(await facebookAuthorizeUrl(window.location.origin + facebookReturnPath));
+        window.location.assign(await facebookAuthorizeUrl(window.location.origin + authCallbackPath));
         return;
       }
-      const result = await openAuthSessionAsync(await facebookAuthorizeUrl(facebookReturn), facebookReturn);
-      if (result.type === 'success') await receiveFacebook(result.url);
+      const result = await openAuthSessionAsync(await facebookAuthorizeUrl(authCallback), authCallback);
+      if (result.type === 'success') await receiveCallback(result.url);
       // Closing the sheet is a change of mind, as with any other sign-in. On Android the return link may still follow.
-      else setFacebook(current => current.phase === 'starting' ? { phase: 'idle' } : current);
+      else setCallback(current => current.phase === 'starting' ? { phase: 'idle' } : current);
     } catch (error) {
-      setFacebook({ phase: 'error', message: facebookMessage(error) });
+      setCallback({ phase: 'error', message: callbackMessage(error) });
     } finally {
       openingFacebook.current = false;
     }
-  }, [receiveFacebook]);
+  }, [receiveCallback]);
 
   const [instagram, setInstagram] = useState<InstagramStatus>({ phase: 'idle' });
   const [flow] = useState(() => instagramFlow(backend && !demoEnabled, setInstagram));
@@ -150,7 +154,7 @@ export default function App({ children, navigation: router }: { children: ReactN
   useEffect(() => {
     if (!native) {
       const open = () => {
-        if (facebookCallback()) void receiveFacebook(window.location.href);
+        if (webCallback()) void receiveCallback(window.location.href);
         const callback = instagramCallback(window.location.href, window.location.origin);
         const left = leftForInstagram.current;
         leftForInstagram.current = null;
@@ -168,7 +172,7 @@ export default function App({ children, navigation: router }: { children: ReactN
       const restorePage = (event: PageTransitionEvent) => {
         if (!event.persisted) return;
         // Back from Facebook's page restores this one as it was left, still opening Facebook.
-        setFacebook(current => current.phase === 'starting' ? { phase: 'idle' } : current);
+        setCallback(current => current.phase === 'starting' ? { phase: 'idle' } : current);
         open();
       };
       open();
@@ -181,8 +185,8 @@ export default function App({ children, navigation: router }: { children: ReactN
     const open = (url: string | null | undefined) => {
       if (!active || !url) return false;
       if (demoEnabled) return demoLink(url);
-      if (url.startsWith(`${facebookReturn}?`) || url.startsWith(`${facebookReturn}#`)) {
-        void receiveFacebook(url);
+      if (url.startsWith(`${authCallback}?`) || url.startsWith(`${authCallback}#`)) {
+        void receiveCallback(url);
         return true;
       }
       const callback = instagramCallback(url);
@@ -206,7 +210,7 @@ export default function App({ children, navigation: router }: { children: ReactN
       setNavigation(current => current.ready ? current : { uri: savedInvite, revision: 0, ready: true });
     });
     return () => { active = false; link.remove(); };
-  }, [flow, receiveFacebook, saveNativeInvite]);
+  }, [flow, receiveCallback, saveNativeInvite]);
   return (
     <AppFrame>
       {navigation.ready && <StanConnect
@@ -220,9 +224,9 @@ export default function App({ children, navigation: router }: { children: ReactN
         request={demoEnabled ? demoRequest : request}
         authenticate={authenticate}
         openExternal={openExternal}
-        facebook={facebook}
+        callback={callback}
         startFacebook={startFacebook}
-        settleFacebook={settleFacebook}
+        settleCallback={settleCallback}
         instagram={instagram}
         startInstagram={startInstagram}
         startDemo={!demoEnabled ? startDemo : undefined}

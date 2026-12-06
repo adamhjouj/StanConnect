@@ -32,8 +32,9 @@ enabled = false
 [auth]
 enabled = true
 site_url = "http://localhost:8081"
-# stanconnect://auth/callback is where Continue with Facebook returns to the native app.
-additional_redirect_urls = ["http://127.0.0.1:8081", "stanconnect://auth/callback"]
+# stanconnect://auth/callback is where Continue with Facebook and emailed sign-in links return to the native app, and
+# /auth/callback is where they return on the web. Pages on site_url's host need no entry.
+additional_redirect_urls = ["http://127.0.0.1:8081", "http://127.0.0.1:8081/auth/callback", "stanconnect://auth/callback"]
 jwt_expiry = 3600
 enable_signup = true
 enable_anonymous_sign_ins = true
@@ -58,14 +59,16 @@ otp_length = 6
 # sc_instagram_private.released (migration 20261206000680) assumes this when a recovery email was never confirmed.
 otp_expiry = 600
 
+# Email sign-in sends a link, and so does the first one, which creates the account and goes out as a confirmation.
 [auth.email.template.magic_link]
-subject = "Your Stan Connect sign-in code"
-content_path = "./supabase/templates/otp.html"
+subject = "Sign in to Stan Connect"
+content_path = "./supabase/templates/sign-in-link.html"
 
 [auth.email.template.confirmation]
-subject = "Your Stan Connect verification code"
-content_path = "./supabase/templates/otp.html"
+subject = "Sign in to Stan Connect"
+content_path = "./supabase/templates/sign-in-link.html"
 
+# Adding a recovery email to an account keeps the six-digit code.
 [auth.email.template.email_change]
 subject = "Your Stan Connect verification code"
 content_path = "./supabase/templates/otp.html"

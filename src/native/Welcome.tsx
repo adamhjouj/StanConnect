@@ -42,7 +42,7 @@ function InspireUnderline({ width }: { width: number }) {
 
 // Only people who are signed out see Welcome. CircleScreen sends everyone else to their account.
 export function Welcome() {
-  const { facebook, instagram, startFacebookFor, startDemo, navigate } = useRuntime();
+  const { callback, instagram, startFacebookFor, startDemo, navigate } = useRuntime();
   const { width } = useWindowDimensions();
   // The globe takes whatever height is left so the page never needs to scroll.
   const [globeSpace, setGlobeSpace] = useState(0);
@@ -54,8 +54,9 @@ export function Welcome() {
   const titleSize = Math.min(53, contentWidth / 6.6);
   const tagSize = Math.min(17, contentWidth / 20);
   const line = { fontSize: tagSize, lineHeight: Math.round(tagSize * 1.6) };
-  const busy = facebook.phase === 'starting' || facebook.phase === 'complete';
-  useErrorToast(facebook.phase === 'error' ? facebook.message : instagram.phase === 'error' ? instagram.message : null);
+  const busy = (callback.phase === 'starting' || callback.phase === 'complete') && callback.via === 'facebook';
+  // An emailed link that fails while Welcome is up, such as one that opened the app, reports here too.
+  useErrorToast(callback.phase === 'error' ? callback.message : instagram.phase === 'error' ? instagram.message : null);
 
   return <View style={styles.page}>
     <View style={styles.header}>

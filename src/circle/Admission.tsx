@@ -17,7 +17,8 @@ function maskEmail(value: string) {
   return `${name.slice(0, 2)}•••@${domain}`;
 }
 
-function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; onVerified: () => void | Promise<void> }) {
+/** Adds a recovery email to the account signed in now, with a six-digit code. */
+function EmailCodeForm({ onVerified }: { onVerified: () => void | Promise<void> }) {
   const { auth } = useRuntime();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState('');
@@ -34,7 +35,7 @@ function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; o
 
   function send(to: string) {
     void action.run(async () => {
-      await unwrap(auth(addEmail ? 'send-account-email' : 'send', to));
+      await unwrap(auth('send-account-email', to));
       setSentTo(to);
       setCooldown(60);
       setOtp('');
@@ -48,7 +49,7 @@ function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; o
     }
     void action.run(async () => {
       if (!verified) {
-        await unwrap(auth(addEmail ? 'verify-account-email' : 'verify', sentTo, otp.trim()));
+        await unwrap(auth('verify-account-email', sentTo, otp.trim()));
         setVerified(true);
       }
       await onVerified();
@@ -62,10 +63,10 @@ function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; o
     </Field> : <Field label="Email address"><Input name="email" type="email" autoComplete="email" value={email}
       onValueChange={value => setEmail(value)} placeholder="you@example.com" required maxLength={254} /></Field>}
     <Button type="submit" disabled={action.busy}>
-      {verified ? 'Continue' : sentTo ? 'Verify and continue' : addEmail ? 'Send verification code' : 'Send sign-in code'} <ArrowRight size={17} color="#fff" aria-hidden />
+      {verified ? 'Continue' : sentTo ? 'Verify and continue' : 'Send verification code'} <ArrowRight size={17} color="#fff" aria-hidden />
     </Button>
     <Feedback {...action} />
-    {sentTo && !verified && <Block className="actions">
+    {sentTo !== '' && !verified && <Block className="actions">
       <Button tone="ghost" disabled={action.busy || cooldown > 0} onClick={() => send(sentTo)}>
         {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
       </Button>
@@ -74,22 +75,59 @@ function EmailCodeForm({ addEmail = false, onVerified }: { addEmail?: boolean; o
   </Form>;
 }
 
+/**
+ * Emails a Supabase magic link. Opening it comes back through the auth callback, which signs in and moves on to where
+ * the person was headed, as Continue with Instagram does.
+ */
+function EmailLinkForm() {
+  const { auth, callback } = useRuntime();
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  // A link reports here only if it fails while this form is open. Earlier errors were shown where they happened.
+  const [opened] = useState(callback);
+  const action = useAction();
+  const signingIn = (callback.phase === 'starting' || callback.phase === 'complete') && callback.via === 'email';
+  const linkError = callback !== opened && callback.phase === 'error' ? callback.message : '';
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(seconds => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  function send(to: string) {
+    void action.run(async () => {
+      await unwrap(auth('send', to));
+      setSentTo(to);
+      setCooldown(60);
+    }, sentTo ? 'A new link was sent.' : undefined);
+  }
+
+  return <Form className="form" onSubmit={() => { if (!sentTo) send(email.trim().toLowerCase()); }}>
+    {sentTo ? <Copy role="status">{`We emailed a sign-in link to ${maskEmail(sentTo)}. Open it on this device to sign in.`}</Copy>
+      : <Field label="Email address"><Input name="email" type="email" autoComplete="email" value={email}
+        onValueChange={value => setEmail(value)} placeholder="you@example.com" required maxLength={254} /></Field>}
+    {!sentTo && <Button type="submit" disabled={action.busy || signingIn}>
+      Send sign-in link <ArrowRight size={17} color="#fff" aria-hidden />
+    </Button>}
+    <Feedback busy={action.busy || signingIn} error={action.error || linkError} success={action.success} />
+    {sentTo !== '' && <Block className="actions">
+      <Button tone="ghost" disabled={action.busy || signingIn || cooldown > 0} onClick={() => send(sentTo)}>
+        {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend link'}
+      </Button>
+      <Button tone="ghost" disabled={action.busy || signingIn} onClick={() => setSentTo('')}>Use another email</Button>
+    </Block>}
+  </Form>;
+}
+
 export function SignIn({ configured, compact = false }: { configured: boolean; compact?: boolean }) {
-  const { request, returnPath, invitation, clearReturnPath, navigate, refresh } = useRuntime();
   const Container = compact ? Block : Panel;
   return <Block className="auth-layout">
     <PageHeading title="Welcome to the circle." description="Sign in with the email your invite went to, if you have one." />
     <Container className="auth-panel">
       {!configured ? <Block role="alert" className="feedback danger"><KeyRound size={19} aria-hidden /> Email sign-in is unavailable until Supabase Auth and the API are configured.</Block> :
-        <EmailCodeForm onVerified={async () => {
-          const me = await request<Me>('/me');
-          refresh();
-          const target = returnPath() ?? invitation();
-          const home = nativeHome(me);
-          const next = nativeSignInTarget(home, target);
-          clearReturnPath();
-          navigate(next, true);
-        }} />}
+        <EmailLinkForm />}
     </Container>
     {!compact && <Link to="/">Back to Stan CONNECT</Link>}
   </Block>;
@@ -189,7 +227,7 @@ export function ConnectStanley() {
 
 export function AccountEmailForm() {
   const { refresh } = useRuntime();
-  return <EmailCodeForm addEmail onVerified={refresh} />;
+  return <EmailCodeForm onVerified={refresh} />;
 }
 
 export function useSignOut(onDone?: () => void) {
@@ -234,7 +272,7 @@ type Inspection = {
 };
 
 export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
-  const { request, signInFor, rememberInvite, navigate, accountPath, refresh, facebook, startFacebookFor } = useRuntime();
+  const { request, signInFor, rememberInvite, navigate, accountPath, refresh, callback, startFacebookFor } = useRuntime();
   const action = useAction();
   const [inspection, setInspection] = useState<Inspection>();
   const [error, setError] = useState<unknown>();
@@ -245,7 +283,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
   const signedInUser = me?.userId;
   const needsEmail = me?.hasVerifiedEmail === false;
   const valid = isInvitePath(path);
-  const opening = facebook.phase === 'starting' || facebook.phase === 'complete';
+  const opening = callback.phase === 'starting' || callback.phase === 'complete';
   useEffect(() => {
     if (!signedInUser || !valid || needsEmail) return;
     let active = true;
@@ -275,7 +313,7 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
         </Button>
         <Button tone="secondary" disabled={opening} onClick={() => signInFor(path)}>Sign in to view invitation</Button>
       </Block>
-      <Feedback error={facebook.phase === 'error' ? facebook.message : ''} />
+      <Feedback error={callback.phase === 'error' ? callback.message : ''} />
     </Panel>}
     {needsEmail && <Panel className="auth-panel" title="Verify your invitation address"
       description="Enter the email address that received this invitation.">

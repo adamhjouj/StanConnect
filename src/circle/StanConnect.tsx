@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Component, createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Me } from '../../web/lib/contracts/member';
-import { facebookReturnPath } from '../auth';
+import { authCallbackPath } from '../auth';
 import { instagramReturnPath, type InstagramPurpose, type InstagramStatus } from '../auth/instagramFlow';
 import { ApplicationPage, ConnectStanley, InstagramReturn, Invitation, SignIn, nativeSignInTarget } from './Admission';
 import { PlacementPage } from './Placement';
@@ -20,7 +20,7 @@ import { MeetChatPage } from './MeetChat';
 import { MeetRevealPage } from './MeetReveal';
 import { CirclePage, ConnectionsPage, MemberPage, ProfileCardPage, ProfilePage } from './Member';
 import { MatchPage, RoundPage } from './Rounds';
-import { RequestError, RuntimeProvider, isInvitePath, safePath, unwrap, useRead, useRuntime, type AuthGateway, type FacebookStatus, type Gateway } from './runtime';
+import { RequestError, RuntimeProvider, isInvitePath, safePath, unwrap, useRead, useRuntime, type AuthGateway, type CallbackStatus, type Gateway } from './runtime';
 const storageKey = 'stan-connect:pending-invite';
 const localRead = (key: string) => { try { return window.sessionStorage.getItem(key); } catch { return null; } };
 const localWrite = (key: string, value: string | null) => {
@@ -43,10 +43,10 @@ type Props = {
   request: Gateway;
   authenticate: AuthGateway;
   openExternal: (url: string) => Promise<void>;
-  facebook: FacebookStatus;
+  callback: CallbackStatus;
   startFacebook: () => Promise<void>;
-  /** Ends a finished Facebook sign-in, with the message to show if the account didn't load. */
-  settleFacebook: (error?: string) => void;
+  /** Ends a finished Facebook or email-link sign-in, with the message to show if the account didn't load. */
+  settleCallback: (error?: string) => void;
   instagram: InstagramStatus;
   startInstagram: (target: string | null, purpose?: InstagramPurpose) => Promise<void>;
   startDemo?: () => void;
@@ -56,7 +56,7 @@ type Props = {
 
 export default function StanConnect({
   children, navigation, native, configured, nativeSignedIn, nativePath, linkRevision, request, authenticate, openExternal,
-  facebook, startFacebook, settleFacebook, instagram, startInstagram, startDemo, resumeInstagram, saveNativeInvite,
+  callback, startFacebook, settleCallback, instagram, startInstagram, startDemo, resumeInstagram, saveNativeInvite,
 }: Props) {
   const { path, navigate: navigateRoute } = navigation;
   const [revision, setRevision] = useState(0);
@@ -126,7 +126,7 @@ export default function StanConnect({
       navigate,
       accountPath,
       auth: authenticate,
-      facebook,
+      callback,
       startFacebookFor: (next?: string | null) => {
         const target = safePath(next);
         if (target && isInvitePath(target)) rememberInvite(target);
@@ -159,32 +159,32 @@ export default function StanConnect({
       rememberInvite,
       invitation,
     };
-  }, [accountPath, authenticate, facebook, instagram, native, navigate, openExternal, rememberInvite, rememberReturnPath,
+  }, [accountPath, authenticate, callback, instagram, native, navigate, openExternal, rememberInvite, rememberReturnPath,
     requestData, resumeInstagram, revision, refresh, startDemo, startFacebook, startInstagram]);
 
-  // Set while a finished Facebook sign-in moves on from the web return page, so the page doesn't send it to Welcome.
-  const leavingFacebook = useRef(false);
-  // Facebook signed someone in. Like the email sign-in, go on to where they were headed, or their account.
+  // Set while a finished sign-in moves on from the web callback page, so the page doesn't send it to Welcome.
+  const leavingCallback = useRef(false);
+  // Facebook or an emailed link signed someone in. Go on to where they were headed, or their account.
   useEffect(() => {
-    if (facebook.phase !== 'complete') return;
+    if (callback.phase !== 'complete') return;
     let active = true;
     requestData<Me>('/me').then(me => {
       if (!active) return;
       refresh();
       const target = runtime.returnPath() ?? runtime.invitation();
       runtime.clearReturnPath();
-      leavingFacebook.current = true;
+      leavingCallback.current = true;
       navigate(nativeSignInTarget(nativeHome(me), target), true);
-      settleFacebook();
-    }, () => { if (active) settleFacebook('Your account couldn’t be loaded. Try again.'); });
+      settleCallback();
+    }, () => { if (active) settleCallback('Your account couldn’t be loaded. Try again.'); });
     return () => { active = false; };
-  }, [facebook, navigate, refresh, requestData, runtime, settleFacebook]);
+  }, [callback, navigate, refresh, requestData, runtime, settleCallback]);
 
-  // The web return page has nothing to show once Facebook is done with: back to Welcome, which shows any error.
+  // The web callback page has nothing to show once the sign-in is done with: back to Welcome, which shows any error.
   useEffect(() => {
-    if (path !== facebookReturnPath) leavingFacebook.current = false;
-    else if (!leavingFacebook.current && (facebook.phase === 'idle' || facebook.phase === 'error')) navigate('/', true);
-  }, [facebook.phase, navigate, path]);
+    if (path !== authCallbackPath) leavingCallback.current = false;
+    else if (!leavingCallback.current && (callback.phase === 'idle' || callback.phase === 'error')) navigate('/', true);
+  }, [callback.phase, navigate, path]);
   return <RuntimeProvider value={runtime}>
     <CircleSessionProvider configured={configured} nativeSignedIn={nativeSignedIn}>
       {children}
@@ -232,7 +232,7 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
   const holdWelcome = configured && path === '/' && !anon;
   const homeTarget = holdWelcome && read.current && signedIn
     ? invitation() ?? (me ? nativeHome(me) : '/web') : null;
-  const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath || path === facebookReturnPath;
+  const publicPage = path === '/' || path === '/sign-in' || path === instagramReturnPath || path === authCallbackPath;
   const invite = path.startsWith('/invite/');
   const blocked = path.startsWith('/curator') ? !me?.curator :
     (['/circle', '/rounds', '/matches', '/connections', '/feed', '/inspo', '/meet', '/inbox']
@@ -263,7 +263,7 @@ export function CircleScreen({ path, back, tab, showHeader, active = true }: {
     fullScreen = true;
     screen = <InstagramReturn me={me} />;
   }
-  else if (path === facebookReturnPath) {
+  else if (path === authCallbackPath) {
     fullScreen = true;
     screen = <Waiting />;
   }

@@ -49,7 +49,7 @@ function auth() {
 
 function authFailure(error: AuthError, message: string) {
   if (error.code === 'anonymous_provider_disabled') return new ApiError(503, 'setup_required', message);
-  if (error.status === 429) return new ApiError(429, 'rate_limited', 'Wait before requesting another code.');
+  if (error.status === 429) return new ApiError(429, 'rate_limited', 'Wait a minute before asking for another email.');
   if (error.status === undefined || error.status >= 500) return new ApiError(503, 'unavailable', message);
   return new ApiError(422, 'invalid_input', message);
 }
@@ -62,18 +62,23 @@ function normalizedEmail(email: string) {
   return normalized;
 }
 
-export async function sendOtp(email: string): Promise<void> {
-  const { error } = await auth().signInWithOtp({ email: normalizedEmail(email), options: { shouldCreateUser: false } });
-  if (error) throw authFailure(error, 'The code could not be sent. Check the address and try again.');
+/**
+ * Emails a Supabase magic link that comes back to redirectTo with a token hash, for finishAuthCallback. An address
+ * with no account gets one, as Continue with Instagram makes one for a new Facebook login.
+ */
+export async function sendSignInLink(email: string, redirectTo: string): Promise<void> {
+  const { error } = await auth().signInWithOtp({ email: normalizedEmail(email), options: { emailRedirectTo: redirectTo } });
+  if (error) throw authFailure(error, 'The link could not be sent. Check the address and try again.');
 }
 
-export async function verifyOtp(email: string, token: string, type: 'email' | 'email_change' = 'email'): Promise<void> {
+/** Confirms the recovery email that sendAccountEmailOtp sent a code to, for the account signed in now. */
+export async function verifyAccountEmail(email: string, token: string): Promise<void> {
   if (!/^\d{6}$/.test(token.trim())) throw new ApiError(422, 'invalid_input', 'Enter the six-digit code from your email.');
-  const owner = type === 'email_change' ? (await getSession())?.user.id : undefined;
-  if (type === 'email_change' && !owner) throw new ApiError(401, 'unauthenticated', 'Your session has expired.');
-  const { data, error } = await auth().verifyOtp({ email: normalizedEmail(email), token: token.trim(), type });
+  const owner = (await getSession())?.user.id;
+  if (!owner) throw new ApiError(401, 'unauthenticated', 'Your session has expired.');
+  const { data, error } = await auth().verifyOtp({ email: normalizedEmail(email), token: token.trim(), type: 'email_change' });
   if (error) throw authFailure(error, 'The code is invalid or has expired. Request another code and try again.');
-  if (!data.session || !data.user?.email_confirmed_at || data.user.is_anonymous || (owner && data.user.id !== owner)) {
+  if (!data.session || !data.user?.email_confirmed_at || data.user.is_anonymous || data.user.id !== owner) {
     throw new ApiError(401, 'unauthenticated', 'The email address still needs to be verified.');
   }
 }
@@ -127,10 +132,10 @@ export async function startDeviceSession(): Promise<string> {
   return data.session.access_token;
 }
 
-/** Where Facebook sign-in returns to the native app. Supabase's redirect allow list names it too. */
-export const facebookReturn = 'stanconnect://auth/callback';
-/** Where it returns on the web, as a page of its own, so leaving it drops the code from the address. */
-export const facebookReturnPath = '/auth/callback';
+/** Where Facebook sign-in and emailed sign-in links return to the native app. Supabase's redirect allow list names it too. */
+export const authCallback = 'stanconnect://auth/callback';
+/** Where they return on the web, as a page of its own, so leaving it drops the code or token from the address. */
+export const authCallbackPath = '/auth/callback';
 const facebookUnavailable = 'Facebook sign-in is temporarily unavailable. Try again.';
 
 async function facebookEnabled() {
@@ -166,12 +171,33 @@ export async function signsInWithFacebook(): Promise<boolean> {
   return session?.user.identities?.some(identity => identity.provider === 'facebook') === true;
 }
 
-/** Signs in with the code in Supabase's return URL. False means the person turned Facebook down. */
-export async function finishFacebook(returnUrl: string): Promise<boolean> {
+/** Whether a return to the auth callback came from an emailed sign-in link, rather than from Facebook. */
+export function isSignInLink(returnUrl: string) {
+  return /[?#&]token_hash=/.test(returnUrl);
+}
+
+/**
+ * Signs in with what came back to the auth callback: an emailed link's token hash, or the code Facebook's login left.
+ * False means the person turned Facebook down.
+ */
+export async function finishAuthCallback(returnUrl: string): Promise<boolean> {
   const url = new URL(returnUrl);
   // Supabase puts the code, or what went wrong, in the query. Older servers send errors in the fragment.
   const fields = new URLSearchParams(url.hash.slice(1));
   url.searchParams.forEach((value, name) => fields.set(name, value));
+  const tokenHash = fields.get('token_hash');
+  if (tokenHash) {
+    // The email template puts it there. Unlike Facebook's code, it needs nothing this device kept, so it works on
+    // whichever device opens the email. Type email takes the first link, which confirms a new account, and later ones.
+    const { data, error } = await auth().verifyOtp({ token_hash: tokenHash, type: 'email' });
+    if (error) {
+      throw authFailure(error, error.status !== undefined && error.status < 500
+        ? 'This sign-in link has expired or was already used. Ask for another one.'
+        : 'Stan CONNECT could not be reached. Check your connection and open the link again.');
+    }
+    if (!data.session) throw new ApiError(401, 'unauthenticated', 'The session could not be started.');
+    return true;
+  }
   const code = fields.get('code');
   if (!code) {
     if (fields.get('error') === 'access_denied') return false;

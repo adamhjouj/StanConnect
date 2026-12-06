@@ -106,7 +106,7 @@ class FixtureBrowser {
     }`);
     const sendCode = () => this.command("run-code", `async page => {
       const delivery = page.waitForResponse(r => r.url().includes(${JSON.stringify(invitationUrl ? '/auth/v1/user' : '/auth/v1/otp')}) && r.request().method() === ${JSON.stringify(invitationUrl ? 'PUT' : 'POST')});
-      await page.getByRole('button',{name:${JSON.stringify(invitationUrl ? 'Send verification code' : 'Send sign-in code')}}).click();
+      await page.getByRole('button',{name:${JSON.stringify(invitationUrl ? 'Send verification code' : 'Send sign-in link')}}).click();
       return (await delivery).status();
     }`);
     let sent = Number(await sendCode());
@@ -116,20 +116,31 @@ class FixtureBrowser {
       await delay(60_000);
       sent = Number(await sendCode());
     }
-    assert.ok(sent >= 200 && sent < 300, `The local OTP request returned ${sent}.`);
-    let code;
-    for (let i = 0; i < 60 && !code; i++) {
+    assert.ok(sent >= 200 && sent < 300, `The local email request returned ${sent}.`);
+    // A recovery email is confirmed with a six-digit code. Signing in uses the magic link, back to this origin.
+    const find = (body: string) => invitationUrl
+      ? body.match(/\b\d{6,8}\b/)?.[0]
+      : body.match(/href="([^"]*\/auth\/callback\?token_hash=[^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
+    let found;
+    for (let i = 0; i < 60 && !found; i++) {
       const message = (await list()).find(row => !previous.has(row.ID));
       if (message) {
         const body = await (await fetch(`${mail}/api/v1/message/${message.ID}`)).json();
-        code = String(body.Text || body.HTML || "").match(/\b\d{6,8}\b/)?.[0];
+        found = find(String(invitationUrl ? body.Text || body.HTML : body.HTML || body.Text || ""));
       }
-      if (!code) await delay(500);
+      if (!found) await delay(500);
     }
-    assert.ok(code, "A numeric OTP must arrive in the isolated inbox.");
+    assert.ok(found, invitationUrl ? "A numeric code must arrive in the isolated inbox." : "A sign-in link must arrive in the isolated inbox.");
+    if (invitationUrl) {
+      await this.command("run-code", `async page => {
+        await page.locator('input[autocomplete=one-time-code]').fill(${JSON.stringify(found)});
+        await page.getByRole('button',{name:'Verify and continue'}).click();
+      }`);
+    } else {
+      assert.equal(new URL(found).origin, this.origin);
+      await this.command("open", found);
+    }
     await this.command("run-code", `async page => {
-      await page.locator('input[autocomplete=one-time-code]').fill(${JSON.stringify(code)});
-      await page.getByRole('button',{name:'Verify and continue'}).click();
       await page.waitForFunction(() => Object.keys(localStorage).some(k => k.endsWith('-auth-token') && JSON.parse(localStorage[k])?.user?.email_confirmed_at));
     }`);
     if (previousUser) {
