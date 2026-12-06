@@ -42,6 +42,11 @@ function byteRange(header: string | null, size: number): { offset: number; lengt
   return { offset: start, length: end - start + 1 };
 }
 
+/** Where the iOS-playable copy of an exported montage is kept: `jobs/<id>/montage.mp4` → `jobs/<id>/montage-ios.mp4`. */
+function playableKey(key: string) {
+  return key.replace(/\.mp4$/, '-ios.mp4');
+}
+
 async function readJson(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0]?.trim() !== 'application/json') return;
   const reader = request.body?.getReader();
@@ -129,7 +134,9 @@ export default {
       if (result.state === 'missing') return json({ error: 'not_found' }, 404);
       if (result.state === 'unauthorized') return json({ error: 'unauthorized' }, 401);
       if (result.state === 'not_ready') return json({ error: 'not_ready' }, 409, { 'Retry-After': '5' });
-      const stored = await env.MEDIA.head(result.key);
+      // Studio exports Opus audio with the index at the end, which iOS won't play. Where a copy was made with AAC audio
+      // and the index first (the video stream untouched), that copy is the one served.
+      const stored = await env.MEDIA.head(playableKey(result.key)) ?? await env.MEDIA.head(result.key);
       if (!stored) return json({ error: 'not_found' }, 404);
       const headers = new Headers({
         'content-type': 'video/mp4',
@@ -146,7 +153,7 @@ export default {
       headers.set('content-length', String(range ? range.length : stored.size));
       if (range) headers.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${stored.size}`);
       if (request.method === 'HEAD') return new Response(null, { status, headers });
-      const object = await env.MEDIA.get(result.key, range ? { range } : undefined);
+      const object = await env.MEDIA.get(stored.key, range ? { range } : undefined);
       if (!object?.body) return json({ error: 'not_found' }, 404);
       return new Response(object.body, { status, headers });
     }
