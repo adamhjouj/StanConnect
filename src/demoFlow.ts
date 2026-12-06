@@ -1,5 +1,5 @@
 // Test mode starts only after holding Sign in with email for two seconds. No backend is needed.
-// Leon and Parth both live here. Continue with Facebook signs in whoever is next, and the link
+// Leon and Parth both live here. Continue with Instagram signs in whoever is next, and the link
 // stanconnect://demo/parth (or /leon) hands the phone to the other one.
 // In a browser the same build runs the script too: /demo/parth is the link there, and state is kept in localStorage so it
 // survives the page load.
@@ -144,7 +144,7 @@ export function clearDemoNote() {
   emit();
 }
 
-/** Continue with Facebook: signs in whoever the script is waiting for. */
+/** Continue with Instagram: signs in whoever the script is waiting for. */
 export function demoSignIn() {
   state.active = state.next;
   if (!state.seen.includes(state.next)) state.seen.push(state.next);

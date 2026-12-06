@@ -155,10 +155,14 @@ async function userClient(request: Request, config: Config) {
   const { data, error } = await db.auth.getUser(token);
   if (error && (error.status === undefined || error.status >= 500)) throw gatewayFailure({ code: 'unavailable' });
   const user = data.user;
-  if (error || !user || (!user.is_anonymous && (!user.email_confirmed_at || !user.email))) {
+  const verifiedEmail = Boolean(user?.email_confirmed_at && user.email);
+  // Facebook shares no email for some accounts, and signing in with it is enough on its own.
+  const facebook = user?.identities?.some(identity => identity.provider === 'facebook') === true;
+  if (error || !user || (!user.is_anonymous && !verifiedEmail && !facebook)) {
     throw gatewayFailure({ code: 'unauthenticated' });
   }
-  return { db, actor: user.id, deviceSession: user.is_anonymous === true, stanleyChannel: user.user_metadata?.stanleyChannel as unknown,
+  // Without a verified email, only the database knows whether the account may open the app.
+  return { db, actor: user.id, unverified: !verifiedEmail, stanleyChannel: user.user_metadata?.stanleyChannel as unknown,
     onboarding: onboardingSchema.safeParse(user.user_metadata?.onboarding).data };
 }
 
@@ -301,7 +305,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
 
       const route = gatewayRoute(request.method, url);
-      const { db, actor, deviceSession, stanleyChannel, onboarding } = await userClient(request, config);
+      const { db, actor, unverified, stanleyChannel, onboarding } = await userClient(request, config);
       const requestKey = route.readOnly ? undefined : idempotencyKey(request.headers.get('Idempotency-Key'));
       const body = route.validate(request.method === 'GET' ? null : await boundedJson(request));
       const path = route.path;
@@ -436,8 +440,8 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       }
       if (path.length === 2 && path[0] === 'me' && path[1] === 'placement') {
         if (!admin) throw gatewayFailure({ code: 'setup_required' });
-        // Placement uses a service client, so first check the caller's bound device session.
-        if (deviceSession) {
+        // Placement uses a service client, so first check that the database lets an account without an email in.
+        if (unverified) {
           const { data, error } = await db.rpc('sc_api', { p_method: 'GET', p_path: ['me'], p_body: {} });
           if (error || data?.error) throw gatewayFailure(error ?? data.error);
           if (data?.data?.userId !== actor) throw gatewayFailure({ code: 'unauthenticated' });

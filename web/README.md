@@ -32,11 +32,12 @@ Instagram uses the existing registered Meta callback. For a custom HTTPS preview
 
 The shared welcome screen draws the same Three.js scene in Expo GL on mobile and WebGL2 in browsers. The globe shows illustrative routes from Toronto and has a still-image fallback.
 
-**Continue with Facebook** on the welcome screen and on invitations signs in through Supabase Auth’s Facebook provider. It asks only for the person’s name, picture and email, so it takes one tap, and it signs a returning member back in. Onboarding then opens **Connect your Instagram**, which links the member’s Creator or Business account through Meta’s business login below. Members can skip that step.
+**Continue with Instagram** on the welcome screen and on invitations keeps Instagram’s look, but signs in through Supabase Auth’s Facebook provider. It asks only for the person’s name, picture and email, so it takes one tap, and it signs a returning member back in. Onboarding then opens **Connect your Instagram**, which links the member’s Creator or Business account through Meta’s business login below. Members can skip that step.
 
 Meta offers plain Facebook Login only to an app whose use case is **Authenticate and request data from users with Facebook Login**, and that use case can’t share an app with the Instagram one, so sign-in uses its own Meta app.
 
 1. Create that app, add the `email` permission, and under **Facebook Login → Settings** add Supabase’s callback, `https://<project>.supabase.co/auth/v1/callback`, to **Valid OAuth Redirect URIs**. Turn on the Facebook provider in the Supabase dashboard (**Authentication → Sign In / Providers**) with the app’s ID and secret, and add `stanconnect://auth/callback` and the web app’s `/auth/callback` page, such as `https://<web origin>/auth/callback`, to **URL Configuration → Redirect URLs**. While the app is in development mode, only people with a role on it can sign in. Publish it for everyone else.
+   Turn on the provider’s **Allow users without an email** too. Facebook shares no email for some accounts, such as those made with a phone number, even when the person grants it. Those members sign in anyway, and onboarding asks them for a recovery email, which they can skip. Without the setting they’re told to sign in with email instead.
 2. For the local stack, put the same values in `web/.env.local`, which the Supabase CLI reads, and restart it with `supabase --workdir web stop` and `start`. Facebook won’t send a browser to `127.0.0.1`, so use an HTTPS address that proxies to the local Auth server, such as a Tailscale Serve route for `/auth/v1`:
    ```
    SUPABASE_AUTH_EXTERNAL_FACEBOOK_ENABLED=true
@@ -44,14 +45,14 @@ Meta offers plain Facebook Login only to an app whose use case is **Authenticate
    SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET=<app secret>
    SUPABASE_AUTH_EXTERNAL_FACEBOOK_REDIRECT_URI=https://<host>/auth/v1/callback
    ```
-   Without them the provider stays off, and **Continue with Facebook** says sign-in isn’t set up yet.
+   Without them the provider stays off, and **Continue with Instagram** says sign-in isn’t set up yet. `config.toml` already allows users without an email, which needs Supabase CLI 2.50 or later. Use a 2.x release, such as 2.98.0, which the migrations workflow uses: 3.x no longer reads this config’s `[inbucket]` section.
 
 Connecting Instagram uses Meta’s business login:
 
 1. For **Connect your Instagram**, open **Manage messaging & content on Instagram** in the Meta App Dashboard, choose **API setup with Unified login**, link the app to its business portfolio and identify the Facebook Login for Business configuration ID. Save the exact public HTTPS callback ending in `/api/instagram/callback` on that configuration and set it in `INSTAGRAM_REDIRECT_URI`. Set `META_APP_ID` and `META_APP_SECRET` to the Meta app’s ID and secret from **App settings → Basic**, and `INSTAGRAM_CONFIG_ID` to the configuration ID. Public onboarding requires the access level and review Meta specifies. [Meta’s Unified Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
 2. The server can also run Instagram’s own login, from an older app with **API setup with Instagram login** (`INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`, with the same callback in its **OAuth redirect URIs**). Meta no longer offers that setup to new apps, and the app no longer starts it: it signs in with Facebook. [Meta’s Instagram Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login)
 3. Set the Supabase service key in `SUPABASE_SECRET_KEY` on the server. Set `APP_BASE_URL` to the Expo web origin and serve the app shell at `/instagram/return`. The native build registers the `stanconnect` scheme.
-4. After **Continue with Facebook**, tap **Continue with Instagram** on **Connect your Instagram**, select the business portfolio that manages your Instagram account and share exactly one Creator or Business account. Personal invitations still verify the address they were sent to.
+4. After signing in with **Continue with Instagram** on the welcome screen, tap **Continue with Instagram** again on **Connect your Instagram**, select the business portfolio that manages your Instagram account and share exactly one Creator or Business account. Personal invitations still verify the address they were sent to.
 
 An older deployment that sets `INSTAGRAM_CONFIG_ID` without `META_APP_ID` keeps working: its `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` are read as the Meta app’s.
 

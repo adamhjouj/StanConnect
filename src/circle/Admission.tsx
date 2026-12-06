@@ -8,7 +8,7 @@ import { dateTime, isInvitePath, RequestError, useAction, useRead, useRuntime, u
 import { Block, Copy, Disclosure } from '../ui/Content';
 import { Field, Form, Input, Toggle } from '../ui/Form';
 import { confirmAction } from '../ui/environment';
-import { setStanleyChannel } from '../auth';
+import { setStanleyChannel, signsInWithFacebook } from '../auth';
 import { ConnectInstagram } from './ConnectInstagram';
 import { nativeHome } from './onboardingProgress';
 
@@ -206,11 +206,11 @@ export function useSignOut(onDone?: () => void) {
   }) };
 }
 
-/** Log out, after a warning: without a recovery email there may be no way back in to the account. */
+/** Log out, after a warning: without a recovery email or Facebook there may be no way back in to the account. */
 export function useLogOut(me?: Me) {
   const { action, signOut } = useSignOut();
   return { action, logOut: async () => {
-    const warning = me?.hasVerifiedEmail === false
+    const warning = me?.hasVerifiedEmail === false && !(await signsInWithFacebook())
       ? 'You haven’t added a recovery email, so you may not be able to sign back in to this account. Log out anyway?'
       : 'Log out of Stan Connect?';
     if (await confirmAction(warning)) await signOut();
@@ -266,13 +266,13 @@ export function Invitation({ path, me }: { path: string; me: Me | undefined }) {
     <PageHeading eyebrow="Personal invitation" title="There’s room at the table."
       description={inspection ? `${inspection.inviter.displayName} invited you to ${inspection.inspirationHandle
         ? `the @${inspection.inspirationHandle} Inspo Group` : inspection.circle.name}.`
-        : me ? undefined : 'Sign in to view your invitation to a private Toronto creator circle.'} />
+        : me ? undefined : 'Connect your Instagram to view your invitation to a private Toronto creator circle.'} />
     {!me && <Panel className="auth-panel">
       <Block className="actions">
         <Button disabled={opening} onClick={() => startFacebookFor(path)}>
-          {opening ? 'Opening Facebook…' : 'Continue with Facebook'} <ArrowRight size={17} color="#fff" aria-hidden />
+          {opening ? 'Opening Instagram…' : 'Continue with Instagram'} <ArrowRight size={17} color="#fff" aria-hidden />
         </Button>
-        <Button tone="secondary" disabled={opening} onClick={() => signInFor(path)}>Sign in with email</Button>
+        <Button tone="secondary" disabled={opening} onClick={() => signInFor(path)}>Sign in to view invitation</Button>
       </Block>
       <Feedback error={facebook.phase === 'error' ? facebook.message : ''} />
     </Panel>}

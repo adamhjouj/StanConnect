@@ -43,7 +43,7 @@ const authenticate: AuthGateway = async (action, email = '', otp = '') => {
 const facebookMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Facebook sign-in could not be completed. Try again.';
 
-// On the web, Supabase sends Continue with Facebook back to its return page with a code, or with what went wrong.
+// On the web, Supabase sends Facebook sign-in back to its return page with a code, or with what went wrong.
 function facebookCallback() {
   if (native || typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
@@ -75,7 +75,7 @@ export default function App({ children, navigation: router }: { children: ReactN
   }, []);
   const settleFacebook = useCallback((message?: string) => setFacebook(message ? { phase: 'error', message } : { phase: 'idle' }), []);
   const startFacebook = useCallback(async () => {
-    // The demo has no Facebook to open: Continue with Facebook signs in whoever the script is waiting for.
+    // The demo has no Facebook to open: Continue with Instagram signs in whoever the script is waiting for.
     if (demoEnabled) return demoSignIn();
     if (openingFacebook.current) return;
     openingFacebook.current = true;

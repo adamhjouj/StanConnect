@@ -151,3 +151,29 @@ test('Bun HTTP gateway checks origin and Supabase verified identity before a use
     backend.stop(true);
   }
 });
+
+test('a Facebook account without an email reaches the database, and an account with neither does not', async () => {
+  const users: Record<string, unknown> = {
+    'Bearer face.book.member': { id: member, identities: [{ provider: 'facebook', identity_data: { sub: '1000000000000001' } }] },
+    'Bearer no.email.member': { id: member, identities: [] },
+  };
+  let rpcs = 0;
+  const backend = Bun.serve({ port: 0, hostname: '127.0.0.1', async fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (path === '/auth/v1/user') return Response.json(users[request.headers.get('Authorization') ?? '']);
+    rpcs += 1;
+    return Response.json({ data: { userId: member, hasVerifiedEmail: false } });
+  } });
+  try {
+    const handle = createApi(apiConfig({ APP_BASE_URL: app, EXPO_PUBLIC_SUPABASE_URL: backend.url.origin,
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'public-test-key' }));
+    const facebook = await handle(new Request(url('/api/me'), { headers: { Authorization: 'Bearer face.book.member' } }));
+    expect(facebook.status).toBe(200);
+    expect(rpcs).toBe(1);
+    const neither = await handle(new Request(url('/api/me'), { headers: { Authorization: 'Bearer no.email.member' } }));
+    expect(neither.status).toBe(401);
+    expect(rpcs).toBe(1);
+  } finally {
+    backend.stop(true);
+  }
+});

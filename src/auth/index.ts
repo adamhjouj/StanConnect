@@ -30,7 +30,7 @@ function auth() {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
-      // Continue with Facebook comes back with a code, which only this device can exchange.
+      // Facebook sign-in comes back with a code, which only this device can exchange.
       flowType: 'pkce',
     } });
     if (native) {
@@ -78,10 +78,11 @@ export async function verifyOtp(email: string, token: string, type: 'email' | 'e
   }
 }
 
+/** Adds a recovery email to an account that has none: an Instagram device account, or a Facebook one that shared none. */
 export async function sendAccountEmailOtp(email: string): Promise<void> {
-  if (!(await getSession())?.user.is_anonymous) {
-    throw new ApiError(401, 'unauthenticated', 'An Instagram-connected session is required to add an email.');
-  }
+  const user = (await getSession())?.user;
+  if (!user) throw new ApiError(401, 'unauthenticated', 'Your session has expired.');
+  if (!user.is_anonymous && user.email) throw new ApiError(409, 'state_conflict', 'This account already has an email.');
   const { error } = await auth().updateUser({ email: normalizedEmail(email) });
   if (error) throw authFailure(error, 'The code could not be sent. Check the address and try again.');
 }
@@ -126,7 +127,7 @@ export async function startDeviceSession(): Promise<string> {
   return data.session.access_token;
 }
 
-/** Where Continue with Facebook returns to the native app. Supabase's redirect allow list names it too. */
+/** Where Facebook sign-in returns to the native app. Supabase's redirect allow list names it too. */
 export const facebookReturn = 'stanconnect://auth/callback';
 /** Where it returns on the web, as a page of its own, so leaving it drops the code from the address. */
 export const facebookReturnPath = '/auth/callback';
@@ -151,10 +152,18 @@ export async function facebookAuthorizeUrl(redirectTo: string): Promise<string> 
     throw new ApiError(503, 'setup_required', 'Facebook sign-in isn’t set up yet. Sign in with email.');
   }
   const { data, error } = await client.signInWithOAuth({ provider: 'facebook',
-    options: { redirectTo, skipBrowserRedirect: true, scopes: 'email' } });
+    // Supabase asks for the email itself.
+    options: { redirectTo, skipBrowserRedirect: true } });
   if (error) throw authFailure(error, facebookUnavailable);
   if (!data.url) throw new ApiError(503, 'unavailable', facebookUnavailable);
   return data.url;
+}
+
+/** Whether this account signed in with Facebook, and so can always sign back in, even without an email. */
+export async function signsInWithFacebook(): Promise<boolean> {
+  if (demoEnabled || !authConfigured) return false;
+  const session = await getSession().catch(() => null);
+  return session?.user.identities?.some(identity => identity.provider === 'facebook') === true;
 }
 
 /** Signs in with the code in Supabase's return URL. False means the person turned Facebook down. */

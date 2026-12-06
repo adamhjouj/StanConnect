@@ -46,6 +46,9 @@ enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET)"
 redirect_uri = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_REDIRECT_URI)"
+# Facebook shares no email for some accounts, such as those made with a phone number. They sign in anyway and add a
+# recovery email in onboarding. Supabase CLI 2.50 and later read this.
+email_optional = true
 
 [auth.email]
 enable_signup = true

@@ -162,6 +162,8 @@ export default function StanConnect({
   }, [accountPath, authenticate, facebook, instagram, native, navigate, openExternal, rememberInvite, rememberReturnPath,
     requestData, resumeInstagram, revision, refresh, startDemo, startFacebook, startInstagram]);
 
+  // Set while a finished Facebook sign-in moves on from the web return page, so the page doesn't send it to Welcome.
+  const leavingFacebook = useRef(false);
   // Facebook signed someone in. Like the email sign-in, go on to where they were headed, or their account.
   useEffect(() => {
     if (facebook.phase !== 'complete') return;
@@ -171,6 +173,7 @@ export default function StanConnect({
       refresh();
       const target = runtime.returnPath() ?? runtime.invitation();
       runtime.clearReturnPath();
+      leavingFacebook.current = true;
       navigate(nativeSignInTarget(nativeHome(me), target), true);
       settleFacebook();
     }, () => { if (active) settleFacebook('Your account couldn’t be loaded. Try again.'); });
@@ -179,7 +182,8 @@ export default function StanConnect({
 
   // The web return page has nothing to show once Facebook is done with: back to Welcome, which shows any error.
   useEffect(() => {
-    if (path === facebookReturnPath && (facebook.phase === 'idle' || facebook.phase === 'error')) navigate('/', true);
+    if (path !== facebookReturnPath) leavingFacebook.current = false;
+    else if (!leavingFacebook.current && (facebook.phase === 'idle' || facebook.phase === 'error')) navigate('/', true);
   }, [facebook.phase, navigate, path]);
   return <RuntimeProvider value={runtime}>
     <CircleSessionProvider configured={configured} nativeSignedIn={nativeSignedIn}>

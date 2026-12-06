@@ -6,7 +6,7 @@ import type { InstagramPurpose, InstagramStatus } from '../auth/instagramFlow';
 export type Reply = { data: unknown } | { error: { code: string; message: string; status?: number } };
 export type Gateway = (path: string, method: string, body?: unknown, requestId?: string) => Promise<Reply>;
 export type AuthGateway = (action: 'send' | 'verify' | 'send-account-email' | 'verify-account-email' | 'sign-out', email?: string, code?: string) => Promise<Reply>;
-/** Continue with Facebook. complete means a session exists and the app still has to move on to the account. */
+/** Signing in with Facebook, which Welcome and invitations label Continue with Instagram. complete means a session exists and the app still has to move on to the account. */
 export type FacebookStatus = { phase: 'idle' } | { phase: 'starting' } | { phase: 'complete' } | { phase: 'error'; message: string };
 
 export class RequestError extends Error {
