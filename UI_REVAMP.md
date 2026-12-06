@@ -537,7 +537,8 @@ viewer is the page on the projector: Leon's and Parth's phones and Leon's iPad o
 activity. It is now a Stan page in the same family as the app. Screenshots are in `docs/ui-revamp/stream/`.
 
 Adam's follow-up replaced the Beeper chat card with the iPad. Telegram, open on Stanley's chat, is now the third live
-feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the policy's Beeper address are gone.
+feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the policy's Beeper address are gone. His
+next note turned the iPad to portrait, as tall as the iPhone 17, so the three devices stand side by side as a set.
 
 ### System
 
@@ -596,15 +597,19 @@ feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the
 
   Under each phone, the status is a chip in the same colour, then the name in 800 and the model.
 - **iPad.** The third feed, in the column the chat card had, as a glossy object like the phones:
-  - an iPad Pro 13″ in landscape, at Apple's proportions: a 281.6 × 215.5 mm body, a 264.8 × 198.6 mm display behind an
-    even 8.4 mm border, and concentric corners;
-  - the front camera in the middle of the long top edge, the volume buttons on the top edge and the top button on the
-    left, where they sit on the M4 model in landscape;
+  - an iPad Pro 13″ in portrait, at Apple's proportions: a 215.5 × 281.6 mm body, a 198.6 × 264.8 mm display behind an
+    even 8.4 mm border, and concentric corners. Its screen is 3:4, the shape of the iPad's own portrait screen share;
+  - the volume buttons on the right edge near the top, the top button on the top edge at the right, and the front
+    camera halfway down the right edge, where they sit on the M4 model in portrait;
   - Stan's silvers, the same dark glass, sheen and long violet shadow, turned −1.5°;
-  - as wide as its column, 30% of the screen (576 px at 1920). The phones share the rest, so they are about a fifth
-    smaller than before;
+  - as tall as the iPhone 17. At its real size it would be almost twice as tall, so it is drawn on the phones' scale at
+    the iPhone 17's height. All three take their size from one scale that fits the row: at 1920×1080 the iPhone 17 and
+    the iPad are both 692 px tall and the iPad is 530 px wide. The phones are the size they were beside the landscape
+    iPad;
   - the same bubble badge, tones, rings, caption and Waiting for setup screen. Its bubble holds Stanley on a white disc,
-    labelled IPAD, because he is purple and would vanish on the purple bubble.
+    labelled IPAD, because he is purple and would vanish on the purple bubble. It sits just inside the iPad's top-right
+    corner, rather than hanging off it like the phones', so the volume buttons stay in view. Parth's bubble still hangs
+    off his phone towards the iPad, so the iPad stands 9 mm further off to leave it room.
 - **Studio.** Stanley's card has a second row for Stanley Studio's latest montage, shown only once the relay has seen a
   `POST /v1/montages`: gold while it works ("Studio · Editing"), mint when ready, red if it failed. Adam's brief asked to
   keep the Studio badge. It had been taken off the page on `main` in 9dfc297, while the relay still reported it, so it
@@ -617,7 +622,8 @@ feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the
   - Bubbles and Stanley float 7 px over 7 s.
   - When a feed goes live, a mint ring rolls off the phone.
   - Reduce Motion stops all of it and shows numbers at their values.
-- **Full screen for the projector.** Only the stage and the logo remain, with the three devices side by side. Exit full
+- **Full screen for the projector.** Only the stage and the logo remain, with the three devices side by side at one
+  height. Exit full
   screen shows while the pointer moves, and the pointer and button hide 2.5 s after it stops.
 - **Dialog.** Stan's sheet: white, radius 28, a 32 px heading with one italic word ("Set up the *feeds*"), and the round
   close button.
@@ -666,7 +672,8 @@ Run with `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`, with the re
   - Reset demo with no key ("Enter the reset key.") and with a key against a local Worker that has no reset secrets,
     which refuses with 503 before reaching Supabase ("The reset didn't go through."). No reset was run.
 - **Simulated.** VDO.Ninja's "live" message only comes from its own origin. So the live screenshots set that state by
-  script. The phone screens are pass 4 screenshots. The iPad's is a plain chat drawn for the test, not Telegram.
+  script. The phone screens are pass 4 screenshots. The iPad's is a plain portrait chat drawn for the test, not
+  Telegram.
 
 **Fixed while checking:**
 - Each phone's long shadow fell across its caption, greying the name; the caption now sits above it.
@@ -674,6 +681,9 @@ Run with `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`, with the re
 - The story column spread apart at 1024 px and aligned right on a phone.
 - With the iPad: its bubble's rings widened the page at 1024 px, and on a phone the top bar's three buttons stretched it
   to 493 px. The page now clips sideways and the buttons wrap.
+- In portrait, the iPad's bubble at the top-right corner hid its volume buttons. It moved just inside the corner.
+- Parth's bubble came within 6 px of the iPad at laptop sizes; the iPad now stands 9 mm off, 12 px or more at every size
+  checked (1280×800 to 1920×1080).
 
 **The pass 4 test.** Put beside `reference/stan-home-hero.webp` and the finished app's Feed (`stream/three-way.jpg`), the
 viewer reads as the same company. The three share:

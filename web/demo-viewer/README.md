@@ -4,13 +4,13 @@ Open [the viewer](https://stream.typefloat.com) on the presentation laptop. Star
 
 Select **Set up feeds** on the laptop. Paste the iPhone 13 mini’s **Viewer Link** into Leon’s field, the iPhone 17’s into Parth’s, and the iPad’s into the iPad field. The viewer uses those fields to assign the streams. Choose **Full screen** for a projector or **Copy viewer link** to open the same feeds on another device. The copied link includes every stream, so send it to the intended viewers only. Links copied before the iPad was added still open their two phones, with the iPad waiting for setup. Viewers receive video with the audio muted.
 
-The phone frames share a scale based on the body dimensions in Apple’s specifications. The iPad frame has the iPad Pro 13-inch’s proportions in landscape and fills its column. [iPhone 13 mini](https://support.apple.com/en-us/111873) · [iPhone 17](https://www.apple.com/iphone-17/specs/) · [iPad Pro](https://www.apple.com/ipad-pro/specs/)
+The phone frames share a scale based on the body dimensions in Apple’s specifications. The iPad frame has the iPad Pro 13-inch’s proportions in portrait, drawn as tall as the iPhone 17 so the three stand together. [iPhone 13 mini](https://support.apple.com/en-us/111873) · [iPhone 17](https://www.apple.com/iphone-17/specs/) · [iPad Pro](https://www.apple.com/ipad-pro/specs/)
 
 If the mobile app generates a different Viewer Link after restarting a broadcast, update it using **Edit feeds** and copy the new viewer link.
 
 ## Show Stanley during the demo
 
-Stanley’s chat is the iPad’s feed. Open the Stanley conversation in Telegram on the iPad, in landscape, before starting its screen share. The projector shows the iPad well below its real size, so make Telegram’s text as large as it goes.
+Stanley’s chat is the iPad’s feed. Open the Stanley conversation in Telegram on the iPad, in portrait, before starting its screen share. Lock the iPad’s rotation, because a landscape share would show small in the portrait frame. The projector shows the iPad well below its real size, so make Telegram’s text as large as it goes.
 
 To show API calls as they happen, run `node web/demo-viewer/relay.mjs` from the repository root on a laptop signed into Wrangler. Open the printed viewer URL, or paste the printed API activity key into an existing viewer configuration. Keep the command running during the demo. The viewer counts successful `POST /v1/requests` calls. Once the relay sees a successful `POST /v1/montages`, a Studio row shows the latest montage. Activity clears two hours after the last call.
 

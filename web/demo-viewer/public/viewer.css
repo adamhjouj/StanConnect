@@ -99,16 +99,21 @@ em { font-style: italic; font-weight: 800; }
   --pad: clamp(20px, 2.9vw, 56px);
   --gap: clamp(24px, 3vw, 64px);
   --left: clamp(280px, 21vw, 410px);
-  --right: clamp(360px, 30vw, 600px); /* the iPad */
   --topbar: clamp(64px, 7.6vh, 88px);
   --caption: clamp(48px, 6vh, 66px);
   --bottom: clamp(20px, 3.4vh, 44px);
   --pair-gap: clamp(36px, 3.2vw, 64px);
-  /* Both phones share one scale in millimetres, from Apple's body dimensions, as large as the stage allows beside the
-     iPad, which fills its column. */
+  /*
+    The three devices share one scale in millimetres, from Apple's body dimensions, as large as the stage allows. The
+    phones are at their real sizes. The iPad, at its real size, would be almost twice as tall as the iPhone 17, so it is
+    drawn as tall as the iPhone 17 instead, to stand beside the phones as a set. Across, the row needs 142 mm for the
+    phones and their bubbles, and 123.5 mm for the iPad's column: the iPad's 114.5 mm and 9 mm before it, so Parth's
+    bubble clears it.
+  */
   --stage-height: calc(100svh - var(--topbar) - var(--caption) - var(--bottom) - 28px);
-  --center: calc(100vw - var(--left) - var(--right) - 2 * var(--gap) - 2 * var(--pad));
-  --mm: max(2.2px, min(calc(var(--stage-height) / 149.6), calc((var(--center) - var(--pair-gap)) / 142)));
+  --devices: calc(100vw - var(--left) - 2 * var(--gap) - 2 * var(--pad) - var(--pair-gap));
+  --mm: max(2.2px, min(calc(var(--stage-height) / 149.6), calc(var(--devices) / 265.5)));
+  --right: calc(var(--mm) * 123.5); /* the iPad's column */
   position: relative;
   isolation: isolate;
   min-height: 100svh;
@@ -465,7 +470,7 @@ h1 em {
 }
 
 .feed-parth { animation-delay: .18s; }
-.feed-ipad { animation-delay: .28s; }
+.feed-ipad { padding-left: calc(var(--mm) * 9); animation-delay: .28s; }
 
 .device {
   --shadow:
@@ -523,21 +528,21 @@ h1 em {
 }
 
 /*
-  iPad Pro 13″ (M4) in landscape: a 281.6 × 215.5 mm body and a 264.8 × 198.6 mm display (2752 × 2064 at 264 ppi),
-  so an even 8.4 mm border. Its corners are concentric, 12 mm outside and 3.6 mm on the display. Silver, in Stan's
-  silvers, and as wide as its column.
+  iPad Pro 13″ (M4) in portrait: a 215.5 × 281.6 mm body and a 198.6 × 264.8 mm display (2064 × 2752 at 264 ppi), so
+  an even 8.4 mm border. Its corners are concentric, 12 mm outside and 3.6 mm on the display. Silver, in Stan's silvers.
+  Drawn as tall as the iPhone 17 (149.6 mm on the shared scale), so 114.5 mm across.
 */
 .tablet {
-  width: 100%;
-  aspect-ratio: 281.6 / 215.5;
+  width: calc(var(--mm) * 114.5);
+  aspect-ratio: 215.5 / 281.6;
   --metal: linear-gradient(150deg, var(--brand-50) 0%, var(--line) 22%, var(--silver) 50%, var(--soft) 64%, var(--silver) 100%);
-  --body-radius: 4.26% / 5.57%;
-  --rail-inline: .32%;
-  --rail-block: .42%;
-  --glass-radius: 3.97% / 5.19%;
-  --screen-inline: 2.98%;
-  --screen-block: 3.92%;
-  --screen-radius: 1.36% / 1.81%;
+  --body-radius: 5.57% / 4.26%;
+  --rail-inline: .42%;
+  --rail-block: .32%;
+  --glass-radius: 5.19% / 3.97%;
+  --screen-inline: 3.92%;
+  --screen-block: 2.98%;
+  --screen-radius: 1.81% / 1.36%;
   rotate: -1.5deg;
 }
 
@@ -571,19 +576,20 @@ h1 em {
 .phone-side { top: 27%; height: 9%; }
 .phone-camera { top: 63%; height: 7%; }
 
-/* In landscape the iPad's volume buttons are on its top edge, at the left, and its top button is on the left edge. */
-.tablet-volume-up, .tablet-volume-down { top: -.55%; width: 5.4%; height: 1.1%; background: linear-gradient(180deg, var(--brand-50), var(--silver)); }
-.tablet-volume-up { left: 6.5%; }
-.tablet-volume-down { left: 12.8%; }
-.tablet-top { top: 7.5%; left: -.42%; width: .84%; height: 8.5%; }
+/* In portrait the iPad's volume buttons are on its right edge, near the top, and its top button is on the top edge, at
+   the right. */
+.tablet-volume-up, .tablet-volume-down { right: -.55%; left: auto; width: 1.1%; height: 5.4%; scale: -1 1; }
+.tablet-volume-up { top: 6.5%; }
+.tablet-volume-down { top: 12.8%; }
+.tablet-top { top: -.42%; right: 7.5%; left: auto; width: 8.5%; height: .84%; background: linear-gradient(180deg, var(--brand-50), var(--silver)); }
 
-/* Its front camera, in the middle of the long top edge. */
+/* Its front camera sits on the long edge, beside the volume buttons: on the right in portrait, halfway down. */
 .tablet-camera {
   position: absolute;
   z-index: 2;
-  top: 2.17%;
-  left: 50%;
-  width: .8%;
+  top: 50%;
+  left: 97.83%;
+  width: 1.04%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
@@ -674,8 +680,8 @@ h1 em {
 .placeholder-dots i:nth-child(2) { animation-delay: .15s; }
 .placeholder-dots i:nth-child(3) { animation-delay: .3s; }
 .feed[data-state='waiting'] .placeholder-dots { display: flex; }
-.tablet .placeholder { padding: 8%; }
-.tablet .placeholder-mark { width: 16%; }
+.tablet .placeholder { padding: 12%; }
+.tablet .placeholder-mark { width: 20%; }
 
 .video { z-index: 1; pointer-events: none; }
 .video iframe { width: 100%; height: 100%; border: 0; }
@@ -694,7 +700,8 @@ h1 em {
 
 .feed-leon .person-bubble { left: calc(var(--mm) * -14); rotate: -8deg; }
 .feed-parth .person-bubble { right: calc(var(--mm) * -14); rotate: 8deg; }
-.feed-ipad .person-bubble { top: calc(var(--size) * -.42); right: calc(var(--size) * -.28); rotate: 8deg; }
+/* The iPad's sits just inside its corner, clear of the volume buttons on its right edge. */
+.feed-ipad .person-bubble { right: calc(var(--mm) * 6); rotate: 8deg; }
 
 .person-bubble > img, .bubble-face {
   position: absolute;
@@ -931,7 +938,7 @@ dialog .reset-status[data-state='error'] { background: var(--danger-tint); color
 @media (max-width: 1180px) {
   .viewer {
     --stage-height: calc(100svh - var(--topbar) - var(--caption) - var(--bottom) - 40px);
-    --center: calc(100vw - var(--right) - var(--gap) - 2 * var(--pad));
+    --devices: calc(100vw - var(--gap) - 2 * var(--pad) - var(--pair-gap));
     /* The page scrolls down here, but the bubbles' rings never widen it. */
     overflow: clip visible;
   }
@@ -953,7 +960,7 @@ dialog .reset-status[data-state='error'] { background: var(--danger-tint); color
   .lead { max-width: none; }
   .stanley { max-width: 420px; }
   .feeds { padding-top: 24px; }
-  .feed-ipad { width: calc(100% - 32px); justify-self: start; padding-top: 52px; }
+  .feed-ipad { justify-self: center; padding: 52px 0 0; }
   .feed-caption { flex-direction: column; gap: 6px; }
 }
 
