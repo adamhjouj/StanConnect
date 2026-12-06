@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 
-/** What a reset left: the contact Stanley will research again, and how many he still remembers. */
+/** What a reset left: the contact Stanley will research again, and how many others come back from his memory. */
 export type DemoReset = { userId: string; live: string | null; remembered: number };
 
 /**

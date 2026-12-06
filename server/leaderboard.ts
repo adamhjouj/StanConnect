@@ -69,13 +69,17 @@ export function createLeaderboard(admin: SupabaseClient) {
         .order('created_at', { ascending: false }).limit(30),
     ]);
     const visible = <T extends { user_id: string }>(row: T) => row.user_id === ctx.actor || !hidden.has(row.user_id);
+    const entries = rank(rows<XpRow>(week).filter(visible));
+    const shown = rows<{ id: string; user_id: string; name: string; text: string; xp: number; photo: string | null; created_at: string }>(posts).filter(visible);
+    // Faces load by Instagram handle. Without the handles the board still shows, with initials.
+    const found = await admin.rpc('sc_member_handles', { p_users: [...new Set([...entries.map(entry => entry.userId), ...shown.map(row => row.user_id)])] });
+    const handles = (found.data ?? {}) as Record<string, string>;
     return {
       me: ctx.actor,
       resetsAt: new Date(since + WEEK).toISOString(),
-      entries: rank(rows<XpRow>(week).filter(visible)),
-      posts: rows<{ id: string; user_id: string; name: string; text: string; xp: number; photo: string | null; created_at: string }>(posts).filter(visible)
-        .map(row => ({ id: row.id, userId: row.user_id, name: row.name, text: row.text, xp: row.xp, createdAt: row.created_at,
-          photo: row.photo ? `/photos/${row.photo}` : null })),
+      entries: entries.map(entry => ({ ...entry, handle: handles[entry.userId] ?? null })),
+      posts: shown.map(row => ({ id: row.id, userId: row.user_id, name: row.name, text: row.text, xp: row.xp, createdAt: row.created_at,
+        photo: row.photo ? `/photos/${row.photo}` : null, authorHandle: handles[row.user_id] ?? null })),
     };
   }
 
