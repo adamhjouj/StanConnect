@@ -6,6 +6,7 @@ import { pairTemplate, parseEvidenceInput, promptVersion, schemaVersion, sources
 import { generate, openAiProvider, type Provider } from '../web/lib/ai/provider';
 import { createInstagram, instagramConfig, instagramRoute } from './instagram';
 import { createInstagramAvatarLookup, type InstagramAvatarLookup } from './instagramAvatar';
+import { avatarPath, createAvatarImages } from './avatarImages';
 import { createCreatorFeed, type DiscoveryConfig } from './feed';
 import { createLeaderboard } from './leaderboard';
 import { creatorPlacement } from './placement';
@@ -215,6 +216,7 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
     ? createContactSearch(config.openAiKey, config.contactSearchModel) : null;
   const { feed, activity } = createCreatorFeed(config.discovery, config.stanley);
   const avatarLookup = instagramDependencies.avatarLookup ?? createInstagramAvatarLookup(config.discovery);
+  const avatarImages = createAvatarImages(avatarLookup);
   const askConnect = config.openAiKey && config.contactSearchModel ? createAskConnect(config.openAiKey, config.contactSearchModel,
     avatarLookup, config.contactSearchModel === defaultContactSearchModel) : null;
   const instagram = config.instagram && config.secretKey ? createInstagram(config.instagram,
@@ -233,6 +235,9 @@ export function createApi(config: Config, instagramDependencies: Parameters<type
       'X-Content-Type-Options': 'nosniff', Vary: 'Origin' });
     const requestedOrigin = request.headers.get('Origin');
     try {
+      // A creator's photo is public and an image request names no origin, so it is answered before the origin check.
+      const avatar = request.method === 'GET' ? avatarPath.exec(new URL(request.url).pathname) : null;
+      if (avatar) return await avatarImages(avatar[1]!);
       if (requestedOrigin !== null) {
         if (!config.allowedOrigins.has(requestedOrigin)) throw gatewayFailure({ code: 'forbidden' });
         headers.set('Access-Control-Allow-Origin', requestedOrigin);

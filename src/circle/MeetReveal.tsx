@@ -164,11 +164,7 @@ function Reveal({ you, partner, place, onClose }: {
 }
 
 function Face({ name, uri }: { name: string; uri?: string | null }) {
-  const [failed, setFailed] = useState(false);
-  return <View style={styles.face}>
-    {uri && !failed ? <Image source={{ uri }} onError={() => setFailed(true)} style={styles.faceImage} accessible={false} />
-      : <PersonAvatar name={name} size={FACE - 6} />}
-  </View>;
+  return <View style={styles.face}><PersonAvatar name={name} uri={uri} size={FACE - 6} /></View>;
 }
 
 /** Fades and lifts its child in once `progress` passes `at`; `grow` lands it from slightly larger, out of the flash. */
@@ -212,7 +208,6 @@ const styles = StyleSheet.create({
   // A white rim, as Stan rings faces on colour, so where the two overlap still reads as two.
   face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 3, borderColor: stan.onBrand, overflow: 'hidden',
     alignItems: 'center', justifyContent: 'center', backgroundColor: stan.tint },
-  faceImage: { width: FACE - 6, height: FACE - 6, borderRadius: (FACE - 6) / 2 },
   set: { fontFamily: font.heavy, fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: stan.onBrand, textAlign: 'center' },
   above: { zIndex: 1 },
   // Stan's white card on its purple, turned a little, as the cards in their hero sit.

@@ -279,7 +279,7 @@ function Heading({ eyebrow, title, description }: { eyebrow?: string; title: str
 
 /** A creator's face, through the kit's one avatar. */
 function Photo({ handle, uri, size }: { handle: string; uri?: string | null; size: number }) {
-  return <PersonAvatar name={handle} uri={uri} size={size} />;
+  return <PersonAvatar name={handle} uri={uri} handle={handle} size={size} />;
 }
 
 function Chip({ pick, onRemove }: { pick: Pick; onRemove?: () => void }) {

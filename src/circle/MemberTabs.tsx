@@ -33,6 +33,7 @@ import { askStanley, markStanleySeen, stanleyCity, StanleyButton, useStanley } f
 import { Field, Form, Input } from '../ui/Form';
 import { Avatar, Button, Empty, Feedback, Link, LinkButton, Loading, NotFound, PageHeading, ReadError } from '../ui/Kit';
 import { BubbleBadge, Chip, emphasise, PersonAvatar, Press, SectionHeader, StanButton, StanCard } from '../ui/StanKit';
+import { useAvatar } from '../ui/avatar';
 import { StanArt } from '../ui/StanArt';
 import { ArrowRight, ArrowUp, ArrowUpRight, Bell, ChevronLeft, Clapperboard, Inbox as InboxIcon, MapPin, MessagesSquare, Plus, Search, UsersRound, X, type Glyph } from '../ui/glyphs';
 import { buttonFeedback, landInAfter, riseIn } from '../ui/nativeMotion';
@@ -695,7 +696,7 @@ function DiscoverList({ inspo, onJoined }: { inspo: Inspo; onJoined: (handle: st
           onPress={event => openProfile({ key: `creator:${handle}`, kind: 'creator', name: `@${handle}`, handle,
             tie: 'An Inspo Group you could join', action: { label: 'Join their Inspo Group', onPress: () => void join(handle) } },
           event.nativeEvent)}>
-          <PersonAvatar name={handle} size={40} />
+          <PersonAvatar name={handle} handle={handle} size={40} />
           <Text numberOfLines={1} style={[styles.rowTitle, styles.rowStrong]}>@{handle}</Text>
         </Press>
         <StanButton label="Join" tone="soft" size="sm" inline accessibilityLabel={`Join @${handle}`} disabled={action.busy} onPress={() => void join(handle)} />
@@ -836,7 +837,7 @@ function ChatScreen({ me, matchId }: { me: Me; matchId: string }) {
       {profile.data || match ? <Press style={styles.partner} sink={0.98} label={`${name}, open profile`}
         onPress={event => openProfile({ key: `match:${matchId}`, kind: 'member', name, handle: profile.data?.handle,
           photo: profile.data?.avatar, tie: 'Introduced by Stanley', action: null }, event.nativeEvent)}>
-        <PersonAvatar name={name} uri={profile.data?.avatar} size={40} ring={stan.onBrand} />
+        <PersonAvatar name={name} uri={profile.data?.avatar} handle={profile.data?.handle} size={40} ring={stan.onBrand} />
         <View style={styles.partnerText}>
           <Text accessibilityRole="header" numberOfLines={1} style={styles.partnerName}>{title}</Text>
           {!!profile.data?.handle && <Text numberOfLines={1} style={styles.partnerHandle}>@{profile.data.handle}</Text>}
@@ -1018,7 +1019,7 @@ export function InspoPage({ me, active }: { me: Me; active: boolean }) {
 function GroupTile({ group, home, width, tilt, onOpen, onMore }: {
   group: CreatorGroup; home: boolean; width: number; tilt: number; onOpen: () => void; onMore: () => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  const cover = useAvatar(group.avatar, group.handle);
   const latest = groupVideos(group)[0];
   const filling = populating(group);
   const fresh = postedRecently(latest);
@@ -1032,8 +1033,8 @@ function GroupTile({ group, home, width, tilt, onOpen, onMore }: {
     style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressedDim]}>
     <View style={[styles.tileCover, { transform: [{ rotate: `${tilt}deg` }] }]}>
       <LinearGradient colors={[hue, palette.navy]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      {group.avatar && !failed && <>
-        <Image source={{ uri: group.avatar }} blurRadius={16} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, styles.tileBlur]} />
+      {cover.uri && <>
+        <Image key={cover.uri} source={{ uri: cover.uri }} blurRadius={16} onError={cover.onError} style={[StyleSheet.absoluteFill, styles.tileBlur]} />
         <View style={[StyleSheet.absoluteFill, styles.duotone, { backgroundColor: hue }]} />
       </>}
       <View style={styles.tileFace}><CreatorAvatar group={group} size={64} /></View>
@@ -1048,12 +1049,7 @@ function GroupTile({ group, home, width, tilt, onOpen, onMore }: {
 }
 
 function CreatorAvatar({ group, size = 48 }: { group: Pick<CreatorGroup, 'handle' | 'avatar'>; size?: number }) {
-  const [failed, setFailed] = useState(false);
-  const round = { width: size, height: size, borderRadius: size / 2 };
-  return <View aria-hidden style={round} className="shrink-0 items-center justify-center">
-    <Avatar name={group.handle} size={size} />
-    {group.avatar && !failed && <Image source={{ uri: group.avatar }} onError={() => setFailed(true)} style={[StyleSheet.absoluteFill, round]} />}
-  </View>;
+  return <PersonAvatar name={group.handle} uri={group.avatar} handle={group.handle} size={size} />;
 }
 
 function GroupRow({ group, home, separated, onOpen }: { group: CreatorGroup; home: boolean; separated: boolean; onOpen: () => void }) {
@@ -1086,7 +1082,7 @@ function ActivityCard({ activity, inspo, onOpenGroup, first = false }: { activit
       </View>
       {thisWeek > 1 && <Chip label={`${thisWeek} this week`} emoji="🔥" tone="gold" small />}
     </Pressable>}
-    <InstagramVideo post={post} poster={group.avatar} hue={creatorHue(group.handle)} title={activityTitle(activity)} playing={inspo.playing === key}
+    <InstagramVideo post={post} poster={group.avatar} posterHandle={group.handle} hue={creatorHue(group.handle)} title={activityTitle(activity)} playing={inspo.playing === key}
       onPlay={() => inspo.setPlaying(key)} onStop={() => inspo.setPlaying(undefined)}>
       <StanleyDescription preview={post.preview} />
     </InstagramVideo>

@@ -8,6 +8,7 @@ import Animated, { cancelAnimation, Easing, SensorType, useAnimatedReaction, use
   type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Me } from '../../web/lib/contracts/member';
+import { useAvatar } from '../ui/avatar';
 import { brandMark, brandTypeface } from '../ui/BrandLockup';
 import { compactCount, defaultLook, finishes, foils, parseLook, type HoloLook } from './holoLook';
 import { titleCase, useRead } from './runtime';
@@ -94,7 +95,7 @@ export function HoloCard({ me, look, active = true, full = false }: { me: Me; lo
   const held = useSharedValue(0);
   // Whether the phone's motion sensor is steering the card.
   const live = useSharedValue(0);
-  const photo = useRead<{ avatar: string | null }>(me.instagramHandle ? '/me/avatar' : null).data?.avatar;
+  const photo = useAvatar(useRead<{ avatar: string | null }>(me.instagramHandle ? '/me/avatar' : null).data?.avatar, me.instagramHandle);
   const { width, height } = size;
   const glare = Math.max(width, height) * 1.3;
   // A card that fills the screen turns less, so its corners stay on it.
@@ -166,7 +167,7 @@ export function HoloCard({ me, look, active = true, full = false }: { me: Me; lo
             <View style={styles.player}>
               <View style={[styles.portrait, { width: width * 0.46 }]}>
                 <Text style={styles.initials} allowFontScaling={false}>{initials}</Text>
-                {!!photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} />}
+                {photo.uri && <Image key={photo.uri} source={{ uri: photo.uri }} onLoad={photo.onLoad} onError={photo.onError} style={StyleSheet.absoluteFill} />}
               </View>
               <Text style={[styles.name, styles.fullName]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} allowFontScaling={false}>{name}</Text>
               {!!details && <Text style={[styles.detail, styles.centred]} numberOfLines={1} allowFontScaling={false}>{details}</Text>}
@@ -184,7 +185,7 @@ export function HoloCard({ me, look, active = true, full = false }: { me: Me; lo
               <Text style={styles.kind} allowFontScaling={false}>{kind}</Text>
             </View>
             <View style={styles.person}>
-              {!!photo && <Image source={{ uri: photo }} style={styles.photo} />}
+              {photo.uri && <Image key={photo.uri} source={{ uri: photo.uri }} onLoad={photo.onLoad} onError={photo.onError} style={styles.photo} />}
               <View style={styles.identity}>
                 <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} allowFontScaling={false}>{name}</Text>
                 {!!details && <Text style={styles.detail} numberOfLines={1} allowFontScaling={false}>{details}</Text>}

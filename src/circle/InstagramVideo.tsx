@@ -5,6 +5,7 @@ import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser'
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CreatorPost } from '../../web/lib/contracts/feed';
+import { useAvatar } from '../ui/avatar';
 import { Copy } from '../ui/Content';
 import { ArrowUpRight, Play, X } from '../ui/glyphs';
 
@@ -31,8 +32,10 @@ function instagramEmbedUrl(permalink: string) {
  * A video as its cover: the creator's picture, blown up and softened, under the post's first line set in the brand face.
  * Instagram gives no frame of its own to show, so the cover is made of what we have.
  */
-export function InstagramVideo({ post, poster, hue = stan.accent, title, playing, onPlay, onStop, children }: {
+export function InstagramVideo({ post, poster, posterHandle, hue = stan.accent, title, playing, onPlay, onStop, children }: {
   post: CreatorPost; poster?: string | null; title?: string; playing: boolean; onPlay: () => void; onStop: () => void;
+  /** The creator's Instagram handle, so an expired `poster` link falls back to the API's copy of their photo. */
+  posterHandle?: string | null;
   /** The creator's colour (`creatorHue`), which tints the cover so each creator's videos look like theirs. */
   hue?: string;
   /** Sits between the video and its links. */
@@ -42,7 +45,7 @@ export function InstagramVideo({ post, poster, hue = stan.accent, title, playing
   const videoUrl = inlineSupported ? post.videoUrl : null;
   const openingBrowser = useRef(false);
   const [embedError, setEmbedError] = useState(false);
-  const [posterFailed, setPosterFailed] = useState(false);
+  const cover = useAvatar(poster, posterHandle);
 
   async function openInstagramPlayer() {
     if (!embed || openingBrowser.current) return;
@@ -66,10 +69,10 @@ export function InstagramVideo({ post, poster, hue = stan.accent, title, playing
       {({ pressed }) => <>
         <LinearGradient colors={[hue, palette.navy, stan.ink]} locations={[0, 0.6, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }}
           style={StyleSheet.absoluteFill} />
-        {poster && !posterFailed && <Image source={{ uri: poster }} blurRadius={22} resizeMode="cover" onError={() => setPosterFailed(true)}
+        {cover.uri && <Image key={cover.uri} source={{ uri: cover.uri }} blurRadius={22} resizeMode="cover" onError={cover.onError}
           style={[StyleSheet.absoluteFill, styles.poster]} aria-hidden />}
         {/* Tints the picture to one of Stan's colours, the creator's own, so covers belong to the app and still differ. */}
-        {poster && !posterFailed && <View style={[StyleSheet.absoluteFill, styles.duotone, { backgroundColor: hue }]} />}
+        {cover.uri && <View style={[StyleSheet.absoluteFill, styles.duotone, { backgroundColor: hue }]} />}
         {/* Light at the top, dark at the foot, so the title reads on any picture. */}
         <LinearGradient colors={['rgba(17,13,36,0.05)', 'rgba(17,13,36,0.25)', 'rgba(17,13,36,0.82)']} locations={[0, 0.45, 1]}
           style={StyleSheet.absoluteFill} />
