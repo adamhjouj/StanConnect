@@ -165,6 +165,25 @@ test('linked contacts go to Stanley one at a time and each ends as found or not 
   expect(state.contacts.every(contact => contact.finishedAt)).toBe(true);
 });
 
+test('a contact with no public profile still sits at the city on their card', async () => {
+  const table = memoryEdges();
+  const mississauga = { name: 'Mississauga', country: 'Canada', latitude: 43.59, longitude: -79.64 };
+  const connections = createConnections({ admin: table.admin, lookup: async () => null, breather: 0,
+    fetch: (async (input: string | URL) => String(input).includes('geocoding-api') ? Response.json({ results: [mississauga] })
+      : new Response('{}', { status: 503 })) as unknown as typeof fetch,
+    ask: async () => '{"found":false, "profiles":[], "place":null, "evidence":"searched and found nobody"}' });
+  const via = { connection: { apiKey: 'k'.repeat(32) }, owner: { handle: 'leon', city: 'Toronto' } };
+  let state = await connections.link('member', [{ id: 'a', name: 'Arlo Private', city: 'Mississauga' }, { id: 'b', name: 'Bea Private' }], via, true);
+  for (let turn = 0; state.done < state.total && turn < 200; turn++) {
+    await Bun.sleep(5);
+    state = await connections.read('member', via);
+  }
+  const found = Object.fromEntries(state.contacts.map(contact => [contact.id, contact]));
+  expect(found.a).toMatchObject({ status: 'ready', profiles: [], handle: null, byName: false, place: { name: 'Mississauga, Canada', lat: 43.59, lng: -79.64 } });
+  // With no city on the card there is nowhere to put them, and the member is told he found nobody.
+  expect(found.b).toMatchObject({ status: 'failed', profiles: [], place: null });
+});
+
 test('profiles their platform says do not exist are dropped, and a card’s own links stay', async () => {
   const links = (urls: string[]) => socialProfiles(urls);
   // Older YouTube addresses count as profiles, and video pages do not.

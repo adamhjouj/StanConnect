@@ -18,7 +18,7 @@ import { openAiNarrator } from './stanley/narrator';
 const usage = `Usage:
   bun server/demo.ts status --handle <instagram handle>
   bun server/demo.ts reset  --handle <instagram handle> [--live <contact name> | --live -]
-  bun server/demo.ts enrich --handle <instagram handle> --contacts "Full Name; Another Name"   (names as saved in their address book)
+  bun server/demo.ts enrich --handle <instagram handle> --contacts "Full Name; Another Name @ Their City"   (names as saved in their address book)
   bun server/demo.ts precut --from <handle> --to <handle> [--style ${montageStyles.join('|')}] [--shared <inspo handle>] [--wait]`;
 
 type Person = PrecutPerson & { style: MontageStyle | null; circle: string | null };
@@ -61,7 +61,9 @@ async function main() {
     if (!who.userId) throw new Error(`@${who.handle} has not signed in yet. Stanley researches contacts for an account.`);
     const stanley = memberStanley(config.stanleyChannels, 'telegram', who.handle) ?? config.stanley;
     if (!stanley) throw new Error('Set STANLEY_API_KEY so Stanley can be asked.');
-    const names = [...new Set((values.contacts ?? '').split(/[;\n]/).map(name => name.trim()).filter(Boolean))];
+    // "Name @ City" gives the city their contact card would, when the member knows where they are based.
+    const names = [...new Map((values.contacts ?? '').split(/[;\n]/).map(entry => entry.split(' @ ').map(part => part.trim()))
+      .filter(([name]) => name).map(([name, city]) => [name, { name, ...(city && { city }) }])).values()];
     if (!names.length) throw new Error(usage);
     // Each of Stanley's answers is printed as it is checked, so a contact he could not confirm shows why.
     const tell = openAiNarrator(config.openAiKey, config.contactSearchModel, false);
@@ -75,7 +77,7 @@ async function main() {
     const via = { connection: stanley, owner: { handle: who.handle, city: (who.card as { city?: string } | undefined)?.city } };
     // Stanley takes a few at a time for one member, so they go in rounds.
     for (let start = 0; start < names.length; start += researchLimit) {
-      const round = names.slice(start, start + researchLimit).map(name => ({ id: `enrich:${contactMemoryKey({ name })}`.slice(0, 120), name }));
+      const round = names.slice(start, start + researchLimit).map(contact => ({ id: `enrich:${contactMemoryKey(contact)}`.slice(0, 120), ...contact }));
       let state = await connections.link(who.userId, round, via, true);
       const mine = () => state.contacts.filter(contact => round.some(item => item.id === contact.id));
       while (mine().some(contact => contact.status === 'researching')) {

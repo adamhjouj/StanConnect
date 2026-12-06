@@ -33,6 +33,8 @@ const NO_OPEN = 'The Instagram account in the last reply does not exist now.';
 /** Saved on a found contact whose card held only a name. A private friend can share a public person's name, and nothing on the card says which this is. */
 const BY_NAME = 'Matched on the name alone.';
 const TOO_SHORT = 'The name on the card is a first name or cut to an initial, which is not enough to tell who they are.';
+/** Saved on a contact Stanley found no profile for, who is shown at the city their card names. */
+const BY_CITY = 'No public profile found. Placed by the city on their card.';
 
 /**
  * Whether a card's name is too little to research: one word, like "Segen", or a surname cut to an initial, like
@@ -411,6 +413,16 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
         } else if (await recall(user, row, name, saved)) {
           // Stanley was asked again and did not come through. What he found for them before still stands.
           continue;
+        } else if (fallback) {
+          // Not every contact is a public creator. One Stanley finds no profile for still sits where their card says
+          // they are, with no socials: the city is the member's own, and no account is better than a stranger's.
+          const placed: Remembered = { profiles: [], place: fallback, handle: null, avatar: null, note: BY_CITY, steps,
+            attempts: new Set(steps.map(step => step.attempt)).size || 1 };
+          const { steps: _, attempts: __, ...edge } = placed;
+          const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
+          if (error) return;
+          await memory().upsert({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }), name,
+            result: placed, again: false, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
             ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
