@@ -38,6 +38,8 @@ type Pair = { from: Card; to: Card };
 /** `style` and `cutAt` say which look the montage was cut in, and when Studio was asked. */
 type Stored = { name?: string; handle?: string | null; ideas?: MeetIdea[] | null; montageId?: string | null; montageOrigin?: string;
   style?: MontageStyle; cutAt?: string } & Partial<Omit<MeetPitch, 'ideas'>>;
+/** What Profile → More → Montage plays: this member's newest montage iPhones can play, and whose handle it was cut for. */
+export type LatestMontage = { videoUrl: string; cutAt: string | null; style: MontageStyle; to: string | null };
 type Newcomer = { userId: string; name: string; handle: string | null; group: string; joinedAt: string };
 /** Someone a Montage Pitch can be cut for or about before they have signed in: an operator names them by handle. */
 export type PrecutPerson = { handle: string; name: string; userId?: string | null; card?: Partial<Card>; groups?: string[] };
@@ -87,6 +89,8 @@ const planColumns = 'a,b,status,start_at,place,places,times,a_votes,b_votes,upda
 
 const localHour = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numeric', hourCycle: 'h23' });
 const localWhen = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// en-CA writes times as "2:30 p.m.", so a sentence that ends on one already has its period.
+const endSentence = (text: string) => text.endsWith('.') ? text : `${text}.`;
 const localDay = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE });
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 const pairOf = (x: string, y: string) => x < y ? [x, y] as const : [y, x] as const;
@@ -159,7 +163,6 @@ export function themeOf(groups: string[][], cards: Pick<Card, 'niches' | 'format
   return { inspo: common(groups).slice(0, 2), niches: [...new Set(common(cards.map(card => [...card.niches, ...card.formats])))].slice(0, 3) };
 }
 
-/** `to` is null for the debug montage, which has no one on the other end. */
 /** The design system Studio draws each look in. The brief must stay under the Worker's 2,000 characters; the test checks every look at the input caps. */
 const looks: Record<MontageStyle, string> = {
   clean: 'violet #5141ca accent, white text, rounded navy #191635 glass panels, one bold geometric sans, quick slide-and-fade motion',
@@ -168,15 +171,20 @@ const looks: Record<MontageStyle, string> = {
     + ' Title: freeze the shot cel-shaded, burst radial speed lines behind the subject, slam the name in tilted on a white impact flash with screen shake;'
     + ' chips punch in as slanted halftone panels. Progress bar: a jagged ink-brush stroke. Name tag: a diagonal split-panel cut-in. Likes chip: a burst sticker.'
     + ' Between clips: ink-slash wipes with a 2-frame inverted flash on the beat.'
-    + ' End: a tilted ink-bordered manga panel with speed lines, the idea stamped in',
+    + ' End: a tilted ink-bordered manga panel with speed lines, the names stamped in',
   sports: 'a sports broadcast: scoreboard panels, bold condensed caps, electric yellow on black, angled wipes and flash cuts',
   retro: 'a retro VHS tape: scanlines, colour fringing, pixel type, neon magenta and teal on black, tape-glitch cuts',
 };
 
-export function pitchPrompt(from: string, to: string | null, idea?: string, theme = noTheme, style: MontageStyle = 'clean') {
+/**
+ * Studio's brief for `from`'s Montage Pitch to `to`. It ends on both first names, the viewer's first: Parth's pitch to
+ * Leon says "Leon × Parth". `to` is null when no one is on the other end, and then it ends on `from`'s name alone.
+ */
+export function pitchPrompt(from: string, to: string | null, theme = noTheme, style: MontageStyle = 'clean') {
   // The Worker rejects a brief over 2,000 characters, so every variable part is capped here.
   const who = clean(from, 32);
   const other = to ? clean(to, 32) : '';
+  const names = other ? `${first(other).slice(0, 20)} × ${first(who).slice(0, 20)}` : who;
   const shared = [
     theme.inspo.length ? `inspired by ${theme.inspo.slice(0, 2).map(handle => `@${clean(handle, 30)}`).join(' and ')}` : '',
     theme.niches.slice(0, 2).map(tag => clean(tag, 20)).join(', '),
@@ -193,7 +201,7 @@ export function pitchPrompt(from: string, to: string | null, idea?: string, them
     `Graphics: one title card only, 2 seconds over the darkened opening shot, with just the name, @handle pill, follower chip${shared ? ', shared-theme chips' : ''}, no clip number, credit or date;`,
     'an @handle pill pinned top-left under a per-clip progress bar; a name tag when they say their name;',
     'a 1.5-second likes and comments chip per clip;',
-    `and a 2.5-second end panel over the darkened final shot with the label "Collab idea"${idea ? `, "${clean(idea, 40)}" in large type` : ''} and ${other ? 'both names joined by ×' : 'the name'}.`,
+    `and a 2.5-second end panel over the darkened final shot with the label "Collab" and "${names}" in large type, no other text.`,
     shared ? `Their shared theme: ${shared}.` : '',
     'Caption only clips with none burned in. Open on their introduction, then the strongest work.',
     // Studio has put the fact sheet's own lines on screen as a slate before each clip.
@@ -251,6 +259,14 @@ export async function placePhoto(request: typeof fetch, key: string, place: Pick
 
 const ideasSchema = z.object({ ideas: z.array(z.object({ title: z.string(), detail: z.string() })) });
 const placesSchema = z.object({ places: z.array(z.object({ name: z.string(), address: z.string(), why: z.string() })) });
+
+/** Whether an MP4's first bytes put its index (`moov`) straight after `ftyp`, as the copies iPhones stream do. */
+export function indexFirst(head: Uint8Array) {
+  if (head.length < 16) return false;
+  const box = (at: number) => String.fromCharCode(...head.subarray(at + 4, at + 8));
+  const ftyp = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(0);
+  return box(0) === 'ftyp' && ftyp + 8 <= head.length && box(ftyp) === 'moov';
+}
 
 export function createMeet(config: MeetConfig) {
   const { admin, google, montage, discovery, model, braveKey } = config;
@@ -421,7 +437,7 @@ export function createMeet(config: MeetConfig) {
     const [{ links, captions }, shared] = await Promise.all([recentWork(from.handle), theme().catch(() => noTheme)]);
     const ideas = await aiIdeas(pair, captions, shared).catch(() => null) ?? templateIdeas(pair);
     const montageId = service && links.length && pair.from.aiConsent
-      ? await startMontage(service, links, from.name, pitchPrompt(from.name, pair.to.name, ideas[0]?.title, shared, style)).catch(() => null) : null;
+      ? await startMontage(service, links, from.name, pitchPrompt(from.name, pair.to.name, shared, style)).catch(() => null) : null;
     const stored: Stored = { name: from.name, handle: from.handle, ideas, montageId, montageOrigin: service?.url, style,
       cutAt: new Date().toISOString(), video: montageId ? 'pending' : 'unavailable', videoUrl: null };
     await keepPitch(from.handle, pair.to.handle, stored);
@@ -448,6 +464,68 @@ export function createMeet(config: MeetConfig) {
   }
 
   const shown = (stored: Stored): MeetPitch => ({ video: stored.video ?? 'pending', videoUrl: stored.videoUrl ?? null, ideas: stored.ideas ?? null });
+
+  // ponytail: in-memory like `cutting`; a restart only lets one more cut start.
+  /** When each pair's newcomer cut last started, so an onboarding that joins several groups starts one cut, not several. */
+  const freshCuts = new Map<string, number>();
+
+  /**
+   * Starts Studio on the newcomer's Montage Pitch for `to` right away, and returns the job id. With no pitch kept for the
+   * pair, this cut becomes the pitch. With one kept, Meet goes on showing that one, since a cut takes ten minutes or more,
+   * and this one only runs in Studio.
+   */
+  async function freshCut(from: Pick<MeetActor, 'actor' | 'circle'>, to: string, prefs: { style: MontageStyle; service?: Service }) {
+    const key = `${from.actor}:${to}:${prefs.style}`;
+    const now = Date.now();
+    if (!prefs.service || cutting.has(key) || now - (freshCuts.get(key) ?? 0) < 2 * 60_000) return null;
+    freshCuts.set(key, now);
+    const found = await admin.rpc('sc_meet_pair', { p_circle: from.circle, p_from: from.actor, p_to: to });
+    const pair = found.data as Pair | null;
+    if (!pair?.from.aiConsent || !pair.from.handle || !pair.to.handle) return null;
+    const sender: MeetActor = { ...from, name: pair.from.name, handle: pair.from.handle };
+    const theme = () => sharedTheme(from.circle, [from.actor, to], [pair.from, pair.to]);
+    const kept = await savedPitch(sender.handle, pair.to.handle, prefs.style);
+    if (!kept || kept.pitch.video === 'unavailable') {
+      // Held in `cutting`, as `introduce` does, so the other member opening Meet meanwhile does not start a second one.
+      cutting.add(key);
+      try {
+        const stored = await cut(sender, pair, theme, prefs);
+        if (stored.montageId) remember(from.actor, { id: stored.montageId, service: prefs.service,
+          cutAt: stored.cutAt ?? new Date().toISOString(), style: prefs.style, to: pair.to.handle });
+        return stored.montageId ?? null;
+      } finally {
+        cutting.delete(key);
+      }
+    }
+    const [{ links }, shared] = await Promise.all([recentWork(sender.handle), theme().catch(() => noTheme)]);
+    const id = links.length
+      ? await startMontage(prefs.service, links, sender.name, pitchPrompt(sender.name, pair.to.name, shared, prefs.style)) : null;
+    if (id) remember(from.actor, { id, service: prefs.service, cutAt: new Date().toISOString(), style: prefs.style, to: pair.to.handle });
+    return id;
+  }
+
+  // ponytail: in-memory; a restart forgets them, and Profile → Montage falls back to the kept pitches.
+  /** The latest cuts started for each sender by `freshCut` and the debug Montage sheet, newest first. Meet never plays these. */
+  const recentCuts = new Map<string, { id: string; service: Service; cutAt: string; style: MontageStyle; to: string | null }[]>();
+  function remember(actor: string, job: { id: string; service: Service; cutAt: string; style: MontageStyle; to: string | null }) {
+    recentCuts.set(actor, [job, ...recentCuts.get(actor) ?? []].slice(0, 5));
+  }
+
+  /** True when the video's index comes before its media, as in the copy iPhones play. Studio's own export puts it after. */
+  async function playsOnIphone(url: string) {
+    const response = await fetchImpl(url, { headers: { Range: 'bytes=0-63' }, redirect: 'error', signal: AbortSignal.timeout(5_000) });
+    const reader = response.body?.getReader();
+    const head = new Uint8Array(64);
+    let length = 0;
+    while (reader && length < head.length) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      head.set(value.subarray(0, head.length - length), length);
+      length += Math.min(value.length, head.length - length);
+    }
+    await reader?.cancel().catch(() => {});
+    return response.ok && indexFirst(head.subarray(0, length));
+  }
 
   /**
    * The montage of a member who just joined one of this person's Inspo Groups, cut for this person. Nobody has asked to
@@ -551,7 +629,7 @@ export function createMeet(config: MeetConfig) {
     await plans().update({ ...update, updated_at: new Date().toISOString() }).match(key);
     if (update.status !== 'choosing') return;
     const soonest = localWhen.format(Date.parse(update.times![0]));
-    await say(circle, a, b, `${google ? `I checked both your calendars. You’re both free ${soonest}.` : `You could meet ${soonest}.`}`
+    await say(circle, a, b, `${google ? endSentence(`I checked both your calendars. You’re both free ${soonest}`) : endSentence(`You could meet ${soonest}`)}`
       + (update.places?.length ? ' Now choose a location: swipe the spots, and heart the one you love.' : ' Suggest a spot to meet at.')).catch(() => {});
     await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `Plan your meetup with ${names[other] ?? 'your match'}`,
       'Swipe the spots and heart the one you love.', `/meet/chat/${other}`)));
@@ -586,10 +664,10 @@ export function createMeet(config: MeetConfig) {
     if (!settled.data?.length) return;
     const where = place ? ` at ${place.name}` : '';
     const at = localWhen.format(Date.parse(when));
-    await say(circle, a, b, `It’s confirmed: ${place ? [place.name, place.address].filter(Boolean).join(', ') : 'your meetup'}, ${at}.`
+    await say(circle, a, b, endSentence(`It’s confirmed: ${place ? [place.name, place.address].filter(Boolean).join(', ') : 'your meetup'}, ${at}`)
       + `${google ? ' Both your calendars are free then.' : ''} Take a photo together when you meet and I’ll post it to your Inspo Group.`).catch(() => {});
     await Promise.all([[a, b], [b, a]].map(([me, other]) => push([me], `It’s set. You’re meeting ${names[other] ?? 'your match'}${where}`,
-      `${at}. You both picked it.`, `/meet/chat/${other}`)));
+      `${endSentence(at)} You both picked it.`, `/meet/chat/${other}`)));
   }
 
   /** This pair's plan while they're still choosing, and which side of it is this person's. */
@@ -716,6 +794,18 @@ export function createMeet(config: MeetConfig) {
       photo: row.photo ? `/photos/${row.photo}` : null, createdAt: row.created_at })) };
   }
 
+  /** Who a debug montage is cut for: the last person this member asked or was asked by, else someone new in their groups. */
+  async function counterpart(ctx: MeetActor): Promise<(Pair & { other: string }) | null> {
+    const [rows, joined] = await Promise.all([admin.rpc('sc_meet_rows', { p_actor: ctx.actor, p_circle: ctx.circle }),
+      admin.rpc('sc_meet_newcomers', { p_actor: ctx.actor, p_circle: ctx.circle })]);
+    const asked = ((rows.data ?? []) as Row[]).toSorted((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(row => row.from_user === ctx.actor ? row.to_user : row.from_user);
+    const other = [...asked, ...((joined.data ?? []) as Newcomer[]).map(person => person.userId)][0];
+    if (!other) return null;
+    const found = await admin.rpc('sc_meet_pair', { p_circle: ctx.circle, p_from: ctx.actor, p_to: other });
+    return found.data ? { ...found.data as Pair, other } : null;
+  }
+
   /** Forget failed plans so the next read tries again with the new calendar or starting point. */
   async function retryPlans(actor: string) {
     await plans().delete().eq('status', 'failed').or(`a.eq.${actor},b.eq.${actor}`);
@@ -724,18 +814,73 @@ export function createMeet(config: MeetConfig) {
   return {
     read,
 
-    /** Debug: cuts this person's own Montage Pitch the way Meet does, with no one on the other end, so the graphics can be checked. */
+    /**
+     * Debug: cuts this person's own Montage Pitch the way Meet does, so the graphics can be checked. It is cut for the
+     * last person they asked or were asked by, else someone who just joined their groups, so it ends on both names.
+     */
     async debugMontage(ctx: MeetActor, tags: Pick<Card, 'niches' | 'formats'>) {
+      const pair = await counterpart(ctx).catch(() => null);
       const [{ links }, theme, { style, service }] = await Promise.all([
-        recentWork(ctx.handle), sharedTheme(ctx.circle, [ctx.actor], [tags]).catch(() => noTheme), montagePrefs(ctx.actor)]);
+        recentWork(ctx.handle),
+        (pair ? sharedTheme(ctx.circle, [ctx.actor, pair.other], [pair.from, pair.to]) : sharedTheme(ctx.circle, [ctx.actor], [tags])).catch(() => noTheme),
+        montagePrefs(ctx.actor)]);
       if (!service) throw gatewayFailure({ code: 'setup_required' });
       if (!links.length) throw gatewayFailure({ code: 'not_found' });
-      // 'Guest spot' is the first template idea, so the closing caption looks like a real pitch.
-      const prompt = pitchPrompt(ctx.name, null, 'Guest spot', theme, style);
+      const prompt = pitchPrompt(ctx.name, pair?.to.name ?? null, theme, style);
       const id = await startMontage(service, links, ctx.name, prompt).catch(() => null);
       if (!id) throw gatewayFailure({ code: 'unavailable' });
       debugMontages.set(id, { actor: ctx.actor, service });
+      remember(ctx.actor, { id, service, cutAt: new Date().toISOString(), style, to: pair?.to.handle ?? null });
       return { id, prompt, video: 'pending' as const, videoUrl: null };
+    },
+
+    /**
+     * Someone just joined `handles`' Inspo Groups. For each member already in one of them, up to three, Studio starts
+     * cutting the newcomer's Montage Pitch at once (see `freshCut`), so its project is in Stanley Studio within seconds
+     * instead of when that member next opens Meet. Returns the Studio job ids started.
+     */
+    async joined(ctx: { actor: string; circle?: string | null }, handles?: string[]) {
+      if (!montage) return [];
+      const circle = ctx.circle ?? ((await admin.from('memberships').select('circle_id')
+        .match({ user_id: ctx.actor, status: 'admitted' }).limit(1).maybeSingle()).data as { circle_id: string } | null)?.circle_id;
+      if (!circle) return [];
+      // Placement joins groups without naming them here: then it is every group they are in now.
+      const named = handles?.length ? handles : await groupsOf(circle, ctx.actor).catch((): string[] => []);
+      const groups = new Set(named.map(handle => handle.trim().toLowerCase().replace(/^@/, '')).filter(Boolean));
+      if (!groups.size) return [];
+      // Group follows are only readable through each member's feed, so every other admitted member's groups are read.
+      const { data: rows } = await admin.from('memberships').select('user_id')
+        .match({ circle_id: circle, status: 'admitted' }).neq('user_id', ctx.actor).limit(40);
+      const others = ((rows ?? []) as { user_id: string }[]).map(row => row.user_id);
+      const inGroup = await Promise.all(others.map(async other =>
+        (await groupsOf(circle, other).catch((): string[] => [])).some(handle => groups.has(handle.toLowerCase())) ? other : null));
+      const from = { actor: ctx.actor, circle };
+      const prefs = await montagePrefs(ctx.actor);
+      const started = await Promise.all(inGroup.filter((other): other is string => Boolean(other)).slice(0, 3)
+        .map(other => freshCut(from, other, prefs).catch(() => null)));
+      return started.filter((id): id is string => Boolean(id));
+    },
+
+    /**
+     * This member's newest montage that iPhones can play: a cut started since the API started (on joining a group, or
+     * from the Montage sheet) once Studio has finished it, else the newest Montage Pitch kept for any of their pairs.
+     */
+    async latestMontage(ctx: MeetActor): Promise<LatestMontage | null> {
+      type Row = { to_handle: string; style: MontageStyle; pitch: Stored };
+      const read = ctx.handle ? await montages().select('to_handle,style,pitch').eq('from_handle', ctx.handle.toLowerCase()) : null;
+      const rows = (read?.data ?? []) as Row[];
+      const kept = rows.flatMap(row => row.pitch.video === 'ready' && row.pitch.videoUrl
+        ? [{ videoUrl: row.pitch.videoUrl, cutAt: row.pitch.cutAt ?? null, style: row.style, to: row.to_handle }] : []);
+      const cuts = await Promise.all((recentCuts.get(ctx.actor) ?? []).map(async job => {
+        const status = await montageStatus(job.service, job.id).catch(() => null);
+        return status?.video === 'ready' && status.videoUrl
+          ? { videoUrl: status.videoUrl, cutAt: job.cutAt, style: job.style, to: job.to } : null;
+      }));
+      const newest = [...cuts.filter(item => item !== null), ...kept]
+        .sort((a, b) => Date.parse(b.cutAt ?? '') - Date.parse(a.cutAt ?? '') || 0);
+      // Studio's own export does not play on iPhone; the Worker serves the copy that does once it has been made.
+      for (const item of newest) if (await playsOnIphone(item.videoUrl).catch(() => false)) return item;
+      return null;
     },
 
     async debugMontageStatus(ctx: MeetActor, id: string): Promise<Pick<MeetPitch, 'video' | 'videoUrl'>> {

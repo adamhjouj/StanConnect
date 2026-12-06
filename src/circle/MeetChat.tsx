@@ -214,7 +214,7 @@ function Deck({ open, match, plan, onClose }: { open: boolean; match: Match; pla
             <Text style={styles.deckHint}>
               {plan.deck.length > deck.length ? 'Checking for a match…' : `If ${name} hearts a spot you hearted, that’s the place.`}
             </Text>
-            <StanButton label="Back to your chat" tone="cta" onPress={onClose} />
+            <StanButton label="Back to your chat" tone="cta" inline onPress={onClose} />
           </View>}
         {!!error && <Feedback error={error} />}
       </SafeAreaView>

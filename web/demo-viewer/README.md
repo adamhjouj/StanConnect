@@ -18,6 +18,24 @@ For the Studio row to follow the montage’s stage, set `MONTAGE_API_KEY` in the
 
 The relay watches `stanley-api` through the `jaws-active` Wrangler profile and `studio-montage` through the `default` profile. Set `STANLEY_WORKERS` to a comma-separated list of Workers on the Stanley account, or `STUDIO_WORKER` for a different montage Worker. Set `STANLEY_WRANGLER_PROFILE`, `STANLEY_CLOUDFLARE_ACCOUNT_ID`, `STUDIO_WRANGLER_PROFILE` or `STUDIO_CLOUDFLARE_ACCOUNT_ID` when running with a different Cloudflare profile or account. Use the live app to trigger calls. Scripted test mode uses prepared data and leaves the API activity idle.
 
+## Run the demo again
+
+Click **Reset demo** and then **Reset Leon** to go through onboarding again. The first time, enter the reset key. This browser remembers it, and the viewer link never includes it. It is the Worker secret `DEMO_RESET_KEY`. Afterwards, close Stan Connect on Leon’s phone and open it again. It reopens on **Connect your contacts**.
+
+The reset is the same as `bun server/demo.ts reset --handle leonsilicon` and the app’s **Start over** (`sc_demo_reset`, plus onboarding back to contacts). It clears what Leon did:
+
+- His Inspo Groups and Network
+- His match and chat with Parth
+- Their meetup plan, the photo, XP and notifications
+
+It keeps what the next run needs:
+
+- Both accounts and Parth’s @nicktarmo membership
+- What Stanley found for each contact, with one contact researched live again
+- Both Montage Pitches
+
+The Worker reaches hosted Supabase with the secret `SUPABASE_SECRET_KEY`. The project and handle are in `wrangler.jsonc`.
+
 ## Development
 
 From the repository root, run `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`. Deploy with `npx wrangler deploy --config web/demo-viewer/wrangler.jsonc` using the Cloudflare account that manages `typefloat.com`.

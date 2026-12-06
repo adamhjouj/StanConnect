@@ -20,6 +20,7 @@
           Stan Connect
         </a>
         <div class="topbar-actions">
+          <button type="button" id="reset-open" class="button button-on-brand">Reset demo</button>
           <button type="button" id="share" class="button button-on-brand" hidden>Copy viewer link</button>
           <button type="button" id="fullscreen" class="button button-on-brand" hidden>Full screen</button>
           <button type="button" id="setup" class="button button-white">Set up feeds</button>
@@ -194,6 +195,29 @@
         <div class="dialog-actions">
           <button type="submit" class="button button-cta">Load feeds</button>
           <button type="button" id="clear-feeds" class="button button-soft" hidden>Clear feeds</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reset-dialog" aria-labelledby="reset-title">
+      <form id="reset-form" method="dialog" novalidate>
+        <header class="dialog-header">
+          <h2 id="reset-title">Reset the <em>demo</em></h2>
+          <button type="button" id="reset-close" class="icon-button" aria-label="Close"><span class="glyph glyph-x"></span></button>
+        </header>
+        <p>Leon goes back to <strong>Connect your contacts</strong>, so you can run the whole flow again.</p>
+        <div class="reset-summary">
+          <p class="reset-cleared"><strong>Cleared</strong> Leon’s Inspo Groups and Network, his match and chat with Parth, their meetup plan, the photo, XP and notifications.</p>
+          <p class="reset-kept"><strong>Kept</strong> Both accounts, Parth’s @nicktarmo group, what Stanley found for each contact and both Montage Pitches. Stanley researches one contact live again.</p>
+        </div>
+        <div id="reset-key-row">
+          <label for="reset-key">Reset key</label>
+          <input id="reset-key" type="password" autocomplete="off" spellcheck="false">
+          <p class="privacy-note">Saved in this browser only. The viewer link never includes it.</p>
+        </div>
+        <p id="reset-status" class="reset-status" role="status"></p>
+        <div class="dialog-actions">
+          <button type="submit" id="reset-submit" class="button button-danger">Reset Leon</button>
         </div>
       </form>
     </dialog>

@@ -3,6 +3,7 @@ import { NonRetryableError } from 'cloudflare:workflows';
 import { studioBase, studioConfigured, studioToken } from './auth';
 import { exportMontage } from './export';
 import { parseInstagramLink } from './instagram';
+import { playableKey } from './playable';
 import { clipSheet } from './prompt';
 import { downloadClip } from './resolve';
 import { createProject, StudioError, submitPrompt, uploadAsset } from './studio';
@@ -104,6 +105,19 @@ export class MontageWorkflow extends WorkflowEntrypoint<Env, MontageParams> {
           throw error;
         }
       });
+      // The app on iPhone plays the copy the container makes. A failure here only costs iPhones the video, so the
+      // montage is still marked ready.
+      await step.do('make iOS copy', { retries: { limit: 2, delay: '20 seconds' }, timeout: '6 minutes' }, async () => {
+        const source = await this.env.MEDIA.get(video.key);
+        if (!source) throw new Error('The export is missing.');
+        const response = await this.env.REELS.getByName('primary').fetch('http://reel/playable', {
+          method: 'POST', headers: { 'content-type': 'video/mp4' }, body: await source.arrayBuffer(),
+        });
+        if (!response.ok) throw new Error(`The iOS copy failed (${response.status}).`);
+        const key = playableKey(video.key);
+        await this.env.MEDIA.put(key, await response.arrayBuffer(), { httpMetadata: { contentType: 'video/mp4' } });
+        return { key };
+      }).catch(() => undefined);
       await step.do('mark ready', async () => {
         await jobs().attachVideo(video.key);
         return { ready: true };

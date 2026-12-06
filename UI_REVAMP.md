@@ -570,7 +570,7 @@ feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the
 - **Stage.** Stan's purple is the surface, lit from the top with Stan's gloss stops. A faint version of the hero's
   slanted edge runs low on the left and high on the right.
 - **Top bar.** Stan's mobile top bar: white logo on purple, no line under it. Set up feeds or Edit feeds is Stan's white
-  "Sign Up" pill. Copy viewer link and Full screen are white-on-purple pills with Phosphor glyphs.
+  "Sign Up" pill. Reset demo, Copy viewer link and Full screen are white-on-purple pills with Phosphor glyphs.
 - **Story column.**
   - "Watch creators *connect*", in 800 with tight tracking: one italic word on the yellow swoosh.
   - A lead in Stan's light purple.
@@ -626,6 +626,9 @@ feed, so the page no longer signs in to Beeper. Its code, the Matrix SDK and the
   - Stanley's optional activity key sits on a cream card.
   - The mint pill is the action.
   - Errors use Stan's red on its tint.
+- **Reset demo.** Leon's Reset demo (e79d6d0 on `main`) came in when `main` was merged after the iPad change. Its dialog
+  is the same Stan sheet, "Reset the *demo*". What is cleared and what is kept sit on a red tint and a mint tint. Reset
+  Leon is a red pill, the page's one action that deletes data. Its behaviour, key handling and copy are Leon's.
 
 ### Behaviour kept
 
@@ -659,7 +662,9 @@ Run with `npx wrangler dev --config web/demo-viewer/wrangler.jsonc`, with the re
   - all three links through the form: the hash carries `ipad=`, and all three frames load with `noaudio=1`;
   - an old two-feed link: both phones wait for their streams and the iPad waits for setup;
   - the same link on two devices, and a bad iPad link, refused with "the iPad" named;
-  - a montage accepted and then editing, through the local activity store: the Studio row appears in gold.
+  - a montage accepted and then editing, through the local activity store: the Studio row appears in gold;
+  - Reset demo with no key ("Enter the reset key.") and with a key against a local Worker that has no reset secrets,
+    which refuses with 503 before reaching Supabase ("The reset didn't go through."). No reset was run.
 - **Simulated.** VDO.Ninja's "live" message only comes from its own origin. So the live screenshots set that state by
   script. The phone screens are pass 4 screenshots. The iPad's is a plain chat drawn for the test, not Telegram.
 

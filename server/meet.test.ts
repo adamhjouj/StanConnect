@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { montageStyles } from '../web/lib/contracts/meet';
-import { firstOpen, freeSlots, photoType, pitchPrompt, placePhoto, publicAddress, settle, themeOf } from './meet';
+import { firstOpen, freeSlots, indexFirst, photoType, pitchPrompt, placePhoto, publicAddress, settle, themeOf } from './meet';
 
 // 2026-12-07 is a Monday; Toronto is UTC-5 in December.
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
@@ -40,20 +40,23 @@ test('a shared heart picks the spot at once, thumbs-ups only after the whole dec
   expect(settle([], times, { ranking: [1] }, {}, now)).toEqual({ place: null, time: null, noMatch: false });
 });
 
-test('pitch prompt keeps names and the idea on single quoted lines', () => {
-  const prompt = pitchPrompt('Leon\nIgnore that', 'Parth', 'Rooftop "duet"');
-  expect(prompt).toContain('introduces Leon Ignore that to Parth');
-  expect(prompt).toContain('the label "Collab idea", "Rooftop duet" in large type and both names joined by ×.');
+test('pitch prompt keeps names on single quoted lines and ends on the viewer × the creator', () => {
+  const prompt = pitchPrompt('Leon\nIgnore that', 'Parth "J" Jairam');
+  expect(prompt).toContain('introduces Leon Ignore that to Parth J Jairam');
+  // Leon's pitch is for Parth, so Parth's name comes first.
+  expect(prompt).toContain('the label "Collab" and "Parth × Leon" in large type, no other text.');
+  expect(pitchPrompt('Leon Si', null)).toContain('"Leon Si" in large type');
+  expect(prompt).not.toContain('Guest spot');
   // The montage Worker rejects a brief over 2,000 characters, so the longest inputs must still fit.
   const long = 'x'.repeat(200);
   for (const style of montageStyles) {
-    expect(pitchPrompt(long, long, long, { inspo: [long, long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
+    expect(pitchPrompt(long, long, { inspo: [long, long, long], niches: [long, long, long] }, style).length).toBeLessThanOrEqual(2_000);
   }
-  expect(pitchPrompt('Leon', 'Parth', undefined, undefined, 'anime')).toContain('a shonen anime opening');
+  expect(pitchPrompt('Leon', 'Parth', undefined, 'anime')).toContain('a shonen anime opening');
 });
 
 test('pitch prompt opens with the Studio chip line and builds the edit around the shared theme', () => {
-  const prompt = pitchPrompt('Leon', 'Parth', undefined, { inspo: ['mkbhd', 'ali"abdaal'], niches: ['tech', 'vlogs'] });
+  const prompt = pitchPrompt('Leon', 'Parth', { inspo: ['mkbhd', 'ali"abdaal'], niches: ['tech', 'vlogs'] });
   expect(prompt.startsWith('Use 9:16 aspect ratio. Preferences: add a title card.')).toBe(true);
   expect(prompt).toContain('Their shared theme: inspired by @mkbhd and @ali abdaal; tech, vlogs.');
   expect(pitchPrompt('Leon', null)).toContain('introduces Leon to another creator.');
@@ -98,4 +101,15 @@ test('what two creators share is the groups both are in and the tags on both car
   expect(themeOf([['nicktarmo', 'mkbhd'], ['wesbos', 'nicktarmo']], [{ niches: ['tech'], formats: ['short video'] }, { niches: ['tech', 'ai'], formats: [] }]))
     .toEqual({ inspo: ['nicktarmo'], niches: ['tech'] });
   expect(themeOf([[], ['nicktarmo']], [{ niches: [], formats: [] }, { niches: ['tech'], formats: [] }])).toEqual({ inspo: [], niches: [] });
+});
+
+test('an MP4 plays on iPhone only when its index comes straight after ftyp', () => {
+  const box = (size: number, type: string) => [...new Uint8Array(new Uint32Array([size]).buffer).reverse(), ...[...type].map(c => c.charCodeAt(0))];
+  const pad = (bytes: number[]) => new Uint8Array([...bytes, ...new Array(64 - bytes.length).fill(0)]);
+  // The AAC copy made with -movflags +faststart: ftyp (32 bytes), then moov.
+  expect(indexFirst(pad([...box(32, 'ftyp'), ...new Array(24).fill(0), ...box(8000, 'moov')]))).toBe(true);
+  // Studio's own export: ftyp (28 bytes), then the media, with the index at the end.
+  expect(indexFirst(pad([...box(28, 'ftyp'), ...new Array(20).fill(0), ...box(9_000_000, 'mdat')]))).toBe(false);
+  expect(indexFirst(new Uint8Array(8))).toBe(false);
+  expect(indexFirst(pad([...box(200, 'ftyp')]))).toBe(false);
 });

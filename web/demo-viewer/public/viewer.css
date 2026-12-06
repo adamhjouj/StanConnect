@@ -214,8 +214,8 @@ em { font-style: italic; font-weight: 800; }
 
 .button-on-brand:hover { background: rgba(255, 255, 255, .22); }
 
-#share, #fullscreen { padding-left: 16px; }
-#share::before, #fullscreen::before {
+#reset-open, #share, #fullscreen { padding-left: 16px; }
+#reset-open::before, #share::before, #fullscreen::before {
   content: '';
   width: 1.15em;
   height: 1.15em;
@@ -223,6 +223,7 @@ em { font-style: italic; font-weight: 800; }
   mask: var(--icon) center / contain no-repeat;
 }
 
+#reset-open { --icon: url('/icons/arrow-counter-clockwise.svg'); }
 #share { --icon: url('/icons/link.svg'); }
 #fullscreen { --icon: url('/icons/corners-out.svg'); }
 .viewer:fullscreen #fullscreen { --icon: url('/icons/corners-in.svg'); }
@@ -891,6 +892,18 @@ dialog input[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0
 dialog .form-error { color: var(--danger); font-weight: 600; }
 dialog .privacy-note { color: var(--faint); font-size: 14px; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+
+/* Reset demo: what goes and what stays, then Stan's red on the one action that clears data. */
+.reset-summary { display: grid; gap: 10px; margin: 16px 0 4px; }
+.reset-summary p { margin: 0; padding: 12px 14px; border-radius: var(--radius-tile); color: var(--ink); font-size: 15px; }
+.reset-summary strong { display: block; margin-bottom: 2px; }
+.reset-cleared { background: var(--danger-tint); }
+.reset-kept { background: var(--mint-light); }
+.button-danger { background: var(--danger); color: var(--white); box-shadow: var(--shadow-brand); }
+.reset-status { padding: 11px 14px; border-radius: var(--radius-field); background: var(--brand-50); }
+dialog .reset-status { color: var(--brand-700); font-weight: 600; }
+.reset-status:empty { display: none; }
+dialog .reset-status[data-state='error'] { background: var(--danger-tint); color: var(--danger); }
 
 /* ——— Motion (STAN_SYSTEM.md): land on the overshoot, float, pulse ——— */
 
