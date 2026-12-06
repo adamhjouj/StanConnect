@@ -3,8 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View,
-  useWindowDimensions, type ScrollViewProps } from 'react-native';
-import Reanimated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+  useWindowDimensions } from 'react-native';
+import Reanimated, { interpolate, ReduceMotion, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle,
+  useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import type { SocialProfile } from '../../web/lib/contracts/contact-socials';
 import type { CreatorMapStatus } from '../../web/lib/contracts/creator-map';
 import { ProfileSheet, type ProfilePerson } from '../circle/Profile';
@@ -19,6 +21,7 @@ import { MapAvatar, NetworkGlobe, purpleGlobe } from './Globe';
 import { useMapInsets } from './insets';
 import { nearby, personLabel, personPlace, webColors, type ContactSearch, type LngLat, type WebPerson } from './people';
 import type { ResearchActivity } from './researchUpdates';
+import { SHEET_RADIUS, SheetCorners, type StageScroll } from './StageList';
 import { StanleyUpdates } from './StanleyUpdates';
 
 type ScreenProps = {
@@ -42,13 +45,16 @@ type ScreenProps = {
   onSelect: (person?: WebPerson) => void;
   onAsk: (query: string) => void;
   onDismissAsk: () => void;
-  /** The list under the globe. `focus` flies to a person and opens their details; `scroll` lets the list shrink the globe. */
+  /**
+   * The list under the globe, drawn with `StageList`. `focus` flies to a person and opens their details; `scroll` ties the
+   * list to the globe, which shrinks as the list slides up over it.
+   */
   feed?: (stage: {
     focus: (person: WebPerson, videoUrl?: string) => void;
     /** Flies the globe to a place without picking anyone, or back to the whole globe with null. */
     fly: (place: LngLat | null) => void;
     view: LngLat | null;
-    scroll: ScrollViewProps;
+    scroll: StageScroll;
   }) => ReactNode;
   /** What Stanley has been doing with your contacts. Connectly shows it in place of the globe and the feed. */
   research?: ResearchActivity | null;
@@ -108,54 +114,60 @@ export function CreatorMapScreen({
   const showNotice = !selection && message && (onboarding || (!networkError && status?.status === 'failed'));
   const near = selection && place ? nearby(people, selection, SAME_PLACE) : [];
 
-  // With a feed, the globe sits under the top bar and shrinks once the feed is scrolled.
+  // With a feed, the globe sits under the top bar and the list's sheet slides up over it as it scrolls, the globe shrinking
+  // to fit the room left above the sheet. It follows the list's offset frame by frame, on the UI thread.
   const { height: windowHeight } = useWindowDimensions();
   const [small, setSmall] = useState(false);
   const [asking, setAsking] = useState(false);
-  const shrink = useSharedValue(0);
+  const offset = useSharedValue(0);
   const hide = useSharedValue(0);
-  const dragFrom = useSharedValue(0);
   const globeHeight = Math.round(Math.min(Math.max(windowHeight * 0.42, 240), 440));
+  const collapse = globeHeight - SMALL;
   const barBottom = top + BAR;
+  const list = useAnimatedRef<Reanimated.ScrollView>();
+  const onScroll = useAnimatedScrollHandler(event => { offset.set(event.contentOffset.y); });
+  useAnimatedReaction(() => offset.get() > collapse / 2, (now, before) => {
+    if (now !== before) scheduleOnRN(setSmall, now);
+  }, [collapse]);
   // With Connectly open, Stanley's updates take the place of the globe and the feed. A question brings the globe back to fly to its place.
   const showUpdates = asking && !!research && ask.status === 'idle';
   const working = !!research?.now;
   useEffect(() => {
     hide.value = withTiming(showUpdates ? 1 : 0, { duration: 260, easing: easeInOut, reduceMotion: ReduceMotion.System });
   }, [hide, showUpdates]);
-  // The GL surface keeps its size and is scaled, so shrinking or hiding it never rebuilds it.
-  const stageStyle = useAnimatedStyle(() => {
-    const open = globeHeight - (globeHeight - SMALL) * shrink.value;
-    return { height: barBottom + open + (ASK - open) * hide.value };
+  // Nothing is laid out again as the globe shrinks: the purple behind it moves up, and the GL surface keeps its size and is
+  // only moved and scaled to fit, so it never redraws blank, clips or jumps. A pull past the top leaves it at full size.
+  const backdropStyle = useAnimatedStyle(() => {
+    const shrunk = Math.min(Math.max(offset.get(), 0), collapse);
+    const room = (globeHeight - shrunk) * (1 - hide.get()) + ASK * hide.get();
+    return { transform: [{ translateY: room - globeHeight }] };
   });
-  const globeStyle = useAnimatedStyle(() => ({ opacity: 1 - hide.value, transform: [
-    { translateY: -(globeHeight - SMALL) / 2 * shrink.value }, { scale: 1 - (1 - SMALL / globeHeight) * shrink.value }] }));
-  const fade = useAnimatedStyle(() => ({ opacity: 1 - shrink.value }));
-  const resize = (next: boolean) => {
-    setSmall(next);
-    shrink.value = withTiming(next ? 1 : 0, { duration: 260, easing: easeInOut, reduceMotion: ReduceMotion.System });
-  };
-  const scroll: ScrollViewProps = {
-    scrollEventThrottle: 16,
-    keyboardDismissMode: 'on-drag',
-    onScrollBeginDrag: event => { dragFrom.value = event.nativeEvent.contentOffset.y; },
-    onScroll: event => { if (!small && event.nativeEvent.contentOffset.y > 24) resize(true); },
-    // ponytail: the globe comes back on a pull down from the top (or a tap on it), not on reaching the top, so a short
-    // list can't flicker between sizes as it bounces. Drive it from the scroll offset if that ever feels sticky.
-    onScrollEndDrag: event => { if (small && dragFrom.value <= 0 && event.nativeEvent.contentOffset.y <= 0) resize(false); },
-  };
+  const globeStyle = useAnimatedStyle(() => {
+    const shrunk = Math.min(Math.max(offset.get(), 0), collapse);
+    return { opacity: 1 - hide.get(), transform: [{ translateY: -shrunk / 2 }, { scale: (globeHeight - shrunk) / globeHeight }] };
+  });
+  // The notes on the globe ride down its lower edge and fade early, so they never sit over the small globe.
+  const chromeStyle = useAnimatedStyle(() => {
+    const shrunk = Math.min(Math.max(offset.get(), 0), collapse);
+    return { opacity: interpolate(shrunk, [0, collapse * 0.4], [1, 0], 'clamp'), transform: [{ translateY: -shrunk }] };
+  });
+  const noticeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(offset.get(), [0, collapse * 0.4], [1, 0], 'clamp'),
+  }));
+  const expand = () => list.current?.scrollTo({ y: 0, animated: true });
+  const scroll: StageScroll = { view: list, onScroll, top: globeHeight, collapse };
   const select = (person?: WebPerson) => {
     setFocusedVideo(undefined);
     onSelect(person);
   };
   const focus = (person: WebPerson, videoUrl?: string) => {
-    resize(false);
+    expand();
     setView(personPlace(person));
     setFocusedVideo(videoUrl);
     onSelect(person);
   };
   const fly = (place: LngLat | null) => {
-    resize(false);
+    expand();
     select();
     setView(place);
   };
@@ -166,17 +178,30 @@ export function CreatorMapScreen({
   return <View style={styles.screen}>
     {active && Platform.OS !== 'web' && <StatusBar style={feed ? 'light' : 'dark'} />}
     {feed ? <>
-      <Reanimated.View style={[styles.stage, stageStyle]}>
-        <Reanimated.View style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}><GlobeGlow color={stan.onBrand} strength={1.3} />{globe}</Reanimated.View>
-        {small && !showUpdates && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={() => resize(false)}
-          style={[StyleSheet.absoluteFill, { top: barBottom }]} />}
+      <View style={[styles.below, { top: barBottom }]}>
+        {showUpdates && <View style={[styles.updates, { marginTop: ASK }]}><StanleyUpdates activity={research} bottom={bottom} /></View>}
+        {/* The feed stays mounted so it keeps its place and what it loaded. */}
+        <View style={showUpdates ? styles.hidden : styles.fill}>{feed({ focus, fly, view, scroll })}</View>
+      </View>
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        {/* Stan's purple behind the bar and the globe, down to where the sheet begins. It takes touches, so rows that have
+            scrolled under it can't be pressed through it. */}
+        <Reanimated.View style={[styles.backdrop, { height: barBottom + globeHeight }, backdropStyle]}>
+          <View style={styles.cornersAt}><SheetCorners /></View>
+        </Reanimated.View>
+        <Reanimated.View pointerEvents={showUpdates ? 'none' : 'auto'}
+          style={[styles.globe, { top: barBottom, height: globeHeight }, globeStyle]}>
+          <GlobeGlow color={stan.onBrand} strength={1.3} />{globe}
+        </Reanimated.View>
+        {small && !showUpdates && <Pressable accessibilityRole="button" accessibilityLabel="Show the globe" onPress={expand}
+          style={[styles.tap, { top: barBottom, height: SMALL }]} />}
         <View style={[styles.topBar, { marginTop: top, paddingLeft: left + 16, paddingRight: right + 16 }]}>
           {/* The More menu has nothing in it yet. */}
           <RoundButton label="More" icon={Ellipsis} tone="white" size={44} onPress={() => {}} />
           <ConnectTitle light />
           <RoundButton label={asking ? 'Close Connectly' : 'Connectly'} icon={asking ? X : Search} tone="white" size={44} onPress={() => {
             if (asking) onDismissAsk();
-            else resize(false);
+            else expand();
             setAsking(!asking);
           }}>
             {working && !asking && <View pointerEvents="none" style={styles.workingDot} />}
@@ -185,13 +210,13 @@ export function CreatorMapScreen({
         {(asking || contactError) ? <View pointerEvents="box-none" style={[styles.header, { top: barBottom + 4, left: left + 16, right: right + 16 }]}>
           {/* The keyboard stays down while there are updates to read. */}
           {asking && <AskConnect state={ask} autoFocus={!research} onAsk={onAsk} onDismiss={onDismissAsk} />}
-          {contactError ? <View style={styles.notice}>
+          {contactError && !showUpdates ? <Reanimated.View pointerEvents={small ? 'none' : 'auto'} style={[styles.notice, noticeStyle]}>
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{contactError}</Text>
             <IconButton label="Dismiss message" onPress={onClearError}><X size={17} color={stan.muted} /></IconButton>
-          </View> : null}
+          </Reanimated.View> : null}
         </View> : null}
-        {!showUpdates ? <Reanimated.View pointerEvents={small ? 'none' : 'box-none'}
-          style={[styles.bottom, styles.bottomRow, { bottom: 12, left: left + 16, right: right + 16 }, fade]}>
+        {!showUpdates ? <Reanimated.View pointerEvents="box-none" style={[styles.chrome, { top: barBottom, height: globeHeight }, chromeStyle]}>
+          <View pointerEvents={small ? 'none' : 'box-none'} style={[styles.bottom, styles.bottomRow, { bottom: 12, left: left + 16, right: right + 16 }]}>
           {showNotice ? <View style={[styles.notice, styles.mapNotice]}>
             <Info size={16} color={webColors.creator} />
             <Text accessibilityLiveRegion="polite" style={styles.noticeBody}>{message}</Text>
@@ -203,12 +228,8 @@ export function CreatorMapScreen({
               <Focus size={18} color={stan.accent} />
             </IconButton>
           </View>}
+          </View>
         </Reanimated.View> : null}
-      </Reanimated.View>
-      <View style={styles.feed}>
-        {showUpdates && <StanleyUpdates activity={research} bottom={bottom} />}
-        {/* The feed stays mounted so it keeps its place and what it loaded. */}
-        <View style={showUpdates ? styles.hidden : styles.fill}>{feed({ focus, fly, view, scroll })}</View>
       </View>
     </> : <>
     {globe}
@@ -332,7 +353,11 @@ function linkStyle({ pressed }: { pressed: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: stan.page },
   // Stan's purple, from the status bar down behind the globe, until the feed's white sheet.
-  stage: { overflow: 'hidden', backgroundColor: brand[500] },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: brand[500] },
+  cornersAt: { position: 'absolute', top: '100%', left: 0, right: 0 },
+  below: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  tap: { position: 'absolute', left: 0, right: 0 },
+  chrome: { position: 'absolute', left: 0, right: 0 },
   fill: { flex: 1 },
   hidden: { display: 'none' },
   workingDot: { position: 'absolute', top: 0, right: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#ffffff',
@@ -340,8 +365,8 @@ const styles = StyleSheet.create({
   // Clipped, so people the zoom pushes off the globe don't float over the bar.
   globe: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   topBar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  feed: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderCurve: 'continuous', backgroundColor: '#ffffff',
-    borderTopWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
+  updates: { flex: 1, overflow: 'hidden', borderTopLeftRadius: SHEET_RADIUS, borderTopRightRadius: SHEET_RADIUS, borderCurve: 'continuous',
+    backgroundColor: '#ffffff', borderTopWidth: StyleSheet.hairlineWidth, borderColor: stan.line },
   near: { gap: 8 },
   contactTools: { gap: 6 },
   profiles: { gap: 2 },

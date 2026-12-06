@@ -486,6 +486,50 @@ Toronto, claiming people were somewhere they weren't. Nothing went back to find 
 **Not verified end to end:** Stanley's own answers to the new prompt. The lookup is unit-tested against his request
 shapes (`server/creatorPlaces.test.ts`), and test mode shows the client side, but no real lookup has run.
 
+### The globe follows the list as it scrolls
+
+**What was wrong.** Scrolling the Network's list more than 24 points set off a fixed 260 ms animation. The globe's area
+was cut to a 112-point strip in the page's layout, so the list's frame resized under the finger and the sheet jumped.
+The shrunken globe landed behind the contacts notice, and some frames showed a white band where the globe had been. It
+came back only on a pull from the very top.
+
+**Now** (`Screen.tsx`, `StageList.tsx`):
+
+- **The list is a sheet that slides up over the globe's area.** The list fills the screen under the top bar. Its white
+  sheet starts below the globe and moves up with your finger.
+- **The globe shrinks with the scroll position, frame by frame.**
+  - It follows the list's scroll position on the UI thread, sized to fit the purple space left above the sheet.
+  - At 112 points it stops shrinking and stays, and the rows go under it.
+  - Nothing is laid out again while this happens. The purple behind the globe moves up, and the globe's drawing surface
+    keeps its size and is only moved and scaled, so it never goes blank, clips or jumps.
+- **It never stops part of the way.** Two native snap points, full size and small, settle a scroll that ends in between.
+  Beyond the small size the list scrolls freely.
+- **The sheet keeps its rounded top.** Rows that scroll under the small globe pass beneath rounded corners drawn on the
+  globe's lower edge, rather than meeting the purple in a hard line.
+- **The notes on the globe stay out of the way.**
+  - The "Finding locations" note, the notice and the whole-globe button ride down the globe's lower edge and fade in the
+    first 40% of the shrink.
+  - The contacts notice fades the same way, so nothing sits over the small globe.
+- **Getting the globe back.** Tap the small globe, scroll back to the top, tap a row whose person is on the globe, or
+  open Connectly. Each scrolls the list back to the top.
+- **Pull to refresh still works.** A pull past the top leaves the globe at full size and opens a purple gap under it,
+  with the white spinner moved down into it (`progressViewOffset`). A bounce at the bottom shows white, never purple.
+- Connectly's updates still replace the globe under the Ask bar. The contacts notice no longer floats over them; the old
+  layout cut it off there too.
+
+**Checked** by scrolling the real list in the Simulator and recording it:
+- slow and fast scrolls down, back up and past the top;
+- a tap on the small globe;
+- Connectly opened with updates.
+
+Test mode's feed has 3 rows, which collapses the globe only part of the way. The full collapse was recorded with the
+feed padded to 15 rows by a local change that was not committed.
+
+**Shots:**
+- before: `network-scroll` (rest, mid-scroll, the shrunken globe behind the notice);
+- after: `network-scroll` (the same 3-row feed: as far as it scrolls, at rest, and a pull past the top);
+- after: `network-scroll-long` (15 rows: mid-shrink with the notice fading, fully shrunk, rows passing under it).
+
 ## Left alone on purpose
 
 - The globe's white-page look, kept for onboarding and the website; the Network tab draws it in the purple look.

@@ -7,7 +7,7 @@ import { router, Stack } from 'expo-router';
 import { PressableFeedback } from 'heroui-native/pressable-feedback';
 import { Typography } from 'heroui-native/text';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { ActionSheetIOS, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
+import { ActionSheetIOS, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { groupXp, type CreatorFeed, type CreatorGroup, type CreatorPost, type GroupCheckin, type GroupLeaderboard, type Inbox,
@@ -18,6 +18,7 @@ import type { MessagePage, MessagePartner, RoundMessage } from '../../web/lib/co
 import { useKeyboardHeight } from '../ui/keyboard';
 import { useMapInsets } from '../creator-map/insets';
 import { findPerson, type LngLat, type WebPerson } from '../creator-map/people';
+import { StageList, type StageScroll } from '../creator-map/StageList';
 import { NetworkPulse } from './NetworkPulse';
 import { Copy } from '../ui/Content';
 import { pageVisible } from '../ui/environment';
@@ -413,7 +414,7 @@ function withinWeek(at: string) {
 /** Under the globe: what people across your network are doing, newest first. Items whose person is on the globe fly to them. */
 export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }: {
   me: Me; active: boolean; people: WebPerson[]; onFocus: (person: WebPerson, videoUrl?: string) => void;
-  onFly: (place: LngLat | null) => void; view: LngLat | null; scroll?: ScrollViewProps;
+  onFly: (place: LngLat | null) => void; view: LngLat | null; scroll: StageScroll;
 }) {
   const { navigate } = useRuntime();
   const { bottom } = useMapInsets();
@@ -448,8 +449,7 @@ export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }
   const pull = usePullRefresh(data ?? error, refreshFeed);
 
   return <>
-    <ScrollView {...scroll} className="flex-1" contentContainerStyle={{ paddingBottom: bottom + 16 }}
-      refreshControl={pull}>
+    <StageList stage={scroll} refreshControl={pull} bottom={bottom + 16}>
       <View style={styles.listHeader}>
         <Text style={type.section} accessibilityRole="header">Your network</Text>
       </View>
@@ -467,7 +467,7 @@ export function NetworkFeed({ me, active, people, onFocus, onFly, view, scroll }
             hint={person ? 'Shows them on the globe' : undefined} onPress={person ? () => onFocus(person, notice.videoUrl) : notice.open}
             title={<><Text style={styles.rowStrong}>{notice.actor}</Text> {notice.action}</>} />;
         })}
-    </ScrollView>
+    </StageList>
     <SelectedGroup inspo={inspo} canFollow={canFollow} />
   </>;
 }
