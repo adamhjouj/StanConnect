@@ -167,7 +167,7 @@ export function createInstagramFlow(deps: Dependencies) {
     }
   }
 
-  async function restore(showExpired: boolean, cancelUnreturned = false) {
+  async function restore(showExpired: boolean) {
     const current = await pending();
     if (current?.ticket) {
       lastTicket = await deps.sha256(current.ticket);
@@ -177,10 +177,6 @@ export function createInstagramFlow(deps: Dependencies) {
       if (current) await deps.write(null);
       deps.update({ phase: 'error', target: current?.target ?? null, returned: true, message: expired, retry: false,
         purpose: current?.purpose ?? 'login' });
-    }
-    else if (current && cancelUnreturned) {
-      await deps.write(null);
-      deps.update({ phase: 'error', target: current.target, returned: false, message: cancelled, retry: false, purpose: current.purpose });
     }
   }
 
@@ -254,8 +250,8 @@ export function createInstagramFlow(deps: Dependencies) {
       }
     }),
 
-    resume: (showExpired = false, cancelUnreturned = false) => serialize(async () => {
-      try { await restore(showExpired, cancelUnreturned); }
+    resume: (showExpired = false) => serialize(async () => {
+      try { await restore(showExpired); }
       catch (error) { errorStatus(error, null, showExpired, showExpired); }
     }),
 
