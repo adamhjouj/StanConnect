@@ -167,13 +167,15 @@ try {
   check((await leon.call<{ demoReset?: boolean }>('/me')).demoReset === true, 'the API offers the reset');
   const reset = await leon.call<{ live: string | null; remembered: number }>('/me/reset', 'POST');
   check(reset.live === 'Ada Lovelace' && reset.remembered === 1, 'the reset keeps one contact and forgets one for Stanley to redo');
+  // Another device gives the same people other contact IDs. What Stanley found is remembered by name, so it still comes back.
+  book.forEach((contact, index) => { contact.id = `other-device-${index}`; });
   const after = await parth.call<Meet>('/meet');
   check(!after.matches.length && !after.sent.length && !after.received.length && !after.suggested?.length, 'Parth’s Meet is clear');
   check((await parth.call<GroupLeaderboard>(`/feed/leaderboard?handle=${group}`)).entries.length === 0, 'the leaderboard is clear');
   const me = await admin.auth.admin.getUserById(leon.id);
   check(me.data.user?.user_metadata.onboarding?.step === 'contacts', 'Leon’s onboarding reopens on contacts');
   const again = await connections.link(leon.id, book, via, true) as ContactEdges;
-  check(again.contacts.find(contact => contact.id === 'c2')?.status === 'ready' && again.contacts.find(contact => contact.id === 'c1')?.status === 'researching',
+  check(again.contacts.find(contact => contact.name === 'Grace Hopper')?.status === 'ready' && again.contacts.find(contact => contact.name === 'Ada Lovelace')?.status === 'researching',
     'linking the same contacts brings one back at once and sends Stanley after the other');
   await until(() => connections.read(leon.id, via), value => value.done === 2, 'Stanley finishes the one contact');
   check(asked.slice(2).join() === 'Ada Lovelace', 'Stanley was asked about that one contact only');

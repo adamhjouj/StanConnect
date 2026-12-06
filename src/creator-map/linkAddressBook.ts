@@ -1,4 +1,4 @@
-import { contactBatches, researchLimit, type ContactEdges, type LinkContact } from '../../web/lib/contracts/contacts';
+import { contactBatches, contactMemoryKey, researchLimit, type ContactEdges, type LinkContact } from '../../web/lib/contracts/contacts';
 import { demoContacts, demoEnabled } from '../demoFlow';
 import { readAllContacts } from './allContacts';
 
@@ -31,7 +31,8 @@ export async function topContacts(request: Request) {
   const [book, linked] = await Promise.all([addressBook(), (request('/me/contacts', 'GET', undefined) as Promise<ContactEdges>).catch(() => null)]);
   const known = new Set(linked?.remembered);
   const byName = book.sort((a, b) => a.name.localeCompare(b.name));
-  const contacts = [...byName.filter(contact => known.has(contact.id)), ...byName.filter(contact => !known.has(contact.id))].slice(0, researchLimit);
+  const kept = (contact: LinkContact) => known.has(contactMemoryKey(contact));
+  const contacts = [...byName.filter(kept), ...byName.filter(contact => !kept(contact))].slice(0, researchLimit);
   if (!contacts.length) throw new Error('Your address book has no named contacts.');
   return contacts;
 }

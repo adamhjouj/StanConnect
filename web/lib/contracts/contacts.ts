@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SocialProfile } from './contact-socials';
+import { socialProfiles, type SocialProfile } from './contact-socials';
 import type { Place } from './creator-map';
 
 const id = z.string().min(1).max(120);
@@ -41,8 +41,17 @@ export type ContactEdge = {
   byName?: boolean;
 };
 /**
- * `researching` is the contact Stanley is on now. `remembered` holds the IDs of every contact he has researched for
- * this member before, linked or not: linking one of those again brings back what he found.
+ * What Stanley's research of a contact is remembered under: the name and the links saved on the card, which is all he
+ * is given. A device's contact ID is left out, so research done from one device or by an operator is found from another.
+ */
+export function contactMemoryKey(contact: Pick<LinkContact, 'name' | 'urls'>) {
+  const links = socialProfiles(contact.urls ?? []).map(profile => profile.url).sort().join(',');
+  return `${contact.name.trim().toLowerCase().replace(/\s+/g, ' ')}|${links}`.slice(0, 120);
+}
+
+/**
+ * `researching` is the contact Stanley is on now. `remembered` holds the memory key (`contactMemoryKey`) of every
+ * contact he has researched for this member before, linked or not: linking one of those again brings back what he found.
  */
 export type ContactEdges = { total: number; done: number; contacts: ContactEdge[]; researching: string | null; remembered?: string[] };
 

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { socialProfiles, type SocialProfile } from '../web/lib/contracts/contact-socials';
-import { researchLimit, type ContactEdge, type ContactEdges, type LinkContact, type ResearchStep } from '../web/lib/contracts/contacts';
+import { contactMemoryKey, researchLimit, type ContactEdge, type ContactEdges, type LinkContact, type ResearchStep } from '../web/lib/contracts/contacts';
 import { placeSchema, type CreatorMatch, type Place } from '../web/lib/contracts/creator-map';
 import { gatewayFailure } from '../web/lib/contracts/gateway';
 import type { InstagramAvatarLookup } from './instagramAvatar';
@@ -409,8 +409,8 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           const { error } = await edges().update({ ...edge, status: 'ready', ...finished }).match(row);
           if (error) return;
           // Kept past the edge, so linking this contact again does not send Stanley after them twice.
-          await memory().upsert({ user_id: user, key: data.key, name, result: found, researched_at: finished.finished_at },
-            { onConflict: 'user_id,key' });
+          await memory().upsert({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }), name,
+            result: found, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
             ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
@@ -472,10 +472,10 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
       };
       // Stanley already researched some of these for this member. They are linked at once with what he found, and
       // leave his queue to the ones he has not seen.
-      const kept = stanley ? await memory().select('key,name,result').eq('user_id', user).not('result', 'is', null)
-        .in('key', contacts.map(contact => contact.id)) : { data: [] };
-      const known = new Map((kept.data ?? []).map(row => [row.key as string, row as { name: string; result: Remembered }]));
-      const recalled = (contact: LinkContact) => known.get(contact.id)?.name === contact.name ? known.get(contact.id)!.result : undefined;
+      const kept = stanley ? await memory().select('key,result').eq('user_id', user).not('result', 'is', null)
+        .in('key', contacts.map(contactMemoryKey)) : { data: [] };
+      const known = new Map((kept.data ?? []).map(row => [row.key as string, row.result as Remembered | undefined]));
+      const recalled = (contact: LinkContact) => known.get(contactMemoryKey(contact));
       const total = Math.max(MAX_CONTACTS - await count({}), 0);
       const now = new Date().toISOString();
       const found = contacts.flatMap(contact => {
