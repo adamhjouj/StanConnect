@@ -20,6 +20,9 @@ test('bounds methods, IDs, queries and strict request shapes', () => {
   expect(() => gatewayRoute('POST', url(preview)).validate({ evaluationAt: '2099-01-01T01:00:00Z' })).toThrow();
   expect(gatewayRoute('POST', url(preview)).readOnly).toBe(true);
   expect(gatewayRoute('POST', url('/api/invites/inspect')).readOnly).toBe(true);
+  // Profile › More › Montage reads your latest montage, and polls a cut it started, both with GET.
+  expect(() => gatewayRoute('GET', url('/api/meet/montage'))).not.toThrow();
+  expect(() => gatewayRoute('GET', url('/api/meet/montage/' + member))).not.toThrow();
   expect(idempotencyKey(requestKey)).toBe(requestKey);
   expect(() => idempotencyKey(null)).toThrow();
 });
