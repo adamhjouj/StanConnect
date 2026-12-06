@@ -100,12 +100,13 @@ try {
     'Grace Hopper': '{"found":true,"profiles":["https://www.youtube.com/@gracehopper"],"place":{"name":"New York, United States","lat":40.7,"lng":-74},"evidence":"Her channel names her."}',
   };
   const asked: string[] = [];
+  let silent = false;
   const connections = createConnections({ admin, lookup: async () => null, breather: 0,
     fetch: Object.assign(async () => new Response('', { status: 200 }), { preconnect: realFetch.preconnect }),
     ask: async (_connection, _id, prompt) => {
       const name = Object.keys(answers).find(item => prompt.includes(item))!;
       asked.push(name);
-      return answers[name];
+      return silent ? null : answers[name];
     } });
   const via = { connection: { apiKey: 'local' }, owner: { handle: leon.handle, city: 'Toronto' } };
   const book = [{ id: 'c1', name: 'Ada Lovelace' }, { id: 'c2', name: 'Grace Hopper' }];
@@ -168,7 +169,7 @@ try {
   // Reset: Leon starts over, and Parth's side of it is gone too. Stanley researches one contact again and no more.
   check((await leon.call<{ demoReset?: boolean }>('/me')).demoReset === true, 'the API offers the reset');
   const reset = await leon.call<{ live: string | null; remembered: number }>('/me/reset', 'POST');
-  check(reset.live === 'Ada Lovelace' && reset.remembered === 1, 'the reset keeps one contact and forgets one for Stanley to redo');
+  check(reset.live === 'Grace Hopper' && reset.remembered === 1, 'the reset marks the contact Stanley researched last for him to research again');
   // Another device gives the same people other contact IDs. What Stanley found is remembered by name, so it still comes back.
   book.forEach((contact, index) => { contact.id = `other-device-${index}`; });
   const after = await parth.call<Meet>('/meet');
@@ -177,10 +178,17 @@ try {
   const me = await admin.auth.admin.getUserById(leon.id);
   check(me.data.user?.user_metadata.onboarding?.step === 'contacts', 'Leon’s onboarding reopens on contacts');
   const again = await connections.link(leon.id, book, via, true) as ContactEdges;
-  check(again.contacts.find(contact => contact.name === 'Grace Hopper')?.status === 'ready' && again.contacts.find(contact => contact.name === 'Ada Lovelace')?.status === 'researching',
+  check(again.contacts.find(contact => contact.name === 'Ada Lovelace')?.status === 'ready' && again.contacts.find(contact => contact.name === 'Grace Hopper')?.status === 'researching',
     'linking the same contacts brings one back at once and sends Stanley after the other');
   await until(() => connections.read(leon.id, via), value => value.done === 2, 'Stanley finishes the one contact');
-  check(asked.slice(2).join() === 'Ada Lovelace', 'Stanley was asked about that one contact only');
+  check(asked.slice(2).join() === 'Grace Hopper', 'Stanley was asked about that one contact only');
+  // The next time round Stanley never answers. The same contact is his to research, and what he found before stands.
+  silent = true;
+  check((await resetDemo(admin, leon.id)).live === 'Grace Hopper', 'a second reset has him research the same contact');
+  await connections.link(leon.id, book, via, true);
+  const kept = await until(() => connections.read(leon.id, via), value => value.done === 2, 'the research ends without an answer');
+  check(kept.contacts.every(contact => contact.status === 'ready' && contact.place), 'when Stanley does not answer, what he found before is kept');
+  silent = false;
   check((await leon.call<{ status: string }>('/me/placement', 'POST', { inspirations: [group] })).status === 'joined', 'Leon joins again');
   const back = await parth.call<Meet>('/meet');
   check(back.suggested?.[0]?.userId === leon.id && back.suggested[0].pitch.video !== 'pending', 'Parth is shown Leon again, with the pitch that was kept');

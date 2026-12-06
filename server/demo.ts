@@ -43,11 +43,11 @@ async function main() {
   if (command === 'status') {
     const who = await person(values.handle);
     const [memory, pitches] = await Promise.all([
-      who.userId ? admin.from('contact_memory').select('name,result').eq('user_id', who.userId).order('name') : { data: [] },
+      who.userId ? admin.from('contact_memory').select('name,result,again').eq('user_id', who.userId).order('name') : { data: [] },
       admin.from('meet_montages').select('from_handle,to_handle,style,pitch,updated_at').or(`from_handle.eq.${who.handle},to_handle.eq.${who.handle}`),
     ]);
     console.log(JSON.stringify({ ...who, card: undefined,
-      remembered: (memory.data ?? []).map(row => `${row.name}${row.result ? ` → ${row.result.place?.name ?? 'no city'}, @${row.result.handle ?? '?'}` : ' (Stanley researches them next time)'}`),
+      remembered: (memory.data ?? []).map(row => `${row.name}${row.result ? ` → ${row.result.place?.name ?? 'no city'}, @${row.result.handle ?? '?'}` : ''}${row.again || !row.result ? ' (Stanley researches them again next time)' : ''}`),
       pitches: (pitches.data ?? []).map(row => ({ from: row.from_handle, to: row.to_handle, style: row.style, video: row.pitch.video, url: row.pitch.videoUrl, at: row.updated_at })),
     }, null, 2));
   } else if (command === 'reset') {

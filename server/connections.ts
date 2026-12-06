@@ -410,7 +410,10 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
           if (error) return;
           // Kept past the edge, so linking this contact again does not send Stanley after them twice.
           await memory().upsert({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }), name,
-            result: found, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
+            result: found, again: false, researched_at: finished.finished_at }, { onConflict: 'user_id,key' });
+        } else if (await recall(user, row, name, saved)) {
+          // Stanley was asked again and did not come through. What he found for them before still stands.
+          continue;
         } else {
           const pushed = await push(user, 'Stanley couldn’t find a contact', short
             ? `${name} is saved without a full name, which is not enough for Stanley to tell who they are.`
@@ -422,6 +425,16 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
     } finally {
       researching.delete(user);
     }
+  }
+
+  /** Links a contact with what Stanley found for them before, if he found anything. False when he never did. */
+  async function recall(user: string, row: Record<string, string>, name: string, saved: SocialProfile[]) {
+    const { data } = await memory().select('result').match({ user_id: user, key: contactMemoryKey({ name, urls: saved.map(profile => profile.url) }) })
+      .not('result', 'is', null).maybeSingle();
+    if (!data) return false;
+    const { attempts: _, ...edge } = data.result as Remembered;
+    const { error } = await edges().update({ ...edge, status: 'ready', finished_at: new Date().toISOString() }).match(row);
+    return !error;
   }
 
   /** `via` is Stanley for this person. With it, contacts waiting on him are picked up again. */
@@ -472,7 +485,8 @@ export function createConnections({ admin, lookup, braveKey, fetch: request = fe
       };
       // Stanley already researched some of these for this member. They are linked at once with what he found, and
       // leave his queue to the ones he has not seen.
-      const kept = stanley ? await memory().select('key,result').eq('user_id', user).not('result', 'is', null)
+      // One marked `again` is researched afresh, so Stanley's work can be seen happening.
+      const kept = stanley ? await memory().select('key,result').match({ user_id: user, again: false }).not('result', 'is', null)
         .in('key', contacts.map(contactMemoryKey)) : { data: [] };
       const known = new Map((kept.data ?? []).map(row => [row.key as string, row.result as Remembered | undefined]));
       const recalled = (contact: LinkContact) => known.get(contactMemoryKey(contact));
